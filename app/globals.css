@@ -667,3 +667,60 @@
   background: var(--accent-brand-soft);
   pointer-events: none;
 }
+
+/* ============================================================================
+   Folion Accessible Range Slider (Sound & Feedback Volume Control)
+   ============================================================================ */
+.folion-range-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 10px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right,
+    var(--accent-brand) 0%,
+    var(--accent-brand) var(--range-progress, 35%),
+    var(--surface-subtle) var(--range-progress, 35%),
+    var(--surface-subtle) 100%
+  );
+  border: 1px solid var(--border);
+  outline: none;
+  transition: opacity 150ms ease;
+}
+
+.folion-range-slider:focus-visible {
+  box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--ring);
+}
+
+.folion-range-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 22px;
+  width: 22px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2px solid var(--accent-brand);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.folion-range-slider:not(:disabled)::-webkit-slider-thumb:hover {
+  transform: scale(1.06);
+  box-shadow: 0 3px 10px rgba(115, 87, 246, 0.28);
+}
+
+.folion-range-slider::-moz-range-thumb {
+  height: 20px;
+  width: 20px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2px solid var(--accent-brand);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.folion-range-slider::-moz-range-track {
+  height: 10px;
+  border-radius: 9999px;
+  background: transparent;
+}

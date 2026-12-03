@@ -30,6 +30,7 @@ import { questionInputSchema } from "@/lib/validation/schemas";
 import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
 import { useMobileViewport } from "@/hooks/use-mobile-viewport";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
+import { playSound } from "@/lib/audio/sound-engine";
 import { notifyError, notifySuccess } from "@/lib/ui/toast";
 import {
   ActiveEditorProvider,
@@ -418,6 +419,7 @@ function QuestionFormDialogInner({
 
       if (!res.ok) {
         setError(res.error);
+        playSound("error");
         notifyError("Unable to save question", res.error);
         return;
       }
@@ -428,6 +430,7 @@ function QuestionFormDialogInner({
         await invalidateCachedTopicQuestions(userId, editingQuestion.topic_id);
       }
 
+      playSound("success");
       notifySuccess(editingQuestion ? "Question updated" : "Question added", {
         description: "Your question bank has been updated.",
       });
@@ -440,6 +443,7 @@ function QuestionFormDialogInner({
         "Connection interrupted. Check your network and try again."
       );
       setError(msg);
+      playSound("error");
       notifyError("Unable to save question", msg);
     } finally {
       setSaving(false);

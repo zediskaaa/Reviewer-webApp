@@ -3,6 +3,7 @@
 import * as React from "react";
 import {
   DEFAULT_QUIZ_PREFERENCES,
+  DEFAULT_SOUND_PREFERENCES,
   getActiveQuizSession,
   getBookmarkedQuestions,
   getBookmarkedReviewers,
@@ -11,6 +12,7 @@ import {
   getQuizHistory,
   getQuizPreferences,
   getRecentReviewers,
+  getSoundPreferences,
   getSrsProgress,
   STUDY_STORE_EVENT,
 } from "@/lib/storage/local-store";
@@ -23,6 +25,7 @@ import type {
   MistakeEntry,
   QuizPreferences,
   RecentReviewerEntry,
+  SoundPreferences,
   SrsCardState,
 } from "@/types/storage";
 
@@ -30,6 +33,7 @@ export interface LocalStudySnapshot {
   hydrated: boolean;
   userId: string;
   quizPreferences: QuizPreferences;
+  soundPreferences: SoundPreferences;
   bookmarkedReviewers: BookmarkReviewerEntry[];
   bookmarkedQuestions: BookmarkQuestionEntry[];
   mistakes: MistakeEntry[];
@@ -44,6 +48,7 @@ const SERVER_SNAPSHOT: LocalStudySnapshot = {
   hydrated: false,
   userId: "",
   quizPreferences: DEFAULT_QUIZ_PREFERENCES,
+  soundPreferences: DEFAULT_SOUND_PREFERENCES,
   bookmarkedReviewers: [],
   bookmarkedQuestions: [],
   mistakes: [],
@@ -61,6 +66,7 @@ function buildClientSnapshot(userId: string): LocalStudySnapshot {
     hydrated: true,
     userId,
     quizPreferences: getQuizPreferences(userId),
+    soundPreferences: getSoundPreferences(userId),
     bookmarkedReviewers: getBookmarkedReviewers(userId),
     bookmarkedQuestions: getBookmarkedQuestions(userId),
     mistakes: getMistakes(userId),

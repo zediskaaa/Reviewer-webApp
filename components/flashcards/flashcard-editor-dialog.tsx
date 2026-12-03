@@ -32,6 +32,7 @@ import {
 import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
 import { useMobileViewport } from "@/hooks/use-mobile-viewport";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
+import { playSound } from "@/lib/audio/sound-engine";
 import { notifyError, notifySuccess } from "@/lib/ui/toast";
 import {
   ActiveEditorProvider,
@@ -412,6 +413,7 @@ function FlashcardEditorDialogInner({
 
       if (!res.ok) {
         setError(res.error);
+        playSound("error");
         notifyError("Unable to save flashcard", res.error);
         return;
       }
@@ -422,6 +424,7 @@ function FlashcardEditorDialogInner({
         await invalidateCachedTopicQuestions(userId, editingCard.topic_id);
       }
 
+      playSound("success");
       notifySuccess(editingCard ? "Flashcard updated" : "Flashcard created", {
         description: "Ready to study in Flashcard Studio.",
       });
@@ -434,6 +437,7 @@ function FlashcardEditorDialogInner({
         "Could not save flashcard. Please check your connection."
       );
       setError(msg);
+      playSound("error");
       notifyError("Unable to save", msg);
     } finally {
       setSaving(false);

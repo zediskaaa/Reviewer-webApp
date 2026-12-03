@@ -352,3 +352,46 @@ export function checkQuestionAnswer(
     }
   }
 }
+
+export type AnswerEvaluationTone = "correct" | "partial" | "incorrect";
+
+/**
+ * Classifies a checked quiz answer into `correct`, `partial`, or `incorrect`
+ * for question types supporting partial credit/progress (enumeration, matching,
+ * and modified true or false where the student correctly identified False).
+ */
+export function classifyAnswerFeedback(
+  question: QuestionRecord,
+  answer: QuizUserAnswer | undefined,
+  result: QuestionCheckResult
+): AnswerEvaluationTone {
+  if (result.isCorrect) return "correct";
+  if (!result.isAnswered) return "incorrect";
+
+  if (
+    question.type === "enumeration" &&
+    Array.isArray(result.itemResults) &&
+    result.itemResults.some(Boolean)
+  ) {
+    return "partial";
+  }
+
+  if (
+    question.type === "matching" &&
+    result.pairResults &&
+    Object.values(result.pairResults).some(Boolean)
+  ) {
+    return "partial";
+  }
+
+  if (
+    question.type === "modified_true_or_false" &&
+    !question.answer.isTrue &&
+    answer?.type === "modified_true_or_false" &&
+    answer.isTrue === false
+  ) {
+    return "partial";
+  }
+
+  return "incorrect";
+}

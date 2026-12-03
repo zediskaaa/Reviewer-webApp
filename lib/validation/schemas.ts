@@ -607,6 +607,15 @@ export const srsCardStateSchema = z.object({
   mastery: z.enum(["new", "learning", "review", "mastered"]),
 });
 
+export const soundPreferencesSchema = z.object({
+  enabled: z.boolean(),
+  volume: z.number().int().min(0).max(100),
+  studyFeedback: z.boolean(),
+  interfaceSounds: z.boolean(),
+  cardTransitions: z.boolean(),
+  timerWarnings: z.boolean(),
+});
+
 export const localStudyExportSchema = z.object({
   schemaVersion: z.literal(1),
   exportedAt: z.string(),
@@ -618,6 +627,7 @@ export const localStudyExportSchema = z.object({
     shuffleChoices: z.boolean(),
     defaultTimeLimitMinutes: z.number().int().min(1).max(180).nullable(),
   }),
+  soundPreferences: soundPreferencesSchema.optional(),
   bookmarkedReviewers: z.array(
     z.object({
       reviewerId: uuidSchema,

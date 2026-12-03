@@ -13,6 +13,7 @@ import {
   invalidateCatalogCache,
 } from "@/lib/cache/indexed-db";
 import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
+import { playSound } from "@/lib/audio/sound-engine";
 import { notifyError, notifySuccess } from "@/lib/ui/toast";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
@@ -145,6 +146,7 @@ export function BulkImportDialog({
     try {
       const res = await bulkImportQuestionsAction(validItems);
       if (!res.ok) {
+        playSound("error");
         notifyError("Unable to import questions", res.error);
         return;
       }
@@ -157,6 +159,7 @@ export function BulkImportDialog({
         )
       );
 
+      playSound("success");
       notifySuccess(
         `Imported ${res.data.insertedCount} ${
           res.data.insertedCount === 1 ? "question" : "questions"
@@ -168,6 +171,7 @@ export function BulkImportDialog({
       onOpenChange(false);
       onImported();
     } catch (err) {
+      playSound("error");
       notifyError("Unable to import questions", err);
     } finally {
       setImporting(false);

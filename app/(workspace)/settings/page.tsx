@@ -43,6 +43,8 @@ import {
   setQuizPreferences,
 } from "@/lib/storage/local-store";
 import { notifyError, notifySuccess } from "@/lib/ui/toast";
+import { playSound } from "@/lib/audio/sound-engine";
+import { SoundSettingsCard } from "@/components/settings/sound-settings-card";
 import type {
   LocalStudyExportPayload,
   QuizPreferences,
@@ -163,6 +165,7 @@ export default function SettingsPage() {
     if (!file) return;
 
     if (file.size > 2 * 1024 * 1024) {
+      playSound("error");
       notifyError("Backup file too large", "Maximum supported file size is 2 MB.");
       return;
     }
@@ -171,11 +174,13 @@ export default function SettingsPage() {
       const text = await file.text();
       const parsed = parseLocalStudyImport(text);
       if (!parsed.ok) {
+        playSound("error");
         notifyError("Invalid backup file", parsed.error);
         return;
       }
       setPendingImport(parsed.data);
     } catch {
+      playSound("error");
       notifyError("Unable to read file", "Select a valid JSON backup file.");
     }
   };
@@ -185,6 +190,7 @@ export default function SettingsPage() {
     applyImportedLocalStudyData(userId, pendingImport);
     setTheme(pendingImport.theme);
     setPendingImport(null);
+    playSound("success");
     notifySuccess("Local study progress restored", {
       description: "Your bookmarks, mistakes, and history have been updated.",
     });
@@ -203,11 +209,13 @@ export default function SettingsPage() {
   const handleCleanupUnusedImages = async () => {
     const res = await cleanupOrphanedImagesAction(5);
     if (!res.ok) {
+      playSound("error");
       notifyError("Cleanup failed", res.error ?? "Could not clean up images.");
       return res;
     }
     await loadStats();
     if (res.data && res.data.removedCount > 0) {
+      playSound("success");
       notifySuccess("Unused images removed", {
         description: `Freed ${formatBytes(res.data.freedBytes)} across ${
           res.data.removedCount
@@ -283,6 +291,9 @@ export default function SettingsPage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Sound & Feedback */}
+      <SoundSettingsCard />
 
       {/* Default Quiz Preferences */}
       <Card>

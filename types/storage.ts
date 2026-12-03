@@ -10,6 +10,16 @@ export interface QuizPreferences {
   defaultTimeLimitMinutes: number | null;
 }
 
+export interface SoundPreferences {
+  enabled: boolean;
+  /** Master volume percentage (0..100) */
+  volume: number;
+  studyFeedback: boolean;
+  interfaceSounds: boolean;
+  cardTransitions: boolean;
+  timerWarnings: boolean;
+}
+
 export interface MistakeEntry {
   questionId: string;
   topicId: string;
@@ -66,6 +76,7 @@ export interface LocalStudyExportPayload {
   exportedAt: string;
   theme: ThemePreference;
   quizPreferences: QuizPreferences;
+  soundPreferences?: SoundPreferences;
   bookmarkedReviewers: BookmarkReviewerEntry[];
   bookmarkedQuestions: BookmarkQuestionEntry[];
   mistakes: MistakeEntry[];

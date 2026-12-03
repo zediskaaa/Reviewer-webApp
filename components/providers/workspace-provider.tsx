@@ -4,6 +4,8 @@ import * as React from "react";
 import { loadCatalog, type CatalogLoadResult } from "@/lib/cache/repository";
 import { clearAllContentCache } from "@/lib/cache/indexed-db";
 import { revokeAllStudyImageObjectUrls } from "@/lib/images/storage";
+import { getSoundPreferences, STUDY_STORE_EVENT } from "@/lib/storage/local-store";
+import { soundEngine } from "@/lib/audio/sound-engine";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
 import type { CatalogSnapshot } from "@/types/database";
 
@@ -118,9 +120,26 @@ export function WorkspaceProvider({
   }, [userId]);
 
   const signOutClientCleanup = React.useCallback(async () => {
+    soundEngine.stopAll();
     revokeAllStudyImageObjectUrls();
     await clearAllContentCache();
   }, []);
+
+  // Synchronize user-scoped Sound & Feedback preferences + browser audio lifecycle
+  React.useEffect(() => {
+    const syncPrefs = () => {
+      soundEngine.configure(getSoundPreferences(userId));
+    };
+    syncPrefs();
+    const uninstallLifecycle = soundEngine.installLifecycleListeners();
+    window.addEventListener(STUDY_STORE_EVENT, syncPrefs);
+    window.addEventListener("storage", syncPrefs);
+    return () => {
+      uninstallLifecycle();
+      window.removeEventListener(STUDY_STORE_EVENT, syncPrefs);
+      window.removeEventListener("storage", syncPrefs);
+    };
+  }, [userId]);
 
   const derived = React.useMemo<CatalogDerived>(() => {
     const subjectById = new Map<string, CatalogSnapshot["subjects"][number]>();

@@ -48,10 +48,12 @@ import {
   recordSrsCardReview,
   toggleQuestionBookmark,
 } from "@/lib/storage/local-store";
+import { playSound } from "@/lib/audio/sound-engine";
 import { notifyError, notifySuccess } from "@/lib/ui/toast";
 import { RichTextViewer } from "@/components/editor/rich-text-viewer";
 import { ImageOcclusionViewer } from "@/components/flashcards/image-occlusion-viewer";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { SoundMuteToggle } from "@/components/ui/sound-mute-toggle";
 import {
   STUDY_ITEM_TYPE_LABELS,
   type FlashcardRecord,
@@ -444,32 +446,33 @@ export function FlashcardStudio() {
 
   const toggleReveal = () => {
     if (!currentUnit) return;
-    setRevealed((prev) => {
-      const next = !prev;
-      if (currentUnit.kind === "occlusion") {
-        if (next) {
-          setRevealedMaskIds(
-            currentUnit.targetMaskId
-              ? new Set([currentUnit.targetMaskId])
-              : new Set(currentUnit.item.answer.masks.map((m) => m.id))
-          );
-        } else {
-          setRevealedMaskIds(new Set());
-        }
+    const next = !revealed;
+    playSound(next ? "cardReveal" : "cardFlip");
+    setRevealed(next);
+    if (currentUnit.kind === "occlusion") {
+      if (next) {
+        setRevealedMaskIds(
+          currentUnit.targetMaskId
+            ? new Set([currentUnit.targetMaskId])
+            : new Set(currentUnit.item.answer.masks.map((m) => m.id))
+        );
+      } else {
+        setRevealedMaskIds(new Set());
       }
-      return next;
-    });
+    }
   };
 
   const goPrev = () => {
-    if (sessionQueue.length === 0) return;
+    if (sessionQueue.length === 0 || safeIndex <= 0) return;
+    playSound("cardFlip");
     setCurrentIndex((prev) => Math.max(0, prev - 1));
     setRevealed(false);
     setRevealedMaskIds(new Set());
   };
 
   const goNext = () => {
-    if (sessionQueue.length === 0) return;
+    if (sessionQueue.length === 0 || safeIndex >= sessionQueue.length - 1) return;
+    playSound("cardFlip");
     setCurrentIndex((prev) => Math.min(sessionQueue.length - 1, prev + 1));
     setRevealed(false);
     setRevealedMaskIds(new Set());
@@ -479,7 +482,8 @@ export function FlashcardStudio() {
     if (!currentUnit) return;
 
     recordSrsCardReview(userId, currentUnit.cardKey, rating);
-    setSessionReviewedCount((c) => c + 1);
+    const nextReviewedCount = sessionReviewedCount + 1;
+    setSessionReviewedCount(nextReviewedCount);
 
     const needsRetry = rating === "again" || rating === "hard";
     if (needsRetry) {
@@ -488,6 +492,26 @@ export function FlashcardStudio() {
           ? prev
           : [...prev, currentUnit.cardKey]
       );
+    }
+
+    const willCompleteSession =
+      !(learnUntilMastered && needsRetry) && safeIndex >= sessionQueue.length - 1;
+
+    if (willCompleteSession) {
+      playSound("sessionComplete", {
+        dedupeKey: `flashcard-complete:${deckScopeKey}:${nextReviewedCount}`,
+        dedupeWindowMs: 3000,
+      });
+    } else {
+      const ratingSound =
+        rating === "again"
+          ? "ratingAgain"
+          : rating === "hard"
+            ? "ratingHard"
+            : rating === "good"
+              ? "ratingGood"
+              : "ratingEasy";
+      playSound(ratingSound);
     }
 
     if (learnUntilMastered && needsRetry) {
@@ -705,7 +729,10 @@ export function FlashcardStudio() {
               doc={unit.item.question_json}
               clozeMode={revealed ? "revealed" : "hidden"}
               activeClozeGroup={unit.clozeGroup}
-              onRevealCloze={() => setRevealed(true)}
+              onRevealCloze={() => {
+                if (!revealed) playSound("cardReveal");
+                setRevealed(true);
+              }}
             />
           </div>
           {revealed && unit.item.explanation_json ? (
@@ -740,6 +767,7 @@ export function FlashcardStudio() {
             revealedMaskIds={revealedMaskIds}
             activeMaskId={unit.targetMaskId}
             onToggleMask={(maskId) => {
+              playSound("cardReveal");
               setRevealedMaskIds((prev) => {
                 const next = new Set(prev);
                 if (next.has(maskId)) next.delete(maskId);
@@ -935,6 +963,8 @@ export function FlashcardStudio() {
                       <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
                       Focus
                     </Button>
+
+                    <SoundMuteToggle variant="outline" size="iconSm" className="h-9 w-9" />
                   </div>
                 </div>
 
@@ -984,14 +1014,17 @@ export function FlashcardStudio() {
                 Flashcard Review
               </p>
             </div>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setFocusMode(false)}
-            >
-              <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
-              Exit Focus (Esc)
-            </Button>
+            <div className="flex items-center gap-2">
+              <SoundMuteToggle variant="outline" size="iconSm" className="h-9 w-9" />
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setFocusMode(false)}
+              >
+                <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Exit Focus (Esc)
+              </Button>
+            </div>
           </div>
         )}
 

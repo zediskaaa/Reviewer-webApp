@@ -8,6 +8,7 @@ import type {
   MistakeEntry,
   QuizPreferences,
   RecentReviewerEntry,
+  SoundPreferences,
   SrsCardState,
   SrsRating,
   ThemePreference,
@@ -26,6 +27,7 @@ export function getUserStorageKeys(userId: string) {
   const p = `${GLOBAL_PREFIX}u:${userId}:`;
   return {
     quizPreferences: `${p}quiz_preferences`,
+    soundPreferences: `${p}sound_preferences`,
     bookmarkedReviewers: `${p}bookmarked_reviewers`,
     bookmarkedQuestions: `${p}bookmarked_questions`,
     mistakes: `${p}mistakes`,
@@ -46,6 +48,15 @@ export const DEFAULT_QUIZ_PREFERENCES: QuizPreferences = {
   randomizeOrder: true,
   shuffleChoices: true,
   defaultTimeLimitMinutes: null,
+};
+
+export const DEFAULT_SOUND_PREFERENCES: SoundPreferences = {
+  enabled: true,
+  volume: 35,
+  studyFeedback: true,
+  interfaceSounds: false,
+  cardTransitions: false,
+  timerWarnings: true,
 };
 
 function getStorage(): Storage | null {
@@ -162,6 +173,64 @@ export function setQuizPreferences(
   prefs: QuizPreferences
 ): void {
   writeStorageJson(getUserStorageKeys(userId).quizPreferences, prefs);
+}
+
+// User-namespaced Sound & Feedback Preferences
+export function getSoundPreferences(userId: string): SoundPreferences {
+  const keys = getUserStorageKeys(userId);
+  const stored = readStorageJson<Partial<SoundPreferences>>(
+    keys.soundPreferences,
+    DEFAULT_SOUND_PREFERENCES
+  );
+  return {
+    enabled:
+      typeof stored.enabled === "boolean"
+        ? stored.enabled
+        : DEFAULT_SOUND_PREFERENCES.enabled,
+    volume:
+      typeof stored.volume === "number" && Number.isFinite(stored.volume)
+        ? Math.max(0, Math.min(100, Math.round(stored.volume)))
+        : DEFAULT_SOUND_PREFERENCES.volume,
+    studyFeedback:
+      typeof stored.studyFeedback === "boolean"
+        ? stored.studyFeedback
+        : DEFAULT_SOUND_PREFERENCES.studyFeedback,
+    interfaceSounds:
+      typeof stored.interfaceSounds === "boolean"
+        ? stored.interfaceSounds
+        : DEFAULT_SOUND_PREFERENCES.interfaceSounds,
+    cardTransitions:
+      typeof stored.cardTransitions === "boolean"
+        ? stored.cardTransitions
+        : DEFAULT_SOUND_PREFERENCES.cardTransitions,
+    timerWarnings:
+      typeof stored.timerWarnings === "boolean"
+        ? stored.timerWarnings
+        : DEFAULT_SOUND_PREFERENCES.timerWarnings,
+  };
+}
+
+export function setSoundPreferences(
+  userId: string,
+  prefs: SoundPreferences
+): void {
+  const sanitized: SoundPreferences = {
+    enabled: Boolean(prefs.enabled),
+    volume: Math.max(
+      0,
+      Math.min(100, Math.round(Number.isFinite(prefs.volume) ? prefs.volume : 35))
+    ),
+    studyFeedback: Boolean(prefs.studyFeedback),
+    interfaceSounds: Boolean(prefs.interfaceSounds),
+    cardTransitions: Boolean(prefs.cardTransitions),
+    timerWarnings: Boolean(prefs.timerWarnings),
+  };
+  writeStorageJson(getUserStorageKeys(userId).soundPreferences, sanitized);
+}
+
+export function resetSoundPreferences(userId: string): SoundPreferences {
+  setSoundPreferences(userId, DEFAULT_SOUND_PREFERENCES);
+  return { ...DEFAULT_SOUND_PREFERENCES };
 }
 
 // Bookmarked reviewers
@@ -434,6 +503,7 @@ export function exportLocalStudyData(userId: string): LocalStudyExportPayload {
     exportedAt: new Date().toISOString(),
     theme: getThemePreference(),
     quizPreferences: getQuizPreferences(userId),
+    soundPreferences: getSoundPreferences(userId),
     bookmarkedReviewers: getBookmarkedReviewers(userId),
     bookmarkedQuestions: getBookmarkedQuestions(userId),
     mistakes: getMistakes(userId),
@@ -476,6 +546,9 @@ export function applyImportedLocalStudyData(
   const keys = getUserStorageKeys(userId);
   setThemePreference(data.theme);
   setQuizPreferences(userId, data.quizPreferences);
+  if (data.soundPreferences) {
+    setSoundPreferences(userId, data.soundPreferences);
+  }
   writeStorageJson(keys.bookmarkedReviewers, data.bookmarkedReviewers);
   writeStorageJson(keys.bookmarkedQuestions, data.bookmarkedQuestions);
   writeStorageJson(keys.mistakes, data.mistakes);

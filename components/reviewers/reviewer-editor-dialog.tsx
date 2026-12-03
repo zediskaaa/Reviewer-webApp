@@ -28,6 +28,7 @@ import {
 import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
 import { useMobileViewport } from "@/hooks/use-mobile-viewport";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
+import { playSound } from "@/lib/audio/sound-engine";
 import { notifyError, notifySuccess } from "@/lib/ui/toast";
 import {
   ActiveEditorProvider,
@@ -339,6 +340,7 @@ function ReviewerEditorDialogInner({
 
       if (!res.ok) {
         setError(res.error);
+        playSound("error");
         notifyError("Unable to save reviewer", res.error);
         return;
       }
@@ -349,6 +351,7 @@ function ReviewerEditorDialogInner({
         await invalidateCachedReviewer(userId, editingReviewer.id);
       }
 
+      playSound("success");
       notifySuccess(editingReviewer ? "Reviewer saved" : "Reviewer created", {
         description: "Your rich-text notes have been saved successfully.",
       });
@@ -361,6 +364,7 @@ function ReviewerEditorDialogInner({
         "Please check your connection and try again."
       );
       setError(msg);
+      playSound("error");
       notifyError("Unable to save", msg);
     } finally {
       setSaving(false);

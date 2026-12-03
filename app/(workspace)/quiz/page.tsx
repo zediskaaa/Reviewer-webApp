@@ -23,6 +23,7 @@ import {
   recordMistakes,
   saveActiveQuizSession,
 } from "@/lib/storage/local-store";
+import { playSound } from "@/lib/audio/sound-engine";
 import { notifyError, notifyInfo, notifySuccess } from "@/lib/ui/toast";
 import {
   QUESTION_TYPES,
@@ -353,7 +354,10 @@ function PracticeQuizContent() {
   );
 
   const handleSubmitQuiz = React.useCallback(
-    (finalSession: ActiveQuizSession) => {
+    (
+      finalSession: ActiveQuizSession,
+      options?: { reason?: "manual" | "timeout" }
+    ) => {
       const subjectLabel =
         finalSession.sourceLabel ||
         (finalSession.config.subjectId === "all"
@@ -361,6 +365,17 @@ function PracticeQuizContent() {
           : subjectById.get(finalSession.config.subjectId)?.name ?? "Quiz");
 
       const report = evaluateQuizSession(finalSession, subjectLabel);
+
+      // Play signature perfectScore or warm quizComplete on manual submission
+      // (timeout auto-submission already played the dedicated timeExpired chime)
+      if (options?.reason !== "timeout") {
+        const isPerfect =
+          report.summary.totalQuestions > 0 && report.summary.percentage === 100;
+        playSound(isPerfect ? "perfectScore" : "quizComplete", {
+          dedupeKey: `quiz-complete:${report.summary.id}`,
+          dedupeWindowMs: 5000,
+        });
+      }
 
       appendQuizHistory(userId, report.summary);
       if (report.summary.incorrectQuestionIds.length > 0) {

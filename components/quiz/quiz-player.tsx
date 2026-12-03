@@ -16,14 +16,25 @@ import {
 } from "lucide-react";
 import type { ActiveQuizSession, QuizUserAnswer } from "@/types/quiz";
 import { QUESTION_TYPE_LABELS } from "@/types/database";
-import { checkQuestionAnswer, isQuestionAnswered } from "@/lib/quiz/checker";
+import {
+  checkQuestionAnswer,
+  classifyAnswerFeedback,
+  isQuestionAnswered,
+} from "@/lib/quiz/checker";
 import { useCatalog } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
 import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
 import { toggleQuestionBookmark } from "@/lib/storage/local-store";
-import { notifyError, notifyInfo, notifySuccess } from "@/lib/ui/toast";
+import { playSound } from "@/lib/audio/sound-engine";
+import {
+  notifyError,
+  notifyInfo,
+  notifySuccess,
+  notifyWarning,
+} from "@/lib/ui/toast";
 import { QuestionInput } from "@/components/quiz/question-input";
 import { RichTextViewer } from "@/components/editor/rich-text-viewer";
+import { SoundMuteToggle } from "@/components/ui/sound-mute-toggle";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -40,7 +51,10 @@ import { cn, formatDuration } from "@/lib/utils";
 interface QuizPlayerProps {
   session: ActiveQuizSession;
   onUpdateSession: (next: ActiveQuizSession) => void;
-  onSubmitQuiz: (finalSession: ActiveQuizSession) => void;
+  onSubmitQuiz: (
+    finalSession: ActiveQuizSession,
+    options?: { reason?: "manual" | "timeout" }
+  ) => void;
   onDiscardQuiz: () => void;
   onRestartQuiz: () => void;
 }
@@ -69,6 +83,18 @@ export function QuizPlayer({
     sessionRef.current = session;
   }, [session]);
 
+  // Track final-minute warning per session attempt so it plays once (never on session restore or every tick)
+  const warnedSessionIdRef = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (session.remainingSeconds !== null && session.remainingSeconds <= 60) {
+      warnedSessionIdRef.current = String(session.startedAt);
+    } else if (warnedSessionIdRef.current !== String(session.startedAt)) {
+      warnedSessionIdRef.current = null;
+    }
+    // Only evaluate on new/restarted session start timestamp
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session.startedAt]);
+
   const hasTimer = session.remainingSeconds !== null;
 
   // Countdown timer when configured
@@ -79,13 +105,35 @@ export function QuizPlayer({
       const current = sessionRef.current;
       if (current.remainingSeconds === null) return;
       const nextSeconds = current.remainingSeconds - 1;
+      const attemptKey = String(current.startedAt);
+
+      if (
+        current.remainingSeconds > 60 &&
+        nextSeconds <= 60 &&
+        nextSeconds > 0 &&
+        warnedSessionIdRef.current !== attemptKey
+      ) {
+        warnedSessionIdRef.current = attemptKey;
+        playSound("timerWarning", {
+          dedupeKey: `quiz-timer-60:${attemptKey}`,
+          dedupeWindowMs: 60_000,
+        });
+        notifyWarning("1 minute remaining", {
+          description: "Review your remaining answers before time expires.",
+        });
+      }
+
       if (nextSeconds <= 0) {
         window.clearInterval(interval);
         const expired = { ...current, remainingSeconds: 0 };
+        playSound("timeExpired", {
+          dedupeKey: `quiz-timer-expired:${attemptKey}`,
+          dedupeWindowMs: 60_000,
+        });
         notifyInfo("Time is up", {
           description: "Your quiz has been submitted automatically.",
         });
-        onSubmitQuiz(expired);
+        onSubmitQuiz(expired, { reason: "timeout" });
       } else {
         onUpdateSession({ ...current, remainingSeconds: nextSeconds });
       }
@@ -104,6 +152,15 @@ export function QuizPlayer({
     if (!isCheckedInPractice) return null;
     return checkQuestionAnswer(currentQuestion, currentAnswer);
   }, [isCheckedInPractice, currentQuestion, currentAnswer]);
+
+  const practiceFeedbackTone = React.useMemo(() => {
+    if (!practiceFeedback) return null;
+    return classifyAnswerFeedback(
+      currentQuestion,
+      currentAnswer,
+      practiceFeedback
+    );
+  }, [practiceFeedback, currentQuestion, currentAnswer]);
 
   const answeredCount = React.useMemo(
     () =>
@@ -143,11 +200,27 @@ export function QuizPlayer({
   };
 
   const handleCheckPracticeAnswer = () => {
+    // Strictly Practice Mode only — Exam Mode never gives premature answer feedback
+    if (!isPracticeMode) return;
     if (!isQuestionAnswered(currentQuestion, currentAnswer)) {
       notifyError("Answer required", "Enter or select an answer before checking.");
       return;
     }
     if (!session.checkedIds.includes(currentQuestion.id)) {
+      const result = checkQuestionAnswer(currentQuestion, currentAnswer);
+      const tone = classifyAnswerFeedback(currentQuestion, currentAnswer, result);
+      const soundEvent =
+        tone === "correct"
+          ? "correct"
+          : tone === "partial"
+            ? "partialCorrect"
+            : "incorrect";
+
+      playSound(soundEvent, {
+        dedupeKey: `quiz-check:${session.startedAt}:${currentQuestion.id}`,
+        dedupeWindowMs: 5000,
+      });
+
       onUpdateSession({
         ...session,
         checkedIds: [...session.checkedIds, currentQuestion.id],
@@ -290,6 +363,8 @@ export function QuizPlayer({
                 Questions
               </Button>
 
+              <SoundMuteToggle />
+
               <IconTooltip label={`Restart ${quizTypeLabel}`}>
                 <Button
                   variant="ghost"
@@ -398,19 +473,31 @@ export function QuizPlayer({
                 aria-live="polite"
                 className={cn(
                   "rounded-[18px] border p-4 sm:p-5 space-y-2.5",
-                  practiceFeedback.isCorrect
+                  practiceFeedbackTone === "correct"
                     ? "border-success/35 bg-success-soft"
-                    : "border-destructive/35 bg-destructive-soft"
+                    : practiceFeedbackTone === "partial"
+                      ? "border-highlight/40 bg-highlight-soft"
+                      : "border-destructive/35 bg-destructive-soft"
                 )}
               >
                 <div className="flex items-center gap-2 font-semibold text-sm">
-                  {practiceFeedback.isCorrect ? (
+                  {practiceFeedbackTone === "correct" ? (
                     <>
                       <CheckCircle2
                         className="h-4 w-4 text-success-text"
                         aria-hidden="true"
                       />
                       <span className="text-success-text">Correct</span>
+                    </>
+                  ) : practiceFeedbackTone === "partial" ? (
+                    <>
+                      <AlertCircle
+                        className="h-4 w-4 text-highlight-text"
+                        aria-hidden="true"
+                      />
+                      <span className="text-highlight-text">
+                        Partially correct
+                      </span>
                     </>
                   ) : (
                     <>
@@ -544,7 +631,7 @@ export function QuizPlayer({
         cancelLabel="Keep reviewing"
         confirmLabel={isPracticeMode ? "Submit quiz" : "Submit exam"}
         loadingLabel="Submitting..."
-        onConfirm={() => onSubmitQuiz(session)}
+        onConfirm={() => onSubmitQuiz(session, { reason: "manual" })}
       />
 
       {/* Restart Active Quiz Confirmation */}
