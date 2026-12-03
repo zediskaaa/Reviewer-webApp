@@ -1,0 +1,522 @@
+"use client";
+
+import * as React from "react";
+import {
+  AlertCircle,
+  Bookmark,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Grid,
+  Send,
+  XCircle,
+} from "lucide-react";
+import type { ActiveQuizSession, QuizUserAnswer } from "@/types/quiz";
+import { QUESTION_TYPE_LABELS } from "@/types/database";
+import { checkQuestionAnswer, isQuestionAnswered } from "@/lib/quiz/checker";
+import { useCatalog } from "@/components/providers/catalog-provider";
+import { useLocalStudy } from "@/hooks/use-local-study";
+import { toggleQuestionBookmark } from "@/lib/storage/local-store";
+import { QuestionInput } from "@/components/quiz/question-input";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { cn, formatDuration } from "@/lib/utils";
+import { toast } from "sonner";
+
+interface QuizPlayerProps {
+  session: ActiveQuizSession;
+  onUpdateSession: (next: ActiveQuizSession) => void;
+  onSubmitQuiz: (finalSession: ActiveQuizSession) => void;
+  onDiscardQuiz: () => void;
+}
+
+export function QuizPlayer({
+  session,
+  onUpdateSession,
+  onSubmitQuiz,
+  onDiscardQuiz,
+}: QuizPlayerProps) {
+  const { topicById, subjectById } = useCatalog();
+  const study = useLocalStudy();
+
+  const [submitConfirmOpen, setSubmitConfirmOpen] = React.useState(false);
+  const [discardConfirmOpen, setDiscardConfirmOpen] = React.useState(false);
+  const [navigatorOpen, setNavigatorOpen] = React.useState(false);
+  const [practiceMistakesOnly, setPracticeMistakesOnly] = React.useState(false);
+
+  const sessionRef = React.useRef(session);
+  React.useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
+
+  const hasTimer = session.remainingSeconds !== null;
+
+  // Countdown timer when configured
+  React.useEffect(() => {
+    if (!hasTimer) return;
+
+    const interval = window.setInterval(() => {
+      const current = sessionRef.current;
+      if (current.remainingSeconds === null) return;
+      const nextSeconds = current.remainingSeconds - 1;
+      if (nextSeconds <= 0) {
+        window.clearInterval(interval);
+        const expired = { ...current, remainingSeconds: 0 };
+        onSubmitQuiz(expired);
+      } else {
+        onUpdateSession({ ...current, remainingSeconds: nextSeconds });
+      }
+    }, 1000);
+
+    return () => window.clearInterval(interval);
+  }, [hasTimer, onSubmitQuiz, onUpdateSession]);
+
+  const currentQuestion = session.questions[session.currentIndex]!;
+  const currentAnswer = session.answers[currentQuestion.id];
+  const isPracticeMode = session.config.mode === "practice";
+  const isCheckedInPractice =
+    isPracticeMode && session.checkedIds.includes(currentQuestion.id);
+
+  const practiceFeedback = React.useMemo(() => {
+    if (!isCheckedInPractice) return null;
+    return checkQuestionAnswer(currentQuestion, currentAnswer);
+  }, [isCheckedInPractice, currentQuestion, currentAnswer]);
+
+  const answeredCount = React.useMemo(
+    () =>
+      session.questions.filter((q) =>
+        isQuestionAnswered(q, session.answers[q.id])
+      ).length,
+    [session.questions, session.answers]
+  );
+
+  const practiceMistakeIndices = React.useMemo(() => {
+    if (!isPracticeMode) return [];
+    const indices: number[] = [];
+    session.questions.forEach((q, idx) => {
+      if (session.checkedIds.includes(q.id)) {
+        const res = checkQuestionAnswer(q, session.answers[q.id]);
+        if (!res.isCorrect) indices.push(idx);
+      }
+    });
+    return indices;
+  }, [isPracticeMode, session.questions, session.checkedIds, session.answers]);
+
+  const topic = topicById.get(currentQuestion.topic_id);
+  const subject = topic ? subjectById.get(topic.subject_id) : undefined;
+  const isBookmarked = study.bookmarkedQuestions.some(
+    (b) => b.questionId === currentQuestion.id
+  );
+
+  const handleAnswerChange = (answer: QuizUserAnswer) => {
+    if (isCheckedInPractice) return;
+    onUpdateSession({
+      ...session,
+      answers: {
+        ...session.answers,
+        [currentQuestion.id]: answer,
+      },
+    });
+  };
+
+  const handleCheckPracticeAnswer = () => {
+    if (!isQuestionAnswered(currentQuestion, currentAnswer)) {
+      toast.error("Enter or select an answer before checking.");
+      return;
+    }
+    if (!session.checkedIds.includes(currentQuestion.id)) {
+      onUpdateSession({
+        ...session,
+        checkedIds: [...session.checkedIds, currentQuestion.id],
+      });
+    }
+  };
+
+  const goToIndex = (idx: number) => {
+    const clamped = Math.max(0, Math.min(session.questions.length - 1, idx));
+    onUpdateSession({ ...session, currentIndex: clamped });
+    setNavigatorOpen(false);
+  };
+
+  const handleToggleBookmark = () => {
+    const added = toggleQuestionBookmark({
+      questionId: currentQuestion.id,
+      topicId: currentQuestion.topic_id,
+      subjectId: topic?.subject_id ?? "",
+    });
+    toast.success(added ? "Question bookmarked" : "Bookmark removed");
+  };
+
+  const progressPct = Math.round(
+    ((session.currentIndex + 1) / session.questions.length) * 100
+  );
+  const unansweredCount = session.questions.length - answeredCount;
+
+  const renderNavigatorGrid = () => (
+    <div className="space-y-4">
+      {isPracticeMode && practiceMistakeIndices.length > 0 ? (
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs text-muted-foreground">
+            {practiceMistakeIndices.length} missed so far
+          </span>
+          <button
+            type="button"
+            onClick={() => setPracticeMistakesOnly((v) => !v)}
+            className="text-xs font-medium text-brand-text hover:underline cursor-pointer"
+          >
+            {practiceMistakesOnly ? "Show all" : "Filter mistakes"}
+          </button>
+        </div>
+      ) : null}
+
+      <div className="grid grid-cols-5 gap-2">
+        {session.questions.map((q, idx) => {
+          if (practiceMistakesOnly && !practiceMistakeIndices.includes(idx)) {
+            return null;
+          }
+          const answered = isQuestionAnswered(q, session.answers[q.id]);
+          const checked = isPracticeMode && session.checkedIds.includes(q.id);
+          const checkRes = checked
+            ? checkQuestionAnswer(q, session.answers[q.id])
+            : null;
+          const isCurrent = idx === session.currentIndex;
+
+          return (
+            <button
+              key={q.id}
+              type="button"
+              onClick={() => goToIndex(idx)}
+              aria-label={`Question ${idx + 1}${answered ? ", answered" : ", unanswered"}`}
+              aria-current={isCurrent ? "step" : undefined}
+              className={cn(
+                "flex h-10 items-center justify-center rounded-[12px] border text-sm font-medium tabular-nums transition-colors cursor-pointer",
+                isCurrent
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : checkRes?.isCorrect
+                    ? "border-success/40 bg-success-soft text-success-text"
+                    : checkRes && !checkRes.isCorrect
+                      ? "border-destructive/40 bg-destructive-soft text-destructive-text"
+                      : answered
+                        ? "border-brand/40 bg-brand-soft text-brand-text"
+                        : "border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground"
+              )}
+            >
+              {idx + 1}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex flex-wrap gap-3 border-t border-border pt-3 text-[11px] text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-full bg-primary" aria-hidden="true" />
+          Current
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-full bg-brand" aria-hidden="true" />
+          Answered
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-full border border-border-strong bg-card" aria-hidden="true" />
+          Unanswered
+        </span>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="mx-auto max-w-[1120px] space-y-5">
+      {/* Top Progress & Controls Bar */}
+      <Card>
+        <CardContent className="space-y-3.5 p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={isPracticeMode ? "brand" : "default"}>
+                {isPracticeMode ? "Practice Mode" : "Exam Mode"}
+              </Badge>
+              <span className="text-sm font-medium text-foreground tabular-nums">
+                Question {session.currentIndex + 1} of {session.questions.length}
+              </span>
+              <span className="hidden sm:inline text-xs text-muted-foreground tabular-nums">
+                · {answeredCount} answered
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {session.remainingSeconds !== null ? (
+                <Badge
+                  variant={session.remainingSeconds <= 60 ? "destructive" : "highlight"}
+                  className="gap-1.5 px-3 py-1 tabular-nums"
+                  aria-live="off"
+                >
+                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                  {formatDuration(session.remainingSeconds)}
+                </Badge>
+              ) : null}
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setNavigatorOpen(true)}
+                className="lg:hidden h-9"
+              >
+                <Grid className="h-4 w-4" aria-hidden="true" />
+                Questions
+              </Button>
+
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setDiscardConfirmOpen(true)}
+                className="h-9 text-muted-foreground"
+              >
+                Exit
+              </Button>
+
+              <Button
+                size="sm"
+                onClick={() => setSubmitConfirmOpen(true)}
+                className="h-9"
+              >
+                <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                Submit quiz
+              </Button>
+            </div>
+          </div>
+
+          <div
+            role="progressbar"
+            aria-label="Quiz progress"
+            aria-valuenow={progressPct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="h-2 w-full overflow-hidden rounded-full bg-surface-subtle"
+          >
+            <div
+              className="h-full rounded-full bg-brand transition-[width] duration-200"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
+        {/* Active Question Card */}
+        <Card className="lg:col-span-8">
+          <CardContent className="space-y-6 p-5 sm:p-8">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="brand">
+                  {QUESTION_TYPE_LABELS[currentQuestion.type]}
+                </Badge>
+                {subject ? <Badge variant="outline">{subject.name}</Badge> : null}
+                {topic ? <Badge variant="outline">{topic.name}</Badge> : null}
+              </div>
+
+              <Button
+                variant={isBookmarked ? "soft" : "ghost"}
+                size="iconSm"
+                onClick={handleToggleBookmark}
+                aria-label={isBookmarked ? "Remove question bookmark" : "Bookmark question"}
+                aria-pressed={isBookmarked}
+              >
+                <Bookmark
+                  className={`h-4 w-4 ${isBookmarked ? "fill-current" : ""}`}
+                  aria-hidden="true"
+                />
+              </Button>
+            </div>
+
+            <h2 className="text-lg sm:text-[21px] font-medium leading-relaxed text-foreground">
+              {currentQuestion.question}
+            </h2>
+
+            <QuestionInput
+              question={currentQuestion}
+              value={currentAnswer}
+              onChange={handleAnswerChange}
+              disabled={isCheckedInPractice}
+              feedback={practiceFeedback}
+            />
+
+            {/* Practice Mode Immediate Feedback Panel */}
+            {practiceFeedback ? (
+              <div
+                role="status"
+                aria-live="polite"
+                className={cn(
+                  "rounded-[18px] border p-4 sm:p-5 space-y-2.5",
+                  practiceFeedback.isCorrect
+                    ? "border-success/35 bg-success-soft"
+                    : "border-destructive/35 bg-destructive-soft"
+                )}
+              >
+                <div className="flex items-center gap-2 font-semibold text-sm">
+                  {practiceFeedback.isCorrect ? (
+                    <>
+                      <CheckCircle2 className="h-4 w-4 text-success-text" aria-hidden="true" />
+                      <span className="text-success-text">Correct</span>
+                    </>
+                  ) : (
+                    <>
+                      <XCircle className="h-4 w-4 text-destructive-text" aria-hidden="true" />
+                      <span className="text-destructive-text">Incorrect</span>
+                    </>
+                  )}
+                </div>
+
+                {!practiceFeedback.isCorrect ? (
+                  <p className="text-sm text-foreground">
+                    <span className="font-medium text-muted-foreground">Correct answer: </span>
+                    <span className="font-medium">{practiceFeedback.correctSummary}</span>
+                  </p>
+                ) : null}
+
+                {currentQuestion.explanation ? (
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    {currentQuestion.explanation}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
+            {/* Navigation Footer */}
+            <div className="flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
+              <Button
+                variant="outline"
+                onClick={() => goToIndex(session.currentIndex - 1)}
+                disabled={session.currentIndex === 0}
+                className="w-full sm:w-auto min-h-[44px]"
+              >
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                Previous
+              </Button>
+
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+                {isPracticeMode && !isCheckedInPractice ? (
+                  <Button
+                    variant="brand"
+                    onClick={handleCheckPracticeAnswer}
+                    className="w-full sm:w-auto min-h-[44px]"
+                  >
+                    Check answer
+                  </Button>
+                ) : null}
+
+                {session.currentIndex < session.questions.length - 1 ? (
+                  <Button
+                    onClick={() => goToIndex(session.currentIndex + 1)}
+                    className="w-full sm:w-auto min-h-[44px]"
+                  >
+                    Next
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                ) : (
+                  <Button
+                    onClick={() => setSubmitConfirmOpen(true)}
+                    className="w-full sm:w-auto min-h-[44px]"
+                  >
+                    <Send className="h-4 w-4" aria-hidden="true" />
+                    Finish &amp; view results
+                  </Button>
+                )}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Desktop Question Navigator */}
+        <aside className="hidden lg:block lg:col-span-4 sticky top-24">
+          <Card>
+            <CardContent className="p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-foreground">
+                  Question navigator
+                </h3>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {answeredCount}/{session.questions.length}
+                </span>
+              </div>
+              {renderNavigatorGrid()}
+            </CardContent>
+          </Card>
+        </aside>
+      </div>
+
+      {/* Mobile Navigator Sheet */}
+      <Sheet open={navigatorOpen} onOpenChange={setNavigatorOpen}>
+        <SheetContent side="right" className="p-6">
+          <SheetTitle>Question navigator</SheetTitle>
+          <SheetDescription className="mb-4">
+            Jump directly to any question in your session.
+          </SheetDescription>
+          {renderNavigatorGrid()}
+        </SheetContent>
+      </Sheet>
+
+      {/* Submit Confirmation Dialog */}
+      <AlertDialog open={submitConfirmOpen} onOpenChange={setSubmitConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Submit quiz?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {unansweredCount > 0 ? (
+                <span className="inline-flex items-start gap-2">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-highlight-text" aria-hidden="true" />
+                  <span>
+                    You still have {unansweredCount} unanswered{" "}
+                    {unansweredCount === 1 ? "question" : "questions"}. Unanswered items will be marked incorrect.
+                  </span>
+                </span>
+              ) : (
+                "All questions have been answered. Submit now to see your final score and full answer review."
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep reviewing</AlertDialogCancel>
+            <AlertDialogAction onClick={() => onSubmitQuiz(session)}>
+              Submit quiz
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Exit Confirmation Dialog */}
+      <AlertDialog open={discardConfirmOpen} onOpenChange={setDiscardConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Leave active quiz?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Exiting now discards this unfinished attempt. Your saved progress from previous sessions remains untouched.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Stay in quiz</AlertDialogCancel>
+            <AlertDialogAction destructive onClick={onDiscardQuiz}>
+              Discard attempt
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

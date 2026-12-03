@@ -1,0 +1,261 @@
+"use client";
+
+import * as React from "react";
+import {
+  Bookmark,
+  CheckCircle2,
+  Clock,
+  HelpCircle,
+  RotateCcw,
+  SlidersHorizontal,
+  XCircle,
+} from "lucide-react";
+import type { CompletedQuizReport } from "@/types/quiz";
+import { QUESTION_TYPE_LABELS } from "@/types/database";
+import { useCatalog } from "@/components/providers/catalog-provider";
+import { useLocalStudy } from "@/hooks/use-local-study";
+import { toggleQuestionBookmark } from "@/lib/storage/local-store";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn, formatDuration } from "@/lib/utils";
+import { toast } from "sonner";
+
+interface QuizResultsProps {
+  report: CompletedQuizReport;
+  onRetakeAll: () => void;
+  onRetakeIncorrect: () => void;
+  onNewQuiz: () => void;
+}
+
+export function QuizResults({
+  report,
+  onRetakeAll,
+  onRetakeIncorrect,
+  onNewQuiz,
+}: QuizResultsProps) {
+  const { topicById } = useCatalog();
+  const study = useLocalStudy();
+  const [filter, setFilter] = React.useState<"all" | "incorrect" | "correct">("all");
+
+  const bookmarkedIds = React.useMemo(
+    () => new Set(study.bookmarkedQuestions.map((b) => b.questionId)),
+    [study.bookmarkedQuestions]
+  );
+
+  const filteredQuestions = React.useMemo(() => {
+    return report.questions.filter((q) => {
+      const res = report.results[q.id];
+      if (!res) return true;
+      if (filter === "incorrect") return !res.isCorrect;
+      if (filter === "correct") return res.isCorrect;
+      return true;
+    });
+  }, [report.questions, report.results, filter]);
+
+  const { summary } = report;
+  const hasIncorrect = summary.incorrectQuestionIds.length > 0;
+
+  return (
+    <div className="mx-auto max-w-[1040px] space-y-6">
+      {/* Score Summary Bento */}
+      <Card>
+        <CardContent className="p-6 sm:p-8 space-y-6">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2">
+                <Badge variant="brand">
+                  {summary.mode === "exam" ? "Exam Mode" : "Practice Mode"}
+                </Badge>
+                <span className="text-xs text-muted-foreground inline-flex items-center gap-1 tabular-nums">
+                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                  {formatDuration(summary.durationSeconds)}
+                </span>
+              </div>
+              <h1 className="text-[28px] sm:text-[34px] font-semibold tracking-tight text-foreground">
+                Quiz Results
+              </h1>
+              <p className="text-sm text-muted-foreground">{summary.subjectLabel}</p>
+            </div>
+
+            <div className="flex items-baseline gap-2 rounded-[20px] border border-border bg-surface-subtle px-6 py-4">
+              <span className="text-[36px] sm:text-[42px] font-semibold leading-none tracking-tight tabular-nums text-foreground">
+                {summary.percentage}%
+              </span>
+              <span className="text-sm font-medium text-muted-foreground tabular-nums">
+                ({summary.correctCount}/{summary.totalQuestions})
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="rounded-[18px] border border-success/25 bg-success-soft p-4">
+              <p className="text-xs font-medium text-success-text">Correct answers</p>
+              <p className="mt-1.5 text-2xl font-semibold tabular-nums text-foreground">
+                {summary.correctCount}
+              </p>
+            </div>
+            <div className="rounded-[18px] border border-destructive/25 bg-destructive-soft p-4">
+              <p className="text-xs font-medium text-destructive-text">Incorrect answers</p>
+              <p className="mt-1.5 text-2xl font-semibold tabular-nums text-foreground">
+                {summary.incorrectCount}
+              </p>
+            </div>
+            <div className="rounded-[18px] border border-border bg-surface-subtle p-4">
+              <p className="text-xs font-medium text-muted-foreground">Unanswered</p>
+              <p className="mt-1.5 text-2xl font-semibold tabular-nums text-foreground">
+                {summary.unansweredCount}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 pt-1">
+            <Button onClick={onRetakeAll}>
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              Retake quiz
+            </Button>
+
+            {hasIncorrect ? (
+              <Button variant="brand" onClick={onRetakeIncorrect}>
+                Retake incorrect ({summary.incorrectQuestionIds.length})
+              </Button>
+            ) : null}
+
+            <Button variant="outline" onClick={onNewQuiz}>
+              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+              New quiz setup
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Answer Review Header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">
+          Answer review
+        </h2>
+        <Tabs
+          value={filter}
+          onValueChange={(v) => setFilter(v as "all" | "incorrect" | "correct")}
+        >
+          <TabsList>
+            <TabsTrigger value="all">All ({report.questions.length})</TabsTrigger>
+            <TabsTrigger value="incorrect">
+              Missed ({summary.incorrectCount + summary.unansweredCount})
+            </TabsTrigger>
+            <TabsTrigger value="correct">Correct ({summary.correctCount})</TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </div>
+
+      {/* Answer Review Cards */}
+      <div className="space-y-3.5">
+        {filteredQuestions.map((question) => {
+          const idx = report.questions.findIndex((q) => q.id === question.id);
+          const result = report.results[question.id]!;
+          const topic = topicById.get(question.topic_id);
+          const isBookmarked = bookmarkedIds.has(question.id);
+
+          return (
+            <Card key={question.id}>
+              <CardContent className="p-5 sm:p-6 space-y-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-border bg-surface-subtle text-xs font-semibold tabular-nums">
+                      {idx + 1}
+                    </span>
+                    <Badge
+                      variant={
+                        !result.isAnswered
+                          ? "default"
+                          : result.isCorrect
+                            ? "success"
+                            : "destructive"
+                      }
+                      className="gap-1"
+                    >
+                      {!result.isAnswered ? (
+                        <>
+                          <HelpCircle className="h-3 w-3" aria-hidden="true" />
+                          Unanswered
+                        </>
+                      ) : result.isCorrect ? (
+                        <>
+                          <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                          Correct
+                        </>
+                      ) : (
+                        <>
+                          <XCircle className="h-3 w-3" aria-hidden="true" />
+                          Incorrect
+                        </>
+                      )}
+                    </Badge>
+                    <Badge variant="outline">
+                      {QUESTION_TYPE_LABELS[question.type]}
+                    </Badge>
+                  </div>
+
+                  <Button
+                    variant={isBookmarked ? "soft" : "ghost"}
+                    size="iconSm"
+                    aria-label={isBookmarked ? "Remove bookmark" : "Bookmark question"}
+                    aria-pressed={isBookmarked}
+                    onClick={() => {
+                      const added = toggleQuestionBookmark({
+                        questionId: question.id,
+                        topicId: question.topic_id,
+                        subjectId: topic?.subject_id ?? "",
+                      });
+                      toast.success(added ? "Question bookmarked" : "Bookmark removed");
+                    }}
+                  >
+                    <Bookmark
+                      className={`h-4 w-4 ${isBookmarked ? "fill-current" : ""}`}
+                      aria-hidden="true"
+                    />
+                  </Button>
+                </div>
+
+                <p className="text-[15px] sm:text-base font-medium leading-relaxed text-foreground">
+                  {question.question}
+                </p>
+
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <div
+                    className={cn(
+                      "rounded-[14px] border p-3.5 text-sm",
+                      result.isCorrect
+                        ? "border-success/30 bg-success-soft/60"
+                        : "border-destructive/30 bg-destructive-soft/60"
+                    )}
+                  >
+                    <p className="text-xs font-medium text-muted-foreground">Your answer</p>
+                    <p className="mt-1 font-medium text-foreground">{result.userSummary}</p>
+                  </div>
+
+                  <div className="rounded-[14px] border border-border bg-surface-subtle p-3.5 text-sm">
+                    <p className="text-xs font-medium text-muted-foreground">
+                      Correct answer
+                    </p>
+                    <p className="mt-1 font-medium text-foreground">
+                      {result.correctSummary}
+                    </p>
+                  </div>
+                </div>
+
+                {question.explanation ? (
+                  <div className="rounded-[14px] border border-border bg-card px-4 py-3 text-sm text-muted-foreground leading-relaxed">
+                    <span className="font-medium text-foreground">Explanation: </span>
+                    {question.explanation}
+                  </div>
+                ) : null}
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
