@@ -4,7 +4,7 @@ import type {
   ReviewerRow,
 } from "@/types/database";
 
-const DB_NAME = "reviewer_webapp_cache";
+const DB_NAME = "reviewer_webapp_cache_v2";
 const DB_VERSION = 1;
 
 const STORES = {
@@ -17,16 +17,24 @@ export const DEFAULT_CACHE_TTL_MS = Number(
   process.env.NEXT_PUBLIC_CACHE_TTL_MS ?? 900_000
 );
 
+export const MAX_CACHED_REVIEWERS = 50;
+export const MAX_CACHED_TOPIC_BANKS = 50;
+
 export interface CachedReviewerRecord {
+  cacheKey: string;
+  userId: string;
   id: string;
   topic_id: string;
   title: string;
   content: string;
+  created_at: string;
   updated_at: string;
   cachedAt: number;
 }
 
 export interface CachedTopicQuestionBank {
+  cacheKey: string;
+  userId: string;
   topic_id: string;
   latest_updated_at: string;
   cachedAt: number;
@@ -45,6 +53,18 @@ function isIndexedDbAvailable(): boolean {
   return typeof indexedDB !== "undefined";
 }
 
+function catalogKey(userId: string): string {
+  return `catalog:${userId}`;
+}
+
+function reviewerKey(userId: string, reviewerId: string): string {
+  return `${userId}:${reviewerId}`;
+}
+
+function bankKey(userId: string, topicId: string): string {
+  return `${userId}:${topicId}`;
+}
+
 function openCacheDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     if (!isIndexedDbAvailable()) {
@@ -60,15 +80,22 @@ function openCacheDb(): Promise<IDBDatabase> {
         db.createObjectStore(STORES.meta);
       }
       if (!db.objectStoreNames.contains(STORES.reviewers)) {
-        db.createObjectStore(STORES.reviewers, { keyPath: "id" });
+        const store = db.createObjectStore(STORES.reviewers, {
+          keyPath: "cacheKey",
+        });
+        store.createIndex("by_user", "userId", { unique: false });
       }
       if (!db.objectStoreNames.contains(STORES.questionBanks)) {
-        db.createObjectStore(STORES.questionBanks, { keyPath: "topic_id" });
+        const store = db.createObjectStore(STORES.questionBanks, {
+          keyPath: "cacheKey",
+        });
+        store.createIndex("by_user", "userId", { unique: false });
       }
     };
 
     request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error("Failed to open IndexedDB"));
+    request.onerror = () =>
+      reject(request.error ?? new Error("Failed to open IndexedDB"));
   });
 }
 
@@ -86,7 +113,8 @@ async function withStore<T>(
       const store = tx.objectStore(storeName);
       const req = action(store);
       req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error ?? new Error("IndexedDB request failed"));
+      req.onerror = () =>
+        reject(req.error ?? new Error("IndexedDB request failed"));
     });
   } catch {
     return null;
@@ -95,101 +123,197 @@ async function withStore<T>(
   }
 }
 
-export function isCacheFresh(cachedAt: number, ttlMs: number = DEFAULT_CACHE_TTL_MS): boolean {
+export function isCacheFresh(
+  cachedAt: number,
+  ttlMs: number = DEFAULT_CACHE_TTL_MS
+): boolean {
   return Date.now() - cachedAt < ttlMs;
 }
 
-// Catalog Snapshot
-export async function getCachedCatalog(): Promise<CatalogSnapshot | null> {
+/**
+ * Ensures the browser's IndexedDB cache belongs exclusively to `userId`.
+ * If a different account previously used this browser, wipes all private cached content.
+ */
+export async function ensureCacheScopeForUser(userId: string): Promise<void> {
+  const lastOwner = await withStore<string | undefined>(
+    STORES.meta,
+    "readonly",
+    (store) => store.get("active_user_id")
+  );
+
+  if (lastOwner && lastOwner !== userId) {
+    await clearAllContentCache();
+  }
+
+  await withStore(STORES.meta, "readwrite", (store) =>
+    store.put(userId, "active_user_id")
+  );
+}
+
+// Catalog Snapshot (User-Scoped)
+export async function getCachedCatalog(
+  userId: string
+): Promise<CatalogSnapshot | null> {
   const result = await withStore<CatalogSnapshot | undefined>(
     STORES.meta,
     "readonly",
-    (store) => store.get("catalog")
+    (store) => store.get(catalogKey(userId))
   );
-  return result ?? null;
+  if (!result || result.userId !== userId) return null;
+  return result;
 }
 
-export async function setCachedCatalog(snapshot: CatalogSnapshot): Promise<void> {
-  await withStore(STORES.meta, "readwrite", (store) => store.put(snapshot, "catalog"));
+export async function setCachedCatalog(
+  userId: string,
+  snapshot: CatalogSnapshot
+): Promise<void> {
+  await withStore(STORES.meta, "readwrite", (store) =>
+    store.put({ ...snapshot, userId }, catalogKey(userId))
+  );
 }
 
-export async function touchCachedCatalogTimestamp(): Promise<void> {
-  const existing = await getCachedCatalog();
+export async function touchCachedCatalogTimestamp(
+  userId: string
+): Promise<void> {
+  const existing = await getCachedCatalog(userId);
   if (!existing) return;
-  await setCachedCatalog({ ...existing, cachedAt: Date.now() });
+  await setCachedCatalog(userId, { ...existing, cachedAt: Date.now() });
 }
 
-// Individual Reviewers
+export async function invalidateCatalogCache(userId: string): Promise<void> {
+  await withStore(STORES.meta, "readwrite", (store) =>
+    store.delete(catalogKey(userId))
+  );
+}
+
+// Individual Reviewers (User-Scoped + Bounded)
 export async function getCachedReviewer(
+  userId: string,
   reviewerId: string
 ): Promise<CachedReviewerRecord | null> {
   const result = await withStore<CachedReviewerRecord | undefined>(
     STORES.reviewers,
     "readonly",
-    (store) => store.get(reviewerId)
+    (store) => store.get(reviewerKey(userId, reviewerId))
   );
-  return result ?? null;
+  if (!result || result.userId !== userId) return null;
+  return result;
 }
 
 export async function setCachedReviewer(
-  reviewer: Pick<ReviewerRow, "id" | "topic_id" | "title" | "content" | "updated_at">
+  userId: string,
+  reviewer: Pick<
+    ReviewerRow,
+    "id" | "topic_id" | "title" | "content" | "created_at" | "updated_at"
+  >
 ): Promise<void> {
   const record: CachedReviewerRecord = {
+    cacheKey: reviewerKey(userId, reviewer.id),
+    userId,
     id: reviewer.id,
     topic_id: reviewer.topic_id,
     title: reviewer.title,
     content: reviewer.content,
+    created_at: reviewer.created_at,
     updated_at: reviewer.updated_at,
     cachedAt: Date.now(),
   };
   await withStore(STORES.reviewers, "readwrite", (store) => store.put(record));
+
+  // Enforce bounded reviewer cache size per user (evict oldest)
+  const userReviewers = await getUserCachedReviewers(userId);
+  if (userReviewers.length > MAX_CACHED_REVIEWERS) {
+    const toEvict = [...userReviewers]
+      .sort((a, b) => a.cachedAt - b.cachedAt)
+      .slice(0, userReviewers.length - MAX_CACHED_REVIEWERS);
+    await Promise.all(
+      toEvict.map((r) => invalidateCachedReviewer(userId, r.id))
+    );
+  }
 }
 
-export async function invalidateCachedReviewer(reviewerId: string): Promise<void> {
-  await withStore(STORES.reviewers, "readwrite", (store) => store.delete(reviewerId));
+export async function getUserCachedReviewers(
+  userId: string
+): Promise<CachedReviewerRecord[]> {
+  const all = await withStore<CachedReviewerRecord[]>(
+    STORES.reviewers,
+    "readonly",
+    (store) => store.index("by_user").getAll(userId)
+  );
+  return all ?? [];
 }
 
-// Topic Question Banks
+export async function invalidateCachedReviewer(
+  userId: string,
+  reviewerId: string
+): Promise<void> {
+  await withStore(STORES.reviewers, "readwrite", (store) =>
+    store.delete(reviewerKey(userId, reviewerId))
+  );
+}
+
+// Topic Question Banks (User-Scoped + Bounded)
 export async function getCachedTopicQuestions(
+  userId: string,
   topicId: string
 ): Promise<CachedTopicQuestionBank | null> {
   const result = await withStore<CachedTopicQuestionBank | undefined>(
     STORES.questionBanks,
     "readonly",
-    (store) => store.get(topicId)
+    (store) => store.get(bankKey(userId, topicId))
   );
-  return result ?? null;
+  if (!result || result.userId !== userId) return null;
+  return result;
 }
 
 export async function setCachedTopicQuestions(
+  userId: string,
   topicId: string,
   questions: QuestionRecord[],
   latestUpdatedAt: string
 ): Promise<void> {
   const record: CachedTopicQuestionBank = {
+    cacheKey: bankKey(userId, topicId),
+    userId,
     topic_id: topicId,
     latest_updated_at: latestUpdatedAt,
     cachedAt: Date.now(),
     questions,
   };
-  await withStore(STORES.questionBanks, "readwrite", (store) => store.put(record));
+  await withStore(STORES.questionBanks, "readwrite", (store) =>
+    store.put(record)
+  );
+
+  // Enforce bounded question bank cache size per user
+  const userBanks = await getAllCachedQuestionBanks(userId);
+  if (userBanks.length > MAX_CACHED_TOPIC_BANKS) {
+    const toEvict = [...userBanks]
+      .sort((a, b) => a.cachedAt - b.cachedAt)
+      .slice(0, userBanks.length - MAX_CACHED_TOPIC_BANKS);
+    await Promise.all(
+      toEvict.map((b) => invalidateCachedTopicQuestions(userId, b.topic_id))
+    );
+  }
 }
 
-export async function getAllCachedQuestionBanks(): Promise<CachedTopicQuestionBank[]> {
+export async function getAllCachedQuestionBanks(
+  userId: string
+): Promise<CachedTopicQuestionBank[]> {
   const result = await withStore<CachedTopicQuestionBank[]>(
     STORES.questionBanks,
     "readonly",
-    (store) => store.getAll()
+    (store) => store.index("by_user").getAll(userId)
   );
   return result ?? [];
 }
 
-export async function invalidateCachedTopicQuestions(topicId: string): Promise<void> {
-  await withStore(STORES.questionBanks, "readwrite", (store) => store.delete(topicId));
-}
-
-export async function invalidateCatalogCache(): Promise<void> {
-  await withStore(STORES.meta, "readwrite", (store) => store.delete("catalog"));
+export async function invalidateCachedTopicQuestions(
+  userId: string,
+  topicId: string
+): Promise<void> {
+  await withStore(STORES.questionBanks, "readwrite", (store) =>
+    store.delete(bankKey(userId, topicId))
+  );
 }
 
 export async function clearAllContentCache(): Promise<void> {
@@ -224,11 +348,11 @@ export async function clearAllContentCache(): Promise<void> {
   }
 }
 
-export async function getCacheStats(): Promise<CacheStats> {
+export async function getCacheStats(userId: string): Promise<CacheStats> {
   const [catalog, reviewers, banks] = await Promise.all([
-    getCachedCatalog(),
-    withStore<CachedReviewerRecord[]>(STORES.reviewers, "readonly", (s) => s.getAll()),
-    getAllCachedQuestionBanks(),
+    getCachedCatalog(userId),
+    getUserCachedReviewers(userId),
+    getAllCachedQuestionBanks(userId),
   ]);
 
   const totalCachedQuestions = banks.reduce(
@@ -239,7 +363,7 @@ export async function getCacheStats(): Promise<CacheStats> {
   return {
     hasCatalog: Boolean(catalog),
     catalogCachedAt: catalog?.cachedAt ?? null,
-    reviewerCount: reviewers?.length ?? 0,
+    reviewerCount: reviewers.length,
     questionBankTopicCount: banks.length,
     totalCachedQuestions,
   };

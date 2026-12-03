@@ -8,9 +8,6 @@ export interface BulkImportRowResult {
   rawPreview: string;
 }
 
-/**
- * RFC-4180 compliant CSV parser supporting quoted fields, embedded commas, and newlines.
- */
 export function parseCsv(text: string): string[][] {
   const rows: string[][] = [];
   let currentRow: string[] = [];
@@ -61,15 +58,9 @@ export function parseCsv(text: string): string[][] {
   return rows.filter((row) => row.some((cell) => cell.trim().length > 0));
 }
 
-function parseBooleanCell(raw: string | undefined, fallback: boolean): boolean {
-  if (!raw) return fallback;
-  const v = raw.trim().toLowerCase();
-  if (v === "true" || v === "1" || v === "yes") return true;
-  if (v === "false" || v === "0" || v === "no") return false;
-  return fallback;
-}
-
-function tryParseJson(raw: string | undefined): { ok: true; value: unknown } | { ok: false } {
+function tryParseJson(
+  raw: string | undefined
+): { ok: true; value: unknown } | { ok: false } {
   if (!raw || !raw.trim()) return { ok: true, value: null };
   try {
     return { ok: true, value: JSON.parse(raw) };
@@ -86,7 +77,10 @@ export function validateBulkJsonImport(
   try {
     parsed = JSON.parse(rawText);
   } catch {
-    return { rows: [], parseError: "Invalid JSON syntax. Provide an array of question objects." };
+    return {
+      rows: [],
+      parseError: "Invalid JSON syntax. Provide an array of question objects.",
+    };
   }
 
   if (!Array.isArray(parsed)) {
@@ -111,13 +105,21 @@ export function validateBulkJsonImport(
         : item;
 
     const preview =
-      obj && typeof obj === "object" && typeof (obj as Record<string, unknown>).question === "string"
+      obj &&
+      typeof obj === "object" &&
+      typeof (obj as Record<string, unknown>).question === "string"
         ? String((obj as Record<string, unknown>).question).slice(0, 90)
         : `Item #${idx + 1}`;
 
     const result = questionInputSchema.safeParse(obj);
     if (result.success) {
-      return { index: idx + 1, valid: true, data: result.data, errors: [], rawPreview: preview };
+      return {
+        index: idx + 1,
+        valid: true,
+        data: result.data,
+        errors: [],
+        rawPreview: preview,
+      };
     }
     return {
       index: idx + 1,
@@ -134,7 +136,7 @@ export function validateBulkJsonImport(
 
 /**
  * Expected CSV headers:
- * topic_id (optional if defaultTopicId set), type, question, choices_json, answer_json, explanation, is_published
+ * type, question, choices_json, answer_json, explanation (optional: topic_id)
  */
 export function validateBulkCsvImport(
   rawText: string,
@@ -145,18 +147,22 @@ export function validateBulkCsvImport(
     return {
       rows: [],
       parseError:
-        "CSV must include a header row and at least one data row (headers: type, question, choices_json, answer_json, explanation, is_published).",
+        "CSV must include a header row and at least one data row (headers: type, question, choices_json, answer_json, explanation).",
     };
   }
 
   const headers = table[0]!.map((h) => h.trim().toLowerCase());
   const indexOf = (name: string) => headers.indexOf(name);
 
-  if (indexOf("type") === -1 || indexOf("question") === -1 || indexOf("answer_json") === -1) {
+  if (
+    indexOf("type") === -1 ||
+    indexOf("question") === -1 ||
+    indexOf("answer_json") === -1
+  ) {
     return {
       rows: [],
       parseError:
-        "CSV requires at minimum the columns: type, question, answer_json (optional: topic_id, choices_json, explanation, is_published).",
+        "CSV requires at minimum the columns: type, question, answer_json (optional: topic_id, choices_json, explanation).",
     };
   }
 
@@ -193,7 +199,6 @@ export function validateBulkCsvImport(
       choices: choicesParsed.value,
       answer: answerParsed.value,
       explanation: getCell("explanation") || null,
-      is_published: parseBooleanCell(getCell("is_published"), true),
     };
 
     const validated = questionInputSchema.safeParse(candidate);

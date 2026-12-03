@@ -285,6 +285,12 @@
   font-weight: 500;
 }
 
+.reviewer-prose hr {
+  margin: 1.75rem 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
 .reviewer-prose code {
   font-size: 0.875em;
   padding: 0.15rem 0.4rem;

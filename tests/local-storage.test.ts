@@ -6,14 +6,17 @@ import {
   getBookmarkedReviewers,
   getMistakes,
   getQuizHistory,
+  getUserStorageKeys,
   importLocalStudyData,
   MAX_QUIZ_HISTORY,
   recordMistakes,
   removeMistake,
   resetLocalStudyProgress,
-  STORAGE_KEYS,
   toggleReviewerBookmark,
 } from "@/lib/storage/local-store";
+
+const USER_A = "00000000-0000-4000-8000-00000000000a";
+const USER_B = "00000000-0000-4000-8000-00000000000b";
 
 function createMemoryStorage(): Storage {
   const store = new Map<string, string>();
@@ -70,26 +73,49 @@ beforeEach(() => {
   });
 });
 
-describe("LocalStorage study persistence", () => {
+describe("User-namespaced LocalStorage study persistence", () => {
+  it("isolates bookmarks, mistakes, and resets strictly per userId", () => {
+    const qId = "44444444-4444-4444-8444-444444444101";
+    const tId = "22222222-2222-4222-8222-222222222101";
+    const sId = "11111111-1111-4111-8111-111111111101";
+
+    toggleReviewerBookmark(USER_A, {
+      reviewerId: "33333333-3333-4333-8333-333333333101",
+      topicId: tId,
+      subjectId: sId,
+    });
+    recordMistakes(USER_B, [{ questionId: qId, topicId: tId, subjectId: sId }]);
+
+    expect(getBookmarkedReviewers(USER_A)).toHaveLength(1);
+    expect(getBookmarkedReviewers(USER_B)).toHaveLength(0);
+    expect(getMistakes(USER_A)).toHaveLength(0);
+    expect(getMistakes(USER_B)).toHaveLength(1);
+
+    resetLocalStudyProgress(USER_A);
+    expect(getBookmarkedReviewers(USER_A)).toHaveLength(0);
+    // User B data remains untouched
+    expect(getMistakes(USER_B)).toHaveLength(1);
+  });
+
   it("deduplicates mistakes and increments wrongCount rather than creating copies", () => {
     const qId = "44444444-4444-4444-8444-444444444101";
     const tId = "22222222-2222-4222-8222-222222222101";
     const sId = "11111111-1111-4111-8111-111111111101";
 
-    recordMistakes([{ questionId: qId, topicId: tId, subjectId: sId }]);
-    recordMistakes([{ questionId: qId, topicId: tId, subjectId: sId }]);
+    recordMistakes(USER_A, [{ questionId: qId, topicId: tId, subjectId: sId }]);
+    recordMistakes(USER_A, [{ questionId: qId, topicId: tId, subjectId: sId }]);
 
-    const mistakes = getMistakes();
+    const mistakes = getMistakes(USER_A);
     expect(mistakes).toHaveLength(1);
     expect(mistakes[0]?.wrongCount).toBe(2);
 
-    removeMistake(qId);
-    expect(getMistakes()).toHaveLength(0);
+    removeMistake(USER_A, qId);
+    expect(getMistakes(USER_A)).toHaveLength(0);
   });
 
   it("caps quiz history at MAX_QUIZ_HISTORY entries", () => {
     for (let i = 0; i < MAX_QUIZ_HISTORY + 10; i++) {
-      appendQuizHistory({
+      appendQuizHistory(USER_A, {
         id: `attempt-${i}`,
         completedAt: 1700000000000 + i,
         mode: "practice",
@@ -103,35 +129,38 @@ describe("LocalStorage study persistence", () => {
         incorrectQuestionIds: [],
       });
     }
-    expect(getQuizHistory()).toHaveLength(MAX_QUIZ_HISTORY);
-    expect(getQuizHistory()[0]?.id).toBe(`attempt-${MAX_QUIZ_HISTORY + 9}`);
+    expect(getQuizHistory(USER_A)).toHaveLength(MAX_QUIZ_HISTORY);
+    expect(getQuizHistory(USER_A)[0]?.id).toBe(
+      `attempt-${MAX_QUIZ_HISTORY + 9}`
+    );
   });
 
   it("recovers gracefully from corrupted LocalStorage JSON", () => {
-    window.localStorage.setItem(STORAGE_KEYS.mistakes, "{corrupted-json");
-    expect(getMistakes()).toEqual([]);
-    expect(window.localStorage.getItem(STORAGE_KEYS.mistakes)).toBeNull();
+    const mistakeKey = getUserStorageKeys(USER_A).mistakes;
+    window.localStorage.setItem(mistakeKey, "{corrupted-json");
+    expect(getMistakes(USER_A)).toEqual([]);
+    expect(window.localStorage.getItem(mistakeKey)).toBeNull();
   });
 
   it("validates and restores exported local study data and rejects invalid payloads", () => {
-    toggleReviewerBookmark({
+    toggleReviewerBookmark(USER_A, {
       reviewerId: "33333333-3333-4333-8333-333333333101",
       topicId: "22222222-2222-4222-8222-222222222101",
       subjectId: "11111111-1111-4111-8111-111111111101",
     });
-    const exported = JSON.stringify(exportLocalStudyData());
+    const exported = JSON.stringify(exportLocalStudyData(USER_A));
 
-    resetLocalStudyProgress();
-    expect(getBookmarkedReviewers()).toHaveLength(0);
+    resetLocalStudyProgress(USER_A);
+    expect(getBookmarkedReviewers(USER_A)).toHaveLength(0);
 
-    const restored = importLocalStudyData(exported);
+    const restored = importLocalStudyData(USER_A, exported);
     expect(restored.ok).toBe(true);
-    expect(getBookmarkedReviewers()).toHaveLength(1);
+    expect(getBookmarkedReviewers(USER_A)).toHaveLength(1);
 
-    const bad = importLocalStudyData('{"schemaVersion": 99}');
+    const bad = importLocalStudyData(USER_A, '{"schemaVersion": 99}');
     expect(bad.ok).toBe(false);
 
-    clearMistakes();
-    expect(getMistakes()).toEqual([]);
+    clearMistakes(USER_A);
+    expect(getMistakes(USER_A)).toEqual([]);
   });
 });

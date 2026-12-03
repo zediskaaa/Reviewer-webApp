@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { isAdminClaims } from "@/lib/supabase/auth";
-import { questionInputSchema } from "@/lib/validation/schemas";
+import {
+  isAdminUser,
+  isUserEmailVerified,
+  isUserSuspended,
+  sanitizeRedirectPath,
+} from "@/lib/supabase/auth-helpers";
+import { deriveAdminAccountStatus } from "@/lib/supabase/admin-users";
+import {
+  questionInputSchema,
+  registerSchema,
+  resetPasswordSchema,
+} from "@/lib/validation/schemas";
 import {
   validateBulkCsvImport,
   validateBulkJsonImport,
@@ -8,31 +18,129 @@ import {
 
 const TOPIC_ID = "22222222-2222-4222-8222-222222222101";
 
-describe("Administrator authorization claims verification", () => {
+describe("Administrator authorization and account status checks", () => {
   it("grants admin access ONLY when server-managed app_metadata.role === 'admin'", () => {
-    expect(isAdminClaims({ sub: "user-1", app_metadata: { role: "admin" } })).toBe(
-      true
-    );
+    expect(
+      isAdminUser({ app_metadata: { role: "admin" } })
+    ).toBe(true);
   });
 
   it("rejects editable user_metadata.role spoofing and non-admin claims", () => {
     expect(
-      isAdminClaims({
-        sub: "user-2",
+      isAdminUser({
         user_metadata: { role: "admin" },
         app_metadata: {},
       })
     ).toBe(false);
 
     expect(
-      isAdminClaims({
-        sub: "user-3",
+      isAdminUser({
         app_metadata: { role: "student" },
       })
     ).toBe(false);
 
-    expect(isAdminClaims(null)).toBe(false);
-    expect(isAdminClaims(undefined)).toBe(false);
+    expect(isAdminUser(null)).toBe(false);
+    expect(isAdminUser(undefined)).toBe(false);
+  });
+
+  it("detects suspended accounts via banned_until or app_metadata.suspended", () => {
+    const futureIso = new Date(Date.now() + 86_400_000).toISOString();
+    const pastIso = new Date(Date.now() - 86_400_000).toISOString();
+
+    expect(isUserSuspended({ banned_until: futureIso })).toBe(true);
+    expect(isUserSuspended({ app_metadata: { suspended: true } })).toBe(true);
+    expect(isUserSuspended({ banned_until: pastIso, app_metadata: {} })).toBe(
+      false
+    );
+    expect(
+      isUserSuspended({ banned_until: null, app_metadata: { suspended: false } })
+    ).toBe(false);
+  });
+
+  it("derives admin account status accurately across active, unverified, and suspended states", () => {
+    const futureIso = new Date(Date.now() + 86_400_000).toISOString();
+
+    expect(
+      isUserEmailVerified({ email_confirmed_at: "2026-01-01T00:00:00Z" })
+    ).toBe(true);
+    expect(isUserEmailVerified({ email_confirmed_at: undefined })).toBe(false);
+
+    expect(
+      deriveAdminAccountStatus({
+        email_confirmed_at: "2026-01-01T00:00:00Z",
+        app_metadata: {},
+        banned_until: null,
+      })
+    ).toBe("active");
+
+    expect(
+      deriveAdminAccountStatus({
+        email_confirmed_at: undefined,
+        app_metadata: {},
+        banned_until: null,
+      })
+    ).toBe("unverified");
+
+    // Suspension takes precedence even if email is verified
+    expect(
+      deriveAdminAccountStatus({
+        email_confirmed_at: "2026-01-01T00:00:00Z",
+        app_metadata: { suspended: true },
+        banned_until: futureIso,
+      })
+    ).toBe("suspended");
+  });
+});
+
+describe("Open-redirect prevention (sanitizeRedirectPath)", () => {
+  it("allows internal allowlisted routes with query strings", () => {
+    expect(sanitizeRedirectPath("/")).toBe("/");
+    expect(sanitizeRedirectPath("/subjects")).toBe("/subjects");
+    expect(sanitizeRedirectPath("/subjects/123?tab=topics")).toBe(
+      "/subjects/123?tab=topics"
+    );
+    expect(sanitizeRedirectPath("/reset-password")).toBe("/reset-password");
+    expect(sanitizeRedirectPath("/admin/users?page=2")).toBe(
+      "/admin/users?page=2"
+    );
+  });
+
+  it("blocks external URLs, protocol-relative URLs, backslashes, and unallowlisted paths", () => {
+    expect(sanitizeRedirectPath("https://evil.example/phish")).toBe("/");
+    expect(sanitizeRedirectPath("//evil.example")).toBe("/");
+    expect(sanitizeRedirectPath("/\\evil.example")).toBe("/");
+    expect(sanitizeRedirectPath("/subjects\r\nLocation: https://evil.com")).toBe(
+      "/"
+    );
+    expect(sanitizeRedirectPath("/unknown-route")).toBe("/");
+    expect(sanitizeRedirectPath(null, "/login")).toBe("/login");
+  });
+});
+
+describe("Authentication schemas", () => {
+  it("enforces strong passwords and matching confirmation on registration and reset", () => {
+    expect(
+      registerSchema.safeParse({
+        email: "student@example.com",
+        password: "Password123",
+        confirmPassword: "Password123",
+      }).success
+    ).toBe(true);
+
+    expect(
+      registerSchema.safeParse({
+        email: "student@example.com",
+        password: "weak",
+        confirmPassword: "weak",
+      }).success
+    ).toBe(false);
+
+    expect(
+      resetPasswordSchema.safeParse({
+        password: "NewPassword1",
+        confirmPassword: "DifferentPassword1",
+      }).success
+    ).toBe(false);
   });
 });
 
@@ -47,7 +155,6 @@ describe("Question schema & bulk import validation", () => {
         { id: "b", text: "Beta" },
       ],
       answer: { correctChoiceId: "z" },
-      is_published: true,
     });
     expect(res.success).toBe(false);
   });
@@ -59,7 +166,6 @@ describe("Question schema & bulk import validation", () => {
       question: "The [nucleus] makes ATP.",
       choices: { underlinedTerm: "nucleus" },
       answer: { isTrue: false, acceptedCorrections: [] },
-      is_published: true,
     });
     expect(res.success).toBe(false);
   });
@@ -71,7 +177,6 @@ describe("Question schema & bulk import validation", () => {
         question: "DNA replication is semi-conservative.",
         choices: null,
         answer: { correct: true },
-        is_published: true,
       },
       {
         type: "identification",
@@ -87,8 +192,8 @@ describe("Question schema & bulk import validation", () => {
     expect(jsonRes.rows[1]?.valid).toBe(false);
 
     const csvPayload = [
-      "type,question,choices_json,answer_json,explanation,is_published",
-      'true_or_false,"Enzymes lower activation energy.",,"{""correct"":true}","Catalysts reduce Ea.",true',
+      "type,question,choices_json,answer_json,explanation",
+      'true_or_false,"Enzymes lower activation energy.",,"{""correct"":true}","Catalysts reduce Ea."',
     ].join("\n");
 
     const csvRes = validateBulkCsvImport(csvPayload, TOPIC_ID);

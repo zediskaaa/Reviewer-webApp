@@ -23,21 +23,3 @@ export async function createServerSupabaseClient() {
     },
   });
 }
-
-/**
- * Cookie-less public read-only client for public study pages.
- * Keeps public queries completely isolated from administrator cookies.
- */
-export function createPublicServerClient() {
-  const { url, publishableKey } = getSupabaseEnv();
-  return createServerClient(url, publishableKey, {
-    cookies: {
-      getAll() {
-        return [];
-      },
-      setAll() {
-        // No-op for public read-only queries
-      },
-    },
-  });
-}

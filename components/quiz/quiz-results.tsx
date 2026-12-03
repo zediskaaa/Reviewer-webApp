@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import type { CompletedQuizReport } from "@/types/quiz";
 import { QUESTION_TYPE_LABELS } from "@/types/database";
-import { useCatalog } from "@/components/providers/catalog-provider";
+import { useCatalog } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
 import { toggleQuestionBookmark } from "@/lib/storage/local-store";
 import { Card, CardContent } from "@/components/ui/card";
@@ -35,7 +35,7 @@ export function QuizResults({
   onRetakeIncorrect,
   onNewQuiz,
 }: QuizResultsProps) {
-  const { topicById } = useCatalog();
+  const { userId, topicById } = useCatalog();
   const study = useLocalStudy();
   const [filter, setFilter] = React.useState<"all" | "incorrect" | "correct">("all");
 
@@ -203,7 +203,7 @@ export function QuizResults({
                     aria-label={isBookmarked ? "Remove bookmark" : "Bookmark question"}
                     aria-pressed={isBookmarked}
                     onClick={() => {
-                      const added = toggleQuestionBookmark({
+                      const added = toggleQuestionBookmark(userId, {
                         questionId: question.id,
                         topicId: question.topic_id,
                         subjectId: topic?.subject_id ?? "",

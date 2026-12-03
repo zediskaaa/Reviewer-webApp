@@ -20,6 +20,7 @@ export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
 
 export interface SubjectRow {
   id: string;
+  user_id: string;
   name: string;
   description: string | null;
   created_at: string;
@@ -28,6 +29,7 @@ export interface SubjectRow {
 
 export interface TopicRow {
   id: string;
+  user_id: string;
   subject_id: string;
   name: string;
   description: string | null;
@@ -37,9 +39,9 @@ export interface TopicRow {
 
 export interface ReviewerSummaryRow {
   id: string;
+  user_id: string;
   topic_id: string;
   title: string;
-  is_published: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -102,10 +104,10 @@ export interface MatchingAnswer {
 
 interface QuestionBase {
   id: string;
+  user_id: string;
   topic_id: string;
   question: string;
   explanation: string | null;
-  is_published: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -156,13 +158,13 @@ export type QuestionRecord =
 
 export interface RawQuestionRow {
   id: string;
+  user_id: string;
   topic_id: string;
   type: string;
   question: string;
   choices: unknown;
   answer: unknown;
   explanation: string | null;
-  is_published: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -182,11 +184,12 @@ export interface TopicQuestionStat {
 }
 
 export interface CatalogSnapshot {
+  userId: string;
   version: string;
   cachedAt: number;
-  subjects: Pick<SubjectRow, "id" | "name" | "description" | "updated_at">[];
-  topics: Pick<TopicRow, "id" | "subject_id" | "name" | "description" | "updated_at">[];
-  reviewers: Pick<ReviewerSummaryRow, "id" | "topic_id" | "title" | "updated_at">[];
+  subjects: Pick<SubjectRow, "id" | "name" | "description" | "created_at" | "updated_at">[];
+  topics: Pick<TopicRow, "id" | "subject_id" | "name" | "description" | "created_at" | "updated_at">[];
+  reviewers: Pick<ReviewerSummaryRow, "id" | "topic_id" | "title" | "created_at" | "updated_at">[];
   questionStats: TopicQuestionStat[];
   totals: {
     subjects: number;

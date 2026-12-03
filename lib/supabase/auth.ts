@@ -1,54 +1,112 @@
-import type { JwtPayload } from "@supabase/supabase-js";
+import type { User } from "@supabase/supabase-js";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import {
+  isAdminUser,
+  isUserEmailVerified,
+  isUserSuspended,
+  sanitizeRedirectPath,
+} from "@/lib/supabase/auth-helpers";
 
-export interface AdminAuthResult {
-  isAuthenticated: boolean;
-  isAdmin: boolean;
+export {
+  isAdminUser,
+  isUserEmailVerified,
+  isUserSuspended,
+  sanitizeRedirectPath,
+};
+
+export type SessionStatus =
+  | "unauthenticated"
+  | "suspended"
+  | "unverified"
+  | "verified";
+
+export interface VerifiedAuthState {
+  status: SessionStatus;
+  user: User | null;
   userId: string | null;
   email: string | null;
+  isAdmin: boolean;
 }
 
 /**
- * Verifies administrator privileges strictly from trusted server-managed JWT `app_metadata`.
- * Never inspects editable `user_metadata` or client-supplied role flags.
+ * Performs a server-confirmed user lookup via `supabase.auth.getUser()`
+ * so suspended, deleted, or revoked sessions are caught immediately.
  */
-export function isAdminClaims(
-  claims: JwtPayload | Record<string, unknown> | null | undefined
-): boolean {
-  if (!claims || typeof claims !== "object") return false;
-  const appMeta = (claims as Record<string, unknown>).app_metadata;
-  if (!appMeta || typeof appMeta !== "object") return false;
-  return (appMeta as Record<string, unknown>).role === "admin";
-}
-
-export async function getAdminAuth(): Promise<AdminAuthResult> {
+export async function getVerifiedAuthState(): Promise<VerifiedAuthState> {
   const supabase = await createServerSupabaseClient();
-  const { data, error } = await supabase.auth.getClaims();
+  const { data, error } = await supabase.auth.getUser();
 
-  if (error || !data?.claims) {
+  if (error || !data.user) {
     return {
-      isAuthenticated: false,
-      isAdmin: false,
+      status: "unauthenticated",
+      user: null,
       userId: null,
       email: null,
+      isAdmin: false,
     };
   }
 
-  const claims = data.claims as Record<string, unknown>;
-  const admin = isAdminClaims(claims);
+  const user = data.user;
+  const admin = isAdminUser(user);
+
+  if (isUserSuspended(user)) {
+    return {
+      status: "suspended",
+      user,
+      userId: user.id,
+      email: user.email ?? null,
+      isAdmin: false,
+    };
+  }
+
+  if (!isUserEmailVerified(user)) {
+    return {
+      status: "unverified",
+      user,
+      userId: user.id,
+      email: user.email ?? null,
+      isAdmin: false,
+    };
+  }
 
   return {
-    isAuthenticated: true,
+    status: "verified",
+    user,
+    userId: user.id,
+    email: user.email ?? null,
     isAdmin: admin,
-    userId: typeof claims.sub === "string" ? claims.sub : null,
-    email: typeof claims.email === "string" ? claims.email : null,
   };
 }
 
-export async function requireAdmin(): Promise<{ userId: string; email: string | null }> {
-  const auth = await getAdminAuth();
-  if (!auth.isAuthenticated || !auth.isAdmin || !auth.userId) {
-    throw new Error("Unauthorized: Administrator access is required.");
+export async function requireVerifiedUser(): Promise<{
+  userId: string;
+  email: string | null;
+  isAdmin: boolean;
+}> {
+  const auth = await getVerifiedAuthState();
+  if (auth.status === "suspended") {
+    throw new Error("Your account has been suspended.");
+  }
+  if (auth.status === "unverified") {
+    throw new Error("Please verify your email address before continuing.");
+  }
+  if (auth.status !== "verified" || !auth.userId) {
+    throw new Error("Authentication required.");
+  }
+  return {
+    userId: auth.userId,
+    email: auth.email,
+    isAdmin: auth.isAdmin,
+  };
+}
+
+export async function requireAdminUser(): Promise<{
+  userId: string;
+  email: string | null;
+}> {
+  const auth = await requireVerifiedUser();
+  if (!auth.isAdmin) {
+    throw new Error("Administrator access is required.");
   }
   return { userId: auth.userId, email: auth.email };
 }

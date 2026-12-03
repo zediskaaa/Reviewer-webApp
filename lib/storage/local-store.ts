@@ -12,20 +12,26 @@ import type {
 } from "@/types/storage";
 import { localStudyExportSchema } from "@/lib/validation/schemas";
 
-const PREFIX = "reviewer_app:v1:";
+const GLOBAL_PREFIX = "reviewer_app:v2:";
 
-export const STORAGE_KEYS = {
-  theme: `${PREFIX}theme`,
-  sidebarCollapsed: `${PREFIX}sidebar_collapsed`,
-  quizPreferences: `${PREFIX}quiz_preferences`,
-  bookmarkedReviewers: `${PREFIX}bookmarked_reviewers`,
-  bookmarkedQuestions: `${PREFIX}bookmarked_questions`,
-  mistakes: `${PREFIX}mistakes`,
-  flashcardProgress: `${PREFIX}flashcard_progress`,
-  recentReviewers: `${PREFIX}recent_reviewers`,
-  quizHistory: `${PREFIX}quiz_history`,
-  activeQuiz: `${PREFIX}active_quiz`,
+export const GLOBAL_STORAGE_KEYS = {
+  theme: `${GLOBAL_PREFIX}theme`,
+  sidebarCollapsed: `${GLOBAL_PREFIX}sidebar_collapsed`,
 } as const;
+
+export function getUserStorageKeys(userId: string) {
+  const p = `${GLOBAL_PREFIX}u:${userId}:`;
+  return {
+    quizPreferences: `${p}quiz_preferences`,
+    bookmarkedReviewers: `${p}bookmarked_reviewers`,
+    bookmarkedQuestions: `${p}bookmarked_questions`,
+    mistakes: `${p}mistakes`,
+    flashcardProgress: `${p}flashcard_progress`,
+    recentReviewers: `${p}recent_reviewers`,
+    quizHistory: `${p}quiz_history`,
+    activeQuiz: `${p}active_quiz`,
+  } as const;
+}
 
 export const MAX_QUIZ_HISTORY = 30;
 export const MAX_RECENT_REVIEWERS = 12;
@@ -55,7 +61,6 @@ export function readStorageJson<T>(key: string, fallback: T): T {
     if (raw === null) return fallback;
     return JSON.parse(raw) as T;
   } catch {
-    // Gracefully recover from corrupted JSON
     try {
       storage.removeItem(key);
     } catch {
@@ -73,7 +78,6 @@ export function writeStorageJson<T>(key: string, value: T): boolean {
     dispatchStudyStoreUpdate(key);
     return true;
   } catch {
-    // Handle QuotaExceededError or private browsing restrictions gracefully
     return false;
   }
 }
@@ -96,30 +100,32 @@ function dispatchStudyStoreUpdate(key: string): void {
   window.dispatchEvent(new CustomEvent(STUDY_STORE_EVENT, { detail: { key } }));
 }
 
-// Theme
+// Device-level UI preferences
 export function getThemePreference(): ThemePreference {
-  const value = readStorageJson<string>(STORAGE_KEYS.theme, "system");
+  const value = readStorageJson<string>(GLOBAL_STORAGE_KEYS.theme, "system");
   if (value === "light" || value === "dark" || value === "system") return value;
   return "system";
 }
 
 export function setThemePreference(theme: ThemePreference): void {
-  writeStorageJson(STORAGE_KEYS.theme, theme);
+  writeStorageJson(GLOBAL_STORAGE_KEYS.theme, theme);
 }
 
-// Sidebar collapsed state
 export function getSidebarCollapsed(): boolean {
-  return Boolean(readStorageJson<boolean>(STORAGE_KEYS.sidebarCollapsed, false));
+  return Boolean(
+    readStorageJson<boolean>(GLOBAL_STORAGE_KEYS.sidebarCollapsed, false)
+  );
 }
 
 export function setSidebarCollapsed(collapsed: boolean): void {
-  writeStorageJson(STORAGE_KEYS.sidebarCollapsed, collapsed);
+  writeStorageJson(GLOBAL_STORAGE_KEYS.sidebarCollapsed, collapsed);
 }
 
-// Quiz preferences
-export function getQuizPreferences(): QuizPreferences {
+// User-namespaced Quiz Preferences
+export function getQuizPreferences(userId: string): QuizPreferences {
+  const keys = getUserStorageKeys(userId);
   const stored = readStorageJson<Partial<QuizPreferences>>(
-    STORAGE_KEYS.quizPreferences,
+    keys.quizPreferences,
     DEFAULT_QUIZ_PREFERENCES
   );
   return {
@@ -147,22 +153,32 @@ export function getQuizPreferences(): QuizPreferences {
   };
 }
 
-export function setQuizPreferences(prefs: QuizPreferences): void {
-  writeStorageJson(STORAGE_KEYS.quizPreferences, prefs);
+export function setQuizPreferences(
+  userId: string,
+  prefs: QuizPreferences
+): void {
+  writeStorageJson(getUserStorageKeys(userId).quizPreferences, prefs);
 }
 
 // Bookmarked reviewers
-export function getBookmarkedReviewers(): BookmarkReviewerEntry[] {
-  const list = readStorageJson<unknown>(STORAGE_KEYS.bookmarkedReviewers, []);
+export function getBookmarkedReviewers(userId: string): BookmarkReviewerEntry[] {
+  const list = readStorageJson<unknown>(
+    getUserStorageKeys(userId).bookmarkedReviewers,
+    []
+  );
   return Array.isArray(list) ? (list as BookmarkReviewerEntry[]) : [];
 }
 
-export function toggleReviewerBookmark(entry: Omit<BookmarkReviewerEntry, "savedAt">): boolean {
-  const current = getBookmarkedReviewers();
+export function toggleReviewerBookmark(
+  userId: string,
+  entry: Omit<BookmarkReviewerEntry, "savedAt">
+): boolean {
+  const keys = getUserStorageKeys(userId);
+  const current = getBookmarkedReviewers(userId);
   const exists = current.some((item) => item.reviewerId === entry.reviewerId);
   if (exists) {
     writeStorageJson(
-      STORAGE_KEYS.bookmarkedReviewers,
+      keys.bookmarkedReviewers,
       current.filter((item) => item.reviewerId !== entry.reviewerId)
     );
     return false;
@@ -171,22 +187,29 @@ export function toggleReviewerBookmark(entry: Omit<BookmarkReviewerEntry, "saved
     { ...entry, savedAt: Date.now() },
     ...current,
   ];
-  writeStorageJson(STORAGE_KEYS.bookmarkedReviewers, next);
+  writeStorageJson(keys.bookmarkedReviewers, next);
   return true;
 }
 
 // Bookmarked questions
-export function getBookmarkedQuestions(): BookmarkQuestionEntry[] {
-  const list = readStorageJson<unknown>(STORAGE_KEYS.bookmarkedQuestions, []);
+export function getBookmarkedQuestions(userId: string): BookmarkQuestionEntry[] {
+  const list = readStorageJson<unknown>(
+    getUserStorageKeys(userId).bookmarkedQuestions,
+    []
+  );
   return Array.isArray(list) ? (list as BookmarkQuestionEntry[]) : [];
 }
 
-export function toggleQuestionBookmark(entry: Omit<BookmarkQuestionEntry, "savedAt">): boolean {
-  const current = getBookmarkedQuestions();
+export function toggleQuestionBookmark(
+  userId: string,
+  entry: Omit<BookmarkQuestionEntry, "savedAt">
+): boolean {
+  const keys = getUserStorageKeys(userId);
+  const current = getBookmarkedQuestions(userId);
   const exists = current.some((item) => item.questionId === entry.questionId);
   if (exists) {
     writeStorageJson(
-      STORAGE_KEYS.bookmarkedQuestions,
+      keys.bookmarkedQuestions,
       current.filter((item) => item.questionId !== entry.questionId)
     );
     return false;
@@ -195,21 +218,22 @@ export function toggleQuestionBookmark(entry: Omit<BookmarkQuestionEntry, "saved
     { ...entry, savedAt: Date.now() },
     ...current,
   ];
-  writeStorageJson(STORAGE_KEYS.bookmarkedQuestions, next);
+  writeStorageJson(keys.bookmarkedQuestions, next);
   return true;
 }
 
-// Mistakes (deduplicated by questionId)
-export function getMistakes(): MistakeEntry[] {
-  const list = readStorageJson<unknown>(STORAGE_KEYS.mistakes, []);
+// Mistakes (deduplicated per user)
+export function getMistakes(userId: string): MistakeEntry[] {
+  const list = readStorageJson<unknown>(getUserStorageKeys(userId).mistakes, []);
   return Array.isArray(list) ? (list as MistakeEntry[]) : [];
 }
 
 export function recordMistakes(
+  userId: string,
   entries: Array<{ questionId: string; topicId: string; subjectId: string }>
 ): MistakeEntry[] {
-  if (entries.length === 0) return getMistakes();
-  const existing = getMistakes();
+  if (entries.length === 0) return getMistakes(userId);
+  const existing = getMistakes(userId);
   const map = new Map<string, MistakeEntry>();
   for (const item of existing) {
     map.set(item.questionId, item);
@@ -240,71 +264,91 @@ export function recordMistakes(
   const merged = Array.from(map.values()).sort(
     (a, b) => b.lastMissedAt - a.lastMissedAt
   );
-  writeStorageJson(STORAGE_KEYS.mistakes, merged);
+  writeStorageJson(getUserStorageKeys(userId).mistakes, merged);
   return merged;
 }
 
-export function removeMistake(questionId: string): void {
-  const next = getMistakes().filter((item) => item.questionId !== questionId);
-  writeStorageJson(STORAGE_KEYS.mistakes, next);
+export function removeMistake(userId: string, questionId: string): void {
+  const next = getMistakes(userId).filter(
+    (item) => item.questionId !== questionId
+  );
+  writeStorageJson(getUserStorageKeys(userId).mistakes, next);
 }
 
-export function clearMistakes(): void {
-  writeStorageJson(STORAGE_KEYS.mistakes, []);
+export function clearMistakes(userId: string): void {
+  writeStorageJson(getUserStorageKeys(userId).mistakes, []);
 }
 
 // Flashcard progress
-export function getFlashcardProgress(): Record<string, FlashcardProgressEntry> {
-  const raw = readStorageJson<unknown>(STORAGE_KEYS.flashcardProgress, {});
+export function getFlashcardProgress(
+  userId: string
+): Record<string, FlashcardProgressEntry> {
+  const raw = readStorageJson<unknown>(
+    getUserStorageKeys(userId).flashcardProgress,
+    {}
+  );
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
   return raw as Record<string, FlashcardProgressEntry>;
 }
 
 export function setFlashcardCardStatus(
+  userId: string,
   questionId: string,
   status: FlashcardStatus
 ): void {
-  const current = getFlashcardProgress();
+  const current = getFlashcardProgress(userId);
   current[questionId] = { status, updatedAt: Date.now() };
-  writeStorageJson(STORAGE_KEYS.flashcardProgress, current);
+  writeStorageJson(getUserStorageKeys(userId).flashcardProgress, current);
 }
 
-// Recently opened reviewers (bounded & deduplicated)
-export function getRecentReviewers(): RecentReviewerEntry[] {
-  const list = readStorageJson<unknown>(STORAGE_KEYS.recentReviewers, []);
+// Recently opened reviewers
+export function getRecentReviewers(userId: string): RecentReviewerEntry[] {
+  const list = readStorageJson<unknown>(
+    getUserStorageKeys(userId).recentReviewers,
+    []
+  );
   return Array.isArray(list) ? (list as RecentReviewerEntry[]) : [];
 }
 
 export function recordRecentReviewer(
+  userId: string,
   entry: Omit<RecentReviewerEntry, "openedAt">
 ): void {
-  const current = getRecentReviewers().filter(
+  const current = getRecentReviewers(userId).filter(
     (item) => item.reviewerId !== entry.reviewerId
   );
   const next: RecentReviewerEntry[] = [
     { ...entry, openedAt: Date.now() },
     ...current,
   ].slice(0, MAX_RECENT_REVIEWERS);
-  writeStorageJson(STORAGE_KEYS.recentReviewers, next);
+  writeStorageJson(getUserStorageKeys(userId).recentReviewers, next);
 }
 
 // Bounded quiz history
-export function getQuizHistory(): QuizResultSummary[] {
-  const list = readStorageJson<unknown>(STORAGE_KEYS.quizHistory, []);
+export function getQuizHistory(userId: string): QuizResultSummary[] {
+  const list = readStorageJson<unknown>(
+    getUserStorageKeys(userId).quizHistory,
+    []
+  );
   return Array.isArray(list) ? (list as QuizResultSummary[]) : [];
 }
 
-export function appendQuizHistory(summary: QuizResultSummary): QuizResultSummary[] {
-  const current = getQuizHistory().filter((item) => item.id !== summary.id);
+export function appendQuizHistory(
+  userId: string,
+  summary: QuizResultSummary
+): QuizResultSummary[] {
+  const current = getQuizHistory(userId).filter(
+    (item) => item.id !== summary.id
+  );
   const next = [summary, ...current].slice(0, MAX_QUIZ_HISTORY);
-  writeStorageJson(STORAGE_KEYS.quizHistory, next);
+  writeStorageJson(getUserStorageKeys(userId).quizHistory, next);
   return next;
 }
 
-// Ongoing quiz session (preserved across refreshes)
-export function getActiveQuizSession(): ActiveQuizSession | null {
+// Ongoing quiz session
+export function getActiveQuizSession(userId: string): ActiveQuizSession | null {
   const session = readStorageJson<ActiveQuizSession | null>(
-    STORAGE_KEYS.activeQuiz,
+    getUserStorageKeys(userId).activeQuiz,
     null
   );
   if (
@@ -318,32 +362,37 @@ export function getActiveQuizSession(): ActiveQuizSession | null {
   return session;
 }
 
-export function saveActiveQuizSession(session: ActiveQuizSession | null): void {
+export function saveActiveQuizSession(
+  userId: string,
+  session: ActiveQuizSession | null
+): void {
+  const key = getUserStorageKeys(userId).activeQuiz;
   if (!session) {
-    removeStorageKey(STORAGE_KEYS.activeQuiz);
+    removeStorageKey(key);
     return;
   }
-  writeStorageJson(STORAGE_KEYS.activeQuiz, session);
+  writeStorageJson(key, session);
 }
 
-// Export / Import / Reset local study progress
-export function exportLocalStudyData(): LocalStudyExportPayload {
+// Export / Import / Reset user-scoped local study progress
+export function exportLocalStudyData(userId: string): LocalStudyExportPayload {
   return {
     schemaVersion: 1,
     exportedAt: new Date().toISOString(),
     theme: getThemePreference(),
-    quizPreferences: getQuizPreferences(),
-    bookmarkedReviewers: getBookmarkedReviewers(),
-    bookmarkedQuestions: getBookmarkedQuestions(),
-    mistakes: getMistakes(),
-    flashcardProgress: getFlashcardProgress(),
-    recentReviewers: getRecentReviewers(),
-    quizHistory: getQuizHistory(),
+    quizPreferences: getQuizPreferences(userId),
+    bookmarkedReviewers: getBookmarkedReviewers(userId),
+    bookmarkedQuestions: getBookmarkedQuestions(userId),
+    mistakes: getMistakes(userId),
+    flashcardProgress: getFlashcardProgress(userId),
+    recentReviewers: getRecentReviewers(userId),
+    quizHistory: getQuizHistory(userId),
     activeQuiz: null,
   };
 }
 
 export function importLocalStudyData(
+  userId: string,
   rawJson: string
 ): { ok: true; data: LocalStudyExportPayload } | { ok: false; error: string } {
   let parsed: unknown;
@@ -365,24 +414,32 @@ export function importLocalStudyData(
   }
 
   const data = validated.data as LocalStudyExportPayload;
+  const keys = getUserStorageKeys(userId);
   setThemePreference(data.theme);
-  setQuizPreferences(data.quizPreferences);
-  writeStorageJson(STORAGE_KEYS.bookmarkedReviewers, data.bookmarkedReviewers);
-  writeStorageJson(STORAGE_KEYS.bookmarkedQuestions, data.bookmarkedQuestions);
-  writeStorageJson(STORAGE_KEYS.mistakes, data.mistakes);
-  writeStorageJson(STORAGE_KEYS.flashcardProgress, data.flashcardProgress);
-  writeStorageJson(STORAGE_KEYS.recentReviewers, data.recentReviewers.slice(0, MAX_RECENT_REVIEWERS));
-  writeStorageJson(STORAGE_KEYS.quizHistory, data.quizHistory.slice(0, MAX_QUIZ_HISTORY));
+  setQuizPreferences(userId, data.quizPreferences);
+  writeStorageJson(keys.bookmarkedReviewers, data.bookmarkedReviewers);
+  writeStorageJson(keys.bookmarkedQuestions, data.bookmarkedQuestions);
+  writeStorageJson(keys.mistakes, data.mistakes);
+  writeStorageJson(keys.flashcardProgress, data.flashcardProgress);
+  writeStorageJson(
+    keys.recentReviewers,
+    data.recentReviewers.slice(0, MAX_RECENT_REVIEWERS)
+  );
+  writeStorageJson(
+    keys.quizHistory,
+    data.quizHistory.slice(0, MAX_QUIZ_HISTORY)
+  );
 
   return { ok: true, data };
 }
 
-export function resetLocalStudyProgress(): void {
-  removeStorageKey(STORAGE_KEYS.bookmarkedReviewers);
-  removeStorageKey(STORAGE_KEYS.bookmarkedQuestions);
-  removeStorageKey(STORAGE_KEYS.mistakes);
-  removeStorageKey(STORAGE_KEYS.flashcardProgress);
-  removeStorageKey(STORAGE_KEYS.recentReviewers);
-  removeStorageKey(STORAGE_KEYS.quizHistory);
-  removeStorageKey(STORAGE_KEYS.activeQuiz);
+export function resetLocalStudyProgress(userId: string): void {
+  const keys = getUserStorageKeys(userId);
+  removeStorageKey(keys.bookmarkedReviewers);
+  removeStorageKey(keys.bookmarkedQuestions);
+  removeStorageKey(keys.mistakes);
+  removeStorageKey(keys.flashcardProgress);
+  removeStorageKey(keys.recentReviewers);
+  removeStorageKey(keys.quizHistory);
+  removeStorageKey(keys.activeQuiz);
 }

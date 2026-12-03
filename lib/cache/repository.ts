@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/client";
 import {
   DEFAULT_CACHE_TTL_MS,
+  ensureCacheScopeForUser,
   getAllCachedQuestionBanks,
   getCachedCatalog,
   getCachedReviewer,
@@ -22,8 +23,8 @@ import type {
   TopicQuestionStat,
 } from "@/types/database";
 
-// Deduplicate concurrent client-side fetches across component mounts
-let inFlightCatalog: Promise<CatalogLoadResult> | null = null;
+// User-keyed in-flight deduplication prevents duplicate fetches across mounts
+const inFlightCatalogs = new Map<string, Promise<CatalogLoadResult>>();
 const inFlightReviewers = new Map<string, Promise<ReviewerLoadResult>>();
 const inFlightTopicQuestions = new Map<string, Promise<QuestionRecord[]>>();
 
@@ -39,35 +40,39 @@ export interface ReviewerLoadResult {
 
 async function fetchCatalogVersionFromNetwork(): Promise<CatalogVersionInfo | null> {
   const supabase = createClient();
-  const { data, error } = await supabase.rpc("get_catalog_version");
+  const { data, error } = await supabase.rpc("get_my_catalog_version");
   if (error || !Array.isArray(data) || data.length === 0) return null;
-  const row = data[0] as CatalogVersionInfo;
-  return row;
+  return data[0] as CatalogVersionInfo;
 }
 
 async function fetchFullCatalogFromNetwork(
+  userId: string,
   knownVersion?: CatalogVersionInfo | null
 ): Promise<CatalogSnapshot> {
   const supabase = createClient();
 
-  // Fetch only compact metadata columns — NEVER reviewer `content` or question payloads
+  // Select compact user-owned metadata only — NEVER reviewer `content` or question payloads
   const [subjectsRes, topicsRes, reviewersRes, statsRes, versionInfo] =
     await Promise.all([
       supabase
         .from("subjects")
-        .select("id, name, description, updated_at")
+        .select("id, name, description, created_at, updated_at")
+        .eq("user_id", userId)
         .order("name", { ascending: true }),
       supabase
         .from("topics")
-        .select("id, subject_id, name, description, updated_at")
+        .select("id, subject_id, name, description, created_at, updated_at")
+        .eq("user_id", userId)
         .order("name", { ascending: true }),
       supabase
         .from("reviewers")
-        .select("id, topic_id, title, updated_at")
-        .eq("is_published", true)
+        .select("id, topic_id, title, created_at, updated_at")
+        .eq("user_id", userId)
         .order("updated_at", { ascending: false }),
-      supabase.rpc("get_published_topic_question_stats"),
-      knownVersion ? Promise.resolve(knownVersion) : fetchCatalogVersionFromNetwork(),
+      supabase.rpc("get_my_topic_question_stats"),
+      knownVersion
+        ? Promise.resolve(knownVersion)
+        : fetchCatalogVersionFromNetwork(),
     ]);
 
   if (subjectsRes.error) throw new Error(subjectsRes.error.message);
@@ -87,6 +92,7 @@ async function fetchFullCatalogFromNetwork(
   );
 
   const snapshot: CatalogSnapshot = {
+    userId,
     version:
       versionInfo?.catalog_version ??
       `${subjects.length}|${topics.length}|${reviewers.length}|${totalQuestions}|${Date.now()}`,
@@ -103,45 +109,44 @@ async function fetchFullCatalogFromNetwork(
     },
   };
 
-  await setCachedCatalog(snapshot);
+  await setCachedCatalog(userId, snapshot);
   return snapshot;
 }
 
-/**
- * Cache-first catalog loader with lightweight version revalidation and offline fallback.
- */
-export async function loadCatalog(options?: {
-  forceRefresh?: boolean;
-  ttlMs?: number;
-}): Promise<CatalogLoadResult> {
-  if (!options?.forceRefresh && inFlightCatalog) {
-    return inFlightCatalog;
+export async function loadCatalog(
+  userId: string,
+  options?: { forceRefresh?: boolean; ttlMs?: number }
+): Promise<CatalogLoadResult> {
+  await ensureCacheScopeForUser(userId);
+
+  if (!options?.forceRefresh) {
+    const existing = inFlightCatalogs.get(userId);
+    if (existing) return existing;
   }
 
   const run = async (): Promise<CatalogLoadResult> => {
     const ttlMs = options?.ttlMs ?? DEFAULT_CACHE_TTL_MS;
-    const cached = await getCachedCatalog();
+    const cached = await getCachedCatalog(userId);
 
     if (cached && !options?.forceRefresh && isCacheFresh(cached.cachedAt, ttlMs)) {
       return { snapshot: cached, source: "cache" };
     }
 
     try {
-      // Lightweight version check avoids re-downloading catalog metadata when unchanged
       if (cached) {
         const versionInfo = await fetchCatalogVersionFromNetwork();
         if (versionInfo && versionInfo.catalog_version === cached.version) {
-          await touchCachedCatalogTimestamp();
+          await touchCachedCatalogTimestamp(userId);
           return {
             snapshot: { ...cached, cachedAt: Date.now() },
             source: "cache",
           };
         }
-        const refreshed = await fetchFullCatalogFromNetwork(versionInfo);
+        const refreshed = await fetchFullCatalogFromNetwork(userId, versionInfo);
         return { snapshot: refreshed, source: "network" };
       }
 
-      const fresh = await fetchFullCatalogFromNetwork();
+      const fresh = await fetchFullCatalogFromNetwork(userId);
       return { snapshot: fresh, source: "network" };
     } catch (err) {
       if (cached) {
@@ -152,30 +157,28 @@ export async function loadCatalog(options?: {
   };
 
   const promise = run().finally(() => {
-    inFlightCatalog = null;
+    inFlightCatalogs.delete(userId);
   });
 
   if (!options?.forceRefresh) {
-    inFlightCatalog = promise;
+    inFlightCatalogs.set(userId, promise);
   }
 
   return promise;
 }
 
-/**
- * Cache-first reviewer content loader: fetches `content` only when opened or updated.
- */
 export async function loadReviewerContent(
+  userId: string,
   reviewerId: string,
   expectedUpdatedAt?: string,
   forceRefresh = false
 ): Promise<ReviewerLoadResult> {
-  const key = `${reviewerId}:${forceRefresh ? "force" : "normal"}`;
-  const existingPromise = inFlightReviewers.get(key);
-  if (existingPromise) return existingPromise;
+  const key = `${userId}:${reviewerId}:${forceRefresh ? "force" : "normal"}`;
+  const existing = inFlightReviewers.get(key);
+  if (existing) return existing;
 
   const promise = (async (): Promise<ReviewerLoadResult> => {
-    const cached = await getCachedReviewer(reviewerId);
+    const cached = await getCachedReviewer(userId, reviewerId);
 
     if (cached && !forceRefresh) {
       const versionMatches =
@@ -189,18 +192,18 @@ export async function loadReviewerContent(
       const supabase = createClient();
       const { data, error } = await supabase
         .from("reviewers")
-        .select("id, topic_id, title, content, updated_at")
+        .select("id, topic_id, title, content, created_at, updated_at")
         .eq("id", reviewerId)
-        .eq("is_published", true)
+        .eq("user_id", userId)
         .maybeSingle();
 
       if (error) throw new Error(error.message);
-      if (!data) {
-        return { reviewer: null, source: "network" };
-      }
+      if (!data) return { reviewer: null, source: "network" };
 
-      await setCachedReviewer(data);
+      await setCachedReviewer(userId, data);
       const saved: CachedReviewerRecord = {
+        cacheKey: `${userId}:${data.id}`,
+        userId,
         ...data,
         cachedAt: Date.now(),
       };
@@ -219,11 +222,8 @@ export async function loadReviewerContent(
   return promise;
 }
 
-/**
- * Fetches questions strictly for the requested topic IDs using IndexedDB snapshots first.
- * Never downloads the entire question bank unnecessarily.
- */
 export async function loadQuestionsForTopics(
+  userId: string,
   topicIds: string[],
   catalog?: CatalogSnapshot | null,
   forceRefresh = false
@@ -241,7 +241,7 @@ export async function loadQuestionsForTopics(
   const cachedBanks = await Promise.all(
     uniqueTopicIds.map(async (topicId) => ({
       topicId,
-      cached: await getCachedTopicQuestions(topicId),
+      cached: await getCachedTopicQuestions(userId, topicId),
     }))
   );
 
@@ -250,7 +250,8 @@ export async function loadQuestionsForTopics(
 
   for (const { topicId, cached } of cachedBanks) {
     const stat = statMap.get(topicId);
-    const hasNoQuestionsInCatalog = stat !== undefined && stat.question_count === 0;
+    const hasNoQuestionsInCatalog =
+      stat !== undefined && stat.question_count === 0;
     if (hasNoQuestionsInCatalog && !forceRefresh) {
       collected.set(topicId, []);
       continue;
@@ -260,7 +261,12 @@ export async function loadQuestionsForTopics(
       !stat?.latest_updated_at ||
       cached?.latest_updated_at === stat.latest_updated_at;
 
-    if (cached && !forceRefresh && versionMatches && isCacheFresh(cached.cachedAt)) {
+    if (
+      cached &&
+      !forceRefresh &&
+      versionMatches &&
+      isCacheFresh(cached.cachedAt)
+    ) {
       collected.set(topicId, cached.questions);
     } else {
       missingOrStale.push(topicId);
@@ -270,7 +276,7 @@ export async function loadQuestionsForTopics(
   let offlineFallback = false;
 
   if (missingOrStale.length > 0) {
-    const batchKey = [...missingOrStale].sort().join(",");
+    const batchKey = `${userId}:${[...missingOrStale].sort().join(",")}`;
     let batchPromise = inFlightTopicQuestions.get(batchKey);
 
     if (!batchPromise) {
@@ -279,10 +285,10 @@ export async function loadQuestionsForTopics(
         const { data, error } = await supabase
           .from("questions")
           .select(
-            "id, topic_id, type, question, choices, answer, explanation, is_published, created_at, updated_at"
+            "id, user_id, topic_id, type, question, choices, answer, explanation, created_at, updated_at"
           )
+          .eq("user_id", userId)
           .in("topic_id", missingOrStale)
-          .eq("is_published", true)
           .order("created_at", { ascending: true });
 
         if (error) throw new Error(error.message);
@@ -319,7 +325,7 @@ export async function loadQuestionsForTopics(
             statMap.get(topicId)?.latest_updated_at ??
             list[list.length - 1]?.updated_at ??
             new Date().toISOString();
-          return setCachedTopicQuestions(topicId, list, statTs);
+          return setCachedTopicQuestions(userId, topicId, list, statTs);
         })
       );
     } catch {
@@ -341,17 +347,14 @@ export async function loadQuestionsForTopics(
   return { questions: allQuestions, offlineFallback };
 }
 
-/**
- * Loads specific questions by ID (used for Mistakes & Bookmarked Questions),
- * resolving from IndexedDB first and querying Supabase only for missing IDs.
- */
 export async function loadQuestionsByIds(
+  userId: string,
   questionIds: string[]
 ): Promise<{ questions: QuestionRecord[]; offlineFallback: boolean }> {
   const uniqueIds = Array.from(new Set(questionIds.filter(Boolean)));
   if (uniqueIds.length === 0) return { questions: [], offlineFallback: false };
 
-  const banks = await getAllCachedQuestionBanks();
+  const banks = await getAllCachedQuestionBanks(userId);
   const cachedMap = new Map<string, QuestionRecord>();
   for (const bank of banks) {
     for (const q of bank.questions) {
@@ -368,10 +371,10 @@ export async function loadQuestionsByIds(
       const { data, error } = await supabase
         .from("questions")
         .select(
-          "id, topic_id, type, question, choices, answer, explanation, is_published, created_at, updated_at"
+          "id, user_id, topic_id, type, question, choices, answer, explanation, created_at, updated_at"
         )
-        .in("id", missingIds)
-        .eq("is_published", true);
+        .eq("user_id", userId)
+        .in("id", missingIds);
 
       if (error) throw new Error(error.message);
 
@@ -392,10 +395,12 @@ export async function loadQuestionsByIds(
 }
 
 /**
- * Hybrid search: searches cached catalog + loaded question banks locally first,
- * with a lightweight indexed server RPC fallback only when catalog cache isn't available.
+ * Hybrid user-scoped search: searches cached subjects/topics/reviewers/questions locally first,
+ * and falls back to the indexed server-side `search_my_catalog` RPC when no local matches exist
+ * (or when searching uncached question prompts) without downloading the entire question bank.
  */
 export async function searchStudyContent(
+  userId: string,
   query: string,
   catalog: CatalogSnapshot | null
 ): Promise<CatalogSearchResult[]> {
@@ -403,8 +408,16 @@ export async function searchStudyContent(
   if (normalized.length < 2) return [];
 
   const results: CatalogSearchResult[] = [];
+  const seenKeys = new Set<string>();
 
-  if (catalog) {
+  const pushUnique = (item: CatalogSearchResult) => {
+    const k = `${item.entity_type}:${item.entity_id}`;
+    if (seenKeys.has(k)) return;
+    seenKeys.add(k);
+    results.push(item);
+  };
+
+  if (catalog && catalog.userId === userId) {
     const subjectById = new Map(catalog.subjects.map((s) => [s.id, s]));
     const topicById = new Map(catalog.topics.map((t) => [t.id, t]));
 
@@ -413,7 +426,7 @@ export async function searchStudyContent(
         subject.name.toLowerCase().includes(normalized) ||
         (subject.description ?? "").toLowerCase().includes(normalized)
       ) {
-        results.push({
+        pushUnique({
           entity_type: "subject",
           entity_id: subject.id,
           title: subject.name,
@@ -430,7 +443,7 @@ export async function searchStudyContent(
         (topic.description ?? "").toLowerCase().includes(normalized)
       ) {
         const subject = subjectById.get(topic.subject_id);
-        results.push({
+        pushUnique({
           entity_type: "topic",
           entity_id: topic.id,
           title: topic.name,
@@ -445,7 +458,7 @@ export async function searchStudyContent(
       if (reviewer.title.toLowerCase().includes(normalized)) {
         const topic = topicById.get(reviewer.topic_id);
         const subject = topic ? subjectById.get(topic.subject_id) : undefined;
-        results.push({
+        pushUnique({
           entity_type: "reviewer",
           entity_id: reviewer.id,
           title: reviewer.title,
@@ -456,8 +469,7 @@ export async function searchStudyContent(
       }
     }
 
-    // Search questions only inside already-loaded IndexedDB question banks
-    const cachedBanks = await getAllCachedQuestionBanks();
+    const cachedBanks = await getAllCachedQuestionBanks(userId);
     let questionMatches = 0;
     for (const bank of cachedBanks) {
       if (questionMatches >= 8) break;
@@ -469,7 +481,7 @@ export async function searchStudyContent(
           q.question.toLowerCase().includes(normalized) ||
           (q.explanation ?? "").toLowerCase().includes(normalized)
         ) {
-          results.push({
+          pushUnique({
             entity_type: "question",
             entity_id: q.id,
             title: q.question,
@@ -482,16 +494,26 @@ export async function searchStudyContent(
       }
     }
 
-    return results.slice(0, 16);
+    if (results.length >= 6 || catalog.totals.questions === 0) {
+      return results.slice(0, 16);
+    }
   }
 
-  // Fallback to indexed server-side RPC with bounded limit
-  const supabase = createClient();
-  const { data } = await supabase.rpc("search_published_catalog", {
-    search_query: normalized,
-    result_limit: 12,
-  });
+  // Limited server-side search fallback for uncached user questions or empty cache
+  try {
+    const supabase = createClient();
+    const { data } = await supabase.rpc("search_my_catalog", {
+      search_query: normalized,
+      result_limit: 16,
+    });
+    if (Array.isArray(data)) {
+      for (const row of data as CatalogSearchResult[]) {
+        pushUnique(row);
+      }
+    }
+  } catch {
+    // Offline: return local matches gathered so far
+  }
 
-  if (!Array.isArray(data)) return [];
-  return data as CatalogSearchResult[];
+  return results.slice(0, 16);
 }

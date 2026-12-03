@@ -4,9 +4,9 @@ import { evaluateQuizSession, generateQuizSession } from "@/lib/quiz/engine";
 import type { QuestionRecord } from "@/types/database";
 
 const BASE = {
+  user_id: "00000000-0000-4000-8000-000000000001",
   topic_id: "22222222-2222-4222-8222-222222222101",
   explanation: "Sample explanation",
-  is_published: true,
   created_at: "2026-01-01T00:00:00Z",
   updated_at: "2026-01-01T00:00:00Z",
 };
@@ -130,17 +130,20 @@ describe("checkQuestionAnswer (all 6 question types)", () => {
   it("grades Multiple Choice deterministically by choiceId", () => {
     const q = sampleQuestions[0]!;
     expect(
-      checkQuestionAnswer(q, { type: "multiple_choice", choiceId: "b" }).isCorrect
+      checkQuestionAnswer(q, { type: "multiple_choice", choiceId: "b" })
+        .isCorrect
     ).toBe(true);
     expect(
-      checkQuestionAnswer(q, { type: "multiple_choice", choiceId: "a" }).isCorrect
+      checkQuestionAnswer(q, { type: "multiple_choice", choiceId: "a" })
+        .isCorrect
     ).toBe(false);
   });
 
   it("grades Identification with normalization and case-sensitive scientific preservation", () => {
     const ci = sampleQuestions[1]!;
     expect(
-      checkQuestionAnswer(ci, { type: "identification", text: "  o2 " }).isCorrect
+      checkQuestionAnswer(ci, { type: "identification", text: "  o2 " })
+        .isCorrect
     ).toBe(true);
     expect(
       checkQuestionAnswer(ci, { type: "identification", text: "CO2" }).isCorrect
@@ -148,17 +151,23 @@ describe("checkQuestionAnswer (all 6 question types)", () => {
 
     const cs = sampleQuestions[2]!;
     expect(
-      checkQuestionAnswer(cs, { type: "identification", text: "HCO3-" }).isCorrect
+      checkQuestionAnswer(cs, { type: "identification", text: "HCO3-" })
+        .isCorrect
     ).toBe(true);
     expect(
-      checkQuestionAnswer(cs, { type: "identification", text: "hco3-" }).isCorrect
+      checkQuestionAnswer(cs, { type: "identification", text: "hco3-" })
+        .isCorrect
     ).toBe(false);
   });
 
   it("grades True or False by strict boolean equality", () => {
     const q = sampleQuestions[3]!;
-    expect(checkQuestionAnswer(q, { type: "true_or_false", value: false }).isCorrect).toBe(true);
-    expect(checkQuestionAnswer(q, { type: "true_or_false", value: true }).isCorrect).toBe(false);
+    expect(
+      checkQuestionAnswer(q, { type: "true_or_false", value: false }).isCorrect
+    ).toBe(true);
+    expect(
+      checkQuestionAnswer(q, { type: "true_or_false", value: true }).isCorrect
+    ).toBe(false);
   });
 
   it("grades Modified True or False for both False+correction and True statements", () => {

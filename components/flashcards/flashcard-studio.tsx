@@ -13,7 +13,7 @@ import {
   RotateCw,
   Shuffle,
 } from "lucide-react";
-import { useCatalog } from "@/components/providers/catalog-provider";
+import { useCatalog } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
 import { loadQuestionsForTopics } from "@/lib/cache/repository";
 import { formatCorrectAnswer } from "@/lib/quiz/checker";
@@ -168,6 +168,7 @@ export function FlashcardStudio() {
   const initialTopic = searchParams.get("topic");
 
   const {
+    userId,
     catalog,
     loading: catalogLoading,
     subjectById,
@@ -216,7 +217,7 @@ export function FlashcardStudio() {
     }
 
     let cancelled = false;
-    void loadQuestionsForTopics(targetTopicIds, catalog)
+    void loadQuestionsForTopics(userId, targetTopicIds, catalog)
       .then(({ questions }) => {
         if (cancelled) return;
         setCards(shuffled ? shuffleArray(questions) : questions);
@@ -235,7 +236,7 @@ export function FlashcardStudio() {
     return () => {
       cancelled = true;
     };
-  }, [catalog, targetTopicIds, shuffled]);
+  }, [userId, catalog, targetTopicIds, shuffled]);
 
   const activeDeck = React.useMemo(
     () => (!catalog || targetTopicIds.length === 0 ? [] : cards),
@@ -277,13 +278,13 @@ export function FlashcardStudio() {
   const markCard = React.useCallback(
     (status: "learning" | "known") => {
       if (!currentCard) return;
-      setFlashcardCardStatus(currentCard.id, status);
+      setFlashcardCardStatus(userId, currentCard.id, status);
       if (safeIndex < visibleCards.length - 1) {
         setCurrentIndex(safeIndex + 1);
       }
       setRevealed(false);
     },
-    [currentCard, safeIndex, visibleCards.length, setCurrentIndex, setRevealed]
+    [userId, currentCard, safeIndex, visibleCards.length, setCurrentIndex, setRevealed]
   );
 
   // Keyboard navigation
@@ -526,7 +527,7 @@ export function FlashcardStudio() {
                   aria-label={isBookmarked ? "Remove bookmark" : "Bookmark card"}
                   aria-pressed={isBookmarked}
                   onClick={() => {
-                    const added = toggleQuestionBookmark({
+                    const added = toggleQuestionBookmark(userId, {
                       questionId: currentCard.id,
                       topicId: currentCard.topic_id,
                       subjectId: currentTopic?.subject_id ?? "",

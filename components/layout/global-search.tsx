@@ -11,7 +11,7 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { useCatalog } from "@/components/providers/catalog-provider";
+import { useCatalog } from "@/components/providers/workspace-provider";
 import { searchStudyContent } from "@/lib/cache/repository";
 import type { CatalogSearchResult } from "@/types/database";
 import { cn } from "@/lib/utils";
@@ -28,7 +28,7 @@ const ENTITY_META: Record<
 
 export function GlobalSearch({ className }: { className?: string }) {
   const router = useRouter();
-  const { catalog } = useCatalog();
+  const { userId, catalog } = useCatalog();
   const [query, setQuery] = React.useState("");
   const [results, setResults] = React.useState<CatalogSearchResult[]>([]);
   const [searching, setSearching] = React.useState(false);
@@ -37,7 +37,6 @@ export function GlobalSearch({ className }: { className?: string }) {
   const containerRef = React.useRef<HTMLDivElement>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
 
-  // Keyboard shortcut: Ctrl/Cmd + K
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -50,7 +49,6 @@ export function GlobalSearch({ className }: { className?: string }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  // Click outside to close
   React.useEffect(() => {
     const onPointerDown = (e: MouseEvent) => {
       if (
@@ -64,7 +62,6 @@ export function GlobalSearch({ className }: { className?: string }) {
     return () => document.removeEventListener("mousedown", onPointerDown);
   }, []);
 
-  // Debounced search
   React.useEffect(() => {
     const trimmed = query.trim();
     if (trimmed.length < 2) {
@@ -75,7 +72,7 @@ export function GlobalSearch({ className }: { className?: string }) {
     const timer = window.setTimeout(async () => {
       setSearching(true);
       try {
-        const hits = await searchStudyContent(trimmed, catalog);
+        const hits = await searchStudyContent(userId, trimmed, catalog);
         if (!cancelled) {
           setResults(hits);
           setActiveIndex(hits.length > 0 ? 0 : -1);
@@ -91,7 +88,7 @@ export function GlobalSearch({ className }: { className?: string }) {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [query, catalog]);
+  }, [query, catalog, userId]);
 
   const visibleResults = query.trim().length < 2 ? [] : results;
 
@@ -110,9 +107,13 @@ export function GlobalSearch({ className }: { className?: string }) {
           router.push(`/reviewers/${item.entity_id}`);
           break;
         case "question":
-          router.push(
-            `/quiz?subject=${item.subject_id}${item.topic_id ? `&topic=${item.topic_id}` : ""}`
-          );
+          if (item.subject_id && item.topic_id) {
+            router.push(
+              `/subjects/${item.subject_id}/topics/${item.topic_id}`
+            );
+          } else {
+            router.push("/quiz");
+          }
           break;
       }
     },
@@ -131,8 +132,14 @@ export function GlobalSearch({ className }: { className?: string }) {
       setActiveIndex((prev) => (prev + 1) % visibleResults.length);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setActiveIndex((prev) => (prev <= 0 ? visibleResults.length - 1 : prev - 1));
-    } else if (e.key === "Enter" && activeIndex >= 0 && visibleResults[activeIndex]) {
+      setActiveIndex((prev) =>
+        prev <= 0 ? visibleResults.length - 1 : prev - 1
+      );
+    } else if (
+      e.key === "Enter" &&
+      activeIndex >= 0 &&
+      visibleResults[activeIndex]
+    ) {
       e.preventDefault();
       navigateToResult(visibleResults[activeIndex]!);
     }
@@ -153,7 +160,7 @@ export function GlobalSearch({ className }: { className?: string }) {
           role="combobox"
           aria-expanded={showPopover}
           aria-controls="global-search-results"
-          aria-label="Search subjects, topics, reviewers, and cached questions"
+          aria-label="Search your subjects, topics, reviewers, and questions"
           value={query}
           onFocus={() => setOpen(true)}
           onChange={(e) => {
@@ -161,7 +168,7 @@ export function GlobalSearch({ className }: { className?: string }) {
             setOpen(true);
           }}
           onKeyDown={handleKeyDown}
-          placeholder="Search subjects, topics, reviewers..."
+          placeholder="Search your workspace..."
           className="h-10 w-full rounded-full border border-border bg-card pl-10 pr-16 text-sm text-foreground placeholder:text-subtle-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-brand"
         />
         {query ? (
@@ -196,7 +203,7 @@ export function GlobalSearch({ className }: { className?: string }) {
           {searching ? (
             <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              Searching study library...
+              Searching your materials...
             </div>
           ) : visibleResults.length === 0 ? (
             <div className="px-3 py-6 text-center text-sm text-muted-foreground">

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   AlertCircle,
   Bookmark,
@@ -11,10 +11,14 @@ import {
   FileText,
   Layers,
   LayoutGrid,
+  LogOut,
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
+  Shield,
 } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { useWorkspaceAuth } from "@/components/providers/workspace-provider";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -51,10 +55,28 @@ export function SidebarNavigation({
   showCollapseButton = false,
 }: SidebarContentProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { isAdmin, signOutClientCleanup } = useWorkspaceAuth();
+  const [signingOut, setSigningOut] = React.useState(false);
 
   const isActive = (item: NavItem) => {
     if (item.matchExact) return pathname === item.href;
     return pathname === item.href || pathname.startsWith(`${item.href}/`);
+  };
+
+  const handleLogout = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await signOutClientCleanup();
+      const supabase = createClient();
+      await supabase.auth.signOut();
+      onNavigate?.();
+      router.replace("/login");
+      router.refresh();
+    } finally {
+      setSigningOut(false);
+    }
   };
 
   const renderGroup = (title: string, items: NavItem[]) => (
@@ -108,12 +130,12 @@ export function SidebarNavigation({
     </div>
   );
 
-  const settingsActive = pathname === "/settings" || pathname.startsWith("/settings/");
+  const settingsActive =
+    pathname === "/settings" || pathname.startsWith("/settings/");
 
   return (
     <div className="flex h-full flex-col justify-between p-3.5">
       <div className="space-y-6">
-        {/* Brand header — minimal, no avatar/profile/subscription badges */}
         <div
           className={cn(
             "flex items-center px-1.5 pt-1",
@@ -167,6 +189,25 @@ export function SidebarNavigation({
           </button>
         ) : null}
 
+        {isAdmin ? (
+          <Link
+            href="/admin"
+            prefetch={false}
+            onClick={onNavigate}
+            title={collapsed ? "Admin" : undefined}
+            className={cn(
+              "group flex items-center gap-3 rounded-[14px] px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-surface-subtle hover:text-foreground transition-colors duration-150 min-h-[44px]",
+              collapsed && "justify-center px-0"
+            )}
+          >
+            <Shield
+              className="h-[18px] w-[18px] shrink-0 text-subtle-foreground group-hover:text-foreground"
+              aria-hidden="true"
+            />
+            {!collapsed ? <span>Admin</span> : <span className="sr-only">Admin</span>}
+          </Link>
+        ) : null}
+
         <Link
           href="/settings"
           prefetch={false}
@@ -190,8 +231,33 @@ export function SidebarNavigation({
             )}
             aria-hidden="true"
           />
-          {!collapsed ? <span>Settings</span> : <span className="sr-only">Settings</span>}
+          {!collapsed ? (
+            <span>Settings</span>
+          ) : (
+            <span className="sr-only">Settings</span>
+          )}
         </Link>
+
+        <button
+          type="button"
+          disabled={signingOut}
+          onClick={() => void handleLogout()}
+          title={collapsed ? "Logout" : undefined}
+          className={cn(
+            "group flex w-full items-center gap-3 rounded-[14px] px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-destructive-soft hover:text-destructive-text transition-colors duration-150 min-h-[44px] cursor-pointer disabled:opacity-50",
+            collapsed && "justify-center px-0"
+          )}
+        >
+          <LogOut
+            className="h-[18px] w-[18px] shrink-0 text-subtle-foreground group-hover:text-destructive-text"
+            aria-hidden="true"
+          />
+          {!collapsed ? (
+            <span>{signingOut ? "Logging out..." : "Logout"}</span>
+          ) : (
+            <span className="sr-only">Logout</span>
+          )}
+        </button>
       </div>
     </div>
   );

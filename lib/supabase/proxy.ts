@@ -1,9 +1,29 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseEnv } from "@/lib/supabase/env";
-import { isAdminClaims } from "@/lib/supabase/auth";
+import {
+  isAdminUser,
+  isUserEmailVerified,
+  isUserSuspended,
+  sanitizeRedirectPath,
+} from "@/lib/supabase/auth-helpers";
 
-export async function updateAdminSession(request: NextRequest) {
+const PUBLIC_AUTH_ROUTES = new Set([
+  "/login",
+  "/register",
+  "/verify-email",
+  "/forgot-password",
+  "/reset-password",
+]);
+
+function applyCookies(source: NextResponse, target: NextResponse): NextResponse {
+  for (const cookie of source.cookies.getAll()) {
+    target.cookies.set(cookie);
+  }
+  return target;
+}
+
+export async function updateAppSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
   const { url, publishableKey } = getSupabaseEnv();
 
@@ -27,33 +47,88 @@ export async function updateAdminSession(request: NextRequest) {
     },
   });
 
-  const { data } = await supabase.auth.getClaims();
-  const claims = data?.claims ?? null;
-  const isAdmin = isAdminClaims(claims);
-  const isLoginRoute = request.nextUrl.pathname === "/admin/login";
+  const pathname = request.nextUrl.pathname;
 
-  if (isLoginRoute) {
-    if (isAdmin) {
+  // Allow auth confirmation & signout handlers directly
+  if (pathname.startsWith("/auth/")) {
+    return supabaseResponse;
+  }
+
+  // Server-confirmed user lookup immediately catches suspended or revoked sessions
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const isAuthPage = PUBLIC_AUTH_ROUTES.has(pathname);
+  const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
+
+  // 1. Suspended user: revoke cookies and redirect to login with clear suspension notice
+  if (user && isUserSuspended(user)) {
+    await supabase.auth.signOut();
+    if (pathname !== "/login") {
       const target = request.nextUrl.clone();
-      target.pathname = "/admin";
-      target.search = "";
-      return NextResponse.redirect(target);
+      target.pathname = "/login";
+      target.search = "?error=suspended";
+      return applyCookies(supabaseResponse, NextResponse.redirect(target));
     }
     return supabaseResponse;
   }
 
-  if (!claims) {
+  // 2. Unauthenticated visitor
+  if (!user) {
+    if (isAuthPage) return supabaseResponse;
+
     const target = request.nextUrl.clone();
-    target.pathname = "/admin/login";
-    target.searchParams.set("next", request.nextUrl.pathname);
-    return NextResponse.redirect(target);
+    target.pathname = "/login";
+    target.search = "";
+    const safeNext = sanitizeRedirectPath(
+      `${pathname}${request.nextUrl.search}`,
+      "/"
+    );
+    if (safeNext !== "/") {
+      target.searchParams.set("next", safeNext);
+    }
+    return applyCookies(supabaseResponse, NextResponse.redirect(target));
   }
 
-  if (!isAdmin) {
+  // 3. Authenticated but email NOT verified
+  if (!isUserEmailVerified(user)) {
+    if (pathname === "/verify-email" || pathname === "/login") {
+      return supabaseResponse;
+    }
     const target = request.nextUrl.clone();
-    target.pathname = "/admin/login";
-    target.searchParams.set("error", "forbidden");
-    return NextResponse.redirect(target);
+    target.pathname = "/verify-email";
+    target.search = "";
+    if (user.email) {
+      target.searchParams.set("email", user.email);
+    }
+    return applyCookies(supabaseResponse, NextResponse.redirect(target));
+  }
+
+  // 4. Verified user visiting login / register / forgot-password -> send to workspace
+  if (
+    pathname === "/login" ||
+    pathname === "/register" ||
+    pathname === "/forgot-password" ||
+    pathname === "/verify-email"
+  ) {
+    const requestedNext = request.nextUrl.searchParams.get("next");
+    const safeNext = sanitizeRedirectPath(requestedNext, "/");
+    const destination =
+      safeNext.startsWith("/admin") && !isAdminUser(user) ? "/" : safeNext;
+    const target = request.nextUrl.clone();
+    const [destPath, destQuery] = destination.split("?");
+    target.pathname = destPath || "/";
+    target.search = destQuery ? `?${destQuery}` : "";
+    return applyCookies(supabaseResponse, NextResponse.redirect(target));
+  }
+
+  // 5. Protected administrator routes
+  if (isAdminRoute && !isAdminUser(user)) {
+    const target = request.nextUrl.clone();
+    target.pathname = "/";
+    target.search = "";
+    return applyCookies(supabaseResponse, NextResponse.redirect(target));
   }
 
   return supabaseResponse;

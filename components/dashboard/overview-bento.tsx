@@ -13,10 +13,11 @@ import {
   HelpCircle,
   Layers,
   Play,
+  Plus,
   RefreshCw,
   WifiOff,
 } from "lucide-react";
-import { useCatalog } from "@/components/providers/catalog-provider";
+import { useCatalog } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -45,9 +46,9 @@ export function OverviewBento() {
   const handleRefresh = async () => {
     try {
       await refreshCatalog();
-      toast.success("Study catalog updated");
+      toast.success("Workspace synced");
     } catch {
-      toast.error("Could not refresh catalog. Showing cached content.");
+      toast.error("Could not refresh workspace. Showing cached data.");
     }
   };
 
@@ -79,7 +80,7 @@ export function OverviewBento() {
     return (
       <EmptyState
         icon={WifiOff}
-        title="Unable to load study materials"
+        title="Unable to load your workspace"
         description={error}
         action={
           <Button onClick={handleRefresh}>
@@ -113,14 +114,13 @@ export function OverviewBento() {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      {/* Page Title Bar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-[28px] sm:text-[34px] font-semibold leading-tight tracking-tight text-foreground">
             Overview
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Organized reviewer notes, active recall flashcards, and practice exams.
+            Your private subjects, Markdown reviewers, flashcards, and practice quizzes.
           </p>
         </div>
 
@@ -148,7 +148,7 @@ export function OverviewBento() {
       </div>
 
       {/* Row 1: Summary Metric Cards */}
-      <section aria-label="Library totals" className="grid grid-cols-1 gap-3.5 sm:grid-cols-3 sm:gap-4">
+      <section aria-label="Workspace totals" className="grid grid-cols-1 gap-3.5 sm:grid-cols-3 sm:gap-4">
         <Link href="/subjects" prefetch={false} className="group block focus-visible:outline-none">
           <Card className="h-full transition-colors duration-150 group-hover:border-border-strong group-focus-visible:ring-2 group-focus-visible:ring-ring">
             <CardContent className="flex items-start justify-between p-5 sm:p-6">
@@ -177,7 +177,7 @@ export function OverviewBento() {
                   {totals.reviewers}
                 </p>
                 <p className="mt-2 text-xs text-subtle-foreground">
-                  Published study notes
+                  Personal study notes
                 </p>
               </div>
               <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-soft text-brand-text">
@@ -191,9 +191,7 @@ export function OverviewBento() {
           <Card className="h-full transition-colors duration-150 group-hover:border-border-strong group-focus-visible:ring-2 group-focus-visible:ring-ring">
             <CardContent className="flex items-start justify-between p-5 sm:p-6">
               <div>
-                <p className="text-sm font-medium text-muted-foreground">
-                  Available questions
-                </p>
+                <p className="text-sm font-medium text-muted-foreground">Total questions</p>
                 <p className="mt-2.5 text-[32px] sm:text-[38px] font-semibold leading-none tracking-tight tabular-nums text-foreground">
                   {totals.questions}
                 </p>
@@ -209,9 +207,8 @@ export function OverviewBento() {
         </Link>
       </section>
 
-      {/* Row 2: Continue Reviewing + Study Mode Shortcuts */}
+      {/* Row 2: Continue Reviewing + Mistakes & Bookmarks */}
       <section aria-label="Study actions" className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* Primary Bento Action Card */}
         <Card className="lg:col-span-7 flex flex-col justify-between">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between gap-2">
@@ -252,7 +249,8 @@ export function OverviewBento() {
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0 space-y-1">
                     <p className="text-xs font-medium text-muted-foreground">
-                      Last opened reviewer · {formatRelativeDate(new Date(lastReviewer.openedAt).toISOString())}
+                      Last opened reviewer ·{" "}
+                      {formatRelativeDate(new Date(lastReviewer.openedAt).toISOString())}
                     </p>
                     <p className="truncate text-base font-medium text-foreground">
                       {lastReviewer.title}
@@ -274,15 +272,33 @@ export function OverviewBento() {
                   </Button>
                 </div>
               </div>
+            ) : totals.subjects === 0 ? (
+              <div className="rounded-[18px] border border-border bg-surface-subtle p-5">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="space-y-1">
+                    <p className="text-base font-medium text-foreground">
+                      Start building your study workspace
+                    </p>
+                    <p className="text-sm text-muted-foreground leading-relaxed">
+                      Create your first subject, add topics, write Markdown reviewer notes, and build your personal question bank.
+                    </p>
+                  </div>
+                  <Button asChild className="shrink-0">
+                    <Link href="/subjects?new=1" prefetch={false}>
+                      <Plus className="h-4 w-4" aria-hidden="true" />
+                      New subject
+                    </Link>
+                  </Button>
+                </div>
+              </div>
             ) : (
               <div className="rounded-[18px] border border-border bg-surface-subtle p-4 sm:p-5">
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  Pick up a reviewer note or launch a focused quiz session. Your progress and bookmarks stay saved locally on this device.
+                  Open a reviewer note or launch a Practice Quiz from your question bank. Study progress stays stored locally on your device.
                 </p>
               </div>
             )}
 
-            {/* Quick Study Mode Shortcuts */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Link
                 href="/quiz"
@@ -327,7 +343,6 @@ export function OverviewBento() {
           </CardContent>
         </Card>
 
-        {/* Mistakes & Bookmarks Shortcuts */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-1">
           <Link href="/mistakes" prefetch={false} className="group block focus-visible:outline-none">
             <Card className="h-full transition-colors duration-150 group-hover:border-border-strong group-focus-visible:ring-2 group-focus-visible:ring-ring">
@@ -379,23 +394,32 @@ export function OverviewBento() {
         </div>
       </section>
 
-      {/* Row 3: Subject Overview + Recently Opened Reviewers */}
+      {/* Row 3: Subject Overview + Recently Opened */}
       <section aria-label="Subjects and recent notes" className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* Subject Overview */}
         <Card className="lg:col-span-7">
           <CardHeader className="flex-row items-center justify-between space-y-0 pb-4">
             <CardTitle className="text-lg font-semibold">Subject overview</CardTitle>
             <Button asChild variant="ghost" size="sm">
               <Link href="/subjects" prefetch={false}>
-                View all
+                Manage subjects
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </Button>
           </CardHeader>
           <CardContent>
             {!catalog || catalog.subjects.length === 0 ? (
-              <div className="rounded-[16px] border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-                No subjects have been published yet.
+              <div className="flex flex-col items-center justify-center rounded-[16px] border border-dashed border-border px-5 py-10 text-center">
+                <BookOpen className="mb-2.5 h-5 w-5 text-subtle-foreground" aria-hidden="true" />
+                <p className="text-sm font-medium text-foreground">No subjects yet</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Create your first subject to organize topics, notes, and practice questions.
+                </p>
+                <Button asChild size="sm" className="mt-4">
+                  <Link href="/subjects?new=1" prefetch={false}>
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    New subject
+                  </Link>
+                </Button>
               </div>
             ) : (
               <div className="space-y-2.5">
@@ -433,13 +457,12 @@ export function OverviewBento() {
           </CardContent>
         </Card>
 
-        {/* Recently Opened Reviewers */}
         <Card className="lg:col-span-5">
           <CardHeader className="flex-row items-center justify-between space-y-0 pb-4">
             <CardTitle className="text-lg font-semibold">Recently opened</CardTitle>
             <Button asChild variant="ghost" size="sm">
               <Link href="/reviewers" prefetch={false}>
-                Browse
+                All notes
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </Button>
@@ -450,7 +473,7 @@ export function OverviewBento() {
                 <Clock className="mb-2.5 h-5 w-5 text-subtle-foreground" aria-hidden="true" />
                 <p className="text-sm font-medium text-foreground">No recent reviewers yet</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Reviewers you read will appear here for one-click return.
+                  Notes you open will appear here for one-click return.
                 </p>
               </div>
             ) : (

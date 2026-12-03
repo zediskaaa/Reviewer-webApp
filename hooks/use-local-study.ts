@@ -13,6 +13,7 @@ import {
   getRecentReviewers,
   STUDY_STORE_EVENT,
 } from "@/lib/storage/local-store";
+import { useWorkspaceAuth } from "@/components/providers/workspace-provider";
 import type { ActiveQuizSession, QuizResultSummary } from "@/types/quiz";
 import type {
   BookmarkQuestionEntry,
@@ -25,6 +26,7 @@ import type {
 
 export interface LocalStudySnapshot {
   hydrated: boolean;
+  userId: string;
   quizPreferences: QuizPreferences;
   bookmarkedReviewers: BookmarkReviewerEntry[];
   bookmarkedQuestions: BookmarkQuestionEntry[];
@@ -37,6 +39,7 @@ export interface LocalStudySnapshot {
 
 const SERVER_SNAPSHOT: LocalStudySnapshot = {
   hydrated: false,
+  userId: "",
   quizPreferences: DEFAULT_QUIZ_PREFERENCES,
   bookmarkedReviewers: [],
   bookmarkedQuestions: [],
@@ -47,46 +50,59 @@ const SERVER_SNAPSHOT: LocalStudySnapshot = {
   activeQuiz: null,
 };
 
-let cachedClientSnapshot: LocalStudySnapshot | null = null;
+const snapshotCache = new Map<string, LocalStudySnapshot>();
 
-function buildClientSnapshot(): LocalStudySnapshot {
+function buildClientSnapshot(userId: string): LocalStudySnapshot {
   return {
     hydrated: true,
-    quizPreferences: getQuizPreferences(),
-    bookmarkedReviewers: getBookmarkedReviewers(),
-    bookmarkedQuestions: getBookmarkedQuestions(),
-    mistakes: getMistakes(),
-    flashcardProgress: getFlashcardProgress(),
-    recentReviewers: getRecentReviewers(),
-    quizHistory: getQuizHistory(),
-    activeQuiz: getActiveQuizSession(),
+    userId,
+    quizPreferences: getQuizPreferences(userId),
+    bookmarkedReviewers: getBookmarkedReviewers(userId),
+    bookmarkedQuestions: getBookmarkedQuestions(userId),
+    mistakes: getMistakes(userId),
+    flashcardProgress: getFlashcardProgress(userId),
+    recentReviewers: getRecentReviewers(userId),
+    quizHistory: getQuizHistory(userId),
+    activeQuiz: getActiveQuizSession(userId),
   };
 }
 
-function getClientSnapshot(): LocalStudySnapshot {
-  if (!cachedClientSnapshot) {
-    cachedClientSnapshot = buildClientSnapshot();
+function getClientSnapshotForUser(userId: string): LocalStudySnapshot {
+  let cached = snapshotCache.get(userId);
+  if (!cached) {
+    cached = buildClientSnapshot(userId);
+    snapshotCache.set(userId, cached);
   }
-  return cachedClientSnapshot;
-}
-
-function subscribeLocalStudy(onStoreChange: () => void): () => void {
-  const handleChange = () => {
-    cachedClientSnapshot = buildClientSnapshot();
-    onStoreChange();
-  };
-  window.addEventListener(STUDY_STORE_EVENT, handleChange);
-  window.addEventListener("storage", handleChange);
-  return () => {
-    window.removeEventListener(STUDY_STORE_EVENT, handleChange);
-    window.removeEventListener("storage", handleChange);
-  };
+  return cached;
 }
 
 export function useLocalStudy(): LocalStudySnapshot {
+  const { userId } = useWorkspaceAuth();
+
+  const subscribe = React.useCallback(
+    (onStoreChange: () => void) => {
+      const handleChange = () => {
+        snapshotCache.set(userId, buildClientSnapshot(userId));
+        onStoreChange();
+      };
+      window.addEventListener(STUDY_STORE_EVENT, handleChange);
+      window.addEventListener("storage", handleChange);
+      return () => {
+        window.removeEventListener(STUDY_STORE_EVENT, handleChange);
+        window.removeEventListener("storage", handleChange);
+      };
+    },
+    [userId]
+  );
+
+  const getSnapshot = React.useCallback(
+    () => getClientSnapshotForUser(userId),
+    [userId]
+  );
+
   return React.useSyncExternalStore(
-    subscribeLocalStudy,
-    getClientSnapshot,
+    subscribe,
+    getSnapshot,
     () => SERVER_SNAPSHOT
   );
 }

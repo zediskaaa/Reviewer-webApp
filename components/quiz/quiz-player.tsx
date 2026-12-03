@@ -15,7 +15,7 @@ import {
 import type { ActiveQuizSession, QuizUserAnswer } from "@/types/quiz";
 import { QUESTION_TYPE_LABELS } from "@/types/database";
 import { checkQuestionAnswer, isQuestionAnswered } from "@/lib/quiz/checker";
-import { useCatalog } from "@/components/providers/catalog-provider";
+import { useCatalog } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
 import { toggleQuestionBookmark } from "@/lib/storage/local-store";
 import { QuestionInput } from "@/components/quiz/question-input";
@@ -54,7 +54,7 @@ export function QuizPlayer({
   onSubmitQuiz,
   onDiscardQuiz,
 }: QuizPlayerProps) {
-  const { topicById, subjectById } = useCatalog();
+  const { userId, topicById, subjectById } = useCatalog();
   const study = useLocalStudy();
 
   const [submitConfirmOpen, setSubmitConfirmOpen] = React.useState(false);
@@ -157,7 +157,7 @@ export function QuizPlayer({
   };
 
   const handleToggleBookmark = () => {
-    const added = toggleQuestionBookmark({
+    const added = toggleQuestionBookmark(userId, {
       questionId: currentQuestion.id,
       topicId: currentQuestion.topic_id,
       subjectId: topic?.subject_id ?? "",

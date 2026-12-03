@@ -1,79 +1,138 @@
-# Folio — Focused Reviewer & Exam Studio
+# Folio — Personal Reviewer & Active Recall Workspace
 
-A lightweight, responsive reviewer web application built with **Next.js (App Router)**, **TypeScript (strict mode)**, **Tailwind CSS**, **shadcn/ui (Radix UI)**, and **Supabase PostgreSQL**, engineered for distraction-free studying, active recall, practice examinations, and minimal Supabase Free Plan resource usage.
+**Folio** is a production-ready, multi-user **private personal reviewer web application** designed for independent studying, structured Markdown reviewer notes, 6-type question banks, practice exams, and active-recall flashcards — engineered for minimal infrastructure usage on the **Supabase Free Plan**.
 
-## Key Capabilities
+---
 
-- **Overview Bento Dashboard**: Lightweight summary metrics (subjects, reviewers, available questions), Continue Reviewing / active quiz resume, Subject overview, Recently opened reviewers, and quick links to Practice Quiz, Flashcards, Mistakes, and Bookmarks.
-- **Subjects & Topics Hierarchy**: Clean `Subject -> Topic -> Reviewer Notes & Questions` navigation with instant client-side filtering.
-- **Distraction-Free Reviewer Notes**: Safe Markdown rendering (`react-markdown` + `remark-gfm`, no raw HTML), sticky Table of Contents for multi-section reviewers, in-document search with match navigation, and local bookmarking.
-- **Centralized Question Bank (6 Types)**: Multiple Choice, Identification (with optional scientific case sensitivity), True or False, Modified True or False, Enumeration (ordered or unordered bipartite matching), and Matching Type — validated with Zod discriminated unions.
-- **Client-Side Practice Quiz Engine**: Practice Mode (immediate feedback & explanations) and Exam Mode (locked until submit), topic & type filtering, randomization, choice shuffling, optional countdown timer, question navigator, refresh-safe session persistence, and complete results review with Retake Incorrect Questions.
-- **Active Recall Flashcards**: Reuses the centralized question bank with keyboard shortcuts (`Space`, `ArrowLeft`, `ArrowRight`, `1`, `2`) and local *Still Learning / Know It* tracking.
-- **Local Mistakes & Bookmarks**: Deduplicated mistake tracking and saved reviewers/questions stored in LocalStorage — zero backend progress tables.
-- **Administrator Workspace (`/admin`)**: Protected via Supabase Auth (`app_metadata.role === 'admin'`), `proxy.ts`, Server Component verification, and Postgres RLS policies. Supports full CRUD for subjects, topics, Markdown reviewers (with live preview), questions, and validated JSON/CSV bulk imports.
+## Core Architecture & Privacy Model
 
-## Supabase Free Plan Optimization
+- **100% Private Multi-User Isolation**: Every registered, email-verified user owns and manages their own `subjects`, `topics`, `reviewers`, and `questions`. There is **no public library, no content sharing, and no user profiles table**.
+- **Defense-in-Depth Row Level Security (RLS)**:
+  - Composite foreign keys `(subject_id, user_id)` and `(topic_id, user_id)` prevent cross-user parent-child links at the database constraint level.
+  - A `BEFORE UPDATE` trigger blocks `user_id` ownership transfer.
+  - Every `SELECT`, `INSERT`, `UPDATE`, and `DELETE` policy checks both `user_id = auth.uid()` and `private.is_active_verified_user()` (verifying `email_confirmed_at IS NOT NULL` and `banned_until IS NULL OR banned_until <= now()`).
+  - Suspending a user immediately cuts off data access in PostgreSQL RLS **even for active, unexpired JWTs**.
+- **User-Management-Only Administrator Role**:
+  - Admin authorization is strictly derived from server-managed `auth.users.raw_app_meta_data->>'role' = 'admin'` (never user-editable `user_metadata`).
+  - Administrators can view basic account counts, search accounts by email, suspend/reactivate accounts, and delete accounts (which cascades deletion of owned study data). Administrators **cannot browse, view, or edit** users' private study materials.
+- **Free-Plan-Optimized Client Storage**:
+  - **User-scoped IndexedDB** (`reviewer_webapp_cache_v2`) caches catalog snapshots, reviewer Markdown, and topic question banks with bounded eviction and automatic cache wipe on logout or account switch.
+  - **User-namespaced LocalStorage** (`reviewer_app:v2:u:<userId>:*`) stores bookmarks, deduplicated mistakes, flashcard progress, quiz preferences, recent reviewers, active quiz recovery, and bounded quiz history — with validated JSON backup export/import.
 
-- **4 Core Tables Only**: `subjects`, `topics`, `reviewers`, `questions` — no tables for user profiles, bookmarks, quiz attempts, mistakes, analytics, or notifications.
-- **Cache-First IndexedDB Layer**: Stores compact catalog metadata (excluding reviewer `content`), opened reviewer documents, and topic question bank snapshots with configurable TTL (`NEXT_PUBLIC_CACHE_TTL_MS`) and lightweight `get_catalog_version()` RPC checks.
-- **Lazy On-Demand Reads**: Reviewer `content` is fetched only when opened; questions are fetched strictly for selected topics; zero polling and zero realtime subscriptions.
-- **100% Client-Side Study Engine**: Quiz generation, shuffling, deterministic answer checking, scoring, timers, flashcards, bookmarks, and mistakes run locally without database writes.
+---
 
-## Getting Started
+## Tech Stack
 
-### 1. Environment Variables
+- **Framework**: Next.js 16 (App Router, `proxy.ts`, Turbopack) + React 19 + Strict TypeScript
+- **Styling & UI**: Tailwind CSS v4 + customized shadcn/ui (Radix UI primitives) + Lucide React + DM Sans (`next/font`)
+- **Backend & Auth**: Supabase PostgreSQL + Supabase Auth (`@supabase/ssr`) + Brevo Custom SMTP
+- **Validation & Markdown**: Zod v4, React Markdown + `remark-gfm`
+- **Testing**: Vitest + `fake-indexeddb`
 
-Copy `.env.example` to `.env.local` and configure your Supabase project values (publishable client credentials only — never place a `service_role` key in client code):
+---
+
+## Local Development Setup
+
+### 1. Install Dependencies
 
 ```bash
-cp .env.example .env.local
+npm install
 ```
 
+### 2. Configure Environment Variables
+
+Copy `.env.example` to `.env.local` and fill in your Supabase project values:
+
 ```env
-NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_key_here
+NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+SUPABASE_SECRET_KEY=sb_secret_...
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
 NEXT_PUBLIC_CACHE_TTL_MS=900000
 ```
 
-### 2. Database Migrations & Seed Data
+> **Security**: Never prefix `SUPABASE_SECRET_KEY` (or legacy `SUPABASE_SERVICE_ROLE_KEY`) with `NEXT_PUBLIC_`, and never commit `.env.local`. It is only read on the server by `/admin` user-management loaders and Server Actions.
 
-SQL migrations are located in `supabase/migrations/`:
+### 3. Database Migrations
 
-1. `supabase/migrations/20261204000001_initial_schema.sql` — Tables, constraints, `updated_at` triggers, and foreign-key / partial indexes.
-2. `supabase/migrations/20261204000002_rls_and_helpers.sql` — Row Level Security policies, explicit Data API grants, and `SECURITY INVOKER` read helpers.
-3. `supabase/seed.sql` — Realistic development seed data covering 3 subjects, 6 topics, 6 published reviewers, and all 6 question types.
+Version-controlled SQL migrations live in [`supabase/migrations/`](./supabase/migrations):
 
-### 3. Creating an Administrator Account
+1. `20261204000001_user_owned_schema.sql` — Creates `subjects`, `topics`, `reviewers`, and `questions` with composite ownership keys, cascade deletes, and immutable `user_id` triggers.
+2. `20261204000002_rls_and_user_helpers.sql` — Creates the non-exposed `private.is_active_verified_user()` helper, strict per-action RLS policies, and `SECURITY INVOKER` catalog/search RPCs.
 
-Public registration is intentionally disabled. To create an administrator:
+Apply migrations via Supabase CLI (`supabase db push`) or the Supabase SQL Editor.
 
-1. Open your Supabase Dashboard → **Authentication** → **Users** → **Add User** (email + password, auto-confirm email).
-2. Assign the trusted server-managed `admin` role in `raw_app_meta_data` via the SQL Editor (never use user-editable `user_metadata`):
+### 4. Run the Development Server
+
+```bash
+npm run dev
+```
+
+Visit `http://localhost:3000` (unauthenticated visitors are redirected cleanly to `/login`).
+
+---
+
+## Brevo Custom SMTP Configuration (Supabase Auth)
+
+To deliver reliable signup verification and password-reset emails without hitting Supabase's low built-in SMTP quota, configure **Brevo** in your Supabase Dashboard:
+
+### 1. Prepare Brevo
+
+1. Sign in to [Brevo](https://app.brevo.com/) and verify your sending domain (add Brevo's **SPF**, **DKIM**, and **DMARC** DNS records) or a verified sender address.
+2. Navigate to **SMTP & API → SMTP** in Brevo and generate an **SMTP Key** (do not use your Brevo account password).
+3. **Disable link click tracking** for transactional auth emails in Brevo (**Transactional → Settings / Configuration**) so Brevo does not rewrite or break `/auth/confirm?token_hash=...` verification and recovery links.
+
+### 2. Enter SMTP Settings in Supabase Dashboard
+
+Go to **Supabase Dashboard → Authentication → Emails → SMTP Settings**, enable **Custom SMTP**, and enter:
+
+| Setting | Value |
+| :--- | :--- |
+| **Sender email** | Your verified sender (e.g., `no-reply@yourdomain.com`) |
+| **Sender name** | `Folio` |
+| **Host** | `smtp-relay.brevo.com` |
+| **Port number** | `587` (STARTTLS) |
+| **Minimum interval per user** | `60` seconds (matches the UI cooldown) |
+| **Username** | Your Brevo SMTP login email |
+| **Password** | Your Brevo SMTP key (`xsmtpsib-...`) |
+
+---
+
+## Supabase Dashboard Manual Setup Checklist
+
+Complete these settings in **Supabase Dashboard → Authentication** for production readiness:
+
+1. **URL Configuration** (**Authentication → URL Configuration**):
+   - **Site URL**: Set to your deployed origin (e.g., `https://your-app.vercel.app`) or `http://localhost:3000` for local testing.
+   - **Redirect URLs**: Allowlist your confirmation handler for every environment:
+     - `http://localhost:3000/auth/confirm`
+     - `https://your-app.vercel.app/auth/confirm`
+2. **Email Templates** (**Authentication → Emails → Templates**):
+   - **Confirm signup**: Paste [`supabase/templates/confirm-signup.html`](./supabase/templates/confirm-signup.html).
+   - **Reset password**: Paste [`supabase/templates/reset-password.html`](./supabase/templates/reset-password.html).
+   - Both templates use `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=...` with inline CSS for high deliverability across mail clients.
+3. **Email Verification & Security** (**Authentication → Sign In / Providers → Email**):
+   - Keep **Enable Email provider** ON.
+   - Keep **Confirm email** ON (required by RLS `private.is_active_verified_user()`).
+   - Review **Authentication → Rate Limits** to prevent registration/recovery abuse.
+   - Optionally enable **Bot and Abuse Protection** (Cloudflare Turnstile or hCaptcha) under **Authentication → Attack Protection**.
+4. **Add `SUPABASE_SECRET_KEY`**:
+   - Copy your project's Secret Key from **Project Settings → API Keys** and store it in `.env.local` (and your Vercel Environment Variables as a server-only secret).
+5. **Promote an Administrator Account** (SQL Editor — server-managed `raw_app_meta_data` only):
 
 ```sql
 update auth.users
 set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"role": "admin"}'::jsonb
-where email = 'your-admin@example.com';
+where email = 'admin@yourdomain.com';
 ```
 
-3. Sign in at `/admin/login`.
+---
 
-### 4. Development & Verification Commands
+## Scripts & Verification
 
 ```bash
-npm install
-npm run dev        # Start local development server
-npm run typecheck  # Strict TypeScript check
-npm run lint       # ESLint check
-npm test           # Run Vitest test suite
-npm run build      # Production build check
+npm run typecheck   # Strict TypeScript check
+npm run lint        # ESLint (Next.js 16 + React 19 rules)
+npm test            # Vitest unit & isolation test suite
+npm run build       # Production Next.js Turbopack build
 ```
-
-## Deployment
-
-Deploy directly to Vercel or any Node.js host supporting Next.js 16:
-
-1. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in your deployment environment variables.
-2. Ensure migrations `001` and `002` have been applied to your Supabase database.
-3. Run `npm run build` and `npm start`.

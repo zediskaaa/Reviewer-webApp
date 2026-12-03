@@ -15,6 +15,52 @@ const trimmedString = (min: number, max: number, label: string) =>
 
 export const uuidSchema = z.string().uuid("Invalid identifier");
 
+// ============================================================================
+// AUTHENTICATION SCHEMAS
+// ============================================================================
+
+export const strongPasswordSchema = z
+  .string()
+  .min(8, "Password must be at least 8 characters")
+  .max(128, "Password must be 128 characters or fewer")
+  .regex(/[a-z]/, "Include at least one lowercase letter")
+  .regex(/[A-Z]/, "Include at least one uppercase letter")
+  .regex(/[0-9]/, "Include at least one number");
+
+export const loginSchema = z.object({
+  email: z.string().trim().email("Enter a valid email address"),
+  password: z.string().min(1, "Password is required"),
+});
+
+export const registerSchema = z
+  .object({
+    email: z.string().trim().email("Enter a valid email address"),
+    password: strongPasswordSchema,
+    confirmPassword: z.string().min(1, "Please confirm your password"),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "Passwords do not match",
+  });
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().email("Enter a valid email address"),
+});
+
+export const resetPasswordSchema = z
+  .object({
+    password: strongPasswordSchema,
+    confirmPassword: z.string().min(1, "Please confirm your new password"),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "Passwords do not match",
+  });
+
+// ============================================================================
+// USER STUDY CONTENT SCHEMAS
+// ============================================================================
+
 export const subjectInputSchema = z.object({
   name: trimmedString(1, 160, "Subject name"),
   description: z
@@ -49,10 +95,8 @@ export const reviewerInputSchema = z.object({
     .string()
     .transform((v) => v.trim())
     .pipe(z.string().min(1, "Reviewer content is required")),
-  is_published: z.boolean().default(false),
 });
 
-// Type-specific question choice & answer schemas
 const choiceOptionSchema = z.object({
   id: trimmedString(1, 40, "Choice ID"),
   text: trimmedString(1, 500, "Choice text"),
@@ -134,11 +178,16 @@ export const modifiedTrueOrFalsePayloadSchema = z
     }),
   })
   .superRefine((data, ctx) => {
-    if (!data.answer.isTrue && (!data.answer.acceptedCorrections || data.answer.acceptedCorrections.length === 0)) {
+    if (
+      !data.answer.isTrue &&
+      (!data.answer.acceptedCorrections ||
+        data.answer.acceptedCorrections.length === 0)
+    ) {
       ctx.addIssue({
         code: "custom",
         path: ["answer", "acceptedCorrections"],
-        message: "Provide at least one accepted correction when the statement is False",
+        message:
+          "Provide at least one accepted correction when the statement is False",
       });
     }
   });
@@ -221,7 +270,6 @@ const questionCommonSchema = z.object({
       const cleaned = v?.trim() ?? "";
       return cleaned.length > 0 ? cleaned : null;
     }),
-  is_published: z.boolean().default(false),
 });
 
 export const questionTypedPayloadSchema = z.discriminatedUnion("type", [
@@ -233,7 +281,9 @@ export const questionTypedPayloadSchema = z.discriminatedUnion("type", [
   matchingPayloadSchema,
 ]);
 
-export const questionInputSchema = questionCommonSchema.and(questionTypedPayloadSchema);
+export const questionInputSchema = questionCommonSchema.and(
+  questionTypedPayloadSchema
+);
 
 export type QuestionInput = z.infer<typeof questionInputSchema>;
 
@@ -245,34 +295,23 @@ export function parseQuestionRow(row: RawQuestionRow): QuestionRecord | null {
   });
   if (!payload.success) return null;
 
-  const base = {
+  return {
     id: row.id,
+    user_id: row.user_id,
     topic_id: row.topic_id,
     question: row.question,
     explanation: row.explanation,
-    is_published: row.is_published,
     created_at: row.created_at,
     updated_at: row.updated_at,
-  };
-
-  return {
-    ...base,
     ...payload.data,
   } as QuestionRecord;
 }
 
-export const bulkQuestionItemSchema = questionInputSchema;
 export const bulkQuestionArraySchema = z
-  .array(bulkQuestionItemSchema)
+  .array(questionInputSchema)
   .min(1, "Import must contain at least one question")
   .max(250, "Import at most 250 questions per batch");
 
-export const adminLoginSchema = z.object({
-  email: z.string().trim().email("Enter a valid email address"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
-});
-
-// Local study data export/import validation schema
 export const localStudyExportSchema = z.object({
   schemaVersion: z.literal(1),
   exportedAt: z.string(),
@@ -344,6 +383,8 @@ export const localStudyExportSchema = z.object({
   activeQuiz: z.any().nullable().optional().transform(() => null),
 });
 
-export function isValidQuestionType(value: string): value is (typeof QUESTION_TYPES)[number] {
+export function isValidQuestionType(
+  value: string
+): value is (typeof QUESTION_TYPES)[number] {
   return (QUESTION_TYPES as readonly string[]).includes(value);
 }
