@@ -6,8 +6,7 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
-import { getSiteUrl } from "@/lib/supabase/env";
+import { registerAccountAction } from "@/features/auth/actions";
 import { registerSchema } from "@/lib/validation/schemas";
 import type { z } from "zod";
 import { AuthShell } from "@/components/auth/auth-shell";
@@ -33,31 +32,17 @@ export default function RegisterPage() {
 
   const onSubmit = async (values: RegisterValues) => {
     setFormError(null);
-    const supabase = createClient();
-    const redirectTo = `${getSiteUrl()}/auth/confirm?type=email`;
+    const result = await registerAccountAction(values);
 
-    const { error } = await supabase.auth.signUp({
-      email: values.email,
-      password: values.password,
-      options: {
-        emailRedirectTo: redirectTo,
-      },
-    });
-
-    if (error) {
-      const msg = error.message.toLowerCase();
-      if (msg.includes("rate limit") || msg.includes("too many")) {
-        setFormError("Too many attempts. Please wait a minute and try again.");
-        return;
-      }
-      // Generic safe message to avoid leaking whether an email already exists
+    if (!result.ok) {
       setFormError(
-        "Unable to process registration right now. Check your email format and password requirements."
+        result.error ??
+          "Unable to process registration right now. Check your email format and password requirements."
       );
       return;
     }
 
-    router.push(`/verify-email?email=${encodeURIComponent(values.email)}`);
+    router.push(`/verify-email?email=${encodeURIComponent(values.email.trim())}`);
   };
 
   return (

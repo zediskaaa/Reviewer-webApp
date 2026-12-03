@@ -1,11 +1,15 @@
 import { type EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { sanitizeRedirectPath } from "@/lib/supabase/auth-helpers";
+import {
+  isUserSuspended,
+  sanitizeRedirectPath,
+} from "@/lib/supabase/auth-helpers";
 
 const ALLOWED_OTP_TYPES = new Set<EmailOtpType>([
   "email",
   "signup",
+  "magiclink",
   "recovery",
   "email_change",
 ]);
@@ -25,12 +29,20 @@ export async function GET(request: NextRequest) {
   const supabase = await createServerSupabaseClient();
 
   if (tokenHash && type) {
-    const { error } = await supabase.auth.verifyOtp({
+    const { data, error } = await supabase.auth.verifyOtp({
       type,
       token_hash: tokenHash,
     });
 
     if (!error) {
+      if (isUserSuspended(data.user)) {
+        await supabase.auth.signOut();
+        const suspendedTarget = request.nextUrl.clone();
+        suspendedTarget.pathname = "/login";
+        suspendedTarget.search = "?error=suspended";
+        return NextResponse.redirect(suspendedTarget);
+      }
+
       const target = request.nextUrl.clone();
       target.search = "";
       if (type === "recovery") {
@@ -44,8 +56,16 @@ export async function GET(request: NextRequest) {
       return NextResponse.redirect(target);
     }
   } else if (code) {
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
+      if (isUserSuspended(data.user)) {
+        await supabase.auth.signOut();
+        const suspendedTarget = request.nextUrl.clone();
+        suspendedTarget.pathname = "/login";
+        suspendedTarget.search = "?error=suspended";
+        return NextResponse.redirect(suspendedTarget);
+      }
+
       const target = request.nextUrl.clone();
       target.search = "";
       if (type === "recovery") {

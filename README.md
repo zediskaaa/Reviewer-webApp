@@ -47,11 +47,14 @@ Copy `.env.example` to `.env.local` and fill in your Supabase project values:
 NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 SUPABASE_SECRET_KEY=sb_secret_...
+BREVO_API_KEY=xkeysib-...
+BREVO_SENDER_EMAIL=no-reply@yourdomain.com
+BREVO_SENDER_NAME=Folio
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
 NEXT_PUBLIC_CACHE_TTL_MS=900000
 ```
 
-> **Security**: Never prefix `SUPABASE_SECRET_KEY` (or legacy `SUPABASE_SERVICE_ROLE_KEY`) with `NEXT_PUBLIC_`, and never commit `.env.local`. It is only read on the server by `/admin` user-management loaders and Server Actions.
+> **Security**: Never prefix `SUPABASE_SECRET_KEY` or `BREVO_API_KEY` with `NEXT_PUBLIC_`, and never commit `.env.local`. Both secrets are read strictly on the server for Brevo transactional auth emails and `/admin` user management.
 
 ### 3. Database Migrations
 
@@ -72,19 +75,30 @@ Visit `http://localhost:3000` (unauthenticated visitors are redirected cleanly t
 
 ---
 
-## Brevo Custom SMTP Configuration (Supabase Auth)
+## Brevo Transactional Email Integration (Register & Forgot Password)
 
-To deliver reliable signup verification and password-reset emails without hitting Supabase's low built-in SMTP quota, configure **Brevo** in your Supabase Dashboard:
+Folio natively sends **Account Registration verification**, **Resend Verification**, and **Forgot Password** emails directly via the **Brevo Transactional Email API v3** (`POST https://api.brevo.com/v3/smtp/email`) from server-only actions (`features/auth/actions.ts`), using Supabase Auth Admin `generateLink()` so password hashing and single-use OTP tokens remain managed securely by Supabase Auth.
 
-### 1. Prepare Brevo
+### 1. Configure Brevo API v3 (Recommended — Direct App Delivery)
 
-1. Sign in to [Brevo](https://app.brevo.com/) and verify your sending domain (add Brevo's **SPF**, **DKIM**, and **DMARC** DNS records) or a verified sender address.
-2. Navigate to **SMTP & API → SMTP** in Brevo and generate an **SMTP Key** (do not use your Brevo account password).
-3. **Disable link click tracking** for transactional auth emails in Brevo (**Transactional → Settings / Configuration**) so Brevo does not rewrite or break `/auth/confirm?token_hash=...` verification and recovery links.
+1. Sign in to [Brevo](https://app.brevo.com/) and verify your sender email address (or authenticate your sending domain with **SPF**, **DKIM**, and **DMARC** records under **Senders, Domains & Dedicated IPs**).
+2. Navigate to **SMTP & API → API Keys** in Brevo and create an **API Key (v3)** (`xkeysib-...`).
+3. **Disable link click tracking** for transactional emails in Brevo (**Transactional → Settings / Configuration**) so Brevo does not rewrite `/auth/confirm?token_hash=...` verification and recovery links.
+4. Add the following server-only variables to `.env.local` (and Vercel Environment Variables):
 
-### 2. Enter SMTP Settings in Supabase Dashboard
+```env
+SUPABASE_SECRET_KEY=sb_secret_...
+BREVO_API_KEY=xkeysib-...
+BREVO_SENDER_EMAIL=your-verified-sender@yourdomain.com
+BREVO_SENDER_NAME=Folio
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
+```
 
-Go to **Supabase Dashboard → Authentication → Emails → SMTP Settings**, enable **Custom SMTP**, and enter:
+> **Automatic Rollback & Privacy**: If Brevo delivery fails during signup (e.g., unverified sender or invalid key), Folio automatically deletes the newly created unverified account so no orphaned account is left behind. All auth email responses are non-enumerating and protected by per-email server-side cooldowns.
+
+### 2. Optional Fallback: Brevo Custom SMTP in Supabase Dashboard
+
+If `BREVO_API_KEY` is omitted from `.env.local`, Folio automatically falls back to standard Supabase Auth email methods (`signUp`, `resend`, `resetPasswordForEmail`). If you prefer sending through Supabase's SMTP relay instead of direct API delivery, configure **Supabase Dashboard → Authentication → Emails → SMTP Settings**:
 
 | Setting | Value |
 | :--- | :--- |

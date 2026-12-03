@@ -4,8 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AlertCircle, CheckCircle2, Loader2, Mail } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
-import { getSiteUrl } from "@/lib/supabase/env";
+import { resendVerificationAction } from "@/features/auth/actions";
 import { forgotPasswordSchema } from "@/lib/validation/schemas";
 import { useResendCooldown } from "@/hooks/use-resend-cooldown";
 import { AuthShell } from "@/components/auth/auth-shell";
@@ -35,32 +34,31 @@ function VerifyEmailContent() {
 
     const parsed = forgotPasswordSchema.safeParse({ email });
     if (!parsed.success) {
-      setErrorMessage(parsed.error.issues[0]?.message ?? "Enter a valid email address.");
+      setErrorMessage(
+        parsed.error.issues[0]?.message ?? "Enter a valid email address."
+      );
       return;
     }
 
     setSending(true);
     try {
-      const supabase = createClient();
-      const { error } = await supabase.auth.resend({
-        type: "signup",
+      const result = await resendVerificationAction({
         email: parsed.data.email,
-        options: {
-          emailRedirectTo: `${getSiteUrl()}/auth/confirm?type=email`,
-        },
       });
 
-      if (error && error.message.toLowerCase().includes("rate limit")) {
+      if (!result.ok) {
         setErrorMessage(
-          "Too many verification emails requested. Please wait before trying again."
+          result.error ?? "Unable to resend verification email right now."
         );
-        startCooldown(60);
+        if (result.retryAfterSeconds && result.retryAfterSeconds > 0) {
+          startCooldown(result.retryAfterSeconds);
+        }
         return;
       }
 
-      // Generic non-enumerating success feedback
       setStatusMessage(
-        "If an unverified account exists for this email, a fresh verification link has been sent."
+        result.message ??
+          "If an unverified account exists for this email, a fresh verification link has been sent."
       );
       startCooldown(60);
     } finally {
@@ -91,7 +89,8 @@ function VerifyEmailContent() {
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>
-            That verification link is invalid or has expired. Request a new link below.
+            That verification link is invalid or has expired. Request a new link
+            below.
           </span>
         </div>
       ) : (
@@ -101,7 +100,9 @@ function VerifyEmailContent() {
           </span>
           <p className="text-sm text-muted-foreground leading-relaxed">
             Check your inbox (and spam folder) for a message from Folio. Click{" "}
-            <strong className="font-medium text-foreground">Verify email address</strong>{" "}
+            <strong className="font-medium text-foreground">
+              Verify email address
+            </strong>{" "}
             to complete setup.
           </p>
         </div>
@@ -112,7 +113,10 @@ function VerifyEmailContent() {
           role="status"
           className="flex items-start gap-2.5 rounded-[14px] border border-success/30 bg-success-soft px-4 py-3 text-sm text-success-text"
         >
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <CheckCircle2
+            className="mt-0.5 h-4 w-4 shrink-0"
+            aria-hidden="true"
+          />
           <span>{statusMessage}</span>
         </div>
       ) : null}

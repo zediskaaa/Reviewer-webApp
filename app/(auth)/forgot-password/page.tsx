@@ -6,8 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
-import { getSiteUrl } from "@/lib/supabase/env";
+import { requestPasswordResetAction } from "@/features/auth/actions";
 import { forgotPasswordSchema } from "@/lib/validation/schemas";
 import { useResendCooldown } from "@/hooks/use-resend-cooldown";
 import type { z } from "zod";
@@ -42,20 +41,22 @@ function ForgotPasswordContent() {
     setRateError(null);
     setSentNotice(null);
 
-    const supabase = createClient();
-    const { error } = await supabase.auth.resetPasswordForEmail(values.email, {
-      redirectTo: `${getSiteUrl()}/auth/confirm?type=recovery`,
-    });
+    const result = await requestPasswordResetAction({ email: values.email });
 
-    if (error && error.message.toLowerCase().includes("rate limit")) {
-      setRateError("Too many reset requests. Please wait a minute before trying again.");
-      startCooldown(60);
+    if (!result.ok) {
+      setRateError(
+        result.error ??
+          "Unable to send password reset link right now. Please try again."
+      );
+      if (result.retryAfterSeconds && result.retryAfterSeconds > 0) {
+        startCooldown(result.retryAfterSeconds);
+      }
       return;
     }
 
-    // Generic message prevents account enumeration
     setSentNotice(
-      "If an account exists for that email address, a password reset link has been sent."
+      result.message ??
+        "If an account exists for that email address, a password reset link has been sent."
     );
     startCooldown(60);
   };
@@ -83,7 +84,8 @@ function ForgotPasswordContent() {
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>
-            That password reset link is invalid or expired. Request a new link below.
+            That password reset link is invalid or expired. Request a new link
+            below.
           </span>
         </div>
       ) : null}
@@ -93,7 +95,10 @@ function ForgotPasswordContent() {
           role="status"
           className="flex items-start gap-2.5 rounded-[14px] border border-success/30 bg-success-soft px-4 py-3 text-sm text-success-text"
         >
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <CheckCircle2
+            className="mt-0.5 h-4 w-4 shrink-0"
+            aria-hidden="true"
+          />
           <span>{sentNotice}</span>
         </div>
       ) : null}
@@ -119,7 +124,9 @@ function ForgotPasswordContent() {
             {...register("email")}
           />
           {errors.email ? (
-            <p className="text-xs text-destructive-text">{errors.email.message}</p>
+            <p className="text-xs text-destructive-text">
+              {errors.email.message}
+            </p>
           ) : null}
         </div>
 
