@@ -7,6 +7,7 @@ import {
   AlignLeft,
   AlignRight,
   Captions,
+  Expand,
   ImageOff,
   RefreshCw,
   Replace,
@@ -14,6 +15,7 @@ import {
 } from "lucide-react";
 import { useWorkspaceAuth } from "@/components/providers/workspace-provider";
 import { ImagePickerDialog } from "@/components/editor/image-picker-dialog";
+import { StudyImageLightbox } from "@/components/editor/study-image-lightbox";
 import { resolveStudyImageUrl, type ResolvedStudyImage } from "@/lib/images/storage";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,6 +40,7 @@ export function StudyImageNodeView({
   const [attempt, setAttempt] = React.useState(0);
   const [editingMeta, setEditingMeta] = React.useState(false);
   const [replaceOpen, setReplaceOpen] = React.useState(false);
+  const [lightboxOpen, setLightboxOpen] = React.useState(false);
 
   const requestKey = `${userId}:${imageId}:${attempt}`;
   const [fetchState, setFetchState] = React.useState<{
@@ -161,6 +164,16 @@ export function StudyImageNodeView({
 
           <button
             type="button"
+            onClick={() => setLightboxOpen(true)}
+            disabled={!resolved}
+            aria-label="Zoom image preview"
+            className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40 transition-colors cursor-pointer"
+          >
+            <Expand className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
             onClick={() => setEditingMeta((v) => !v)}
             aria-label="Edit caption and alt text"
             className={cn(
@@ -193,17 +206,24 @@ export function StudyImageNodeView({
         </div>
       </div>
 
-      {/* Image surface */}
-      <div className="overflow-hidden rounded-2xl border border-border bg-surface-subtle">
+      {/* Image surface (responsive inline preview + tap to zoom) */}
+      <div className="relative overflow-hidden rounded-2xl border border-border bg-surface-subtle">
         {resolved ? (
-          /* eslint-disable-next-line @next/next/no-img-element */
-          <img
-            src={resolved.url}
-            alt={alt || caption || "Study image"}
-            width={resolved.width}
-            height={resolved.height}
-            className="mx-auto block h-auto max-h-[460px] w-full object-contain"
-          />
+          <button
+            type="button"
+            onClick={() => setLightboxOpen(true)}
+            aria-label={`Zoom image${caption ? `: ${caption}` : alt ? `: ${alt}` : ""}`}
+            className="block w-full cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={resolved.url}
+              alt={alt || caption || "Study image"}
+              width={resolved.width}
+              height={resolved.height}
+              className="mx-auto block h-auto max-h-[420px] w-full object-contain"
+            />
+          </button>
         ) : error ? (
           <div className="flex flex-col items-center justify-center gap-2 px-4 py-8 text-center">
             <ImageOff className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
@@ -260,6 +280,16 @@ export function StudyImageNodeView({
           });
         }}
       />
+
+      {resolved ? (
+        <StudyImageLightbox
+          open={lightboxOpen}
+          onOpenChange={setLightboxOpen}
+          src={resolved.url}
+          alt={alt}
+          caption={caption}
+        />
+      ) : null}
     </NodeViewWrapper>
   );
 }

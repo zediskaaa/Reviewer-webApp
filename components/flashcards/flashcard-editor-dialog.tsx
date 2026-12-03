@@ -24,12 +24,20 @@ import {
   countImagesInDoc,
   extractClozeGroupsFromDoc,
   extractPlainTextFromDoc,
+  isRichTextDocEmpty,
   plainTextToRichTextDoc,
   sanitizeRichTextDoc,
 } from "@/lib/rich-text/schema";
 import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
+import { useMobileViewport } from "@/hooks/use-mobile-viewport";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
 import { notifyError, notifySuccess } from "@/lib/ui/toast";
+import {
+  ActiveEditorProvider,
+  useOptionalActiveEditor,
+} from "@/components/editor/active-editor-context";
+import { AdaptiveEditorToolbar } from "@/components/editor/adaptive-editor-toolbar";
+import { CollapsibleEditorOptions } from "@/components/editor/collapsible-editor-options";
 import { LazyRichTextEditor } from "@/components/editor/lazy-rich-text-editor";
 import { RichTextViewer } from "@/components/editor/rich-text-viewer";
 import { ImageOcclusionEditor } from "@/components/flashcards/image-occlusion-editor";
@@ -57,6 +65,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 import type {
   FlashcardOnlyType,
   FlashcardRecord,
@@ -96,7 +105,7 @@ interface FlashcardEditorDialogProps {
   onSaved: (cardId?: string) => void;
 }
 
-export function FlashcardEditorDialog({
+function FlashcardEditorDialogInner({
   open,
   onOpenChange,
   userId,
@@ -107,6 +116,9 @@ export function FlashcardEditorDialog({
   initialDraft = null,
   onSaved,
 }: FlashcardEditorDialogProps) {
+  const activeEditorCtx = useOptionalActiveEditor();
+  const { isMobile } = useMobileViewport();
+
   const subjectById = React.useMemo(
     () => new Map(subjects.map((s) => [s.id, s])),
     [subjects]
@@ -270,12 +282,23 @@ export function FlashcardEditorDialog({
     [frontDoc]
   );
 
+  const hasNotesContent = !isRichTextDocEmpty(notesDoc);
+  const optionalIndicator = React.useMemo(() => {
+    const parts: string[] = [];
+    if (hasNotesContent) parts.push("Notes");
+    if (tags.length > 0) {
+      parts.push(`${tags.length} ${tags.length === 1 ? "tag" : "tags"}`);
+    }
+    return parts.length > 0 ? parts.join(" · ") : null;
+  }, [hasNotesContent, tags.length]);
+
   const requestClose = () => {
     if (saving) return;
     if (isDirty) {
       setDiscardOpen(true);
       return;
     }
+    activeEditorCtx?.deactivateEditor(undefined, true);
     onOpenChange(false);
   };
 
@@ -399,6 +422,7 @@ export function FlashcardEditorDialog({
       notifySuccess(editingCard ? "Flashcard updated" : "Flashcard created", {
         description: "Ready to study in Flashcard Studio.",
       });
+      activeEditorCtx?.deactivateEditor(undefined, true);
       onOpenChange(false);
       onSaved(editingCard ? editingCard.id : res.data?.id);
     } catch (err) {
@@ -413,6 +437,8 @@ export function FlashcardEditorDialog({
     }
   };
 
+  const mobileBarVisible = Boolean(isMobile && activeEditorCtx?.activeEditor);
+
   return (
     <>
       <Dialog
@@ -423,7 +449,10 @@ export function FlashcardEditorDialog({
         }}
       >
         <DialogContent
-          className="max-w-5xl max-h-[92vh] overflow-y-auto"
+          className={cn(
+            "max-w-5xl max-h-[92dvh] overflow-y-auto overflow-x-hidden",
+            mobileBarVisible && "pb-32"
+          )}
           onEscapeKeyDown={(event) => {
             if (saving) event.preventDefault();
           }}
@@ -433,8 +462,9 @@ export function FlashcardEditorDialog({
               <Layers className="h-5 w-5 text-brand-text" aria-hidden="true" />
               {editingCard ? "Edit flashcard" : "Create flashcard"}
             </DialogTitle>
-            <DialogDescription>
-              Create rich-text Basic, Reversed, Cloze Deletion, or Image Occlusion cards. Manual flashcards stay in Flashcard Studio and never disrupt quiz modes.
+            <DialogDescription className="hidden sm:block">
+              Create rich-text Basic, Reversed, Cloze Deletion, or Image Occlusion
+              cards. Tap any field to reveal formatting tools.
             </DialogDescription>
           </DialogHeader>
 
@@ -448,101 +478,128 @@ export function FlashcardEditorDialog({
               </div>
             ) : null}
 
-            {/* Topic + Card Type Row */}
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="fc-topic">
-                  Topic <span className="text-destructive-text">*</span>
-                </Label>
-                <Select
-                  value={topicId}
-                  onValueChange={setTopicId}
-                  disabled={saving}
-                >
-                  <SelectTrigger id="fc-topic">
-                    <SelectValue placeholder="Select topic" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {topics.map((t) => {
-                      const subj = subjectById.get(t.subject_id);
-                      return (
-                        <SelectItem key={t.id} value={t.id}>
-                          {subj ? `${subj.name} — ${t.name}` : t.name}
-                        </SelectItem>
-                      );
-                    })}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label>Card format</Label>
-                <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-border bg-surface-subtle p-1">
-                  <button
-                    type="button"
-                    disabled={saving || Boolean(editingCard)}
-                    onClick={() => setCardType("flashcard_basic")}
-                    className={`flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
-                      cardType === "flashcard_basic"
-                        ? "bg-card text-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    Basic
-                  </button>
-                  <button
-                    type="button"
-                    disabled={saving || Boolean(editingCard)}
-                    onClick={() => setCardType("flashcard_cloze")}
-                    className={`flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
-                      cardType === "flashcard_cloze"
-                        ? "bg-card text-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-                    Cloze
-                  </button>
-                  <button
-                    type="button"
-                    disabled={saving || Boolean(editingCard)}
-                    onClick={() => setCardType("flashcard_occlusion")}
-                    className={`flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
-                      cardType === "flashcard_occlusion"
-                        ? "bg-card text-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                    Occlusion
-                  </button>
-                </div>
-              </div>
-            </div>
-
+            {/* Primary Edit / Live Preview Switcher */}
             <Tabs
               value={activeTab}
               onValueChange={(v) => {
+                const nextTab = v as "edit" | "preview";
+                if (nextTab === "preview") {
+                  activeEditorCtx?.deactivateEditor(undefined, true);
+                }
                 setPreviewFlipped(false);
                 setPreviewOcclusionRevealed(new Set());
                 if (clozeGroups[0]) setPreviewClozeGroup(clozeGroups[0].group);
-                setActiveTab(v as "edit" | "preview");
+                setActiveTab(nextTab);
               }}
             >
-              <TabsList>
+              <TabsList className="grid w-full grid-cols-2 sm:inline-flex sm:w-auto">
                 <TabsTrigger value="edit">Edit card</TabsTrigger>
                 <TabsTrigger value="preview" className="gap-1.5">
                   <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                  Live preview
+                  Preview
                 </TabsTrigger>
               </TabsList>
 
-              <TabsContent value="edit" className="mt-3 space-y-4">
+              <TabsContent value="edit" className="mt-4 space-y-4">
+                {/* Topic + Card Format Row */}
+                <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="fc-topic">
+                      Topic <span className="text-destructive-text">*</span>
+                    </Label>
+                    <Select
+                      value={topicId}
+                      onValueChange={setTopicId}
+                      disabled={saving}
+                    >
+                      <SelectTrigger id="fc-topic">
+                        <SelectValue placeholder="Select topic" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {topics.map((t) => {
+                          const subj = subjectById.get(t.subject_id);
+                          return (
+                            <SelectItem key={t.id} value={t.id}>
+                              {subj ? `${subj.name} — ${t.name}` : t.name}
+                            </SelectItem>
+                          );
+                        })}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label>Card format</Label>
+                    <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-border bg-surface-subtle p-1">
+                      <button
+                        type="button"
+                        disabled={saving || Boolean(editingCard)}
+                        onClick={() => {
+                          activeEditorCtx?.deactivateEditor(undefined, true);
+                          setCardType("flashcard_basic");
+                        }}
+                        className={cn(
+                          "flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors cursor-pointer",
+                          cardType === "flashcard_basic"
+                            ? "bg-card text-foreground shadow-xs"
+                            : "text-muted-foreground hover:text-foreground"
+                        )}
+                      >
+                        <ArrowLeftRight
+                          className="h-3.5 w-3.5 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>Basic</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={saving || Boolean(editingCard)}
+                        onClick={() => {
+                          activeEditorCtx?.deactivateEditor(undefined, true);
+                          setCardType("flashcard_cloze");
+                        }}
+                        className={cn(
+                          "flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors cursor-pointer",
+                          cardType === "flashcard_cloze"
+                            ? "bg-card text-foreground shadow-xs"
+                            : "text-muted-foreground hover:text-foreground"
+                        )}
+                      >
+                        <EyeOff
+                          className="h-3.5 w-3.5 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>Cloze</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={saving || Boolean(editingCard)}
+                        onClick={() => {
+                          activeEditorCtx?.deactivateEditor(undefined, true);
+                          setCardType("flashcard_occlusion");
+                        }}
+                        className={cn(
+                          "flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors cursor-pointer",
+                          cardType === "flashcard_occlusion"
+                            ? "bg-card text-foreground shadow-xs"
+                            : "text-muted-foreground hover:text-foreground"
+                        )}
+                      >
+                        <ImageIcon
+                          className="h-3.5 w-3.5 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>Occlusion</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* BASIC / REVERSED (Side-by-side on desktop, vertically stacked on mobile) */}
                 {cardType === "flashcard_basic" ? (
                   <>
                     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                      <div className="space-y-2">
+                      <div className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
                           <Label>Front (Prompt)</Label>
                           {initialDraft?.suggestedImageIds?.length ? (
@@ -567,15 +624,17 @@ export function FlashcardEditorDialog({
                           onChange={setFrontDoc}
                           context="flashcard_front"
                           variant="compact"
+                          editorLabel="Front"
+                          toolbarMode="contextual"
                           enableTables={false}
                           enableFindReplace={false}
-                          placeholder="Term, question, formula, or diagram..."
-                          minHeightClassName="min-h-[160px]"
+                          placeholder="Term, question, or diagram..."
+                          minHeightClassName="min-h-[116px] sm:min-h-[150px]"
                           ariaLabel="Flashcard front editor"
                         />
                       </div>
 
-                      <div className="space-y-2">
+                      <div className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
                           <Label>Back (Answer)</Label>
                           {initialDraft?.suggestedImageIds?.length ? (
@@ -600,22 +659,24 @@ export function FlashcardEditorDialog({
                           onChange={setBackDoc}
                           context="flashcard_back"
                           variant="compact"
+                          editorLabel="Back"
+                          toolbarMode="contextual"
                           enableTables={false}
                           enableFindReplace={false}
-                          placeholder="Definition, explanation, or visual answer..."
-                          minHeightClassName="min-h-[160px]"
+                          placeholder="Definition or explanation..."
+                          minHeightClassName="min-h-[116px] sm:min-h-[150px]"
                           ariaLabel="Flashcard back editor"
                         />
                       </div>
                     </div>
 
                     <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface-subtle px-4 py-3">
-                      <div>
+                      <div className="min-w-0">
                         <p className="text-sm font-medium text-foreground">
-                          Reversible card (study both directions)
+                          Reversible card
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          Adds a second Front ↔ Back review card automatically during study sessions.
+                          Study both Front → Back and Back → Front automatically.
                         </p>
                       </div>
                       <Switch
@@ -628,14 +689,19 @@ export function FlashcardEditorDialog({
                   </>
                 ) : null}
 
+                {/* CLOZE DELETION */}
                 {cardType === "flashcard_cloze" ? (
                   <div className="space-y-3">
                     <div className="rounded-2xl border border-brand/25 bg-brand-soft/30 px-3.5 py-2.5 text-xs text-foreground">
-                      Highlight any word or phrase below and click{" "}
+                      Highlight any word or phrase and tap{" "}
                       <strong className="font-semibold text-brand-text">
                         Cloze
                       </strong>{" "}
-                      (or press <kbd className="rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[11px]">Ctrl+Shift+C</kbd>) to hide it. Use different groups (<code className="font-mono">c1</code>, <code className="font-mono">c2</code>) to test each blank separately!
+                      (or press{" "}
+                      <kbd className="rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[11px]">
+                        Ctrl+Shift+C
+                      </kbd>
+                      ) to hide it.
                     </div>
 
                     <LazyRichTextEditor
@@ -643,11 +709,13 @@ export function FlashcardEditorDialog({
                       onChange={setFrontDoc}
                       context="flashcard_front"
                       variant="compact"
+                      editorLabel="Cloze text"
+                      toolbarMode="contextual"
                       enableCloze={true}
                       enableTables={false}
                       enableFindReplace={false}
                       placeholder="e.g., The mitochondria generates ATP through oxidative phosphorylation."
-                      minHeightClassName="min-h-[170px]"
+                      minHeightClassName="min-h-[150px]"
                       ariaLabel="Cloze flashcard editor"
                     />
 
@@ -680,6 +748,7 @@ export function FlashcardEditorDialog({
                   </div>
                 ) : null}
 
+                {/* IMAGE OCCLUSION */}
                 {cardType === "flashcard_occlusion" ? (
                   <div className="space-y-3">
                     <div className="space-y-1.5">
@@ -706,45 +775,57 @@ export function FlashcardEditorDialog({
                   </div>
                 ) : null}
 
-                {/* Optional Extra Notes + Tags */}
-                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 pt-1">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs text-muted-foreground">
-                      Extra study notes / mnemonic (optional)
-                    </Label>
-                    <LazyRichTextEditor
-                      value={notesDoc}
-                      onChange={setNotesDoc}
-                      context="explanation"
-                      variant="compact"
-                      enableTables={false}
-                      enableFindReplace={false}
-                      placeholder="Shown after revealing the answer..."
-                      minHeightClassName="min-h-[100px]"
-                      ariaLabel="Flashcard extra notes editor"
-                    />
-                  </div>
+                {/* Progressive Disclosure: Additional Options (Collapsed by default on mobile; expandable on desktop!) */}
+                <CollapsibleEditorOptions
+                  title="Additional options"
+                  contentIndicator={optionalIndicator}
+                  defaultOpen={false}
+                >
+                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs text-muted-foreground">
+                        Extra study notes / mnemonic
+                      </Label>
+                      <LazyRichTextEditor
+                        value={notesDoc}
+                        onChange={setNotesDoc}
+                        context="explanation"
+                        variant="compact"
+                        editorLabel="Extra study notes"
+                        toolbarMode="contextual"
+                        enableTables={false}
+                        enableFindReplace={false}
+                        placeholder="Shown after revealing the answer..."
+                        minHeightClassName="min-h-[96px]"
+                        ariaLabel="Flashcard extra notes editor"
+                      />
+                    </div>
 
-                  <div className="space-y-1.5">
-                    <Label htmlFor="fc-tags" className="text-xs text-muted-foreground">
-                      Tags (optional, up to 10)
-                    </Label>
-                    <TagInput
-                      id="fc-tags"
-                      value={tags}
-                      onChange={setTags}
-                      disabled={saving}
-                      placeholder="e.g., anatomy, high-yield"
-                    />
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="fc-tags"
+                        className="text-xs text-muted-foreground"
+                      >
+                        Tags (optional, up to 10)
+                      </Label>
+                      <TagInput
+                        id="fc-tags"
+                        value={tags}
+                        onChange={setTags}
+                        disabled={saving}
+                        placeholder="e.g., anatomy, high-yield"
+                      />
+                    </div>
                   </div>
-                </div>
+                </CollapsibleEditorOptions>
               </TabsContent>
 
-              <TabsContent value="preview" className="mt-3">
-                <div className="rounded-3xl border border-border bg-surface-subtle/60 p-6 min-h-[260px] flex flex-col justify-between gap-5">
+              {/* Full-Width Responsive Live Preview */}
+              <TabsContent value="preview" className="mt-4">
+                <div className="rounded-3xl border border-border bg-surface-subtle/60 p-4 sm:p-6 min-h-[260px] flex flex-col justify-between gap-5">
                   {cardType === "flashcard_basic" ? (
                     <>
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <Badge variant={previewFlipped ? "success" : "brand"}>
                           {previewFlipped ? "Back (Answer)" : "Front (Prompt)"}
                         </Badge>
@@ -761,16 +842,24 @@ export function FlashcardEditorDialog({
                       <div className="my-auto py-4">
                         <RichTextViewer
                           doc={previewFlipped ? backDoc : frontDoc}
-                          interactiveImages={false}
+                          interactiveImages={true}
                         />
                       </div>
+                      {previewFlipped && hasNotesContent ? (
+                        <div className="rounded-2xl border border-border bg-card p-3.5 text-sm">
+                          <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                            Extra study notes
+                          </p>
+                          <RichTextViewer doc={notesDoc} />
+                        </div>
+                      ) : null}
                     </>
                   ) : null}
 
                   {cardType === "flashcard_cloze" ? (
                     <>
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <span className="text-xs text-muted-foreground">
                             Test group:
                           </span>
@@ -809,7 +898,7 @@ export function FlashcardEditorDialog({
                           clozeMode={previewFlipped ? "revealed" : "hidden"}
                           activeClozeGroup={previewClozeGroup}
                           onRevealCloze={() => setPreviewFlipped(true)}
-                          interactiveImages={false}
+                          interactiveImages={true}
                         />
                       </div>
                     </>
@@ -817,7 +906,7 @@ export function FlashcardEditorDialog({
 
                   {cardType === "flashcard_occlusion" ? (
                     <div className="space-y-3">
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-sm font-semibold text-foreground">
                           {occlusionPrompt || "Image occlusion preview"}
                         </p>
@@ -869,12 +958,13 @@ export function FlashcardEditorDialog({
               </TabsContent>
             </Tabs>
 
-            <DialogFooter>
+            <DialogFooter className="pt-1">
               <Button
                 type="button"
                 variant="outline"
                 disabled={saving}
                 onClick={requestClose}
+                className="w-full sm:w-auto min-h-[44px]"
               >
                 Cancel
               </Button>
@@ -882,7 +972,7 @@ export function FlashcardEditorDialog({
                 type="submit"
                 loading={saving}
                 loadingText={editingCard ? "Saving..." : "Creating..."}
-                className="min-w-[140px]"
+                className="w-full sm:w-auto sm:min-w-[160px] min-h-[46px]"
               >
                 {editingCard ? "Save flashcard" : "Create flashcard"}
               </Button>
@@ -890,6 +980,9 @@ export function FlashcardEditorDialog({
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* Single Shared Adaptive Mobile Toolbar (renders only on mobile when an editor is active) */}
+      <AdaptiveEditorToolbar />
 
       <ConfirmDialog
         open={discardOpen}
@@ -900,8 +993,19 @@ export function FlashcardEditorDialog({
         description="Your flashcard changes have not been saved yet."
         cancelLabel="Keep editing"
         confirmLabel="Discard"
-        onConfirm={() => onOpenChange(false)}
+        onConfirm={() => {
+          activeEditorCtx?.deactivateEditor(undefined, true);
+          onOpenChange(false);
+        }}
       />
     </>
+  );
+}
+
+export function FlashcardEditorDialog(props: FlashcardEditorDialogProps) {
+  return (
+    <ActiveEditorProvider>
+      <FlashcardEditorDialogInner {...props} />
+    </ActiveEditorProvider>
   );
 }

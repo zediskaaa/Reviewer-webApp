@@ -26,8 +26,15 @@ import {
   sanitizeRichTextDoc,
 } from "@/lib/rich-text/schema";
 import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
+import { useMobileViewport } from "@/hooks/use-mobile-viewport";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
 import { notifyError, notifySuccess } from "@/lib/ui/toast";
+import {
+  ActiveEditorProvider,
+  useOptionalActiveEditor,
+} from "@/components/editor/active-editor-context";
+import { AdaptiveEditorToolbar } from "@/components/editor/adaptive-editor-toolbar";
+import { CollapsibleEditorOptions } from "@/components/editor/collapsible-editor-options";
 import { LazyRichTextEditor } from "@/components/editor/lazy-rich-text-editor";
 import { RichTextViewer } from "@/components/editor/rich-text-viewer";
 import { TagInput } from "@/components/ui/tag-input";
@@ -125,7 +132,7 @@ function clearStoredDraft(key: string): void {
   }
 }
 
-export function ReviewerEditorDialog({
+function ReviewerEditorDialogInner({
   open,
   onOpenChange,
   userId,
@@ -135,6 +142,8 @@ export function ReviewerEditorDialog({
   editingReviewer = null,
   onSaved,
 }: ReviewerEditorDialogProps) {
+  const activeEditorCtx = useOptionalActiveEditor();
+  const { isMobile } = useMobileViewport();
   const subjectById = React.useMemo(
     () => new Map(subjects.map((s) => [s.id, s])),
     [subjects]
@@ -296,6 +305,7 @@ export function ReviewerEditorDialog({
       setDiscardOpen(true);
       return;
     }
+    activeEditorCtx?.deactivateEditor(undefined, true);
     onOpenChange(false);
   };
 
@@ -342,6 +352,7 @@ export function ReviewerEditorDialog({
       notifySuccess(editingReviewer ? "Reviewer saved" : "Reviewer created", {
         description: "Your rich-text notes have been saved successfully.",
       });
+      activeEditorCtx?.deactivateEditor(undefined, true);
       onOpenChange(false);
       onSaved(editingReviewer ? editingReviewer.id : res.data?.id);
     } catch (err) {
@@ -355,6 +366,12 @@ export function ReviewerEditorDialog({
       setSaving(false);
     }
   };
+
+  const mobileBarVisible = Boolean(isMobile && activeEditorCtx?.activeEditor);
+  const tagIndicator =
+    tags.length > 0
+      ? `${tags.length} ${tags.length === 1 ? "tag" : "tags"}`
+      : null;
 
   return (
     <>
@@ -370,8 +387,9 @@ export function ReviewerEditorDialog({
       >
         <DialogContent
           className={cn(
-            "transition-all duration-200 max-h-[92vh] overflow-y-auto",
-            focusMode ? "max-w-[96vw] sm:max-w-[1180px]" : "max-w-4xl"
+            "transition-all duration-200 max-h-[92dvh] overflow-y-auto overflow-x-hidden",
+            focusMode ? "max-w-[96vw] sm:max-w-[1180px]" : "max-w-4xl",
+            mobileBarVisible && "pb-32"
           )}
           onEscapeKeyDown={(event) => {
             if (saving) event.preventDefault();
@@ -520,20 +538,36 @@ export function ReviewerEditorDialog({
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="rev-tags" className="text-xs text-muted-foreground">
-                  Tags (optional, up to 10)
-                </Label>
-                <TagInput
-                  id="rev-tags"
-                  value={tags}
-                  onChange={setTags}
-                  disabled={saving}
-                  placeholder="e.g., midterm, high-yield, formulas"
-                />
-              </div>
+              <CollapsibleEditorOptions
+                title="Tags & metadata"
+                contentIndicator={tagIndicator}
+                defaultOpen={!isMobile}
+              >
+                <div className="space-y-1.5">
+                  <Label
+                    htmlFor="rev-tags"
+                    className="text-xs text-muted-foreground"
+                  >
+                    Tags (optional, up to 10)
+                  </Label>
+                  <TagInput
+                    id="rev-tags"
+                    value={tags}
+                    onChange={setTags}
+                    disabled={saving}
+                    placeholder="e.g., midterm, high-yield, formulas"
+                  />
+                </div>
+              </CollapsibleEditorOptions>
 
-              <Tabs defaultValue="write">
+              <Tabs
+                defaultValue="write"
+                onValueChange={(v) => {
+                  if (v === "preview") {
+                    activeEditorCtx?.deactivateEditor(undefined, true);
+                  }
+                }}
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <TabsList>
                     <TabsTrigger value="write">Editor</TabsTrigger>
@@ -561,17 +595,19 @@ export function ReviewerEditorDialog({
                     onChange={setDoc}
                     context="reviewer"
                     variant="full"
+                    editorLabel="Reviewer notes"
+                    toolbarMode="always"
                     placeholder="Start writing structured study notes, paste screenshots, or press Ctrl+F to find and replace..."
                     minHeightClassName={
-                      focusMode ? "min-h-[460px]" : "min-h-[300px]"
+                      focusMode ? "min-h-[440px]" : "min-h-[260px] sm:min-h-[300px]"
                     }
                     ariaLabel="Reviewer rich-text editor"
                   />
                 </TabsContent>
 
                 <TabsContent value="preview" className="mt-2">
-                  <div className="max-h-[460px] overflow-y-auto rounded-2xl border border-border bg-surface-subtle/50 p-5">
-                    <RichTextViewer doc={doc} interactiveImages={false} />
+                  <div className="max-h-[460px] overflow-y-auto rounded-2xl border border-border bg-surface-subtle/50 p-4 sm:p-5">
+                    <RichTextViewer doc={doc} interactiveImages={true} />
                   </div>
                 </TabsContent>
               </Tabs>
@@ -599,6 +635,8 @@ export function ReviewerEditorDialog({
         </DialogContent>
       </Dialog>
 
+      <AdaptiveEditorToolbar />
+
       <ConfirmDialog
         open={discardOpen}
         onOpenChange={setDiscardOpen}
@@ -610,9 +648,18 @@ export function ReviewerEditorDialog({
         confirmLabel="Discard changes"
         onConfirm={() => {
           clearStoredDraft(draftKey);
+          activeEditorCtx?.deactivateEditor(undefined, true);
           onOpenChange(false);
         }}
       />
     </>
+  );
+}
+
+export function ReviewerEditorDialog(props: ReviewerEditorDialogProps) {
+  return (
+    <ActiveEditorProvider>
+      <ReviewerEditorDialogInner {...props} />
+    </ActiveEditorProvider>
   );
 }

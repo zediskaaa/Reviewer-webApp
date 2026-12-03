@@ -28,8 +28,16 @@ import {
 } from "@/lib/cache/indexed-db";
 import { questionInputSchema } from "@/lib/validation/schemas";
 import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
+import { useMobileViewport } from "@/hooks/use-mobile-viewport";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
 import { notifyError, notifySuccess } from "@/lib/ui/toast";
+import {
+  ActiveEditorProvider,
+  useOptionalActiveEditor,
+} from "@/components/editor/active-editor-context";
+import { AdaptiveEditorToolbar } from "@/components/editor/adaptive-editor-toolbar";
+import { CollapsibleEditorOptions } from "@/components/editor/collapsible-editor-options";
+import { cn } from "@/lib/utils";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { IconTooltip } from "@/components/ui/tooltip";
 import {
@@ -82,7 +90,7 @@ const DEFAULT_MC_CHOICES = [
   { id: "d", text: "" },
 ];
 
-export function QuestionFormDialog({
+function QuestionFormDialogInner({
   open,
   onOpenChange,
   userId,
@@ -92,6 +100,8 @@ export function QuestionFormDialog({
   editingQuestion,
   onSaved,
 }: QuestionFormDialogProps) {
+  const activeEditorCtx = useOptionalActiveEditor();
+  const { isMobile } = useMobileViewport();
   const subjectById = React.useMemo(
     () => new Map(subjects.map((s) => [s.id, s])),
     [subjects]
@@ -283,6 +293,7 @@ export function QuestionFormDialog({
       setDiscardOpen(true);
       return;
     }
+    activeEditorCtx?.deactivateEditor(undefined, true);
     onOpenChange(false);
   };
 
@@ -420,6 +431,7 @@ export function QuestionFormDialog({
       notifySuccess(editingQuestion ? "Question updated" : "Question added", {
         description: "Your question bank has been updated.",
       });
+      activeEditorCtx?.deactivateEditor(undefined, true);
       onOpenChange(false);
       onSaved();
     } catch (err) {
@@ -434,6 +446,20 @@ export function QuestionFormDialog({
     }
   };
 
+  const mobileBarVisible = Boolean(isMobile && activeEditorCtx?.activeEditor);
+  const questionOptionsIndicator = React.useMemo(() => {
+    const parts: string[] = [];
+    const hasExp = useRichMode
+      ? extractPlainTextFromDoc(explanationDoc).length > 0 ||
+        countImagesInDoc(explanationDoc) > 0
+      : explanation.trim().length > 0;
+    if (hasExp) parts.push("Explanation");
+    if (tags.length > 0) {
+      parts.push(`${tags.length} ${tags.length === 1 ? "tag" : "tags"}`);
+    }
+    return parts.length > 0 ? parts.join(" · ") : null;
+  }, [useRichMode, explanationDoc, explanation, tags.length]);
+
   return (
     <>
       <Dialog
@@ -444,7 +470,7 @@ export function QuestionFormDialog({
         }}
       >
         <DialogContent
-          className="max-w-2xl"
+          className={cn("max-w-2xl", mobileBarVisible && "pb-32")}
           onEscapeKeyDown={(event) => {
             if (saving) event.preventDefault();
           }}
@@ -556,10 +582,12 @@ export function QuestionFormDialog({
                 onChange={setQuestionDoc}
                 context="quiz_question"
                 variant="compact"
+                editorLabel="Question"
+                toolbarMode="contextual"
                 enableTables={false}
                 enableFindReplace={false}
                 placeholder="Write the formatted question prompt or attach up to 2 images..."
-                minHeightClassName="min-h-[120px]"
+                minHeightClassName="min-h-[116px]"
                 ariaLabel="Rich question prompt editor"
               />
             ) : (
@@ -942,43 +970,53 @@ export function QuestionFormDialog({
             ) : null}
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="q-explanation">Explanation (optional)</Label>
-            {useRichMode ? (
-              <LazyRichTextEditor
-                value={explanationDoc}
-                onChange={setExplanationDoc}
-                context="explanation"
-                variant="compact"
-                enableTables={false}
-                enableFindReplace={false}
-                placeholder="Explain why the answer is correct (supports up to 2 images)..."
-                minHeightClassName="min-h-[100px]"
-                ariaLabel="Rich explanation editor"
-              />
-            ) : (
-              <Textarea
-                id="q-explanation"
-                rows={2}
-                value={explanation}
-                onChange={(e) => setExplanation(e.target.value)}
-                placeholder="Explain why the answer is correct..."
-              />
-            )}
-          </div>
+          <CollapsibleEditorOptions
+            title="Explanation & tags"
+            contentIndicator={questionOptionsIndicator}
+            defaultOpen={!isMobile}
+          >
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="q-explanation">Explanation (optional)</Label>
+                {useRichMode ? (
+                  <LazyRichTextEditor
+                    value={explanationDoc}
+                    onChange={setExplanationDoc}
+                    context="explanation"
+                    variant="compact"
+                    editorLabel="Explanation"
+                    toolbarMode="contextual"
+                    enableTables={false}
+                    enableFindReplace={false}
+                    placeholder="Explain why the answer is correct (supports up to 2 images)..."
+                    minHeightClassName="min-h-[96px]"
+                    ariaLabel="Rich explanation editor"
+                  />
+                ) : (
+                  <Textarea
+                    id="q-explanation"
+                    rows={2}
+                    value={explanation}
+                    onChange={(e) => setExplanation(e.target.value)}
+                    placeholder="Explain why the answer is correct..."
+                  />
+                )}
+              </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="q-tags" className="text-xs text-muted-foreground">
-              Tags (optional, up to 10)
-            </Label>
-            <TagInput
-              id="q-tags"
-              value={tags}
-              onChange={setTags}
-              disabled={saving}
-              placeholder="e.g., exam-1, formulas"
-            />
-          </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="q-tags" className="text-xs text-muted-foreground">
+                  Tags (optional, up to 10)
+                </Label>
+                <TagInput
+                  id="q-tags"
+                  value={tags}
+                  onChange={setTags}
+                  disabled={saving}
+                  placeholder="e.g., exam-1, formulas"
+                />
+              </div>
+            </div>
+          </CollapsibleEditorOptions>
 
           <DialogFooter>
             <Button
@@ -1001,17 +1039,30 @@ export function QuestionFormDialog({
       </DialogContent>
     </Dialog>
 
-    <ConfirmDialog
-      open={discardOpen}
-      onOpenChange={setDiscardOpen}
-      tone="warning"
-      icon={AlertTriangle}
-      title="Discard unsaved question?"
-      description="Your edits to this question have not been saved yet and will be lost if you close this dialog."
-      cancelLabel="Keep editing"
-      confirmLabel="Discard changes"
-      onConfirm={() => onOpenChange(false)}
-    />
+      <AdaptiveEditorToolbar />
+
+      <ConfirmDialog
+        open={discardOpen}
+        onOpenChange={setDiscardOpen}
+        tone="warning"
+        icon={AlertTriangle}
+        title="Discard unsaved question?"
+        description="Your edits to this question have not been saved yet and will be lost if you close this dialog."
+        cancelLabel="Keep editing"
+        confirmLabel="Discard changes"
+        onConfirm={() => {
+          activeEditorCtx?.deactivateEditor(undefined, true);
+          onOpenChange(false);
+        }}
+      />
     </>
+  );
+}
+
+export function QuestionFormDialog(props: QuestionFormDialogProps) {
+  return (
+    <ActiveEditorProvider>
+      <QuestionFormDialogInner {...props} />
+    </ActiveEditorProvider>
   );
 }
