@@ -22,10 +22,10 @@ import { useLocalStudy } from "@/hooks/use-local-study";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
+import { OverviewBentoSkeleton } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
 import { formatRelativeDate } from "@/lib/utils";
-import { toast } from "sonner";
+import { notifyError, notifySuccess } from "@/lib/ui/toast";
 
 export function OverviewBento() {
   const {
@@ -46,34 +46,16 @@ export function OverviewBento() {
   const handleRefresh = async () => {
     try {
       await refreshCatalog();
-      toast.success("Workspace synced");
-    } catch {
-      toast.error("Could not refresh workspace. Showing cached data.");
+      notifySuccess("Workspace synced", {
+        description: "Subjects, reviewers, and counts are up to date.",
+      });
+    } catch (err) {
+      notifyError("Unable to sync workspace", err);
     }
   };
 
   if (loading && !catalog) {
-    return (
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <Skeleton className="h-9 w-44" />
-          <Skeleton className="h-10 w-28 rounded-full" />
-        </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Skeleton className="h-32 rounded-[22px]" />
-          <Skeleton className="h-32 rounded-[22px]" />
-          <Skeleton className="h-32 rounded-[22px]" />
-        </div>
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <Skeleton className="h-60 rounded-[22px] lg:col-span-7" />
-          <Skeleton className="h-60 rounded-[22px] lg:col-span-5" />
-        </div>
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <Skeleton className="h-72 rounded-[22px] lg:col-span-7" />
-          <Skeleton className="h-72 rounded-[22px] lg:col-span-5" />
-        </div>
-      </div>
-    );
+    return <OverviewBentoSkeleton />;
   }
 
   if (error && !catalog) {
@@ -135,14 +117,12 @@ export function OverviewBento() {
             variant="outline"
             size="sm"
             onClick={handleRefresh}
-            disabled={refreshing}
-            className="h-9"
+            loading={refreshing}
+            loadingText="Syncing..."
+            className="h-9 min-w-[98px]"
           >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
-              aria-hidden="true"
-            />
-            {refreshing ? "Syncing..." : "Refresh"}
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            Refresh
           </Button>
         </div>
       </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Eye, Loader2 } from "lucide-react";
+import { AlertTriangle, Eye } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
   createReviewerAction,
@@ -12,7 +12,12 @@ import {
   invalidateCatalogCache,
 } from "@/lib/cache/indexed-db";
 import { reviewerInputSchema } from "@/lib/validation/schemas";
+import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
+import { getFriendlyErrorMessage } from "@/lib/ui/errors";
+import { notifyError, notifySuccess } from "@/lib/ui/toast";
 import { MarkdownReader } from "@/components/reviewers/markdown-reader";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
   DialogContent,
@@ -33,7 +38,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { toast } from "sonner";
 
 interface TopicOption {
   id: string;
@@ -63,6 +67,8 @@ interface ReviewerEditorDialogProps {
 }
 
 const DRAFT_PREFIX = "folio:draft:reviewer:";
+const DEFAULT_MARKDOWN =
+  "## Key Concepts\n\nWrite concise, structured Markdown notes here.\n";
 
 export function ReviewerEditorDialog({
   open,
@@ -80,10 +86,10 @@ export function ReviewerEditorDialog({
   );
 
   const draftKey = `${DRAFT_PREFIX}${userId}:new`;
+  const initialTopicId =
+    editingReviewer?.topic_id ?? defaultTopicId ?? topics[0]?.id ?? "";
 
-  const [topicId, setTopicId] = React.useState(
-    () => editingReviewer?.topic_id ?? defaultTopicId ?? topics[0]?.id ?? ""
-  );
+  const [topicId, setTopicId] = React.useState(initialTopicId);
   const [title, setTitle] = React.useState(() => {
     if (editingReviewer) return editingReviewer.title;
     if (typeof window !== "undefined") {
@@ -94,7 +100,7 @@ export function ReviewerEditorDialog({
           if (parsed.title) return parsed.title;
         }
       } catch {
-        // Ignore
+        // Ignore storage access errors
       }
     }
     return "";
@@ -109,17 +115,34 @@ export function ReviewerEditorDialog({
           if (parsed.content) return parsed.content;
         }
       } catch {
-        // Ignore
+        // Ignore storage access errors
       }
     }
-    return "## Key Concepts\n\nWrite concise, structured Markdown notes here.\n";
+    return DEFAULT_MARKDOWN;
   });
+
+  const [baseline, setBaseline] = React.useState(() => ({
+    topicId: initialTopicId,
+    title: editingReviewer ? editingReviewer.title : "",
+    content: editingReviewer
+      ? (editingReviewer.content ?? "")
+      : DEFAULT_MARKDOWN,
+  }));
 
   const [loadingRemote, setLoadingRemote] = React.useState(
     Boolean(editingReviewer && editingReviewer.content === undefined)
   );
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [discardOpen, setDiscardOpen] = React.useState(false);
+
+  const isDirty =
+    !loadingRemote &&
+    (topicId !== baseline.topicId ||
+      title !== baseline.title ||
+      content !== baseline.content);
+
+  useBeforeUnloadWarning(open && isDirty);
 
   // Lazy-load reviewer content when editing from a list card
   React.useEffect(() => {
@@ -137,9 +160,20 @@ export function ReviewerEditorDialog({
 
       if (cancelled) return;
       if (fetchError) {
-        setError(fetchError.message);
+        setError(
+          getFriendlyErrorMessage(
+            fetchError.message,
+            "Unable to load reviewer content. Please try again."
+          )
+        );
       } else if (data) {
-        setContent((data as { content?: string | null }).content ?? "");
+        const loaded = (data as { content?: string | null }).content ?? "";
+        setContent(loaded);
+        setBaseline({
+          topicId: editingReviewer!.topic_id,
+          title: editingReviewer!.title,
+          content: loaded,
+        });
       }
       setLoadingRemote(false);
     }
@@ -163,8 +197,18 @@ export function ReviewerEditorDialog({
     }
   }, [editingReviewer, draftKey, title, content]);
 
+  const requestClose = () => {
+    if (saving) return;
+    if (isDirty) {
+      setDiscardOpen(true);
+      return;
+    }
+    onOpenChange(false);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     setError(null);
 
     const validated = reviewerInputSchema.safeParse({
@@ -174,7 +218,8 @@ export function ReviewerEditorDialog({
     });
     if (!validated.success) {
       setError(
-        validated.error.issues[0]?.message ?? "Please complete all required fields."
+        validated.error.issues[0]?.message ??
+          "Please complete all required fields."
       );
       return;
     }
@@ -187,6 +232,7 @@ export function ReviewerEditorDialog({
 
       if (!res.ok) {
         setError(res.error);
+        notifyError("Unable to save reviewer", res.error);
         return;
       }
 
@@ -201,116 +247,198 @@ export function ReviewerEditorDialog({
         }
       }
 
-      toast.success(editingReviewer ? "Reviewer updated" : "Reviewer created");
+      notifySuccess(editingReviewer ? "Reviewer saved" : "Reviewer created", {
+        description: "Your changes have been saved successfully.",
+      });
       onOpenChange(false);
       onSaved(editingReviewer ? editingReviewer.id : res.data?.id);
+    } catch (err) {
+      const msg = getFriendlyErrorMessage(
+        err,
+        "Please check your connection and try again."
+      );
+      setError(msg);
+      notifyError("Unable to save", msg);
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl">
-        <DialogHeader>
-          <DialogTitle>
-            {editingReviewer ? "Edit reviewer notes" : "New reviewer"}
-          </DialogTitle>
-          <DialogDescription>
-            Supports Markdown headings, bold/italic, lists, tables, blockquotes, and dividers. Raw HTML is disabled for security.
-          </DialogDescription>
-        </DialogHeader>
+    <>
+      <Dialog
+        open={open}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) {
+            requestClose();
+          } else {
+            onOpenChange(true);
+          }
+        }}
+      >
+        <DialogContent
+          className="max-w-4xl"
+          onEscapeKeyDown={(event) => {
+            if (saving) event.preventDefault();
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>
+              {editingReviewer ? "Edit reviewer notes" : "New reviewer"}
+            </DialogTitle>
+            <DialogDescription>
+              Supports Markdown headings, bold/italic, lists, tables,
+              blockquotes, and dividers. Raw HTML is disabled for security.
+            </DialogDescription>
+          </DialogHeader>
 
-        {loadingRemote ? (
-          <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            Loading reviewer content...
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {error ? (
-              <div
-                role="alert"
-                className="rounded-[12px] border border-destructive/30 bg-destructive-soft px-3.5 py-2.5 text-sm text-destructive-text"
-              >
-                {error}
+          {loadingRemote ? (
+            <div className="space-y-4 py-2" role="status" aria-label="Loading reviewer content">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Skeleton className="h-10 rounded-[12px]" />
+                <Skeleton className="h-10 rounded-[12px]" />
               </div>
-            ) : null}
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="rev-topic">Topic</Label>
-                <Select value={topicId} onValueChange={setTopicId}>
-                  <SelectTrigger id="rev-topic">
-                    <SelectValue placeholder="Choose topic" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {topics.map((t) => {
-                      const subj = subjectById.get(t.subject_id);
-                      return (
-                        <SelectItem key={t.id} value={t.id}>
-                          {subj ? `${subj.name} — ${t.name}` : t.name}
-                        </SelectItem>
-                      );
-                    })}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="rev-title">Reviewer title</Label>
-                <Input
-                  id="rev-title"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g., Aerobic Cellular Respiration"
-                />
-              </div>
+              <Skeleton className="h-9 w-44 rounded-full" />
+              <Skeleton className="h-72 w-full rounded-[16px]" />
             </div>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+              {error ? (
+                <div
+                  role="alert"
+                  className="rounded-[12px] border border-destructive/30 bg-destructive-soft px-3.5 py-2.5 text-sm text-destructive-text"
+                >
+                  {error}
+                </div>
+              ) : null}
 
-            <Tabs defaultValue="write">
-              <TabsList>
-                <TabsTrigger value="write">Markdown</TabsTrigger>
-                <TabsTrigger value="preview">
-                  <Eye className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                  Preview
-                </TabsTrigger>
-              </TabsList>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="rev-topic">
+                    Topic{" "}
+                    <span className="text-destructive-text" aria-hidden="true">
+                      *
+                    </span>
+                    <span className="sr-only"> (required)</span>
+                  </Label>
+                  <Select
+                    value={topicId}
+                    onValueChange={setTopicId}
+                    disabled={saving}
+                  >
+                    <SelectTrigger id="rev-topic">
+                      <SelectValue placeholder="Choose topic" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {topics.map((t) => {
+                        const subj = subjectById.get(t.subject_id);
+                        return (
+                          <SelectItem key={t.id} value={t.id}>
+                            {subj ? `${subj.name} — ${t.name}` : t.name}
+                          </SelectItem>
+                        );
+                      })}
+                    </SelectContent>
+                  </Select>
+                </div>
 
-              <TabsContent value="write">
-                <Textarea
-                  aria-label="Reviewer Markdown content"
-                  rows={14}
-                  value={content}
-                  onChange={(e) => setContent(e.target.value)}
-                  placeholder="## Overview&#10;&#10;Write structured study notes..."
-                  className="font-mono text-sm leading-relaxed"
-                />
-              </TabsContent>
-
-              <TabsContent value="preview">
-                <div className="max-h-[420px] overflow-y-auto rounded-[16px] border border-border bg-surface-subtle/50 p-5">
-                  <MarkdownReader
-                    content={content || "*Nothing to preview yet.*"}
+                <div className="space-y-2">
+                  <Label htmlFor="rev-title">
+                    Reviewer title{" "}
+                    <span className="text-destructive-text" aria-hidden="true">
+                      *
+                    </span>
+                    <span className="sr-only"> (required)</span>
+                  </Label>
+                  <Input
+                    id="rev-title"
+                    value={title}
+                    disabled={saving}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="e.g., Aerobic Cellular Respiration"
                   />
                 </div>
-              </TabsContent>
-            </Tabs>
+              </div>
 
-            <DialogFooter>
-              <Button variant="outline" onClick={() => onOpenChange(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={saving}>
-                {saving ? (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                ) : null}
-                {editingReviewer ? "Save changes" : "Create reviewer"}
-              </Button>
-            </DialogFooter>
-          </form>
-        )}
-      </DialogContent>
-    </Dialog>
+              <Tabs defaultValue="write">
+                <div className="flex items-center justify-between gap-2">
+                  <TabsList>
+                    <TabsTrigger value="write">Markdown</TabsTrigger>
+                    <TabsTrigger value="preview">
+                      <Eye className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                      Preview
+                    </TabsTrigger>
+                  </TabsList>
+                  {isDirty ? (
+                    <span className="text-xs text-subtle-foreground">
+                      Unsaved changes
+                    </span>
+                  ) : null}
+                </div>
+
+                <TabsContent value="write">
+                  <Textarea
+                    aria-label="Reviewer Markdown content"
+                    rows={14}
+                    value={content}
+                    disabled={saving}
+                    onChange={(e) => setContent(e.target.value)}
+                    placeholder="## Overview&#10;&#10;Write structured study notes..."
+                    className="font-mono text-sm leading-relaxed"
+                  />
+                </TabsContent>
+
+                <TabsContent value="preview">
+                  <div className="max-h-[420px] overflow-y-auto rounded-[16px] border border-border bg-surface-subtle/50 p-5">
+                    <MarkdownReader
+                      content={content || "*Nothing to preview yet.*"}
+                    />
+                  </div>
+                </TabsContent>
+              </Tabs>
+
+              <DialogFooter>
+                <Button
+                  variant="outline"
+                  disabled={saving}
+                  onClick={requestClose}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  loading={saving}
+                  loadingText={editingReviewer ? "Saving..." : "Creating..."}
+                  className="min-w-[140px]"
+                >
+                  {editingReviewer ? "Save changes" : "Create reviewer"}
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={discardOpen}
+        onOpenChange={setDiscardOpen}
+        tone="warning"
+        icon={AlertTriangle}
+        title="Discard unsaved changes?"
+        description="Your edits to this reviewer note have not been saved yet. Discarding will close the editor."
+        cancelLabel="Keep editing"
+        confirmLabel="Discard changes"
+        onConfirm={() => {
+          if (!editingReviewer) {
+            try {
+              window.sessionStorage.removeItem(draftKey);
+            } catch {
+              // Ignore
+            }
+          }
+          onOpenChange(false);
+        }}
+      />
+    </>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Loader2, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Plus, Trash2 } from "lucide-react";
 import {
   QUESTION_TYPES,
   QUESTION_TYPE_LABELS,
@@ -17,6 +17,11 @@ import {
   invalidateCatalogCache,
 } from "@/lib/cache/indexed-db";
 import { questionInputSchema } from "@/lib/validation/schemas";
+import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
+import { getFriendlyErrorMessage } from "@/lib/ui/errors";
+import { notifyError, notifySuccess } from "@/lib/ui/toast";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { IconTooltip } from "@/components/ui/tooltip";
 import {
   Dialog,
   DialogContent,
@@ -37,7 +42,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { toast } from "sonner";
 
 interface TopicOption {
   id: string;
@@ -185,6 +189,66 @@ export function QuestionFormDialog({
 
   const [error, setError] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
+  const [discardOpen, setDiscardOpen] = React.useState(false);
+
+  const currentSnapshot = React.useMemo(
+    () =>
+      JSON.stringify({
+        topicId,
+        type,
+        questionText,
+        explanation,
+        mcChoices,
+        mcCorrectId,
+        idAnswersText,
+        idCaseSensitive,
+        tfCorrect,
+        mtfUnderlined,
+        mtfIsTrue,
+        mtfCorrectionsText,
+        mtfCaseSensitive,
+        enumOrdered,
+        enumCaseSensitive,
+        enumRows,
+        matchPrompts,
+        matchOptions,
+        matchPairs,
+      }),
+    [
+      topicId,
+      type,
+      questionText,
+      explanation,
+      mcChoices,
+      mcCorrectId,
+      idAnswersText,
+      idCaseSensitive,
+      tfCorrect,
+      mtfUnderlined,
+      mtfIsTrue,
+      mtfCorrectionsText,
+      mtfCaseSensitive,
+      enumOrdered,
+      enumCaseSensitive,
+      enumRows,
+      matchPrompts,
+      matchOptions,
+      matchPairs,
+    ]
+  );
+
+  const [initialSnapshot] = React.useState(currentSnapshot);
+  const isDirty = currentSnapshot !== initialSnapshot;
+  useBeforeUnloadWarning(open && isDirty);
+
+  const requestClose = () => {
+    if (saving) return;
+    if (isDirty) {
+      setDiscardOpen(true);
+      return;
+    }
+    onOpenChange(false);
+  };
 
   const buildPayload = () => {
     const common = {
@@ -269,6 +333,7 @@ export function QuestionFormDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     setError(null);
 
     const validated = questionInputSchema.safeParse(buildPayload());
@@ -290,6 +355,7 @@ export function QuestionFormDialog({
 
       if (!res.ok) {
         setError(res.error);
+        notifyError("Unable to save question", res.error);
         return;
       }
 
@@ -299,17 +365,38 @@ export function QuestionFormDialog({
         await invalidateCachedTopicQuestions(userId, editingQuestion.topic_id);
       }
 
-      toast.success(editingQuestion ? "Question updated" : "Question added");
+      notifySuccess(editingQuestion ? "Question updated" : "Question added", {
+        description: "Your question bank has been updated.",
+      });
       onOpenChange(false);
       onSaved();
+    } catch (err) {
+      const msg = getFriendlyErrorMessage(
+        err,
+        "Connection interrupted. Check your network and try again."
+      );
+      setError(msg);
+      notifyError("Unable to save question", msg);
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+    <>
+      <Dialog
+        open={open}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) requestClose();
+          else onOpenChange(true);
+        }}
+      >
+        <DialogContent
+          className="max-w-2xl"
+          onEscapeKeyDown={(event) => {
+            if (saving) event.preventDefault();
+          }}
+        >
         <DialogHeader>
           <DialogTitle>
             {editingQuestion ? "Edit question" : "Add question"}
@@ -331,8 +418,14 @@ export function QuestionFormDialog({
 
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="q-topic">Topic</Label>
-              <Select value={topicId} onValueChange={setTopicId}>
+              <Label htmlFor="q-topic">
+                Topic{" "}
+                <span className="text-destructive-text" aria-hidden="true">
+                  *
+                </span>
+                <span className="sr-only"> (required)</span>
+              </Label>
+              <Select value={topicId} onValueChange={setTopicId} disabled={saving}>
                 <SelectTrigger id="q-topic">
                   <SelectValue placeholder="Choose topic" />
                 </SelectTrigger>
@@ -350,10 +443,17 @@ export function QuestionFormDialog({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="q-type">Question type</Label>
+              <Label htmlFor="q-type">
+                Question type{" "}
+                <span className="text-destructive-text" aria-hidden="true">
+                  *
+                </span>
+                <span className="sr-only"> (required)</span>
+              </Label>
               <Select
                 value={type}
                 onValueChange={(v) => setType(v as QuestionType)}
+                disabled={saving}
               >
                 <SelectTrigger id="q-type">
                   <SelectValue />
@@ -370,11 +470,18 @@ export function QuestionFormDialog({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="q-prompt">Question text</Label>
+            <Label htmlFor="q-prompt">
+              Question text{" "}
+              <span className="text-destructive-text" aria-hidden="true">
+                *
+              </span>
+              <span className="sr-only"> (required)</span>
+            </Label>
             <Textarea
               id="q-prompt"
               rows={3}
               value={questionText}
+              disabled={saving}
               onChange={(e) => setQuestionText(e.target.value)}
               placeholder="Write the question prompt clearly..."
             />
@@ -426,25 +533,27 @@ export function QuestionFormDialog({
                         className="flex-1 bg-card"
                       />
                       {mcChoices.length > 2 ? (
-                        <Button
-                          variant="ghost"
-                          size="iconSm"
-                          aria-label="Remove choice"
-                          onClick={() => {
-                            const next = mcChoices.filter(
-                              (c) => c.id !== choice.id
-                            );
-                            setMcChoices(next);
-                            if (mcCorrectId === choice.id && next[0]) {
-                              setMcCorrectId(next[0].id);
-                            }
-                          }}
-                        >
-                          <Trash2
-                            className="h-3.5 w-3.5 text-muted-foreground"
-                            aria-hidden="true"
-                          />
-                        </Button>
+                        <IconTooltip label="Remove choice">
+                          <Button
+                            variant="ghost"
+                            size="iconSm"
+                            aria-label="Remove choice"
+                            onClick={() => {
+                              const next = mcChoices.filter(
+                                (c) => c.id !== choice.id
+                              );
+                              setMcChoices(next);
+                              if (mcCorrectId === choice.id && next[0]) {
+                                setMcCorrectId(next[0].id);
+                              }
+                            }}
+                          >
+                            <Trash2
+                              className="h-3.5 w-3.5 text-muted-foreground"
+                              aria-hidden="true"
+                            />
+                          </Button>
+                        </IconTooltip>
                       ) : null}
                     </div>
                   ))}
@@ -758,18 +867,37 @@ export function QuestionFormDialog({
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => onOpenChange(false)}>
+            <Button
+              variant="outline"
+              disabled={saving}
+              onClick={requestClose}
+            >
               Cancel
             </Button>
-            <Button type="submit" disabled={saving}>
-              {saving ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              ) : null}
+            <Button
+              type="submit"
+              loading={saving}
+              loadingText={editingQuestion ? "Saving..." : "Adding..."}
+              className="min-w-[132px]"
+            >
               {editingQuestion ? "Save changes" : "Add question"}
             </Button>
           </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
+
+    <ConfirmDialog
+      open={discardOpen}
+      onOpenChange={setDiscardOpen}
+      tone="warning"
+      icon={AlertTriangle}
+      title="Discard unsaved question?"
+      description="Your edits to this question have not been saved yet and will be lost if you close this dialog."
+      cancelLabel="Keep editing"
+      confirmLabel="Discard changes"
+      onConfirm={() => onOpenChange(false)}
+    />
+    </>
   );
 }

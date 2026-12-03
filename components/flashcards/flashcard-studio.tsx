@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   Bookmark,
@@ -9,7 +10,6 @@ import {
   ChevronRight,
   Eye,
   Layers,
-  Loader2,
   RotateCw,
   Shuffle,
 } from "lucide-react";
@@ -22,6 +22,7 @@ import {
   setFlashcardCardStatus,
   toggleQuestionBookmark,
 } from "@/lib/storage/local-store";
+import { notifyError, notifySuccess } from "@/lib/ui/toast";
 import { QUESTION_TYPE_LABELS, type QuestionRecord } from "@/types/database";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -34,9 +35,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { FlashcardStageSkeleton } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
+import { IconTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
 
 function FlashcardFrontBody({ question }: { question: QuestionRecord }) {
   return (
@@ -224,9 +226,9 @@ export function FlashcardStudio() {
         setCurrentIndex(0);
         setRevealed(false);
       })
-      .catch(() => {
+      .catch((err) => {
         if (!cancelled) {
-          toast.error("Unable to load flashcards for this selection.");
+          notifyError("Unable to load flashcards", err);
         }
       })
       .finally(() => {
@@ -330,7 +332,7 @@ export function FlashcardStudio() {
     setCards((prev) => shuffleArray(prev));
     setCurrentIndex(0);
     setRevealed(false);
-    toast.success("Flashcards shuffled");
+    notifySuccess("Flashcards shuffled");
   };
 
   if (catalogLoading && !catalog) {
@@ -451,14 +453,7 @@ export function FlashcardStudio() {
 
       {/* Main Flashcard Stage */}
       {loadingCards ? (
-        <Card>
-          <CardContent className="flex min-h-[360px] items-center justify-center p-8">
-            <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              Loading flashcards...
-            </div>
-          </CardContent>
-        </Card>
+        <FlashcardStageSkeleton />
       ) : !currentCard ? (
         <EmptyState
           icon={Layers}
@@ -470,12 +465,18 @@ export function FlashcardStudio() {
           description={
             filterMode === "learning" && cards.length > 0
               ? "Switch back to All cards to review the entire deck again."
-              : "Select another subject or topic with published questions."
+              : "Add questions inside any topic under Subjects, or select a different subject/topic."
           }
           action={
             filterMode === "learning" && cards.length > 0 ? (
               <Button onClick={() => setFilterMode("all")}>Show all cards</Button>
-            ) : undefined
+            ) : (
+              <Button asChild variant="outline">
+                <Link href="/subjects" prefetch={false}>
+                  Go to Subjects
+                </Link>
+              </Button>
+            )
           }
         />
       ) : (
@@ -521,25 +522,31 @@ export function FlashcardStudio() {
                   ) : null}
                 </div>
 
-                <Button
-                  variant={isBookmarked ? "soft" : "ghost"}
-                  size="iconSm"
-                  aria-label={isBookmarked ? "Remove bookmark" : "Bookmark card"}
-                  aria-pressed={isBookmarked}
-                  onClick={() => {
-                    const added = toggleQuestionBookmark(userId, {
-                      questionId: currentCard.id,
-                      topicId: currentCard.topic_id,
-                      subjectId: currentTopic?.subject_id ?? "",
-                    });
-                    toast.success(added ? "Question bookmarked" : "Bookmark removed");
-                  }}
+                <IconTooltip
+                  label={isBookmarked ? "Remove bookmark" : "Bookmark card"}
                 >
-                  <Bookmark
-                    className={`h-4 w-4 ${isBookmarked ? "fill-current" : ""}`}
-                    aria-hidden="true"
-                  />
-                </Button>
+                  <Button
+                    variant={isBookmarked ? "soft" : "ghost"}
+                    size="iconSm"
+                    aria-label={isBookmarked ? "Remove bookmark" : "Bookmark card"}
+                    aria-pressed={isBookmarked}
+                    onClick={() => {
+                      const added = toggleQuestionBookmark(userId, {
+                        questionId: currentCard.id,
+                        topicId: currentCard.topic_id,
+                        subjectId: currentTopic?.subject_id ?? "",
+                      });
+                      notifySuccess(
+                        added ? "Question bookmarked" : "Bookmark removed"
+                      );
+                    }}
+                  >
+                    <Bookmark
+                      className={`h-4 w-4 ${isBookmarked ? "fill-current" : ""}`}
+                      aria-hidden="true"
+                    />
+                  </Button>
+                </IconTooltip>
               </div>
 
               <button

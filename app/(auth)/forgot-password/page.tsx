@@ -5,15 +5,17 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
+import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { requestPasswordResetAction } from "@/features/auth/actions";
 import { forgotPasswordSchema } from "@/lib/validation/schemas";
 import { useResendCooldown } from "@/hooks/use-resend-cooldown";
+import { notifySuccess } from "@/lib/ui/toast";
 import type { z } from "zod";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 
 type ForgotValues = z.infer<typeof forgotPasswordSchema>;
 
@@ -58,6 +60,7 @@ function ForgotPasswordContent() {
       result.message ??
         "If an account exists for that email address, a password reset link has been sent."
     );
+    notifySuccess("Reset link requested");
     startCooldown(60);
   };
 
@@ -114,12 +117,19 @@ function ForgotPasswordContent() {
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
         <div className="space-y-2">
-          <Label htmlFor="forgot-email">Email address</Label>
+          <Label htmlFor="forgot-email">
+            Email address{" "}
+            <span className="text-destructive-text" aria-hidden="true">
+              *
+            </span>
+            <span className="sr-only"> (required)</span>
+          </Label>
           <Input
             id="forgot-email"
             type="email"
             autoComplete="email"
             placeholder="you@example.com"
+            disabled={isSubmitting}
             aria-invalid={Boolean(errors.email)}
             {...register("email")}
           />
@@ -133,19 +143,12 @@ function ForgotPasswordContent() {
         <Button
           type="submit"
           size="lg"
-          disabled={isSubmitting || isCoolingDown}
+          loading={isSubmitting}
+          loadingText="Sending reset link..."
+          disabled={isCoolingDown}
           className="w-full min-h-[44px]"
         >
-          {isSubmitting ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              Sending reset link...
-            </>
-          ) : isCoolingDown ? (
-            `Request again in ${remaining}s`
-          ) : (
-            "Send reset link"
-          )}
+          {isCoolingDown ? `Request again in ${remaining}s` : "Send reset link"}
         </Button>
       </form>
     </AuthShell>
@@ -156,8 +159,8 @@ export default function ForgotPasswordPage() {
   return (
     <React.Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-background">
-          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+        <div className="flex min-h-screen items-center justify-center bg-background p-4">
+          <Skeleton className="h-[360px] w-full max-w-[440px] rounded-[24px]" />
         </div>
       }
     >

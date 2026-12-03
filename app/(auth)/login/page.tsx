@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CheckCircle2, Loader2 } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
   isAdminUser,
@@ -14,12 +14,14 @@ import {
   sanitizeRedirectPath,
 } from "@/lib/supabase/auth-helpers";
 import { loginSchema } from "@/lib/validation/schemas";
+import { notifySuccess } from "@/lib/ui/toast";
 import type { z } from "zod";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { PasswordInput } from "@/components/auth/password-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 
 type LoginValues = z.infer<typeof loginSchema>;
 
@@ -96,6 +98,7 @@ function LoginFormContent() {
     const destination =
       safeNext.startsWith("/admin") && !isAdminUser(user) ? "/" : safeNext;
 
+    notifySuccess("Signed in");
     router.replace(destination);
     router.refresh();
   };
@@ -137,12 +140,19 @@ function LoginFormContent() {
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
         <div className="space-y-2">
-          <Label htmlFor="login-email">Email address</Label>
+          <Label htmlFor="login-email">
+            Email address{" "}
+            <span className="text-destructive-text" aria-hidden="true">
+              *
+            </span>
+            <span className="sr-only"> (required)</span>
+          </Label>
           <Input
             id="login-email"
             type="email"
             autoComplete="email"
             placeholder="you@example.com"
+            disabled={isSubmitting}
             aria-invalid={Boolean(errors.email)}
             {...register("email")}
           />
@@ -153,7 +163,13 @@ function LoginFormContent() {
 
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <Label htmlFor="login-password">Password</Label>
+            <Label htmlFor="login-password">
+              Password{" "}
+              <span className="text-destructive-text" aria-hidden="true">
+                *
+              </span>
+              <span className="sr-only"> (required)</span>
+            </Label>
             <Link
               href="/forgot-password"
               className="text-xs font-medium text-brand-text hover:underline"
@@ -165,6 +181,7 @@ function LoginFormContent() {
             id="login-password"
             autoComplete="current-password"
             placeholder="Enter your password"
+            disabled={isSubmitting}
             aria-invalid={Boolean(errors.password)}
             {...register("password")}
           />
@@ -178,17 +195,11 @@ function LoginFormContent() {
         <Button
           type="submit"
           size="lg"
-          disabled={isSubmitting}
+          loading={isSubmitting}
+          loadingText="Signing in..."
           className="w-full min-h-[44px]"
         >
-          {isSubmitting ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              Signing in...
-            </>
-          ) : (
-            "Sign in"
-          )}
+          Sign in
         </Button>
       </form>
     </AuthShell>
@@ -199,8 +210,8 @@ export default function LoginPage() {
   return (
     <React.Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-background">
-          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+        <div className="flex min-h-screen items-center justify-center bg-background p-4">
+          <Skeleton className="h-[420px] w-full max-w-[440px] rounded-[24px]" />
         </div>
       }
     >

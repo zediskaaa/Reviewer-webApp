@@ -11,6 +11,7 @@ import {
   Plus,
   Search,
   Trash2,
+  X,
 } from "lucide-react";
 import {
   useCatalog,
@@ -23,6 +24,7 @@ import {
   invalidateCachedReviewer,
   invalidateCatalogCache,
 } from "@/lib/cache/indexed-db";
+import { notifyError, notifySuccess, notifyWarning } from "@/lib/ui/toast";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -34,20 +36,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Skeleton } from "@/components/ui/skeleton";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { IconTooltip } from "@/components/ui/tooltip";
+import { ReviewerGridSkeleton } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
 import { formatRelativeDate } from "@/lib/utils";
-import { toast } from "sonner";
 
 const ReviewerEditorDialog = dynamic(
   () =>
@@ -74,13 +67,15 @@ export default function ReviewersPage() {
     id: string;
     title: string;
   } | null>(null);
-  const [deleting, setDeleting] = React.useState(false);
 
   const hasTopics = (catalog?.topics.length ?? 0) > 0;
 
   const openCreate = React.useCallback(() => {
     if (!hasTopics) {
-      toast.error("Create a subject and topic first before adding a reviewer.");
+      notifyWarning("Create a topic first", {
+        description:
+          "Add a subject and at least one topic before creating a reviewer note.",
+      });
       return;
     }
     setEditingReviewer(null);
@@ -122,27 +117,26 @@ export default function ReviewersPage() {
       topicId,
       subjectId,
     });
-    toast.success(added ? "Reviewer bookmarked" : "Bookmark removed");
+    notifySuccess(added ? "Reviewer bookmarked" : "Bookmark removed");
   };
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;
-    setDeleting(true);
-    try {
-      const res = await deleteReviewerAction(deleteTarget.id);
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
-      }
-      await invalidateCatalogCache(userId);
-      await invalidateCachedReviewer(userId, deleteTarget.id);
-      await refreshCatalog();
-      toast.success("Reviewer deleted");
-      setDeleteTarget(null);
-    } finally {
-      setDeleting(false);
+    const res = await deleteReviewerAction(deleteTarget.id);
+    if (!res.ok) {
+      notifyError("Unable to delete reviewer", res.error);
+      return res;
     }
+    await invalidateCatalogCache(userId);
+    await invalidateCachedReviewer(userId, deleteTarget.id);
+    await refreshCatalog();
+    notifySuccess("Reviewer deleted", {
+      description: `"${deleteTarget.title}" was permanently removed.`,
+    });
+    setDeleteTarget(null);
   };
+
+  const hasActiveFilters = Boolean(query.trim()) || selectedSubject !== "all";
 
   return (
     <div className="space-y-6">
@@ -168,8 +162,18 @@ export default function ReviewersPage() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search reviewers..."
               aria-label="Search reviewers"
-              className="rounded-full pl-10"
+              className="rounded-full pl-10 pr-9"
             />
+            {query ? (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                aria-label="Clear reviewer search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-surface-subtle hover:text-foreground transition-colors cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            ) : null}
           </div>
 
           <Select value={selectedSubject} onValueChange={setSelectedSubject}>
@@ -188,33 +192,40 @@ export default function ReviewersPage() {
               ))}
             </SelectContent>
           </Select>
+
+          {hasActiveFilters ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setQuery("");
+                setSelectedSubject("all");
+              }}
+              className="self-start sm:self-auto"
+            >
+              Reset
+            </Button>
+          ) : null}
         </div>
       </div>
 
       {loading && !catalog ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <Skeleton className="h-36 rounded-[22px]" />
-          <Skeleton className="h-36 rounded-[22px]" />
-          <Skeleton className="h-36 rounded-[22px]" />
-          <Skeleton className="h-36 rounded-[22px]" />
-        </div>
+        <ReviewerGridSkeleton count={4} />
       ) : filteredReviewers.length === 0 ? (
         <EmptyState
           icon={FileText}
           title={
-            query || selectedSubject !== "all"
-              ? "No matching reviewers"
-              : "No reviewer notes yet"
+            hasActiveFilters ? "No matching reviewers" : "No reviewer notes yet"
           }
           description={
-            query || selectedSubject !== "all"
+            hasActiveFilters
               ? "Try adjusting your search or subject filter."
               : hasTopics
                 ? "Create your first Markdown reviewer note for distraction-free study."
                 : "Create a subject and topic first to start writing reviewer notes."
           }
           action={
-            query || selectedSubject !== "all" ? (
+            hasActiveFilters ? (
               <Button
                 variant="outline"
                 onClick={() => {
@@ -253,76 +264,90 @@ export default function ReviewersPage() {
                 className="group transition-colors duration-150 hover:border-border-strong"
               >
                 <CardContent className="flex h-full flex-col justify-between gap-4 p-5 sm:p-6">
-                  <div className="space-y-2.5">
+                  <div className="space-y-2.5 min-w-0">
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                         {subject ? (
-                          <Badge variant="brand">{subject.name}</Badge>
+                          <Badge variant="brand" className="max-w-[160px] truncate">
+                            {subject.name}
+                          </Badge>
                         ) : null}
                         {topic ? (
-                          <Badge variant="default">{topic.name}</Badge>
+                          <Badge variant="default" className="max-w-[160px] truncate">
+                            {topic.name}
+                          </Badge>
                         ) : null}
                       </div>
 
                       <div className="flex items-center gap-0.5 shrink-0">
-                        <Button
-                          variant="ghost"
-                          size="iconSm"
-                          onClick={() =>
-                            handleToggleBookmark(
-                              reviewer.id,
-                              reviewer.topic_id,
-                              topic?.subject_id ?? ""
-                            )
-                          }
-                          aria-label={
-                            isBookmarked ? "Remove bookmark" : "Bookmark reviewer"
-                          }
-                          aria-pressed={isBookmarked}
+                        <IconTooltip
+                          label={isBookmarked ? "Remove bookmark" : "Bookmark"}
                         >
-                          <Bookmark
-                            className={`h-4 w-4 ${
+                          <Button
+                            variant="ghost"
+                            size="iconSm"
+                            onClick={() =>
+                              handleToggleBookmark(
+                                reviewer.id,
+                                reviewer.topic_id,
+                                topic?.subject_id ?? ""
+                              )
+                            }
+                            aria-label={
                               isBookmarked
-                                ? "fill-brand text-brand"
-                                : "text-muted-foreground"
-                            }`}
-                            aria-hidden="true"
-                          />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="iconSm"
-                          aria-label={`Edit ${reviewer.title}`}
-                          onClick={() => {
-                            setEditingReviewer({
-                              id: reviewer.id,
-                              topic_id: reviewer.topic_id,
-                              title: reviewer.title,
-                            });
-                            setEditorOpen(true);
-                          }}
-                        >
-                          <Pencil
-                            className="h-3.5 w-3.5 text-muted-foreground"
-                            aria-hidden="true"
-                          />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="iconSm"
-                          aria-label={`Delete ${reviewer.title}`}
-                          onClick={() =>
-                            setDeleteTarget({
-                              id: reviewer.id,
-                              title: reviewer.title,
-                            })
-                          }
-                        >
-                          <Trash2
-                            className="h-3.5 w-3.5 text-destructive-text"
-                            aria-hidden="true"
-                          />
-                        </Button>
+                                ? "Remove bookmark"
+                                : "Bookmark reviewer"
+                            }
+                            aria-pressed={isBookmarked}
+                          >
+                            <Bookmark
+                              className={`h-4 w-4 ${
+                                isBookmarked
+                                  ? "fill-brand text-brand"
+                                  : "text-muted-foreground"
+                              }`}
+                              aria-hidden="true"
+                            />
+                          </Button>
+                        </IconTooltip>
+                        <IconTooltip label="Edit reviewer">
+                          <Button
+                            variant="ghost"
+                            size="iconSm"
+                            aria-label={`Edit ${reviewer.title}`}
+                            onClick={() => {
+                              setEditingReviewer({
+                                id: reviewer.id,
+                                topic_id: reviewer.topic_id,
+                                title: reviewer.title,
+                              });
+                              setEditorOpen(true);
+                            }}
+                          >
+                            <Pencil
+                              className="h-3.5 w-3.5 text-muted-foreground"
+                              aria-hidden="true"
+                            />
+                          </Button>
+                        </IconTooltip>
+                        <IconTooltip label="Delete reviewer">
+                          <Button
+                            variant="ghost"
+                            size="iconSm"
+                            aria-label={`Delete ${reviewer.title}`}
+                            onClick={() =>
+                              setDeleteTarget({
+                                id: reviewer.id,
+                                title: reviewer.title,
+                              })
+                            }
+                          >
+                            <Trash2
+                              className="h-3.5 w-3.5 text-destructive-text"
+                              aria-hidden="true"
+                            />
+                          </Button>
+                        </IconTooltip>
                       </div>
                     </div>
 
@@ -331,7 +356,7 @@ export default function ReviewersPage() {
                       prefetch={false}
                       className="block focus-visible:outline-none"
                     >
-                      <h2 className="text-lg font-medium leading-snug text-foreground group-hover:text-brand-text transition-colors">
+                      <h2 className="line-clamp-2 text-lg font-medium leading-snug text-foreground group-hover:text-brand-text transition-colors break-words">
                         {reviewer.title}
                       </h2>
                     </Link>
@@ -341,10 +366,18 @@ export default function ReviewersPage() {
                     <span className="text-xs text-subtle-foreground">
                       Updated {formatRelativeDate(reviewer.updated_at)}
                     </span>
-                    <Button asChild variant="outline" size="sm" className="h-8 px-3.5">
+                    <Button
+                      asChild
+                      variant="outline"
+                      size="sm"
+                      className="h-8 px-3.5"
+                    >
                       <Link href={`/reviewers/${reviewer.id}`} prefetch={false}>
                         Read notes
-                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        <ArrowRight
+                          className="h-3.5 w-3.5"
+                          aria-hidden="true"
+                        />
                       </Link>
                     </Button>
                   </div>
@@ -368,27 +401,26 @@ export default function ReviewersPage() {
         />
       ) : null}
 
-      <AlertDialog
+      <ConfirmDialog
         open={Boolean(deleteTarget)}
-        onOpenChange={(open) => !open && setDeleteTarget(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              Delete reviewer &ldquo;{deleteTarget?.title}&rdquo;?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              This reviewer note will be permanently removed from your workspace.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
-            <AlertDialogAction destructive onClick={confirmDelete} disabled={deleting}>
-              {deleting ? "Deleting..." : "Delete reviewer"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        tone="destructive"
+        icon={Trash2}
+        title="Delete reviewer?"
+        description={
+          <>
+            <strong className="font-medium text-foreground">
+              {deleteTarget?.title}
+            </strong>{" "}
+            will be permanently deleted. This action cannot be undone.
+          </>
+        }
+        confirmLabel="Delete reviewer"
+        loadingLabel="Deleting..."
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }

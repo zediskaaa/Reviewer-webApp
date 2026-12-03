@@ -5,9 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { resetPasswordSchema } from "@/lib/validation/schemas";
+import { getFriendlyErrorMessage } from "@/lib/ui/errors";
+import { notifySuccess } from "@/lib/ui/toast";
 import type { z } from "zod";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { PasswordInput } from "@/components/auth/password-input";
@@ -39,13 +40,18 @@ export default function ResetPasswordPage() {
 
     if (error) {
       setFormError(
-        error.message ||
+        getFriendlyErrorMessage(
+          error.message,
           "Your recovery link may have expired. Request a new password reset link."
+        )
       );
       return;
     }
 
     await supabase.auth.signOut();
+    notifySuccess("Password updated", {
+      description: "Sign in with your new password.",
+    });
     router.replace("/login?reset=1");
   };
 
@@ -76,11 +82,18 @@ export default function ResetPasswordPage() {
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
         <div className="space-y-2">
-          <Label htmlFor="reset-password">New password</Label>
+          <Label htmlFor="reset-password">
+            New password{" "}
+            <span className="text-destructive-text" aria-hidden="true">
+              *
+            </span>
+            <span className="sr-only"> (required)</span>
+          </Label>
           <PasswordInput
             id="reset-password"
             autoComplete="new-password"
             placeholder="At least 8 characters"
+            disabled={isSubmitting}
             aria-invalid={Boolean(errors.password)}
             {...register("password")}
           />
@@ -95,11 +108,18 @@ export default function ResetPasswordPage() {
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="reset-confirm-password">Confirm new password</Label>
+          <Label htmlFor="reset-confirm-password">
+            Confirm new password{" "}
+            <span className="text-destructive-text" aria-hidden="true">
+              *
+            </span>
+            <span className="sr-only"> (required)</span>
+          </Label>
           <PasswordInput
             id="reset-confirm-password"
             autoComplete="new-password"
             placeholder="Re-enter your new password"
+            disabled={isSubmitting}
             aria-invalid={Boolean(errors.confirmPassword)}
             {...register("confirmPassword")}
           />
@@ -113,17 +133,11 @@ export default function ResetPasswordPage() {
         <Button
           type="submit"
           size="lg"
-          disabled={isSubmitting}
+          loading={isSubmitting}
+          loadingText="Updating password..."
           className="w-full min-h-[44px]"
         >
-          {isSubmitting ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              Updating password...
-            </>
-          ) : (
-            "Update password"
-          )}
+          Update password
         </Button>
       </form>
     </AuthShell>

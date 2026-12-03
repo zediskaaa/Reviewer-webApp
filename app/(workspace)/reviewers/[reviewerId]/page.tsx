@@ -33,6 +33,8 @@ import {
   invalidateCatalogCache,
   type CachedReviewerRecord,
 } from "@/lib/cache/indexed-db";
+import { getFriendlyErrorMessage } from "@/lib/ui/errors";
+import { notifyError, notifySuccess } from "@/lib/ui/toast";
 import {
   extractMarkdownHeadings,
   MarkdownReader,
@@ -41,20 +43,11 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { ReviewerDetailSkeleton } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { IconTooltip } from "@/components/ui/tooltip";
 import { formatRelativeDate } from "@/lib/utils";
-import { toast } from "sonner";
 
 const ReviewerEditorDialog = dynamic(
   () =>
@@ -95,7 +88,6 @@ export default function ReviewerDetailPage() {
 
   const [editOpen, setEditOpen] = React.useState(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
-  const [deleting, setDeleting] = React.useState(false);
 
   const catalogMeta = reviewerById.get(params.reviewerId);
   const expectedUpdatedAt = catalogMeta?.updated_at;
@@ -112,7 +104,10 @@ export default function ReviewerDetailPage() {
       .catch((err) => {
         if (cancelled) return;
         setError(
-          err instanceof Error ? err.message : "Failed to load reviewer content."
+          getFriendlyErrorMessage(
+            err,
+            "Unable to load reviewer content. Check your connection and try again."
+          )
         );
       })
       .finally(() => {
@@ -124,7 +119,7 @@ export default function ReviewerDetailPage() {
   }, [userId, params.reviewerId, expectedUpdatedAt]);
 
   const fetchContent = React.useCallback(
-    async (forceRefresh = true) => {
+    async (forceRefresh = true, showFeedback = false) => {
       setRefreshing(true);
       setError(null);
       try {
@@ -136,10 +131,18 @@ export default function ReviewerDetailPage() {
         );
         setReviewer(res.reviewer);
         setSource(res.source);
+        if (showFeedback) {
+          notifySuccess("Reviewer synced");
+        }
       } catch (err) {
-        setError(
-          err instanceof Error ? err.message : "Failed to load reviewer content."
+        const friendly = getFriendlyErrorMessage(
+          err,
+          "Unable to refresh reviewer content."
         );
+        setError(friendly);
+        if (showFeedback) {
+          notifyError("Unable to sync reviewer", friendly);
+        }
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -175,7 +178,7 @@ export default function ReviewerDetailPage() {
   const topic = reviewer ? topicById.get(reviewer.topic_id) : undefined;
   const subject = topic ? subjectById.get(topic.subject_id) : undefined;
   const topicQuestionCount = reviewer
-    ? questionCountByTopic.get(reviewer.topic_id) ?? 0
+    ? (questionCountByTopic.get(reviewer.topic_id) ?? 0)
     : 0;
 
   const isBookmarked = study.bookmarkedReviewers.some(
@@ -189,36 +192,27 @@ export default function ReviewerDetailPage() {
       topicId: reviewer.topic_id,
       subjectId: topic?.subject_id ?? "",
     });
-    toast.success(added ? "Reviewer saved to Bookmarks" : "Bookmark removed");
+    notifySuccess(added ? "Saved to Bookmarks" : "Bookmark removed");
   };
 
   const handleDelete = async () => {
     if (!reviewer) return;
-    setDeleting(true);
-    try {
-      const res = await deleteReviewerAction(reviewer.id);
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
-      }
-      await invalidateCatalogCache(userId);
-      await invalidateCachedReviewer(userId, reviewer.id);
-      await refreshCatalog();
-      toast.success("Reviewer deleted");
-      router.replace("/reviewers");
-    } finally {
-      setDeleting(false);
+    const res = await deleteReviewerAction(reviewer.id);
+    if (!res.ok) {
+      notifyError("Unable to delete reviewer", res.error);
+      return res;
     }
+    await invalidateCatalogCache(userId);
+    await invalidateCachedReviewer(userId, reviewer.id);
+    await refreshCatalog();
+    notifySuccess("Reviewer deleted", {
+      description: `"${reviewer.title}" was permanently removed.`,
+    });
+    router.replace("/reviewers");
   };
 
   if (loading && !reviewer) {
-    return (
-      <div className="mx-auto max-w-5xl space-y-6">
-        <Skeleton className="h-6 w-48" />
-        <Skeleton className="h-28 rounded-[22px]" />
-        <Skeleton className="h-[460px] rounded-[22px]" />
-      </div>
-    );
+    return <ReviewerDetailSkeleton />;
   }
 
   if (error && !reviewer) {
@@ -228,9 +222,13 @@ export default function ReviewerDetailPage() {
         title="Unable to open reviewer"
         description={error}
         action={
-          <Button onClick={() => void fetchContent(true)}>
+          <Button
+            onClick={() => void fetchContent(true, true)}
+            loading={refreshing}
+            loadingText="Retrying..."
+          >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
-            Retry
+            Try again
           </Button>
         }
       />
@@ -260,7 +258,7 @@ export default function ReviewerDetailPage() {
     <div className="mx-auto max-w-[1160px] space-y-5">
       <nav
         aria-label="Breadcrumb"
-        className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
+        className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground min-w-0"
       >
         <Link
           href={subject ? `/subjects/${subject.id}` : "/reviewers"}
@@ -276,12 +274,16 @@ export default function ReviewerDetailPage() {
             <Link
               href={`/subjects/${topic.subject_id}?topic=${topic.id}`}
               prefetch={false}
-              className="hover:text-foreground transition-colors"
+              className="truncate max-w-[200px] hover:text-foreground transition-colors"
             >
               {topic.name}
             </Link>
           </>
         ) : null}
+        <span aria-hidden="true">/</span>
+        <span className="truncate max-w-[260px] font-medium text-foreground">
+          {reviewer.title}
+        </span>
       </nav>
 
       <Card>
@@ -295,7 +297,7 @@ export default function ReviewerDetailPage() {
                   <Badge variant="highlight">Offline copy</Badge>
                 ) : null}
               </div>
-              <h1 className="text-[24px] sm:text-[32px] font-semibold leading-tight tracking-tight text-foreground">
+              <h1 className="text-[24px] sm:text-[32px] font-semibold leading-tight tracking-tight text-foreground break-words">
                 {reviewer.title}
               </h1>
               <p className="text-xs text-subtle-foreground">
@@ -327,30 +329,34 @@ export default function ReviewerDetailPage() {
                 Edit
               </Button>
 
-              <Button
-                variant="ghost"
-                size="iconSm"
-                aria-label="Delete reviewer"
-                onClick={() => setDeleteOpen(true)}
-              >
-                <Trash2
-                  className="h-4 w-4 text-destructive-text"
-                  aria-hidden="true"
-                />
-              </Button>
+              <IconTooltip label="Delete reviewer">
+                <Button
+                  variant="ghost"
+                  size="iconSm"
+                  aria-label="Delete reviewer"
+                  onClick={() => setDeleteOpen(true)}
+                >
+                  <Trash2
+                    className="h-4 w-4 text-destructive-text"
+                    aria-hidden="true"
+                  />
+                </Button>
+              </IconTooltip>
 
-              <Button
-                variant="outline"
-                size="iconSm"
-                onClick={() => void fetchContent(true)}
-                disabled={refreshing}
-                aria-label="Refresh reviewer content"
-              >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
-                  aria-hidden="true"
-                />
-              </Button>
+              <IconTooltip label="Sync latest copy">
+                <Button
+                  variant="outline"
+                  size="iconSm"
+                  onClick={() => void fetchContent(true, true)}
+                  disabled={refreshing}
+                  aria-label="Refresh reviewer content"
+                >
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
+                    aria-hidden="true"
+                  />
+                </Button>
+              </IconTooltip>
 
               {topicQuestionCount > 0 ? (
                 <>
@@ -415,32 +421,36 @@ export default function ReviewerDetailPage() {
                   <span className="text-xs text-muted-foreground tabular-nums px-1.5">
                     {matchCount > 0 ? `${activeMatch + 1}/${matchCount}` : "0"}
                   </span>
-                  <Button
-                    variant="outline"
-                    size="iconSm"
-                    disabled={matchCount === 0}
-                    aria-label="Previous match"
-                    onClick={() =>
-                      setActiveMatch((prev) =>
-                        prev <= 0 ? matchCount - 1 : prev - 1
-                      )
-                    }
-                    className="h-8 w-8"
-                  >
-                    <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="iconSm"
-                    disabled={matchCount === 0}
-                    aria-label="Next match"
-                    onClick={() =>
-                      setActiveMatch((prev) => (prev + 1) % matchCount)
-                    }
-                    className="h-8 w-8"
-                  >
-                    <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Button>
+                  <IconTooltip label="Previous match">
+                    <Button
+                      variant="outline"
+                      size="iconSm"
+                      disabled={matchCount === 0}
+                      aria-label="Previous match"
+                      onClick={() =>
+                        setActiveMatch((prev) =>
+                          prev <= 0 ? matchCount - 1 : prev - 1
+                        )
+                      }
+                      className="h-8 w-8"
+                    >
+                      <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Button>
+                  </IconTooltip>
+                  <IconTooltip label="Next match">
+                    <Button
+                      variant="outline"
+                      size="iconSm"
+                      disabled={matchCount === 0}
+                      aria-label="Next match"
+                      onClick={() =>
+                        setActiveMatch((prev) => (prev + 1) % matchCount)
+                      }
+                      className="h-8 w-8"
+                    >
+                      <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Button>
+                  </IconTooltip>
                 </div>
               ) : null}
             </div>
@@ -509,7 +519,10 @@ export default function ReviewerDetailPage() {
                 <nav aria-label="Table of contents">
                   <ul className="space-y-2 text-sm">
                     {headings.map((h) => (
-                      <li key={h.id} className={h.level === 3 ? "pl-3.5" : undefined}>
+                      <li
+                        key={h.id}
+                        className={h.level === 3 ? "pl-3.5" : undefined}
+                      >
                         <a
                           href={`#${h.id}`}
                           className="block leading-snug text-muted-foreground hover:text-brand-text transition-colors"
@@ -542,27 +555,29 @@ export default function ReviewerDetailPage() {
           }}
           onSaved={() => {
             void refreshCatalog();
-            void fetchContent(true);
+            void fetchContent(true, false);
           }}
         />
       ) : null}
 
-      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete reviewer &ldquo;{reviewer.title}&rdquo;?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This reviewer note will be permanently removed from your workspace.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
-            <AlertDialogAction destructive onClick={handleDelete} disabled={deleting}>
-              {deleting ? "Deleting..." : "Delete reviewer"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        tone="destructive"
+        icon={Trash2}
+        title="Delete reviewer?"
+        description={
+          <>
+            <strong className="font-medium text-foreground">
+              {reviewer.title}
+            </strong>{" "}
+            will be permanently deleted. This action cannot be undone.
+          </>
+        }
+        confirmLabel="Delete reviewer"
+        loadingLabel="Deleting..."
+        onConfirm={handleDelete}
+      />
     </div>
   );
 }

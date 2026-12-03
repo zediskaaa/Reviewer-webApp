@@ -2,8 +2,10 @@
 
 import * as React from "react";
 import {
+  AlertTriangle,
   Database,
   Download,
+  History,
   Monitor,
   Moon,
   RotateCcw,
@@ -20,12 +22,19 @@ import {
   type CacheStats,
 } from "@/lib/cache/indexed-db";
 import {
+  applyImportedLocalStudyData,
+  clearQuizHistory,
   exportLocalStudyData,
-  importLocalStudyData,
+  parseLocalStudyImport,
   resetLocalStudyProgress,
   setQuizPreferences,
 } from "@/lib/storage/local-store";
-import type { QuizPreferences, ThemePreference } from "@/types/storage";
+import { notifyError, notifySuccess } from "@/lib/ui/toast";
+import type {
+  LocalStudyExportPayload,
+  QuizPreferences,
+  ThemePreference,
+} from "@/types/storage";
 import {
   Card,
   CardContent,
@@ -43,19 +52,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn, formatRelativeDate } from "@/lib/utils";
-import { toast } from "sonner";
 
 const THEME_OPTIONS: Array<{
   value: ThemePreference;
@@ -74,7 +73,11 @@ export default function SettingsPage() {
 
   const prefs = study.quizPreferences;
   const [cacheStats, setCacheStats] = React.useState<CacheStats | null>(null);
-  const [clearingCache, setClearingCache] = React.useState(false);
+  const [clearCacheOpen, setClearCacheOpen] = React.useState(false);
+  const [clearQuizHistoryOpen, setClearQuizHistoryOpen] = React.useState(false);
+  const [resetProgressOpen, setResetProgressOpen] = React.useState(false);
+  const [pendingImport, setPendingImport] =
+    React.useState<LocalStudyExportPayload | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   const loadStats = React.useCallback(async () => {
@@ -98,7 +101,7 @@ export default function SettingsPage() {
   ) => {
     const next = { ...prefs, [key]: value };
     setQuizPreferences(userId, next);
-    toast.success("Default quiz preferences saved");
+    notifySuccess("Preferences saved");
   };
 
   const handleExport = () => {
@@ -114,7 +117,9 @@ export default function SettingsPage() {
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
-    toast.success("Local study progress exported");
+    notifySuccess("Study backup exported", {
+      description: "Saved as a validated JSON file on your device.",
+    });
   };
 
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -123,40 +128,58 @@ export default function SettingsPage() {
     if (!file) return;
 
     if (file.size > 2 * 1024 * 1024) {
-      toast.error("Backup file is too large (maximum 2 MB).");
+      notifyError("Backup file too large", "Maximum supported file size is 2 MB.");
       return;
     }
 
     try {
       const text = await file.text();
-      const result = importLocalStudyData(userId, text);
-      if (!result.ok) {
-        toast.error(result.error);
+      const parsed = parseLocalStudyImport(text);
+      if (!parsed.ok) {
+        notifyError("Invalid backup file", parsed.error);
         return;
       }
-      setTheme(result.data.theme);
-      toast.success("Local study progress restored");
+      setPendingImport(parsed.data);
     } catch {
-      toast.error("Unable to read the selected file.");
+      notifyError("Unable to read file", "Select a valid JSON backup file.");
     }
   };
 
+  const handleConfirmImport = () => {
+    if (!pendingImport) return;
+    applyImportedLocalStudyData(userId, pendingImport);
+    setTheme(pendingImport.theme);
+    setPendingImport(null);
+    notifySuccess("Local study progress restored", {
+      description: "Your bookmarks, mistakes, and history have been updated.",
+    });
+  };
+
   const handleClearCache = async () => {
-    setClearingCache(true);
-    try {
-      await clearAllContentCache();
-      await loadStats();
-      toast.success("Cached content cleared");
-      void refreshCatalog().then(loadStats).catch(() => {});
-    } finally {
-      setClearingCache(false);
-    }
+    await clearAllContentCache();
+    await loadStats();
+    notifySuccess("Cached content cleared", {
+      description: "Fresh copies will sync automatically on next load.",
+    });
+    void refreshCatalog().then(loadStats).catch(() => {});
+  };
+
+  const handleClearQuizHistory = () => {
+    clearQuizHistory(userId);
+    notifySuccess("Quiz history cleared");
   };
 
   const handleResetProgress = () => {
     resetLocalStudyProgress(userId);
-    toast.success("Local study progress removed from this device");
+    notifySuccess("Local study progress reset", {
+      description: "Your Supabase subjects, notes, and questions remain intact.",
+    });
   };
+
+  const pendingImportBookmarks = pendingImport
+    ? pendingImport.bookmarkedReviewers.length +
+      pendingImport.bookmarkedQuestions.length
+    : 0;
 
   return (
     <div className="mx-auto max-w-[880px] space-y-6">
@@ -165,7 +188,8 @@ export default function SettingsPage() {
           Settings
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Manage theme preferences, quiz defaults, offline cache, and local study data for your account.
+          Manage theme preferences, quiz defaults, offline cache, and local
+          study data for your account.
         </p>
       </div>
 
@@ -189,7 +213,7 @@ export default function SettingsPage() {
                   onClick={() => setTheme(opt.value)}
                   aria-pressed={active}
                   className={cn(
-                    "flex items-center justify-center gap-2.5 rounded-[16px] border px-4 py-3.5 text-sm font-medium transition-colors cursor-pointer min-h-[48px]",
+                    "flex items-center justify-center gap-2.5 rounded-[16px] border px-4 py-3.5 text-sm font-medium transition-colors duration-150 cursor-pointer min-h-[48px]",
                     active
                       ? "border-brand bg-brand-soft text-brand-text"
                       : "border-border bg-surface-subtle/60 text-foreground hover:border-border-strong hover:bg-surface-subtle"
@@ -209,7 +233,8 @@ export default function SettingsPage() {
         <CardHeader>
           <CardTitle>Default quiz preferences</CardTitle>
           <CardDescription>
-            Pre-fill new Practice Quiz sessions with your preferred study settings.
+            Pre-fill new Practice Quiz sessions with your preferred study
+            settings.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
@@ -328,7 +353,9 @@ export default function SettingsPage() {
         <CardHeader>
           <CardTitle>Local study progress</CardTitle>
           <CardDescription>
-            Export or restore your account&apos;s bookmarks, mistakes, flashcard progress, recent reviewers, and quiz history as a validated JSON file.
+            Export or restore your account&apos;s bookmarks, mistakes, flashcard
+            progress, recent reviewers, and quiz history as a validated JSON
+            file.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-3">
@@ -360,7 +387,8 @@ export default function SettingsPage() {
         <CardHeader>
           <CardTitle>Cache &amp; device storage</CardTitle>
           <CardDescription>
-            Your cached notes and question banks are isolated to your account and cleared automatically upon logout.
+            Your cached notes and question banks are isolated to your account
+            and cleared automatically upon logout.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
@@ -389,60 +417,109 @@ export default function SettingsPage() {
                 </p>
               </div>
             </div>
-          ) : null}
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <Skeleton className="h-[74px] rounded-[16px]" />
+              <Skeleton className="h-[74px] rounded-[16px]" />
+              <Skeleton className="h-[74px] rounded-[16px]" />
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button variant="outline" disabled={clearingCache}>
-                  <Database className="h-4 w-4" aria-hidden="true" />
-                  Clear cached content
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Clear cached content?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    This removes cached reviewers and question banks from IndexedDB so fresh copies load from Supabase. Your bookmarks, mistakes, and quiz history stay intact.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction onClick={handleClearCache}>
-                    Clear cache
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
+            <Button variant="outline" onClick={() => setClearCacheOpen(true)}>
+              <Database className="h-4 w-4" aria-hidden="true" />
+              Clear cached content
+            </Button>
 
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button variant="destructiveOutline">
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  Reset local study progress
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>
-                    Reset local study progress on this device?
-                  </AlertDialogTitle>
-                  <AlertDialogDescription>
-                    This removes your local bookmarks, mistakes, flashcard progress, recent reviewers, active quiz session, and quiz history from this browser. Your subjects, reviewers, and questions in Supabase are unaffected.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction destructive onClick={handleResetProgress}>
-                    <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                    Reset local progress
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
+            {study.quizHistory.length > 0 ? (
+              <Button
+                variant="outline"
+                onClick={() => setClearQuizHistoryOpen(true)}
+              >
+                <History className="h-4 w-4" aria-hidden="true" />
+                Clear quiz history ({study.quizHistory.length})
+              </Button>
+            ) : null}
+
+            <Button
+              variant="destructiveOutline"
+              onClick={() => setResetProgressOpen(true)}
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              Reset local study progress
+            </Button>
           </div>
         </CardContent>
       </Card>
+
+      {/* Replace Data on Import Confirmation */}
+      <ConfirmDialog
+        open={Boolean(pendingImport)}
+        onOpenChange={(open) => {
+          if (!open) setPendingImport(null);
+        }}
+        tone="warning"
+        icon={AlertTriangle}
+        title="Replace local study progress?"
+        description={
+          pendingImport ? (
+            <>
+              Importing this backup will replace your current device study data
+              with{" "}
+              <strong className="font-medium text-foreground">
+                {pendingImportBookmarks}{" "}
+                {pendingImportBookmarks === 1 ? "bookmark" : "bookmarks"},{" "}
+                {pendingImport.mistakes.length}{" "}
+                {pendingImport.mistakes.length === 1 ? "mistake" : "mistakes"},
+                and {pendingImport.quizHistory.length} quiz{" "}
+                {pendingImport.quizHistory.length === 1 ? "session" : "sessions"}
+              </strong>
+              . Your Supabase subjects, notes, and questions will not be
+              affected.
+            </>
+          ) : null
+        }
+        cancelLabel="Cancel"
+        confirmLabel="Replace & restore"
+        onConfirm={handleConfirmImport}
+      />
+
+      {/* Clear IndexedDB Cache Confirmation */}
+      <ConfirmDialog
+        open={clearCacheOpen}
+        onOpenChange={setClearCacheOpen}
+        tone="default"
+        icon={Database}
+        title="Clear cached content?"
+        description="This removes cached reviewers and question banks from IndexedDB so fresh copies sync from Supabase. Your bookmarks, mistakes, and quiz history stay intact."
+        confirmLabel="Clear cache"
+        loadingLabel="Clearing cache..."
+        onConfirm={handleClearCache}
+      />
+
+      {/* Clear Quiz History Confirmation */}
+      <ConfirmDialog
+        open={clearQuizHistoryOpen}
+        onOpenChange={setClearQuizHistoryOpen}
+        tone="destructive"
+        icon={Trash2}
+        title="Clear quiz history?"
+        description={`This removes all ${study.quizHistory.length} saved quiz scores from this browser. Your bookmarks, mistakes, and question bank stay intact.`}
+        confirmLabel="Clear quiz history"
+        onConfirm={handleClearQuizHistory}
+      />
+
+      {/* Reset Local Study Progress Confirmation */}
+      <ConfirmDialog
+        open={resetProgressOpen}
+        onOpenChange={setResetProgressOpen}
+        tone="destructive"
+        icon={RotateCcw}
+        title="Reset local study progress?"
+        description="This removes your local bookmarks, mistakes, flashcard progress, recent reviewers, active quiz session, and quiz history on this browser. Your subjects, reviewers, and questions in Supabase remain untouched."
+        confirmLabel="Reset local progress"
+        onConfirm={handleResetProgress}
+      />
     </div>
   );
 }

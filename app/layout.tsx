@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { DM_Sans } from "next/font/google";
-import { Toaster } from "sonner";
 import { ThemeProvider } from "@/components/providers/theme-provider";
+import { AppToaster } from "@/components/ui/toaster";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { NavigationProgress } from "@/components/ui/navigation-progress";
 import "./globals.css";
 
 const dmSans = DM_Sans({
@@ -33,7 +35,7 @@ export const viewport: Viewport = {
 const themeInitScript = `
 (function() {
   try {
-    var raw = localStorage.getItem('reviewer_app:v1:theme');
+    var raw = localStorage.getItem('reviewer_app:v2:theme') || localStorage.getItem('reviewer_app:v1:theme');
     var pref = raw ? JSON.parse(raw) : 'system';
     var isDark = pref === 'dark' || (pref !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     if (isDark) {
@@ -59,14 +61,11 @@ export default function RootLayout({
       </head>
       <body className="min-h-screen bg-background text-foreground font-sans antialiased">
         <ThemeProvider>
-          {children}
-          <Toaster
-            position="bottom-right"
-            toastOptions={{
-              className:
-                "!rounded-[16px] !border !border-border !bg-card !text-foreground !shadow-md !font-sans",
-            }}
-          />
+          <TooltipProvider delayDuration={250} skipDelayDuration={120}>
+            <NavigationProgress />
+            {children}
+            <AppToaster />
+          </TooltipProvider>
         </ThemeProvider>
       </body>
     </html>

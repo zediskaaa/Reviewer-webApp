@@ -8,7 +8,6 @@ import {
   ClipboardCheck,
   FileText,
   HelpCircle,
-  Loader2,
   Trash2,
 } from "lucide-react";
 import { useCatalog } from "@/components/providers/workspace-provider";
@@ -16,9 +15,12 @@ import { useLocalStudy } from "@/hooks/use-local-study";
 import { loadQuestionsByIds } from "@/lib/cache/repository";
 import { formatCorrectAnswer } from "@/lib/quiz/checker";
 import {
+  clearBookmarkedQuestions,
+  clearBookmarkedReviewers,
   toggleQuestionBookmark,
   toggleReviewerBookmark,
 } from "@/lib/storage/local-store";
+import { notifyError, notifySuccess } from "@/lib/ui/toast";
 import { QUESTION_TYPE_LABELS, type QuestionRecord } from "@/types/database";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -31,23 +33,32 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { IconTooltip } from "@/components/ui/tooltip";
+import { QuestionBankSkeleton } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
 import { formatRelativeDate } from "@/lib/utils";
-import { toast } from "sonner";
 
 export default function BookmarksPage() {
   const { userId, catalog, reviewerById, subjectById, topicById } = useCatalog();
   const study = useLocalStudy();
   const [selectedSubject, setSelectedSubject] = React.useState<string>("all");
-  const [loadedMap, setLoadedMap] = React.useState<Map<string, QuestionRecord>>(
-    new Map()
+  const [activeTab, setActiveTab] = React.useState<"reviewers" | "questions">(
+    "reviewers"
   );
-  const [loadingQuestions, setLoadingQuestions] = React.useState(false);
+  const [clearTarget, setClearTarget] = React.useState<
+    "reviewers" | "questions" | null
+  >(null);
+  const [loadedState, setLoadedState] = React.useState<{
+    signature: string;
+    map: Map<string, QuestionRecord>;
+  }>({ signature: "", map: new Map() });
 
   const bookmarkedQIds = React.useMemo(
     () => study.bookmarkedQuestions.map((b) => b.questionId),
     [study.bookmarkedQuestions]
   );
+  const requestSignature = bookmarkedQIds.join(",");
 
   React.useEffect(() => {
     if (!study.hydrated || bookmarkedQIds.length === 0) return;
@@ -56,23 +67,36 @@ export default function BookmarksPage() {
     void loadQuestionsByIds(userId, bookmarkedQIds)
       .then(({ questions }) => {
         if (cancelled) return;
-        setLoadedMap(new Map(questions.map((q) => [q.id, q])));
+        setLoadedState({
+          signature: requestSignature,
+          map: new Map(questions.map((q) => [q.id, q])),
+        });
       })
-      .finally(() => {
-        if (!cancelled) setLoadingQuestions(false);
+      .catch((err) => {
+        if (cancelled) return;
+        setLoadedState((prev) => ({
+          signature: requestSignature,
+          map: prev.map,
+        }));
+        notifyError("Unable to load saved questions", err);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [userId, study.hydrated, bookmarkedQIds]);
+  }, [userId, study.hydrated, bookmarkedQIds, requestSignature]);
+
+  const loadingQuestions =
+    study.hydrated &&
+    bookmarkedQIds.length > 0 &&
+    loadedState.signature !== requestSignature;
 
   const questionsMap = React.useMemo(
     () =>
       bookmarkedQIds.length === 0
         ? new Map<string, QuestionRecord>()
-        : loadedMap,
-    [bookmarkedQIds.length, loadedMap]
+        : loadedState.map,
+    [bookmarkedQIds.length, loadedState.map]
   );
 
   const filteredReviewers = React.useMemo(
@@ -99,7 +123,8 @@ export default function BookmarksPage() {
             Bookmarks
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Saved reviewer notes and questions isolated to your account on this device.
+            Saved reviewer notes and questions isolated to your account on this
+            device.
           </p>
         </div>
 
@@ -121,7 +146,10 @@ export default function BookmarksPage() {
         </Select>
       </div>
 
-      <Tabs defaultValue="reviewers">
+      <Tabs
+        value={activeTab}
+        onValueChange={(v) => setActiveTab(v as "reviewers" | "questions")}
+      >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <TabsList>
             <TabsTrigger value="reviewers">
@@ -132,31 +160,72 @@ export default function BookmarksPage() {
             </TabsTrigger>
           </TabsList>
 
-          {filteredQuestions.length > 0 ? (
-            <Button asChild size="sm">
-              <Link
-                href={`/quiz?source=bookmarks${selectedSubject !== "all" ? `&subject=${selectedSubject}` : ""}`}
-                prefetch={false}
+          <div className="flex flex-wrap items-center gap-2">
+            {activeTab === "reviewers" && study.bookmarkedReviewers.length > 0 ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setClearTarget("reviewers")}
               >
-                <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
-                Quiz saved questions
-              </Link>
-            </Button>
-          ) : null}
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Clear all reviewers
+              </Button>
+            ) : null}
+
+            {activeTab === "questions" && study.bookmarkedQuestions.length > 0 ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setClearTarget("questions")}
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Clear all questions
+              </Button>
+            ) : null}
+
+            {filteredQuestions.length > 0 ? (
+              <Button asChild size="sm">
+                <Link
+                  href={`/quiz?source=bookmarks${selectedSubject !== "all" ? `&subject=${selectedSubject}` : ""}`}
+                  prefetch={false}
+                >
+                  <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+                  Quiz saved questions
+                </Link>
+              </Button>
+            ) : null}
+          </div>
         </div>
 
         <TabsContent value="reviewers" className="mt-5">
           {filteredReviewers.length === 0 ? (
             <EmptyState
               icon={FileText}
-              title="No bookmarked reviewers"
-              description="Bookmark any of your reviewer notes for one-click return."
+              title={
+                selectedSubject !== "all" && study.bookmarkedReviewers.length > 0
+                  ? "No bookmarked reviewers in this subject"
+                  : "No bookmarked reviewers"
+              }
+              description={
+                selectedSubject !== "all" && study.bookmarkedReviewers.length > 0
+                  ? "Switch back to All subjects to view your other saved notes."
+                  : "Bookmark any of your reviewer notes for one-click return."
+              }
               action={
-                <Button asChild variant="outline">
-                  <Link href="/reviewers" prefetch={false}>
-                    Browse reviewers
-                  </Link>
-                </Button>
+                selectedSubject !== "all" && study.bookmarkedReviewers.length > 0 ? (
+                  <Button
+                    variant="outline"
+                    onClick={() => setSelectedSubject("all")}
+                  >
+                    Show all subjects
+                  </Button>
+                ) : (
+                  <Button asChild variant="outline">
+                    <Link href="/reviewers" prefetch={false}>
+                      Browse reviewers
+                    </Link>
+                  </Button>
+                )
               }
             />
           ) : (
@@ -167,11 +236,14 @@ export default function BookmarksPage() {
                 const subject = subjectById.get(entry.subjectId);
 
                 return (
-                  <Card key={entry.reviewerId}>
+                  <Card
+                    key={entry.reviewerId}
+                    className="transition-colors duration-150 hover:border-border-strong"
+                  >
                     <CardContent className="flex h-full flex-col justify-between gap-4 p-5">
-                      <div className="space-y-2">
+                      <div className="space-y-2 min-w-0">
                         <div className="flex items-start justify-between gap-2">
-                          <div className="flex flex-wrap gap-1.5">
+                          <div className="flex flex-wrap gap-1.5 min-w-0">
                             {subject ? (
                               <Badge variant="brand">{subject.name}</Badge>
                             ) : null}
@@ -179,27 +251,29 @@ export default function BookmarksPage() {
                               <Badge variant="default">{topic.name}</Badge>
                             ) : null}
                           </div>
-                          <Button
-                            variant="ghost"
-                            size="iconSm"
-                            aria-label="Remove reviewer bookmark"
-                            onClick={() => {
-                              toggleReviewerBookmark(userId, {
-                                reviewerId: entry.reviewerId,
-                                topicId: entry.topicId,
-                                subjectId: entry.subjectId,
-                              });
-                              toast.success("Bookmark removed");
-                            }}
-                          >
-                            <Trash2
-                              className="h-4 w-4 text-muted-foreground"
-                              aria-hidden="true"
-                            />
-                          </Button>
+                          <IconTooltip label="Remove bookmark">
+                            <Button
+                              variant="ghost"
+                              size="iconSm"
+                              aria-label="Remove reviewer bookmark"
+                              onClick={() => {
+                                toggleReviewerBookmark(userId, {
+                                  reviewerId: entry.reviewerId,
+                                  topicId: entry.topicId,
+                                  subjectId: entry.subjectId,
+                                });
+                                notifySuccess("Bookmark removed");
+                              }}
+                            >
+                              <Trash2
+                                className="h-4 w-4 text-muted-foreground"
+                                aria-hidden="true"
+                              />
+                            </Button>
+                          </IconTooltip>
                         </div>
 
-                        <p className="text-base font-medium text-foreground">
+                        <p className="text-base font-medium text-foreground break-words">
                           {reviewer?.title ?? "Reviewer removed"}
                         </p>
                       </div>
@@ -241,23 +315,35 @@ export default function BookmarksPage() {
 
         <TabsContent value="questions" className="mt-5">
           {loadingQuestions && questionsMap.size === 0 ? (
-            <Card>
-              <CardContent className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                Loading saved questions...
-              </CardContent>
-            </Card>
+            <QuestionBankSkeleton count={3} />
           ) : filteredQuestions.length === 0 ? (
             <EmptyState
               icon={Bookmark}
-              title="No bookmarked questions"
-              description="Bookmark challenging questions during quizzes or flashcards to revisit them anytime."
+              title={
+                selectedSubject !== "all" && study.bookmarkedQuestions.length > 0
+                  ? "No bookmarked questions in this subject"
+                  : "No bookmarked questions"
+              }
+              description={
+                selectedSubject !== "all" && study.bookmarkedQuestions.length > 0
+                  ? "Switch back to All subjects to view your other saved questions."
+                  : "Bookmark challenging questions during quizzes or flashcards to revisit them anytime."
+              }
               action={
-                <Button asChild variant="outline">
-                  <Link href="/quiz" prefetch={false}>
-                    Go to practice quiz
-                  </Link>
-                </Button>
+                selectedSubject !== "all" && study.bookmarkedQuestions.length > 0 ? (
+                  <Button
+                    variant="outline"
+                    onClick={() => setSelectedSubject("all")}
+                  >
+                    Show all subjects
+                  </Button>
+                ) : (
+                  <Button asChild variant="outline">
+                    <Link href="/quiz" prefetch={false}>
+                      Go to practice quiz
+                    </Link>
+                  </Button>
+                )
               }
             />
           ) : (
@@ -302,7 +388,7 @@ export default function BookmarksPage() {
                               topicId: entry.topicId,
                               subjectId: entry.subjectId,
                             });
-                            toast.success("Bookmark removed");
+                            notifySuccess("Bookmark removed");
                           }}
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -312,10 +398,10 @@ export default function BookmarksPage() {
 
                       {question ? (
                         <>
-                          <p className="text-[15px] sm:text-base font-medium leading-relaxed text-foreground">
+                          <p className="text-[15px] sm:text-base font-medium leading-relaxed text-foreground break-words">
                             {question.question}
                           </p>
-                          <div className="rounded-[14px] border border-border bg-surface-subtle p-3.5 text-sm">
+                          <div className="rounded-[14px] border border-border bg-surface-subtle p-3.5 text-sm break-words">
                             <span className="font-medium text-muted-foreground">
                               Correct answer:{" "}
                             </span>
@@ -324,7 +410,7 @@ export default function BookmarksPage() {
                             </span>
                           </div>
                           {question.explanation ? (
-                            <p className="text-sm text-muted-foreground leading-relaxed">
+                            <p className="text-sm text-muted-foreground leading-relaxed break-words">
                               {question.explanation}
                             </p>
                           ) : null}
@@ -342,6 +428,40 @@ export default function BookmarksPage() {
           )}
         </TabsContent>
       </Tabs>
+
+      {/* Bulk Delete Bookmarks Confirmation */}
+      <ConfirmDialog
+        open={clearTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setClearTarget(null);
+        }}
+        tone="destructive"
+        icon={Trash2}
+        title={
+          clearTarget === "reviewers"
+            ? "Clear all bookmarked reviewers?"
+            : "Clear all bookmarked questions?"
+        }
+        description={
+          clearTarget === "reviewers"
+            ? `This removes all ${study.bookmarkedReviewers.length} saved reviewer bookmarks on this device. Your reviewer notes themselves will not be deleted.`
+            : `This removes all ${study.bookmarkedQuestions.length} saved question bookmarks on this device. Your question bank remains intact.`
+        }
+        confirmLabel={
+          clearTarget === "reviewers"
+            ? "Clear reviewer bookmarks"
+            : "Clear question bookmarks"
+        }
+        onConfirm={() => {
+          if (clearTarget === "reviewers") {
+            clearBookmarkedReviewers(userId);
+            notifySuccess("Bookmarked reviewers cleared");
+          } else if (clearTarget === "questions") {
+            clearBookmarkedQuestions(userId);
+            notifySuccess("Bookmarked questions cleared");
+          }
+        }}
+      />
     </div>
   );
 }

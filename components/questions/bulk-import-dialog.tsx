@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { CheckCircle2, Loader2, Upload, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Upload, XCircle } from "lucide-react";
 import {
   validateBulkCsvImport,
   validateBulkJsonImport,
@@ -12,6 +12,9 @@ import {
   invalidateCachedTopicQuestions,
   invalidateCatalogCache,
 } from "@/lib/cache/indexed-db";
+import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
+import { notifyError, notifySuccess } from "@/lib/ui/toast";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Dialog,
   DialogContent,
@@ -25,7 +28,6 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { toast } from "sonner";
 
 interface BulkImportDialogProps {
   open: boolean;
@@ -83,7 +85,20 @@ export function BulkImportDialog({
   const [parseError, setParseError] = React.useState<string | null>(null);
   const [previewRows, setPreviewRows] = React.useState<BulkImportRowResult[]>([]);
   const [importing, setImporting] = React.useState(false);
+  const [discardOpen, setDiscardOpen] = React.useState(false);
   const fileRef = React.useRef<HTMLInputElement>(null);
+
+  const hasUnsavedPayload = rawText.trim().length > 0;
+  useBeforeUnloadWarning(open && hasUnsavedPayload);
+
+  const requestClose = () => {
+    if (importing) return;
+    if (hasUnsavedPayload) {
+      setDiscardOpen(true);
+      return;
+    }
+    onOpenChange(false);
+  };
 
   const handleValidate = () => {
     setParseError(null);
@@ -125,12 +140,12 @@ export function BulkImportDialog({
   const invalidCount = previewRows.length - validItems.length;
 
   const handleImport = async () => {
-    if (validItems.length === 0) return;
+    if (importing || validItems.length === 0) return;
     setImporting(true);
     try {
       const res = await bulkImportQuestionsAction(validItems);
       if (!res.ok) {
-        toast.error(res.error);
+        notifyError("Unable to import questions", res.error);
         return;
       }
 
@@ -142,17 +157,38 @@ export function BulkImportDialog({
         )
       );
 
-      toast.success(`Imported ${res.data.insertedCount} questions`);
+      notifySuccess(
+        `Imported ${res.data.insertedCount} ${
+          res.data.insertedCount === 1 ? "question" : "questions"
+        }`,
+        { description: `Added to ${topicName}.` }
+      );
+      setRawText("");
+      setPreviewRows([]);
       onOpenChange(false);
       onImported();
+    } catch (err) {
+      notifyError("Unable to import questions", err);
     } finally {
       setImporting(false);
     }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl">
+    <>
+      <Dialog
+        open={open}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) requestClose();
+          else onOpenChange(true);
+        }}
+      >
+        <DialogContent
+          className="max-w-3xl"
+          onEscapeKeyDown={(event) => {
+            if (importing) event.preventDefault();
+          }}
+        >
         <DialogHeader>
           <DialogTitle>Bulk import into {topicName}</DialogTitle>
           <DialogDescription>
@@ -290,26 +326,40 @@ export function BulkImportDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" disabled={importing} onClick={requestClose}>
             Cancel
           </Button>
           <Button
-            disabled={importing || validItems.length === 0 || invalidCount > 0}
+            loading={importing}
+            loadingText="Importing..."
+            disabled={validItems.length === 0 || invalidCount > 0}
             onClick={handleImport}
+            className="min-w-[168px]"
           >
-            {importing ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                Importing...
-              </>
-            ) : (
-              `Import ${validItems.length} valid ${
-                validItems.length === 1 ? "question" : "questions"
-              }`
-            )}
+            {`Import ${validItems.length} valid ${
+              validItems.length === 1 ? "question" : "questions"
+            }`}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+
+    <ConfirmDialog
+      open={discardOpen}
+      onOpenChange={setDiscardOpen}
+      tone="warning"
+      icon={AlertTriangle}
+      title="Discard import draft?"
+      description="Your pasted or uploaded questions have not been imported yet and will be cleared."
+      cancelLabel="Keep reviewing"
+      confirmLabel="Discard draft"
+      onConfirm={() => {
+        setRawText("");
+        setPreviewRows([]);
+        setParseError(null);
+        onOpenChange(false);
+      }}
+    />
+    </>
   );
 }

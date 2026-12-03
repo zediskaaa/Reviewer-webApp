@@ -6,16 +6,17 @@ import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
+  AlertTriangle,
   ArrowRight,
   BookOpen,
   ClipboardCheck,
   FileText,
   HelpCircle,
-  Loader2,
   Pencil,
   Plus,
   Search,
   Trash2,
+  X,
 } from "lucide-react";
 import {
   useCatalog,
@@ -28,6 +29,8 @@ import {
 } from "@/features/study/actions";
 import { invalidateCatalogCache } from "@/lib/cache/indexed-db";
 import { subjectInputSchema } from "@/lib/validation/schemas";
+import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
+import { notifyError, notifySuccess } from "@/lib/ui/toast";
 import type { z } from "zod";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -36,7 +39,10 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SubjectGridSkeleton } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { IconTooltip } from "@/components/ui/tooltip";
 import {
   Dialog,
   DialogContent,
@@ -45,17 +51,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { toast } from "sonner";
 
 type SubjectFormInput = z.input<typeof subjectInputSchema>;
 
@@ -87,21 +82,26 @@ function SubjectsContent() {
 
   const [filter, setFilter] = React.useState("");
   const [dialogOpen, setDialogOpen] = React.useState(autoNew);
+  const [discardDialogOpen, setDiscardDialogOpen] = React.useState(false);
   const [editingSubject, setEditingSubject] = React.useState<SubjectSummary | null>(
     null
   );
   const [deleteTarget, setDeleteTarget] = React.useState<SubjectSummary | null>(
     null
   );
-  const [deleting, setDeleting] = React.useState(false);
+  const [submitError, setSubmitError] = React.useState<string | null>(null);
 
   const form = useForm<SubjectFormInput>({
     resolver: zodResolver(subjectInputSchema),
     defaultValues: { name: "", description: "" },
   });
 
+  const isFormDirty = dialogOpen && form.formState.isDirty;
+  useBeforeUnloadWarning(isFormDirty);
+
   const openCreate = React.useCallback(() => {
     setEditingSubject(null);
+    setSubmitError(null);
     form.reset({ name: "", description: "" });
     setDialogOpen(true);
   }, [form]);
@@ -110,6 +110,7 @@ function SubjectsContent() {
 
   const openEdit = (subject: SubjectSummary) => {
     setEditingSubject(subject);
+    setSubmitError(null);
     form.reset({
       name: subject.name,
       description: subject.description ?? "",
@@ -117,38 +118,59 @@ function SubjectsContent() {
     setDialogOpen(true);
   };
 
-  const onSubmit = async (values: SubjectFormInput) => {
-    const res = editingSubject
-      ? await updateSubjectAction(editingSubject.id, values)
-      : await createSubjectAction(values);
-
-    if (!res.ok) {
-      toast.error(res.error);
+  const requestCloseForm = () => {
+    if (form.formState.isSubmitting) return;
+    if (form.formState.isDirty) {
+      setDiscardDialogOpen(true);
       return;
     }
-
-    await invalidateCatalogCache(userId);
-    await refreshCatalog();
-    toast.success(editingSubject ? "Subject updated" : "Subject created");
     setDialogOpen(false);
+  };
+
+  const onSubmit = async (values: SubjectFormInput) => {
+    setSubmitError(null);
+    try {
+      const res = editingSubject
+        ? await updateSubjectAction(editingSubject.id, values)
+        : await createSubjectAction(values);
+
+      if (!res.ok) {
+        setSubmitError(res.error);
+        notifyError(
+          editingSubject ? "Unable to update subject" : "Unable to create subject",
+          res.error
+        );
+        return;
+      }
+
+      await invalidateCatalogCache(userId);
+      await refreshCatalog();
+      notifySuccess(editingSubject ? "Subject updated" : "Subject created", {
+        description: editingSubject
+          ? "Your changes have been saved."
+          : "You can now add topics, notes, and questions.",
+      });
+      form.reset(values);
+      setDialogOpen(false);
+    } catch (err) {
+      setSubmitError("Connection interrupted. Check your network and try again.");
+      notifyError("Unable to save subject", err);
+    }
   };
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;
-    setDeleting(true);
-    try {
-      const res = await deleteSubjectAction(deleteTarget.id);
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
-      }
-      await invalidateCatalogCache(userId);
-      await refreshCatalog();
-      toast.success("Subject deleted");
-      setDeleteTarget(null);
-    } finally {
-      setDeleting(false);
+    const res = await deleteSubjectAction(deleteTarget.id);
+    if (!res.ok) {
+      notifyError("Unable to delete subject", res.error);
+      return res;
     }
+    await invalidateCatalogCache(userId);
+    await refreshCatalog();
+    notifySuccess("Subject deleted", {
+      description: `"${deleteTarget.name}" and its contents were permanently removed.`,
+    });
+    setDeleteTarget(null);
   };
 
   const filteredSubjects = React.useMemo(() => {
@@ -200,17 +222,23 @@ function SubjectsContent() {
             onChange={(e) => setFilter(e.target.value)}
             placeholder="Search subjects or topics..."
             aria-label="Search subjects or topics"
-            className="rounded-full pl-10"
+            className="rounded-full pl-10 pr-9"
           />
+          {filter ? (
+            <button
+              type="button"
+              onClick={() => setFilter("")}
+              aria-label="Clear subject search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-surface-subtle hover:text-foreground transition-colors cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          ) : null}
         </div>
       </div>
 
       {loading && !catalog ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          <Skeleton className="h-56 rounded-[22px]" />
-          <Skeleton className="h-56 rounded-[22px]" />
-          <Skeleton className="h-56 rounded-[22px]" />
-        </div>
+        <SubjectGridSkeleton count={6} />
       ) : filteredSubjects.length === 0 ? (
         <EmptyState
           icon={BookOpen}
@@ -258,25 +286,32 @@ function SubjectsContent() {
                       <Badge variant="default" className="mr-1 tabular-nums">
                         {topics.length} {topics.length === 1 ? "topic" : "topics"}
                       </Badge>
-                      <Button
-                        variant="ghost"
-                        size="iconSm"
-                        aria-label={`Edit ${subject.name}`}
-                        onClick={() => openEdit(subject)}
-                      >
-                        <Pencil className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="iconSm"
-                        aria-label={`Delete ${subject.name}`}
-                        onClick={() => setDeleteTarget(subject)}
-                      >
-                        <Trash2
-                          className="h-3.5 w-3.5 text-destructive-text"
-                          aria-hidden="true"
-                        />
-                      </Button>
+                      <IconTooltip label="Edit subject">
+                        <Button
+                          variant="ghost"
+                          size="iconSm"
+                          aria-label={`Edit ${subject.name}`}
+                          onClick={() => openEdit(subject)}
+                        >
+                          <Pencil
+                            className="h-3.5 w-3.5 text-muted-foreground"
+                            aria-hidden="true"
+                          />
+                        </Button>
+                      </IconTooltip>
+                      <IconTooltip label="Delete subject">
+                        <Button
+                          variant="ghost"
+                          size="iconSm"
+                          aria-label={`Delete ${subject.name}`}
+                          onClick={() => setDeleteTarget(subject)}
+                        >
+                          <Trash2
+                            className="h-3.5 w-3.5 text-destructive-text"
+                            aria-hidden="true"
+                          />
+                        </Button>
+                      </IconTooltip>
                     </div>
                   </div>
 
@@ -284,7 +319,7 @@ function SubjectsContent() {
                     <Link
                       href={`/subjects/${subject.id}`}
                       prefetch={false}
-                      className="hover:text-brand-text transition-colors"
+                      className="line-clamp-2 hover:text-brand-text transition-colors"
                     >
                       {subject.name}
                     </Link>
@@ -304,7 +339,7 @@ function SubjectsContent() {
                           key={topic.id}
                           href={`/subjects/${subject.id}?topic=${topic.id}`}
                           prefetch={false}
-                          className="rounded-full border border-border bg-surface-subtle px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground"
+                          className="max-w-[180px] truncate rounded-full border border-border bg-surface-subtle px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground"
                         >
                           {topic.name}
                         </Link>
@@ -320,28 +355,57 @@ function SubjectsContent() {
                   <div className="flex items-center justify-between border-t border-border pt-4">
                     <div className="flex items-center gap-3.5 text-xs text-muted-foreground tabular-nums">
                       <span className="inline-flex items-center gap-1">
-                        <FileText className="h-3.5 w-3.5 text-subtle-foreground" aria-hidden="true" />
+                        <FileText
+                          className="h-3.5 w-3.5 text-subtle-foreground"
+                          aria-hidden="true"
+                        />
                         {reviewerCount} {reviewerCount === 1 ? "note" : "notes"}
                       </span>
                       <span className="inline-flex items-center gap-1">
-                        <HelpCircle className="h-3.5 w-3.5 text-subtle-foreground" aria-hidden="true" />
-                        {questionCount} {questionCount === 1 ? "question" : "questions"}
+                        <HelpCircle
+                          className="h-3.5 w-3.5 text-subtle-foreground"
+                          aria-hidden="true"
+                        />
+                        {questionCount}{" "}
+                        {questionCount === 1 ? "question" : "questions"}
                       </span>
                     </div>
 
                     <div className="flex items-center gap-1.5">
                       {questionCount > 0 ? (
-                        <Button asChild variant="soft" size="sm" className="h-8 px-3">
-                          <Link href={`/quiz?subject=${subject.id}`} prefetch={false}>
-                            <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                        <Button
+                          asChild
+                          variant="soft"
+                          size="sm"
+                          className="h-8 px-3"
+                        >
+                          <Link
+                            href={`/quiz?subject=${subject.id}`}
+                            prefetch={false}
+                          >
+                            <ClipboardCheck
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
                             Quiz
                           </Link>
                         </Button>
                       ) : null}
-                      <Button asChild variant="outline" size="sm" className="h-8 px-3">
-                        <Link href={`/subjects/${subject.id}`} prefetch={false}>
+                      <Button
+                        asChild
+                        variant="outline"
+                        size="sm"
+                        className="h-8 px-3"
+                      >
+                        <Link
+                          href={`/subjects/${subject.id}`}
+                          prefetch={false}
+                        >
                           Open
-                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          <ArrowRight
+                            className="h-3.5 w-3.5"
+                            aria-hidden="true"
+                          />
                         </Link>
                       </Button>
                     </div>
@@ -354,8 +418,23 @@ function SubjectsContent() {
       )}
 
       {/* Create / Edit Subject Dialog */}
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent>
+      <Dialog
+        open={dialogOpen}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) {
+            requestCloseForm();
+          } else {
+            setDialogOpen(true);
+          }
+        }}
+      >
+        <DialogContent
+          onEscapeKeyDown={(event) => {
+            if (form.formState.isSubmitting) {
+              event.preventDefault();
+            }
+          }}
+        >
           <DialogHeader>
             <DialogTitle>
               {editingSubject ? "Edit subject" : "New subject"}
@@ -370,11 +449,28 @@ function SubjectsContent() {
             className="space-y-4"
             noValidate
           >
+            {submitError ? (
+              <div
+                role="alert"
+                className="rounded-[12px] border border-destructive/30 bg-destructive-soft px-3.5 py-2.5 text-sm text-destructive-text"
+              >
+                {submitError}
+              </div>
+            ) : null}
+
             <div className="space-y-2">
-              <Label htmlFor="subj-name">Subject name</Label>
+              <Label htmlFor="subj-name">
+                Subject name{" "}
+                <span className="text-destructive-text" aria-hidden="true">
+                  *
+                </span>
+                <span className="sr-only"> (required)</span>
+              </Label>
               <Input
                 id="subj-name"
                 placeholder="e.g., Cell & Molecular Biology"
+                aria-invalid={Boolean(form.formState.errors.name)}
+                disabled={form.formState.isSubmitting}
                 {...form.register("name")}
               />
               {form.formState.errors.name ? (
@@ -390,6 +486,8 @@ function SubjectsContent() {
                 id="subj-desc"
                 rows={3}
                 placeholder="Scope or exam syllabus summary..."
+                aria-invalid={Boolean(form.formState.errors.description)}
+                disabled={form.formState.isSubmitting}
                 {...form.register("description")}
               />
               {form.formState.errors.description ? (
@@ -400,13 +498,19 @@ function SubjectsContent() {
             </div>
 
             <DialogFooter>
-              <Button variant="outline" onClick={() => setDialogOpen(false)}>
+              <Button
+                variant="outline"
+                disabled={form.formState.isSubmitting}
+                onClick={requestCloseForm}
+              >
                 Cancel
               </Button>
-              <Button type="submit" disabled={form.formState.isSubmitting}>
-                {form.formState.isSubmitting ? (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                ) : null}
+              <Button
+                type="submit"
+                loading={form.formState.isSubmitting}
+                loadingText={editingSubject ? "Saving..." : "Creating..."}
+                className="min-w-[132px]"
+              >
                 {editingSubject ? "Save changes" : "Create subject"}
               </Button>
             </DialogFooter>
@@ -414,36 +518,49 @@ function SubjectsContent() {
         </DialogContent>
       </Dialog>
 
+      {/* Unsaved Changes Confirmation */}
+      <ConfirmDialog
+        open={discardDialogOpen}
+        onOpenChange={setDiscardDialogOpen}
+        tone="warning"
+        icon={AlertTriangle}
+        title="Discard unsaved changes?"
+        description="Your edits to this subject have not been saved yet and will be lost if you close this dialog."
+        cancelLabel="Keep editing"
+        confirmLabel="Discard changes"
+        onConfirm={() => {
+          form.reset();
+          setSubmitError(null);
+          setDialogOpen(false);
+        }}
+      />
+
       {/* Delete Subject Confirmation */}
-      <AlertDialog
+      <ConfirmDialog
         open={Boolean(deleteTarget)}
-        onOpenChange={(open) => !open && setDeleteTarget(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              Delete subject &ldquo;{deleteTarget?.name}&rdquo;?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              This action permanently deletes this subject along with{" "}
-              <strong className="font-medium text-foreground">
-                {deleteTopicCount} {deleteTopicCount === 1 ? "topic" : "topics"},{" "}
-                {deleteReviewerCount}{" "}
-                {deleteReviewerCount === 1 ? "reviewer note" : "reviewer notes"}, and{" "}
-                {deleteQuestionCount}{" "}
-                {deleteQuestionCount === 1 ? "question" : "questions"}
-              </strong>
-              . This cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
-            <AlertDialogAction destructive onClick={confirmDelete} disabled={deleting}>
-              {deleting ? "Deleting..." : "Delete subject"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        tone="destructive"
+        icon={Trash2}
+        title={`Delete subject "${deleteTarget?.name ?? ""}"?`}
+        description={
+          <>
+            This permanently deletes this subject along with{" "}
+            <strong className="font-medium text-foreground">
+              {deleteTopicCount} {deleteTopicCount === 1 ? "topic" : "topics"},{" "}
+              {deleteReviewerCount}{" "}
+              {deleteReviewerCount === 1 ? "reviewer note" : "reviewer notes"},
+              and {deleteQuestionCount}{" "}
+              {deleteQuestionCount === 1 ? "question" : "questions"}
+            </strong>
+            . This action cannot be undone.
+          </>
+        }
+        confirmLabel="Delete subject"
+        loadingLabel="Deleting..."
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }
@@ -453,12 +570,11 @@ export default function SubjectsPage() {
     <React.Suspense
       fallback={
         <div className="space-y-6">
-          <Skeleton className="h-10 w-44" />
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            <Skeleton className="h-56 rounded-[22px]" />
-            <Skeleton className="h-56 rounded-[22px]" />
-            <Skeleton className="h-56 rounded-[22px]" />
+          <div className="space-y-2">
+            <Skeleton className="h-9 w-36" />
+            <Skeleton className="h-4 w-72 max-w-full" />
           </div>
+          <SubjectGridSkeleton count={6} />
         </div>
       }
     >

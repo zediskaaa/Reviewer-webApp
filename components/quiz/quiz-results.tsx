@@ -19,8 +19,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { IconTooltip } from "@/components/ui/tooltip";
+import { notifySuccess } from "@/lib/ui/toast";
 import { cn, formatDuration } from "@/lib/utils";
-import { toast } from "sonner";
 
 interface QuizResultsProps {
   report: CompletedQuizReport;
@@ -197,25 +198,33 @@ export function QuizResults({
                     </Badge>
                   </div>
 
-                  <Button
-                    variant={isBookmarked ? "soft" : "ghost"}
-                    size="iconSm"
-                    aria-label={isBookmarked ? "Remove bookmark" : "Bookmark question"}
-                    aria-pressed={isBookmarked}
-                    onClick={() => {
-                      const added = toggleQuestionBookmark(userId, {
-                        questionId: question.id,
-                        topicId: question.topic_id,
-                        subjectId: topic?.subject_id ?? "",
-                      });
-                      toast.success(added ? "Question bookmarked" : "Bookmark removed");
-                    }}
+                  <IconTooltip
+                    label={isBookmarked ? "Remove bookmark" : "Bookmark question"}
                   >
-                    <Bookmark
-                      className={`h-4 w-4 ${isBookmarked ? "fill-current" : ""}`}
-                      aria-hidden="true"
-                    />
-                  </Button>
+                    <Button
+                      variant={isBookmarked ? "soft" : "ghost"}
+                      size="iconSm"
+                      aria-label={
+                        isBookmarked ? "Remove bookmark" : "Bookmark question"
+                      }
+                      aria-pressed={isBookmarked}
+                      onClick={() => {
+                        const added = toggleQuestionBookmark(userId, {
+                          questionId: question.id,
+                          topicId: question.topic_id,
+                          subjectId: topic?.subject_id ?? "",
+                        });
+                        notifySuccess(
+                          added ? "Question bookmarked" : "Bookmark removed"
+                        );
+                      }}
+                    >
+                      <Bookmark
+                        className={`h-4 w-4 ${isBookmarked ? "fill-current" : ""}`}
+                        aria-hidden="true"
+                      />
+                    </Button>
+                  </IconTooltip>
                 </div>
 
                 <p className="text-[15px] sm:text-base font-medium leading-relaxed text-foreground">

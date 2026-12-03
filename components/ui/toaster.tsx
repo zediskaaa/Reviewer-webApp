@@ -1,0 +1,77 @@
+"use client";
+
+import * as React from "react";
+import { Toaster as SonnerToaster } from "sonner";
+import {
+  AlertCircle,
+  AlertTriangle,
+  CheckCircle2,
+  Info,
+  Loader2,
+} from "lucide-react";
+import { useTheme } from "@/components/providers/theme-provider";
+
+const noopSubscribe = () => () => {};
+
+export function AppToaster() {
+  const { resolvedTheme } = useTheme();
+  const mounted = React.useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false
+  );
+
+  return (
+    <SonnerToaster
+      theme={mounted ? resolvedTheme : "system"}
+      position="bottom-right"
+      visibleToasts={3}
+      closeButton
+      gap={10}
+      offset={20}
+      icons={{
+        success: (
+          <CheckCircle2
+            className="h-4 w-4 text-success shrink-0"
+            aria-hidden="true"
+          />
+        ),
+        error: (
+          <AlertCircle
+            className="h-4 w-4 text-destructive shrink-0"
+            aria-hidden="true"
+          />
+        ),
+        warning: (
+          <AlertTriangle
+            className="h-4 w-4 text-highlight shrink-0"
+            aria-hidden="true"
+          />
+        ),
+        info: (
+          <Info className="h-4 w-4 text-brand shrink-0" aria-hidden="true" />
+        ),
+        loading: (
+          <Loader2
+            className="h-4 w-4 animate-spin text-brand shrink-0"
+            aria-hidden="true"
+          />
+        ),
+      }}
+      toastOptions={{
+        classNames: {
+          toast:
+            "!rounded-[16px] !border !border-border !bg-card !text-foreground !shadow-md !font-sans !px-4 !py-3.5 !gap-3 !items-start",
+          title: "!text-sm !font-medium !leading-snug !text-foreground",
+          description: "!text-xs !leading-relaxed !text-muted-foreground !mt-0.5",
+          closeButton:
+            "!bg-card !border-border !text-muted-foreground hover:!text-foreground hover:!bg-surface-subtle !transition-colors",
+          actionButton:
+            "!rounded-full !bg-primary !text-primary-foreground !text-xs !font-medium",
+          cancelButton:
+            "!rounded-full !bg-surface-subtle !text-muted-foreground !text-xs !font-medium",
+        },
+      }}
+    />
+  );
+}

@@ -11,6 +11,7 @@ import {
   FileText,
   Layers,
   LayoutGrid,
+  Loader2,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
@@ -19,6 +20,8 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useWorkspaceAuth } from "@/components/providers/workspace-provider";
+import { IconTooltip } from "@/components/ui/tooltip";
+import { notifyError, notifyInfo } from "@/lib/ui/toast";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -70,10 +73,19 @@ export function SidebarNavigation({
     try {
       await signOutClientCleanup();
       const supabase = createClient();
-      await supabase.auth.signOut();
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        notifyError("Unable to sign out", error);
+        return;
+      }
+      notifyInfo("Signed out", {
+        description: "Cached content was cleared from this browser.",
+      });
       onNavigate?.();
       router.replace("/login");
       router.refresh();
+    } catch (err) {
+      notifyError("Unable to sign out", err);
     } finally {
       setSigningOut(false);
     }
@@ -92,37 +104,48 @@ export function SidebarNavigation({
         {items.map((item) => {
           const active = isActive(item);
           const Icon = item.icon;
+          const link = (
+            <Link
+              href={item.href}
+              prefetch={false}
+              onClick={onNavigate}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "group relative flex items-center gap-3 rounded-[14px] px-3 py-2.5 text-sm font-medium transition-[color,background-color] duration-150 min-h-[44px]",
+                collapsed && "justify-center px-0",
+                active
+                  ? "bg-brand-soft text-brand-text"
+                  : "text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
+              )}
+            >
+              {active && !collapsed ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute left-1 top-1/2 h-5 w-1 -translate-y-1/2 rounded-full bg-brand"
+                />
+              ) : null}
+              <Icon
+                className={cn(
+                  "h-[18px] w-[18px] shrink-0 transition-colors",
+                  active
+                    ? "text-brand"
+                    : "text-subtle-foreground group-hover:text-foreground"
+                )}
+                aria-hidden="true"
+              />
+              {!collapsed ? (
+                <span className="truncate">{item.label}</span>
+              ) : (
+                <span className="sr-only">{item.label}</span>
+              )}
+            </Link>
+          );
+
           return (
             <li key={item.href}>
-              <Link
-                href={item.href}
-                prefetch={false}
-                onClick={onNavigate}
-                title={collapsed ? item.label : undefined}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "group flex items-center gap-3 rounded-[14px] px-3 py-2.5 text-sm font-medium transition-colors duration-150 min-h-[44px]",
-                  collapsed && "justify-center px-0",
-                  active
-                    ? "bg-brand-soft text-brand-text"
-                    : "text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
-                )}
-              >
-                <Icon
-                  className={cn(
-                    "h-[18px] w-[18px] shrink-0 transition-colors",
-                    active
-                      ? "text-brand"
-                      : "text-subtle-foreground group-hover:text-foreground"
-                  )}
-                  aria-hidden="true"
-                />
-                {!collapsed ? (
-                  <span className="truncate">{item.label}</span>
-                ) : (
-                  <span className="sr-only">{item.label}</span>
-                )}
-              </Link>
+              <IconTooltip label={item.label} side="right" disabled={!collapsed}>
+                {link}
+              </IconTooltip>
             </li>
           );
         })}
@@ -159,14 +182,16 @@ export function SidebarNavigation({
           </Link>
 
           {showCollapseButton && !collapsed && onToggleCollapse ? (
-            <button
-              type="button"
-              onClick={onToggleCollapse}
-              aria-label="Collapse sidebar"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground cursor-pointer"
-            >
-              <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
-            </button>
+            <IconTooltip label="Collapse sidebar" side="right">
+              <button
+                type="button"
+                onClick={onToggleCollapse}
+                aria-label="Collapse sidebar"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-surface-subtle hover:text-foreground cursor-pointer"
+              >
+                <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </IconTooltip>
           ) : null}
         </div>
 
@@ -178,86 +203,114 @@ export function SidebarNavigation({
 
       <div className="space-y-1 border-t border-border pt-3">
         {showCollapseButton && collapsed && onToggleCollapse ? (
-          <button
-            type="button"
-            onClick={onToggleCollapse}
-            aria-label="Expand sidebar"
-            title="Expand sidebar"
-            className="flex h-11 w-full items-center justify-center rounded-[14px] text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground cursor-pointer"
-          >
-            <PanelLeftOpen className="h-[18px] w-[18px]" aria-hidden="true" />
-          </button>
+          <IconTooltip label="Expand sidebar" side="right">
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              aria-label="Expand sidebar"
+              className="flex h-11 w-full items-center justify-center rounded-[14px] text-muted-foreground transition-colors duration-150 hover:bg-surface-subtle hover:text-foreground cursor-pointer"
+            >
+              <PanelLeftOpen className="h-[18px] w-[18px]" aria-hidden="true" />
+            </button>
+          </IconTooltip>
         ) : null}
 
         {isAdmin ? (
+          <IconTooltip label="Admin Console" side="right" disabled={!collapsed}>
+            <Link
+              href="/admin"
+              prefetch={false}
+              onClick={onNavigate}
+              className={cn(
+                "group flex items-center gap-3 rounded-[14px] px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-surface-subtle hover:text-foreground transition-colors duration-150 min-h-[44px]",
+                collapsed && "justify-center px-0"
+              )}
+            >
+              <Shield
+                className="h-[18px] w-[18px] shrink-0 text-subtle-foreground group-hover:text-foreground"
+                aria-hidden="true"
+              />
+              {!collapsed ? (
+                <span>Admin</span>
+              ) : (
+                <span className="sr-only">Admin</span>
+              )}
+            </Link>
+          </IconTooltip>
+        ) : null}
+
+        <IconTooltip label="Settings" side="right" disabled={!collapsed}>
           <Link
-            href="/admin"
+            href="/settings"
             prefetch={false}
             onClick={onNavigate}
-            title={collapsed ? "Admin" : undefined}
+            aria-current={settingsActive ? "page" : undefined}
             className={cn(
-              "group flex items-center gap-3 rounded-[14px] px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-surface-subtle hover:text-foreground transition-colors duration-150 min-h-[44px]",
+              "group relative flex items-center gap-3 rounded-[14px] px-3 py-2.5 text-sm font-medium transition-colors duration-150 min-h-[44px]",
+              collapsed && "justify-center px-0",
+              settingsActive
+                ? "bg-brand-soft text-brand-text"
+                : "text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
+            )}
+          >
+            {settingsActive && !collapsed ? (
+              <span
+                aria-hidden="true"
+                className="absolute left-1 top-1/2 h-5 w-1 -translate-y-1/2 rounded-full bg-brand"
+              />
+            ) : null}
+            <Settings
+              className={cn(
+                "h-[18px] w-[18px] shrink-0",
+                settingsActive
+                  ? "text-brand"
+                  : "text-subtle-foreground group-hover:text-foreground"
+              )}
+              aria-hidden="true"
+            />
+            {!collapsed ? (
+              <span>Settings</span>
+            ) : (
+              <span className="sr-only">Settings</span>
+            )}
+          </Link>
+        </IconTooltip>
+
+        <IconTooltip
+          label={signingOut ? "Signing out..." : "Logout"}
+          side="right"
+          disabled={!collapsed}
+        >
+          <button
+            type="button"
+            disabled={signingOut}
+            aria-busy={signingOut || undefined}
+            onClick={() => void handleLogout()}
+            className={cn(
+              "group flex w-full items-center gap-3 rounded-[14px] px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-destructive-soft hover:text-destructive-text transition-colors duration-150 min-h-[44px] cursor-pointer disabled:opacity-60",
               collapsed && "justify-center px-0"
             )}
           >
-            <Shield
-              className="h-[18px] w-[18px] shrink-0 text-subtle-foreground group-hover:text-foreground"
-              aria-hidden="true"
-            />
-            {!collapsed ? <span>Admin</span> : <span className="sr-only">Admin</span>}
-          </Link>
-        ) : null}
-
-        <Link
-          href="/settings"
-          prefetch={false}
-          onClick={onNavigate}
-          title={collapsed ? "Settings" : undefined}
-          aria-current={settingsActive ? "page" : undefined}
-          className={cn(
-            "group flex items-center gap-3 rounded-[14px] px-3 py-2.5 text-sm font-medium transition-colors duration-150 min-h-[44px]",
-            collapsed && "justify-center px-0",
-            settingsActive
-              ? "bg-brand-soft text-brand-text"
-              : "text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
-          )}
-        >
-          <Settings
-            className={cn(
-              "h-[18px] w-[18px] shrink-0",
-              settingsActive
-                ? "text-brand"
-                : "text-subtle-foreground group-hover:text-foreground"
+            {signingOut ? (
+              <Loader2
+                className="h-[18px] w-[18px] shrink-0 animate-spin text-destructive-text"
+                aria-hidden="true"
+              />
+            ) : (
+              <LogOut
+                className="h-[18px] w-[18px] shrink-0 text-subtle-foreground group-hover:text-destructive-text"
+                aria-hidden="true"
+              />
             )}
-            aria-hidden="true"
-          />
-          {!collapsed ? (
-            <span>Settings</span>
-          ) : (
-            <span className="sr-only">Settings</span>
-          )}
-        </Link>
-
-        <button
-          type="button"
-          disabled={signingOut}
-          onClick={() => void handleLogout()}
-          title={collapsed ? "Logout" : undefined}
-          className={cn(
-            "group flex w-full items-center gap-3 rounded-[14px] px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-destructive-soft hover:text-destructive-text transition-colors duration-150 min-h-[44px] cursor-pointer disabled:opacity-50",
-            collapsed && "justify-center px-0"
-          )}
-        >
-          <LogOut
-            className="h-[18px] w-[18px] shrink-0 text-subtle-foreground group-hover:text-destructive-text"
-            aria-hidden="true"
-          />
-          {!collapsed ? (
-            <span>{signingOut ? "Logging out..." : "Logout"}</span>
-          ) : (
-            <span className="sr-only">Logout</span>
-          )}
-        </button>
+            {!collapsed ? (
+              <span>{signingOut ? "Signing out..." : "Logout"}</span>
+            ) : (
+              <span className="sr-only">
+                {signingOut ? "Signing out..." : "Logout"}
+              </span>
+            )}
+          </button>
+        </IconTooltip>
       </div>
     </div>
   );

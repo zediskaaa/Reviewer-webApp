@@ -7,6 +7,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   BookOpen,
@@ -15,11 +16,11 @@ import {
   FileText,
   HelpCircle,
   Layers,
-  Loader2,
   Pencil,
   Plus,
   Search,
   Trash2,
+  X,
 } from "lucide-react";
 import {
   useCatalog,
@@ -35,6 +36,8 @@ import {
   invalidateCatalogCache,
 } from "@/lib/cache/indexed-db";
 import { topicInputSchema } from "@/lib/validation/schemas";
+import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
+import { notifyError, notifySuccess } from "@/lib/ui/toast";
 import type { z } from "zod";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -42,8 +45,10 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SubjectDetailSkeleton } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { IconTooltip } from "@/components/ui/tooltip";
 import {
   Dialog,
   DialogContent,
@@ -52,18 +57,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { formatRelativeDate } from "@/lib/utils";
-import { toast } from "sonner";
 
 const ReviewerEditorDialog = dynamic(
   () =>
@@ -102,14 +96,14 @@ function SubjectDetailContent() {
 
   const [topicQuery, setTopicQuery] = React.useState("");
   const [topicDialogOpen, setTopicDialogOpen] = React.useState(false);
+  const [discardDialogOpen, setDiscardDialogOpen] = React.useState(false);
   const [editingTopic, setEditingTopic] = React.useState<TopicSummary | null>(
     null
   );
   const [deleteTarget, setDeleteTarget] = React.useState<TopicSummary | null>(
     null
   );
-  const [deleting, setDeleting] = React.useState(false);
-
+  const [submitError, setSubmitError] = React.useState<string | null>(null);
   const [reviewerDialogTopicId, setReviewerDialogTopicId] = React.useState<
     string | null
   >(null);
@@ -119,6 +113,8 @@ function SubjectDetailContent() {
     defaultValues: { subject_id: params.subjectId, name: "", description: "" },
   });
 
+  useBeforeUnloadWarning(topicDialogOpen && topicForm.formState.isDirty);
+
   const subject = subjectById.get(params.subjectId);
   const topics = React.useMemo(
     () => topicsBySubject.get(params.subjectId) ?? [],
@@ -127,6 +123,7 @@ function SubjectDetailContent() {
 
   const openCreateTopic = React.useCallback(() => {
     setEditingTopic(null);
+    setSubmitError(null);
     topicForm.reset({
       subject_id: params.subjectId,
       name: "",
@@ -139,6 +136,7 @@ function SubjectDetailContent() {
 
   const openEditTopic = (topic: TopicSummary) => {
     setEditingTopic(topic);
+    setSubmitError(null);
     topicForm.reset({
       subject_id: topic.subject_id,
       name: topic.name,
@@ -147,40 +145,61 @@ function SubjectDetailContent() {
     setTopicDialogOpen(true);
   };
 
-  const onSaveTopic = async (values: TopicFormInput) => {
-    const payload = { ...values, subject_id: params.subjectId };
-    const res = editingTopic
-      ? await updateTopicAction(editingTopic.id, payload)
-      : await createTopicAction(payload);
-
-    if (!res.ok) {
-      toast.error(res.error);
+  const requestCloseTopicDialog = () => {
+    if (topicForm.formState.isSubmitting) return;
+    if (topicForm.formState.isDirty) {
+      setDiscardDialogOpen(true);
       return;
     }
-
-    await invalidateCatalogCache(userId);
-    await refreshCatalog();
-    toast.success(editingTopic ? "Topic updated" : "Topic created");
     setTopicDialogOpen(false);
+  };
+
+  const onSaveTopic = async (values: TopicFormInput) => {
+    setSubmitError(null);
+    try {
+      const payload = { ...values, subject_id: params.subjectId };
+      const res = editingTopic
+        ? await updateTopicAction(editingTopic.id, payload)
+        : await createTopicAction(payload);
+
+      if (!res.ok) {
+        setSubmitError(res.error);
+        notifyError(
+          editingTopic ? "Unable to update topic" : "Unable to create topic",
+          res.error
+        );
+        return;
+      }
+
+      await invalidateCatalogCache(userId);
+      await refreshCatalog();
+      notifySuccess(editingTopic ? "Topic updated" : "Topic created", {
+        description: editingTopic
+          ? "Your changes have been saved."
+          : "You can now add reviewer notes and questions to this topic.",
+      });
+      topicForm.reset(payload);
+      setTopicDialogOpen(false);
+    } catch (err) {
+      setSubmitError("Connection interrupted. Check your network and try again.");
+      notifyError("Unable to save topic", err);
+    }
   };
 
   const confirmDeleteTopic = async () => {
     if (!deleteTarget) return;
-    setDeleting(true);
-    try {
-      const res = await deleteTopicAction(deleteTarget.id);
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
-      }
-      await invalidateCatalogCache(userId);
-      await invalidateCachedTopicQuestions(userId, deleteTarget.id);
-      await refreshCatalog();
-      toast.success("Topic deleted");
-      setDeleteTarget(null);
-    } finally {
-      setDeleting(false);
+    const res = await deleteTopicAction(deleteTarget.id);
+    if (!res.ok) {
+      notifyError("Unable to delete topic", res.error);
+      return res;
     }
+    await invalidateCatalogCache(userId);
+    await invalidateCachedTopicQuestions(userId, deleteTarget.id);
+    await refreshCatalog();
+    notifySuccess("Topic deleted", {
+      description: `"${deleteTarget.name}" and its linked materials were removed.`,
+    });
+    setDeleteTarget(null);
   };
 
   const filteredTopics = React.useMemo(() => {
@@ -199,13 +218,7 @@ function SubjectDetailContent() {
   }, [topics, topicQuery, reviewersByTopic]);
 
   if (loading && !catalog) {
-    return (
-      <div className="space-y-6">
-        <Skeleton className="h-6 w-32" />
-        <Skeleton className="h-32 rounded-[22px]" />
-        <Skeleton className="h-48 rounded-[22px]" />
-      </div>
-    );
+    return <SubjectDetailSkeleton />;
   }
 
   if (!subject) {
@@ -236,24 +249,27 @@ function SubjectDetailContent() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+      <nav
+        aria-label="Breadcrumb"
+        className="flex items-center gap-2 text-sm text-muted-foreground min-w-0"
+      >
         <Link
           href="/subjects"
           prefetch={false}
-          className="inline-flex items-center gap-1.5 hover:text-foreground transition-colors"
+          className="inline-flex shrink-0 items-center gap-1.5 hover:text-foreground transition-colors"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Subjects
         </Link>
         <span aria-hidden="true">/</span>
         <span className="truncate font-medium text-foreground">{subject.name}</span>
-      </div>
+      </nav>
 
       {/* Subject Hero Card */}
       <Card>
         <CardContent className="flex flex-col gap-5 p-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="space-y-2 max-w-2xl">
-            <h1 className="text-[26px] sm:text-[32px] font-semibold leading-tight tracking-tight text-foreground">
+          <div className="space-y-2 max-w-2xl min-w-0">
+            <h1 className="text-[26px] sm:text-[32px] font-semibold leading-tight tracking-tight text-foreground break-words">
               {subject.name}
             </h1>
             {subject.description ? (
@@ -266,15 +282,17 @@ function SubjectDetailContent() {
                 {topics.length} {topics.length === 1 ? "topic" : "topics"}
               </Badge>
               <Badge variant="default">
-                {totalReviewers} {totalReviewers === 1 ? "reviewer" : "reviewers"}
+                {totalReviewers}{" "}
+                {totalReviewers === 1 ? "reviewer" : "reviewers"}
               </Badge>
               <Badge variant="brand">
-                {totalQuestions} {totalQuestions === 1 ? "question" : "questions"}
+                {totalQuestions}{" "}
+                {totalQuestions === 1 ? "question" : "questions"}
               </Badge>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             {totalQuestions > 0 ? (
               <>
                 <Button asChild>
@@ -284,7 +302,10 @@ function SubjectDetailContent() {
                   </Link>
                 </Button>
                 <Button asChild variant="outline">
-                  <Link href={`/flashcards?subject=${subject.id}`} prefetch={false}>
+                  <Link
+                    href={`/flashcards?subject=${subject.id}`}
+                    prefetch={false}
+                  >
                     <Layers className="h-4 w-4" aria-hidden="true" />
                     Flashcards
                   </Link>
@@ -311,8 +332,18 @@ function SubjectDetailContent() {
             onChange={(e) => setTopicQuery(e.target.value)}
             placeholder="Filter topics or notes..."
             aria-label="Filter topics or reviewer notes"
-            className="rounded-full pl-10"
+            className="rounded-full pl-10 pr-9"
           />
+          {topicQuery ? (
+            <button
+              type="button"
+              onClick={() => setTopicQuery("")}
+              aria-label="Clear topic filter"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-surface-subtle hover:text-foreground transition-colors cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -326,12 +357,16 @@ function SubjectDetailContent() {
               : "Create topics under this subject to organize your Markdown reviewer notes and question bank."
           }
           action={
-            !topicQuery ? (
+            topicQuery ? (
+              <Button variant="outline" onClick={() => setTopicQuery("")}>
+                Clear filter
+              </Button>
+            ) : (
               <Button onClick={openCreateTopic}>
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 New Topic
               </Button>
-            ) : undefined
+            )
           }
         />
       ) : (
@@ -350,29 +385,36 @@ function SubjectDetailContent() {
               >
                 <CardHeader className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div className="space-y-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <CardTitle className="text-lg font-semibold">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <CardTitle className="text-lg font-semibold break-words">
                         {topic.name}
                       </CardTitle>
-                      <Button
-                        variant="ghost"
-                        size="iconSm"
-                        aria-label={`Edit ${topic.name}`}
-                        onClick={() => openEditTopic(topic)}
-                      >
-                        <Pencil className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="iconSm"
-                        aria-label={`Delete ${topic.name}`}
-                        onClick={() => setDeleteTarget(topic)}
-                      >
-                        <Trash2
-                          className="h-3.5 w-3.5 text-destructive-text"
-                          aria-hidden="true"
-                        />
-                      </Button>
+                      <IconTooltip label="Edit topic">
+                        <Button
+                          variant="ghost"
+                          size="iconSm"
+                          aria-label={`Edit ${topic.name}`}
+                          onClick={() => openEditTopic(topic)}
+                        >
+                          <Pencil
+                            className="h-3.5 w-3.5 text-muted-foreground"
+                            aria-hidden="true"
+                          />
+                        </Button>
+                      </IconTooltip>
+                      <IconTooltip label="Delete topic">
+                        <Button
+                          variant="ghost"
+                          size="iconSm"
+                          aria-label={`Delete ${topic.name}`}
+                          onClick={() => setDeleteTarget(topic)}
+                        >
+                          <Trash2
+                            className="h-3.5 w-3.5 text-destructive-text"
+                            aria-hidden="true"
+                          />
+                        </Button>
+                      </IconTooltip>
                     </div>
                     {topic.description ? (
                       <p className="text-sm text-muted-foreground">
@@ -392,19 +434,32 @@ function SubjectDetailContent() {
                       New note
                     </Button>
 
-                    <Button asChild variant="outline" size="sm" className="h-8 px-3">
+                    <Button
+                      asChild
+                      variant="outline"
+                      size="sm"
+                      className="h-8 px-3"
+                    >
                       <Link
                         href={`/subjects/${subject.id}/topics/${topic.id}`}
                         prefetch={false}
                       >
-                        <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                        <HelpCircle
+                          className="h-3.5 w-3.5"
+                          aria-hidden="true"
+                        />
                         Questions ({qCount})
                       </Link>
                     </Button>
 
                     {qCount > 0 ? (
                       <>
-                        <Button asChild variant="soft" size="sm" className="h-8 px-3">
+                        <Button
+                          asChild
+                          variant="soft"
+                          size="sm"
+                          className="h-8 px-3"
+                        >
                           <Link
                             href={`/quiz?subject=${subject.id}&topic=${topic.id}`}
                             prefetch={false}
@@ -412,7 +467,12 @@ function SubjectDetailContent() {
                             Quiz
                           </Link>
                         </Button>
-                        <Button asChild variant="outline" size="sm" className="h-8 px-3">
+                        <Button
+                          asChild
+                          variant="outline"
+                          size="sm"
+                          className="h-8 px-3"
+                        >
                           <Link
                             href={`/flashcards?subject=${subject.id}&topic=${topic.id}`}
                             prefetch={false}
@@ -428,7 +488,8 @@ function SubjectDetailContent() {
                 <CardContent>
                   {notes.length === 0 ? (
                     <p className="rounded-[14px] border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">
-                      No reviewer notes for this topic yet. Select &ldquo;New note&rdquo; to write one.
+                      No reviewer notes for this topic yet. Select &ldquo;New
+                      note&rdquo; to write one.
                     </p>
                   ) : (
                     <ul className="space-y-2">
@@ -441,7 +502,10 @@ function SubjectDetailContent() {
                           >
                             <div className="flex items-center gap-3 min-w-0">
                               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-card border border-border text-brand-text">
-                                <FileText className="h-4 w-4" aria-hidden="true" />
+                                <FileText
+                                  className="h-4 w-4"
+                                  aria-hidden="true"
+                                />
                               </span>
                               <div className="min-w-0">
                                 <p className="truncate text-sm font-medium text-foreground group-hover:text-brand-text transition-colors">
@@ -469,12 +533,28 @@ function SubjectDetailContent() {
       )}
 
       {/* Topic Form Dialog */}
-      <Dialog open={topicDialogOpen} onOpenChange={setTopicDialogOpen}>
-        <DialogContent>
+      <Dialog
+        open={topicDialogOpen}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) {
+            requestCloseTopicDialog();
+          } else {
+            setTopicDialogOpen(true);
+          }
+        }}
+      >
+        <DialogContent
+          onEscapeKeyDown={(event) => {
+            if (topicForm.formState.isSubmitting) event.preventDefault();
+          }}
+        >
           <DialogHeader>
-            <DialogTitle>{editingTopic ? "Edit topic" : "New topic"}</DialogTitle>
+            <DialogTitle>
+              {editingTopic ? "Edit topic" : "New topic"}
+            </DialogTitle>
             <DialogDescription>
-              Topics organize reviewer notes and quiz questions inside {subject.name}.
+              Topics organize reviewer notes and quiz questions inside{" "}
+              {subject.name}.
             </DialogDescription>
           </DialogHeader>
 
@@ -485,11 +565,28 @@ function SubjectDetailContent() {
           >
             <input type="hidden" {...topicForm.register("subject_id")} />
 
+            {submitError ? (
+              <div
+                role="alert"
+                className="rounded-[12px] border border-destructive/30 bg-destructive-soft px-3.5 py-2.5 text-sm text-destructive-text"
+              >
+                {submitError}
+              </div>
+            ) : null}
+
             <div className="space-y-2">
-              <Label htmlFor="topic-name">Topic name</Label>
+              <Label htmlFor="topic-name">
+                Topic name{" "}
+                <span className="text-destructive-text" aria-hidden="true">
+                  *
+                </span>
+                <span className="sr-only"> (required)</span>
+              </Label>
               <Input
                 id="topic-name"
                 placeholder="e.g., Cellular Respiration & Bioenergetics"
+                aria-invalid={Boolean(topicForm.formState.errors.name)}
+                disabled={topicForm.formState.isSubmitting}
                 {...topicForm.register("name")}
               />
               {topicForm.formState.errors.name ? (
@@ -505,6 +602,8 @@ function SubjectDetailContent() {
                 id="topic-desc"
                 rows={3}
                 placeholder="Key subtopics or focus areas..."
+                aria-invalid={Boolean(topicForm.formState.errors.description)}
+                disabled={topicForm.formState.isSubmitting}
                 {...topicForm.register("description")}
               />
               {topicForm.formState.errors.description ? (
@@ -517,14 +616,17 @@ function SubjectDetailContent() {
             <DialogFooter>
               <Button
                 variant="outline"
-                onClick={() => setTopicDialogOpen(false)}
+                disabled={topicForm.formState.isSubmitting}
+                onClick={requestCloseTopicDialog}
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={topicForm.formState.isSubmitting}>
-                {topicForm.formState.isSubmitting ? (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                ) : null}
+              <Button
+                type="submit"
+                loading={topicForm.formState.isSubmitting}
+                loadingText={editingTopic ? "Saving..." : "Creating..."}
+                className="min-w-[126px]"
+              >
                 {editingTopic ? "Save changes" : "Create topic"}
               </Button>
             </DialogFooter>
@@ -532,38 +634,48 @@ function SubjectDetailContent() {
         </DialogContent>
       </Dialog>
 
+      {/* Unsaved Topic Changes Confirmation */}
+      <ConfirmDialog
+        open={discardDialogOpen}
+        onOpenChange={setDiscardDialogOpen}
+        tone="warning"
+        icon={AlertTriangle}
+        title="Discard unsaved changes?"
+        description="Your edits to this topic have not been saved yet and will be lost if you close this dialog."
+        cancelLabel="Keep editing"
+        confirmLabel="Discard changes"
+        onConfirm={() => {
+          topicForm.reset();
+          setSubmitError(null);
+          setTopicDialogOpen(false);
+        }}
+      />
+
       {/* Delete Topic Confirmation */}
-      <AlertDialog
+      <ConfirmDialog
         open={Boolean(deleteTarget)}
-        onOpenChange={(open) => !open && setDeleteTarget(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              Delete topic &ldquo;{deleteTarget?.name}&rdquo;?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              This permanently removes this topic along with{" "}
-              <strong className="font-medium text-foreground">
-                {deleteNoteCount} {deleteNoteCount === 1 ? "reviewer note" : "reviewer notes"}{" "}
-                and {deleteQuestionCount}{" "}
-                {deleteQuestionCount === 1 ? "question" : "questions"}
-              </strong>
-              . This cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              destructive
-              onClick={confirmDeleteTopic}
-              disabled={deleting}
-            >
-              {deleting ? "Deleting..." : "Delete topic"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        tone="destructive"
+        icon={Trash2}
+        title={`Delete topic "${deleteTarget?.name ?? ""}"?`}
+        description={
+          <>
+            This permanently deletes this topic along with{" "}
+            <strong className="font-medium text-foreground">
+              {deleteNoteCount}{" "}
+              {deleteNoteCount === 1 ? "reviewer note" : "reviewer notes"} and{" "}
+              {deleteQuestionCount}{" "}
+              {deleteQuestionCount === 1 ? "question" : "questions"}
+            </strong>
+            . This action cannot be undone.
+          </>
+        }
+        confirmLabel="Delete topic"
+        loadingLabel="Deleting..."
+        onConfirm={confirmDeleteTopic}
+      />
 
       {/* Quick Create Reviewer Dialog for a Topic */}
       {reviewerDialogTopicId ? (
@@ -584,15 +696,7 @@ function SubjectDetailContent() {
 
 export default function SubjectDetailPage() {
   return (
-    <React.Suspense
-      fallback={
-        <div className="space-y-6">
-          <Skeleton className="h-6 w-32" />
-          <Skeleton className="h-32 rounded-[22px]" />
-          <Skeleton className="h-48 rounded-[22px]" />
-        </div>
-      }
-    >
+    <React.Suspense fallback={<SubjectDetailSkeleton />}>
       <SubjectDetailContent />
     </React.Suspense>
   );

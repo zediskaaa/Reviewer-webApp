@@ -3,6 +3,7 @@
 import * as React from "react";
 import { loadCatalog, type CatalogLoadResult } from "@/lib/cache/repository";
 import { clearAllContentCache } from "@/lib/cache/indexed-db";
+import { getFriendlyErrorMessage } from "@/lib/ui/errors";
 import type { CatalogSnapshot } from "@/types/database";
 
 export interface HeaderActionConfig {
@@ -79,9 +80,10 @@ export function WorkspaceProvider({
       .catch((err) => {
         if (cancelled) return;
         setError(
-          err instanceof Error
-            ? err.message
-            : "Unable to load your study workspace."
+          getFriendlyErrorMessage(
+            err,
+            "Unable to load your study workspace. Check your connection and try again."
+          )
         );
       })
       .finally(() => {
@@ -101,7 +103,10 @@ export function WorkspaceProvider({
       setSource(result.source);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Unable to refresh workspace."
+        getFriendlyErrorMessage(
+          err,
+          "Unable to refresh workspace. Showing cached data if available."
+        )
       );
       throw err;
     } finally {

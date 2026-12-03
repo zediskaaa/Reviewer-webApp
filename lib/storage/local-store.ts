@@ -191,6 +191,10 @@ export function toggleReviewerBookmark(
   return true;
 }
 
+export function clearBookmarkedReviewers(userId: string): void {
+  writeStorageJson(getUserStorageKeys(userId).bookmarkedReviewers, []);
+}
+
 // Bookmarked questions
 export function getBookmarkedQuestions(userId: string): BookmarkQuestionEntry[] {
   const list = readStorageJson<unknown>(
@@ -220,6 +224,10 @@ export function toggleQuestionBookmark(
   ];
   writeStorageJson(keys.bookmarkedQuestions, next);
   return true;
+}
+
+export function clearBookmarkedQuestions(userId: string): void {
+  writeStorageJson(getUserStorageKeys(userId).bookmarkedQuestions, []);
 }
 
 // Mistakes (deduplicated per user)
@@ -345,6 +353,10 @@ export function appendQuizHistory(
   return next;
 }
 
+export function clearQuizHistory(userId: string): void {
+  writeStorageJson(getUserStorageKeys(userId).quizHistory, []);
+}
+
 // Ongoing quiz session
 export function getActiveQuizSession(userId: string): ActiveQuizSession | null {
   const session = readStorageJson<ActiveQuizSession | null>(
@@ -391,8 +403,7 @@ export function exportLocalStudyData(userId: string): LocalStudyExportPayload {
   };
 }
 
-export function importLocalStudyData(
-  userId: string,
+export function parseLocalStudyImport(
   rawJson: string
 ): { ok: true; data: LocalStudyExportPayload } | { ok: false; error: string } {
   let parsed: unknown;
@@ -413,7 +424,13 @@ export function importLocalStudyData(
     };
   }
 
-  const data = validated.data as LocalStudyExportPayload;
+  return { ok: true, data: validated.data as LocalStudyExportPayload };
+}
+
+export function applyImportedLocalStudyData(
+  userId: string,
+  data: LocalStudyExportPayload
+): void {
   const keys = getUserStorageKeys(userId);
   setThemePreference(data.theme);
   setQuizPreferences(userId, data.quizPreferences);
@@ -429,8 +446,16 @@ export function importLocalStudyData(
     keys.quizHistory,
     data.quizHistory.slice(0, MAX_QUIZ_HISTORY)
   );
+}
 
-  return { ok: true, data };
+export function importLocalStudyData(
+  userId: string,
+  rawJson: string
+): { ok: true; data: LocalStudyExportPayload } | { ok: false; error: string } {
+  const parsed = parseLocalStudyImport(rawJson);
+  if (!parsed.ok) return parsed;
+  applyImportedLocalStudyData(userId, parsed.data);
+  return parsed;
 }
 
 export function resetLocalStudyProgress(userId: string): void {

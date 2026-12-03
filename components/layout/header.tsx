@@ -7,6 +7,7 @@ import { useTheme } from "@/components/providers/theme-provider";
 import { useHeaderActionState } from "@/components/providers/workspace-provider";
 import { GlobalSearch } from "@/components/layout/global-search";
 import { Button } from "@/components/ui/button";
+import { IconTooltip } from "@/components/ui/tooltip";
 
 const ROUTE_TITLES: Array<{ match: (path: string) => boolean; title: string }> = [
   { match: (p) => p === "/", title: "Overview" },
@@ -41,8 +42,13 @@ export function AppHeader({ onOpenMobileNav }: AppHeaderProps) {
   const currentTitle =
     ROUTE_TITLES.find((entry) => entry.match(pathname))?.title ?? "Workspace";
 
+  const themeToggleLabel =
+    mounted && resolvedTheme === "dark"
+      ? "Switch to light mode"
+      : "Switch to dark mode";
+
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-background/92 backdrop-blur-sm">
+    <header className="sticky top-0 z-30 border-b border-border bg-background/92 backdrop-blur-sm transition-colors duration-200">
       <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         <div className="flex items-center gap-3 min-w-0">
           <Button
@@ -66,7 +72,8 @@ export function AppHeader({ onOpenMobileNav }: AppHeaderProps) {
             <Button
               size="sm"
               onClick={contextualAction.onClick}
-              className="h-10 px-4 shrink-0"
+              aria-label={contextualAction.label}
+              className="h-10 px-3.5 sm:px-4 shrink-0"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               <span className="hidden sm:inline">{contextualAction.label}</span>
@@ -74,28 +81,21 @@ export function AppHeader({ onOpenMobileNav }: AppHeaderProps) {
             </Button>
           ) : null}
 
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={toggleTheme}
-            aria-label={
-              mounted && resolvedTheme === "dark"
-                ? "Switch to light mode"
-                : "Switch to dark mode"
-            }
-            title={
-              mounted && resolvedTheme === "dark"
-                ? "Switch to light mode"
-                : "Switch to dark mode"
-            }
-            className="h-10 w-10 shrink-0"
-          >
-            {mounted && resolvedTheme === "dark" ? (
-              <Sun className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <Moon className="h-4 w-4" aria-hidden="true" />
-            )}
-          </Button>
+          <IconTooltip label={themeToggleLabel} side="bottom">
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={toggleTheme}
+              aria-label={themeToggleLabel}
+              className="h-10 w-10 shrink-0"
+            >
+              {mounted && resolvedTheme === "dark" ? (
+                <Sun className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Moon className="h-4 w-4" aria-hidden="true" />
+              )}
+            </Button>
+          </IconTooltip>
         </div>
       </div>
     </header>

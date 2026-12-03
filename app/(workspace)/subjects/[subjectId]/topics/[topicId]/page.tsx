@@ -10,12 +10,14 @@ import {
   Copy,
   HelpCircle,
   Layers,
-  Loader2,
   Pencil,
   Plus,
+  RefreshCw,
   Search,
   Trash2,
   Upload,
+  WifiOff,
+  X,
 } from "lucide-react";
 import {
   useCatalog,
@@ -24,6 +26,7 @@ import {
 import { loadQuestionsForTopics } from "@/lib/cache/repository";
 import { formatCorrectAnswer } from "@/lib/quiz/checker";
 import {
+  bulkDeleteQuestionsAction,
   deleteQuestionAction,
   duplicateQuestionAction,
 } from "@/features/study/actions";
@@ -31,6 +34,8 @@ import {
   invalidateCachedTopicQuestions,
   invalidateCatalogCache,
 } from "@/lib/cache/indexed-db";
+import { getFriendlyErrorMessage } from "@/lib/ui/errors";
+import { notifyError, notifySuccess } from "@/lib/ui/toast";
 import {
   QUESTION_TYPES,
   QUESTION_TYPE_LABELS,
@@ -40,6 +45,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -47,19 +53,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { IconTooltip } from "@/components/ui/tooltip";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Skeleton } from "@/components/ui/skeleton";
+  QuestionBankSkeleton,
+  SubjectDetailSkeleton,
+} from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
-import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 
 const QuestionFormDialog = dynamic(
   () =>
@@ -93,8 +94,14 @@ export default function TopicQuestionBankPage() {
 
   const [questions, setQuestions] = React.useState<QuestionRecord[]>([]);
   const [loadingQuestions, setLoadingQuestions] = React.useState(true);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
   const [search, setSearch] = React.useState("");
   const [typeFilter, setTypeFilter] = React.useState<string>("all");
+
+  const [selectedIds, setSelectedIds] = React.useState<Set<string>>(
+    () => new Set()
+  );
+  const [bulkDeleteOpen, setBulkDeleteOpen] = React.useState(false);
 
   const [formOpen, setFormOpen] = React.useState(false);
   const [editingQuestion, setEditingQuestion] =
@@ -103,7 +110,6 @@ export default function TopicQuestionBankPage() {
   const [deleteTarget, setDeleteTarget] = React.useState<QuestionRecord | null>(
     null
   );
-  const [deleting, setDeleting] = React.useState(false);
   const [duplicatingId, setDuplicatingId] = React.useState<string | null>(null);
 
   const openAdd = React.useCallback(() => {
@@ -116,6 +122,7 @@ export default function TopicQuestionBankPage() {
   const reloadQuestions = React.useCallback(
     async (forceRefresh = true) => {
       setLoadingQuestions(true);
+      setLoadError(null);
       try {
         const { questions: list } = await loadQuestionsForTopics(
           userId,
@@ -124,8 +131,13 @@ export default function TopicQuestionBankPage() {
           forceRefresh
         );
         setQuestions(list);
-      } catch {
-        toast.error("Unable to load questions for this topic.");
+      } catch (err) {
+        const msg = getFriendlyErrorMessage(
+          err,
+          "Unable to load questions for this topic."
+        );
+        setLoadError(msg);
+        notifyError("Unable to load questions", msg);
       } finally {
         setLoadingQuestions(false);
       }
@@ -137,10 +149,20 @@ export default function TopicQuestionBankPage() {
     let cancelled = false;
     void loadQuestionsForTopics(userId, [params.topicId], catalog, false)
       .then(({ questions: list }) => {
-        if (!cancelled) setQuestions(list);
+        if (!cancelled) {
+          setQuestions(list);
+          setLoadError(null);
+        }
       })
-      .catch(() => {
-        if (!cancelled) toast.error("Unable to load questions.");
+      .catch((err) => {
+        if (!cancelled) {
+          setLoadError(
+            getFriendlyErrorMessage(
+              err,
+              "Unable to load questions for this topic."
+            )
+          );
+        }
       })
       .finally(() => {
         if (!cancelled) setLoadingQuestions(false);
@@ -163,18 +185,51 @@ export default function TopicQuestionBankPage() {
     });
   }, [questions, search, typeFilter]);
 
+  const validSelectedIds = React.useMemo(() => {
+    const existingIds = new Set(questions.map((q) => q.id));
+    return Array.from(selectedIds).filter((id) => existingIds.has(id));
+  }, [selectedIds, questions]);
+
+  const allVisibleSelected =
+    filteredQuestions.length > 0 &&
+    filteredQuestions.every((q) => selectedIds.has(q.id));
+
+  const toggleSelectOne = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAllVisible = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allVisibleSelected) {
+        for (const q of filteredQuestions) next.delete(q.id);
+      } else {
+        for (const q of filteredQuestions) next.add(q.id);
+      }
+      return next;
+    });
+  };
+
   const handleDuplicate = async (question: QuestionRecord) => {
+    if (duplicatingId) return;
     setDuplicatingId(question.id);
     try {
       const res = await duplicateQuestionAction(question.id);
       if (!res.ok) {
-        toast.error(res.error);
+        notifyError("Unable to duplicate question", res.error);
         return;
       }
       await invalidateCatalogCache(userId);
       await invalidateCachedTopicQuestions(userId, params.topicId);
       await Promise.all([refreshCatalog(), reloadQuestions(true)]);
-      toast.success("Question duplicated");
+      notifySuccess("Question duplicated");
+    } catch (err) {
+      notifyError("Unable to duplicate question", err);
     } finally {
       setDuplicatingId(null);
     }
@@ -182,31 +237,44 @@ export default function TopicQuestionBankPage() {
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;
-    setDeleting(true);
-    try {
-      const res = await deleteQuestionAction(deleteTarget.id);
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
-      }
-      await invalidateCatalogCache(userId);
-      await invalidateCachedTopicQuestions(userId, params.topicId);
-      await Promise.all([refreshCatalog(), reloadQuestions(true)]);
-      toast.success("Question deleted");
-      setDeleteTarget(null);
-    } finally {
-      setDeleting(false);
+    const res = await deleteQuestionAction(deleteTarget.id);
+    if (!res.ok) {
+      notifyError("Unable to delete question", res.error);
+      return res;
     }
+    await invalidateCatalogCache(userId);
+    await invalidateCachedTopicQuestions(userId, params.topicId);
+    await Promise.all([refreshCatalog(), reloadQuestions(true)]);
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      next.delete(deleteTarget.id);
+      return next;
+    });
+    notifySuccess("Question deleted");
+    setDeleteTarget(null);
+  };
+
+  const confirmBulkDelete = async () => {
+    if (validSelectedIds.length === 0) return;
+    const count = validSelectedIds.length;
+    const res = await bulkDeleteQuestionsAction(validSelectedIds);
+    if (!res.ok) {
+      notifyError("Unable to delete selected questions", res.error);
+      return res;
+    }
+    await invalidateCatalogCache(userId);
+    await invalidateCachedTopicQuestions(userId, params.topicId);
+    await Promise.all([refreshCatalog(), reloadQuestions(true)]);
+    setSelectedIds(new Set());
+    notifySuccess(
+      `Deleted ${res.data.deletedCount || count} ${
+        (res.data.deletedCount || count) === 1 ? "question" : "questions"
+      }`
+    );
   };
 
   if (catalogLoading && !catalog) {
-    return (
-      <div className="space-y-6">
-        <Skeleton className="h-6 w-48" />
-        <Skeleton className="h-32 rounded-[22px]" />
-        <Skeleton className="h-64 rounded-[22px]" />
-      </div>
-    );
+    return <SubjectDetailSkeleton />;
   }
 
   if (!subject || !topic) {
@@ -226,28 +294,40 @@ export default function TopicQuestionBankPage() {
     );
   }
 
+  const hasActiveFilters = Boolean(search.trim()) || typeFilter !== "all";
+
   return (
     <div className="space-y-6">
       <nav
         aria-label="Breadcrumb"
-        className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
+        className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground min-w-0"
       >
+        <Link
+          href="/subjects"
+          prefetch={false}
+          className="hover:text-foreground transition-colors"
+        >
+          Subjects
+        </Link>
+        <span aria-hidden="true">/</span>
         <Link
           href={`/subjects/${subject.id}`}
           prefetch={false}
-          className="inline-flex items-center gap-1.5 hover:text-foreground transition-colors"
+          className="inline-flex items-center gap-1 truncate max-w-[200px] hover:text-foreground transition-colors"
         >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           {subject.name}
         </Link>
         <span aria-hidden="true">/</span>
-        <span className="font-medium text-foreground">{topic.name}</span>
+        <span className="truncate max-w-[220px] font-medium text-foreground">
+          {topic.name}
+        </span>
       </nav>
 
       {/* Topic Header Card */}
       <Card>
         <CardContent className="flex flex-col gap-4 p-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="brand">{subject.name}</Badge>
               <Badge variant="default" className="tabular-nums">
@@ -255,11 +335,12 @@ export default function TopicQuestionBankPage() {
                 {questions.length === 1 ? "question" : "questions"}
               </Badge>
             </div>
-            <h1 className="text-[24px] sm:text-[30px] font-semibold tracking-tight text-foreground">
+            <h1 className="text-[24px] sm:text-[30px] font-semibold tracking-tight text-foreground break-words">
               {topic.name} — Question Bank
             </h1>
             <p className="text-sm text-muted-foreground">
-              Add, edit, duplicate, or bulk import questions for both Practice Quiz and Flashcards.
+              Add, edit, duplicate, bulk import, or manage questions for both
+              Practice Quiz and Flashcards.
             </p>
           </div>
 
@@ -295,49 +376,109 @@ export default function TopicQuestionBankPage() {
         </CardContent>
       </Card>
 
-      {/* Search & Type Filter */}
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:max-w-sm">
-          <Search
-            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search questions or answers..."
-            aria-label="Search questions"
-            className="rounded-full pl-10"
-          />
+      {/* Search, Type Filter & Bulk Selection Bar */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center flex-1">
+          <div className="relative w-full sm:max-w-sm">
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search questions or answers..."
+              aria-label="Search questions"
+              className="rounded-full pl-10 pr-9"
+            />
+            {search ? (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                aria-label="Clear question search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-surface-subtle hover:text-foreground transition-colors cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
+
+          <Select value={typeFilter} onValueChange={setTypeFilter}>
+            <SelectTrigger
+              className="w-full sm:w-52 rounded-full"
+              aria-label="Filter by question type"
+            >
+              <SelectValue placeholder="All question types" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All question types</SelectItem>
+              {QUESTION_TYPES.map((t) => (
+                <SelectItem key={t} value={t}>
+                  {QUESTION_TYPE_LABELS[t]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          {hasActiveFilters ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSearch("");
+                setTypeFilter("all");
+              }}
+              className="self-start sm:self-auto"
+            >
+              Reset
+            </Button>
+          ) : null}
         </div>
 
-        <Select value={typeFilter} onValueChange={setTypeFilter}>
-          <SelectTrigger
-            className="w-full sm:w-52 rounded-full"
-            aria-label="Filter by question type"
-          >
-            <SelectValue placeholder="All question types" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All question types</SelectItem>
-            {QUESTION_TYPES.map((t) => (
-              <SelectItem key={t} value={t}>
-                {QUESTION_TYPE_LABELS[t]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        {filteredQuestions.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <label className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-2 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer select-none min-h-[36px]">
+              <Checkbox
+                checked={allVisibleSelected}
+                onCheckedChange={toggleSelectAllVisible}
+                aria-label="Select all visible questions"
+              />
+              <span>
+                {allVisibleSelected ? "Unselect all" : "Select all"}
+              </span>
+            </label>
+
+            {validSelectedIds.length > 0 ? (
+              <Button
+                variant="destructiveOutline"
+                size="sm"
+                onClick={() => setBulkDeleteOpen(true)}
+                className="h-9"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Delete selected ({validSelectedIds.length})
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       {/* Question Cards */}
       {loadingQuestions ? (
-        <Card>
-          <CardContent className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            Loading question bank...
-          </CardContent>
-        </Card>
+        <QuestionBankSkeleton count={4} />
+      ) : loadError && questions.length === 0 ? (
+        <EmptyState
+          icon={WifiOff}
+          title="Unable to load question bank"
+          description={loadError}
+          action={
+            <Button onClick={() => void reloadQuestions(true)}>
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              Try again
+            </Button>
+          }
+        />
       ) : filteredQuestions.length === 0 ? (
         <EmptyState
           icon={HelpCircle}
@@ -378,77 +519,97 @@ export default function TopicQuestionBankPage() {
         />
       ) : (
         <div className="space-y-3">
-          {filteredQuestions.map((question, idx) => (
-            <Card key={question.id}>
-              <CardContent className="space-y-3 p-5">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-border bg-surface-subtle text-xs font-semibold tabular-nums">
-                      {idx + 1}
-                    </span>
-                    <Badge variant="brand">
-                      {QUESTION_TYPE_LABELS[question.type]}
-                    </Badge>
-                  </div>
+          {filteredQuestions.map((question, idx) => {
+            const isSelected = selectedIds.has(question.id);
+            const isDuplicating = duplicatingId === question.id;
 
-                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-8"
-                      disabled={duplicatingId === question.id}
-                      onClick={() => void handleDuplicate(question)}
-                    >
-                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                      Duplicate
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-8"
-                      onClick={() => {
-                        setEditingQuestion(question);
-                        setFormOpen(true);
-                      }}
-                    >
-                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                      Edit
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="iconSm"
-                      aria-label="Delete question"
-                      onClick={() => setDeleteTarget(question)}
-                    >
-                      <Trash2
-                        className="h-4 w-4 text-destructive-text"
-                        aria-hidden="true"
+            return (
+              <Card
+                key={question.id}
+                className={cn(
+                  "transition-colors duration-150",
+                  isSelected && "border-brand/60 bg-brand-soft/15"
+                )}
+              >
+                <CardContent className="space-y-3 p-5">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <Checkbox
+                        checked={isSelected}
+                        onCheckedChange={() => toggleSelectOne(question.id)}
+                        aria-label={`Select question ${idx + 1}`}
                       />
-                    </Button>
+                      <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-border bg-surface-subtle text-xs font-semibold tabular-nums">
+                        {idx + 1}
+                      </span>
+                      <Badge variant="brand">
+                        {QUESTION_TYPE_LABELS[question.type]}
+                      </Badge>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-8 min-w-[96px]"
+                        loading={isDuplicating}
+                        loadingText="Copying..."
+                        disabled={Boolean(duplicatingId)}
+                        onClick={() => void handleDuplicate(question)}
+                      >
+                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                        Duplicate
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-8"
+                        onClick={() => {
+                          setEditingQuestion(question);
+                          setFormOpen(true);
+                        }}
+                      >
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        Edit
+                      </Button>
+                      <IconTooltip label="Delete question">
+                        <Button
+                          variant="ghost"
+                          size="iconSm"
+                          aria-label="Delete question"
+                          onClick={() => setDeleteTarget(question)}
+                        >
+                          <Trash2
+                            className="h-4 w-4 text-destructive-text"
+                            aria-hidden="true"
+                          />
+                        </Button>
+                      </IconTooltip>
+                    </div>
                   </div>
-                </div>
 
-                <p className="text-[15px] font-medium leading-relaxed text-foreground">
-                  {question.question}
-                </p>
-
-                <div className="rounded-[12px] border border-border bg-surface-subtle/70 px-3.5 py-2.5 text-xs">
-                  <span className="font-medium text-muted-foreground">
-                    Answer:{" "}
-                  </span>
-                  <span className="font-medium text-foreground">
-                    {formatCorrectAnswer(question)}
-                  </span>
-                </div>
-
-                {question.explanation ? (
-                  <p className="text-xs text-muted-foreground leading-relaxed">
-                    {question.explanation}
+                  <p className="text-[15px] font-medium leading-relaxed text-foreground break-words">
+                    {question.question}
                   </p>
-                ) : null}
-              </CardContent>
-            </Card>
-          ))}
+
+                  <div className="rounded-[12px] border border-border bg-surface-subtle/70 px-3.5 py-2.5 text-xs break-words">
+                    <span className="font-medium text-muted-foreground">
+                      Answer:{" "}
+                    </span>
+                    <span className="font-medium text-foreground">
+                      {formatCorrectAnswer(question)}
+                    </span>
+                  </div>
+
+                  {question.explanation ? (
+                    <p className="text-xs text-muted-foreground leading-relaxed break-words">
+                      {question.explanation}
+                    </p>
+                  ) : null}
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       )}
 
@@ -483,29 +644,46 @@ export default function TopicQuestionBankPage() {
         />
       ) : null}
 
-      <AlertDialog
+      {/* Single Question Delete Confirmation */}
+      <ConfirmDialog
         open={Boolean(deleteTarget)}
-        onOpenChange={(open) => !open && setDeleteTarget(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete this question?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This permanently deletes the question from your topic question bank.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              destructive
-              onClick={confirmDelete}
-              disabled={deleting}
-            >
-              {deleting ? "Deleting..." : "Delete question"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        tone="destructive"
+        icon={Trash2}
+        title="Delete this question?"
+        description="This question will be permanently deleted from your topic question bank and can no longer appear in quizzes or flashcards. This action cannot be undone."
+        confirmLabel="Delete question"
+        loadingLabel="Deleting..."
+        onConfirm={confirmDelete}
+      />
+
+      {/* Bulk Question Delete Confirmation */}
+      <ConfirmDialog
+        open={bulkDeleteOpen}
+        onOpenChange={setBulkDeleteOpen}
+        tone="destructive"
+        icon={Trash2}
+        title={`Delete ${validSelectedIds.length} selected ${
+          validSelectedIds.length === 1 ? "question" : "questions"
+        }?`}
+        description={
+          <>
+            This permanently removes{" "}
+            <strong className="font-medium text-foreground">
+              {validSelectedIds.length}{" "}
+              {validSelectedIds.length === 1 ? "question" : "questions"}
+            </strong>{" "}
+            from {topic.name}. This action cannot be undone.
+          </>
+        }
+        confirmLabel={`Delete ${validSelectedIds.length} ${
+          validSelectedIds.length === 1 ? "question" : "questions"
+        }`}
+        loadingLabel="Deleting..."
+        onConfirm={confirmBulkDelete}
+      />
     </div>
   );
 }

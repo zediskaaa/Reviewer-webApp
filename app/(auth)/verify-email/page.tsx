@@ -3,14 +3,16 @@
 import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AlertCircle, CheckCircle2, Loader2, Mail } from "lucide-react";
+import { AlertCircle, CheckCircle2, Mail } from "lucide-react";
 import { resendVerificationAction } from "@/features/auth/actions";
 import { forgotPasswordSchema } from "@/lib/validation/schemas";
 import { useResendCooldown } from "@/hooks/use-resend-cooldown";
+import { notifySuccess } from "@/lib/ui/toast";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 
 function VerifyEmailContent() {
   const searchParams = useSearchParams();
@@ -60,6 +62,7 @@ function VerifyEmailContent() {
         result.message ??
           "If an unverified account exists for this email, a fresh verification link has been sent."
       );
+      notifySuccess("Verification email requested");
       startCooldown(60);
     } finally {
       setSending(false);
@@ -132,12 +135,19 @@ function VerifyEmailContent() {
 
       <form onSubmit={handleResend} className="space-y-4" noValidate>
         <div className="space-y-2">
-          <Label htmlFor="verify-email-input">Email address</Label>
+          <Label htmlFor="verify-email-input">
+            Email address{" "}
+            <span className="text-destructive-text" aria-hidden="true">
+              *
+            </span>
+            <span className="sr-only"> (required)</span>
+          </Label>
           <Input
             id="verify-email-input"
             type="email"
             autoComplete="email"
             value={email}
+            disabled={sending}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
           />
@@ -147,19 +157,14 @@ function VerifyEmailContent() {
           type="submit"
           variant="outline"
           size="lg"
-          disabled={sending || isCoolingDown}
+          loading={sending}
+          loadingText="Sending verification email..."
+          disabled={isCoolingDown}
           className="w-full min-h-[44px]"
         >
-          {sending ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              Sending verification email...
-            </>
-          ) : isCoolingDown ? (
-            `Resend available in ${remaining}s`
-          ) : (
-            "Resend verification email"
-          )}
+          {isCoolingDown
+            ? `Resend available in ${remaining}s`
+            : "Resend verification email"}
         </Button>
       </form>
     </AuthShell>
@@ -170,8 +175,8 @@ export default function VerifyEmailPage() {
   return (
     <React.Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-background">
-          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+        <div className="flex min-h-screen items-center justify-center bg-background p-4">
+          <Skeleton className="h-[380px] w-full max-w-[440px] rounded-[24px]" />
         </div>
       }
     >

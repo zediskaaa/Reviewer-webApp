@@ -1,17 +1,24 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   appendQuizHistory,
+  applyImportedLocalStudyData,
+  clearBookmarkedQuestions,
+  clearBookmarkedReviewers,
   clearMistakes,
+  clearQuizHistory,
   exportLocalStudyData,
+  getBookmarkedQuestions,
   getBookmarkedReviewers,
   getMistakes,
   getQuizHistory,
   getUserStorageKeys,
   importLocalStudyData,
   MAX_QUIZ_HISTORY,
+  parseLocalStudyImport,
   recordMistakes,
   removeMistake,
   resetLocalStudyProgress,
+  toggleQuestionBookmark,
   toggleReviewerBookmark,
 } from "@/lib/storage/local-store";
 
@@ -162,5 +169,52 @@ describe("User-namespaced LocalStorage study persistence", () => {
 
     clearMistakes(USER_A);
     expect(getMistakes(USER_A)).toEqual([]);
+  });
+
+  it("supports bulk clearing bookmarks, quiz history, and two-step import confirmation without mutating on preview", () => {
+    toggleReviewerBookmark(USER_A, {
+      reviewerId: "33333333-3333-4333-8333-333333333101",
+      topicId: "22222222-2222-4222-8222-222222222101",
+      subjectId: "11111111-1111-4111-8111-111111111101",
+    });
+    toggleQuestionBookmark(USER_A, {
+      questionId: "44444444-4444-4444-8444-444444444101",
+      topicId: "22222222-2222-4222-8222-222222222101",
+      subjectId: "11111111-1111-4111-8111-111111111101",
+    });
+    appendQuizHistory(USER_A, {
+      id: "attempt-clear-test",
+      completedAt: 1700000000000,
+      mode: "exam",
+      subjectLabel: "Biology",
+      totalQuestions: 5,
+      correctCount: 5,
+      incorrectCount: 0,
+      unansweredCount: 0,
+      percentage: 100,
+      durationSeconds: 90,
+      incorrectQuestionIds: [],
+    });
+
+    const backupJson = JSON.stringify(exportLocalStudyData(USER_A));
+
+    clearBookmarkedReviewers(USER_A);
+    clearBookmarkedQuestions(USER_A);
+    clearQuizHistory(USER_A);
+    expect(getBookmarkedReviewers(USER_A)).toHaveLength(0);
+    expect(getBookmarkedQuestions(USER_A)).toHaveLength(0);
+    expect(getQuizHistory(USER_A)).toHaveLength(0);
+
+    // Previewing a backup must NOT mutate current LocalStorage until explicitly confirmed
+    const preview = parseLocalStudyImport(backupJson);
+    expect(preview.ok).toBe(true);
+    expect(getBookmarkedReviewers(USER_A)).toHaveLength(0);
+
+    if (preview.ok) {
+      applyImportedLocalStudyData(USER_A, preview.data);
+    }
+    expect(getBookmarkedReviewers(USER_A)).toHaveLength(1);
+    expect(getBookmarkedQuestions(USER_A)).toHaveLength(1);
+    expect(getQuizHistory(USER_A)).toHaveLength(1);
   });
 });

@@ -9,6 +9,8 @@ import {
   ChevronRight,
   Clock,
   Grid,
+  LogOut,
+  RotateCcw,
   Send,
   XCircle,
 } from "lucide-react";
@@ -17,21 +19,15 @@ import { QUESTION_TYPE_LABELS } from "@/types/database";
 import { checkQuestionAnswer, isQuestionAnswered } from "@/lib/quiz/checker";
 import { useCatalog } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
+import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
 import { toggleQuestionBookmark } from "@/lib/storage/local-store";
+import { notifyError, notifyInfo, notifySuccess } from "@/lib/ui/toast";
 import { QuestionInput } from "@/components/quiz/question-input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { IconTooltip } from "@/components/ui/tooltip";
 import {
   Sheet,
   SheetContent,
@@ -39,13 +35,13 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { cn, formatDuration } from "@/lib/utils";
-import { toast } from "sonner";
 
 interface QuizPlayerProps {
   session: ActiveQuizSession;
   onUpdateSession: (next: ActiveQuizSession) => void;
   onSubmitQuiz: (finalSession: ActiveQuizSession) => void;
   onDiscardQuiz: () => void;
+  onRestartQuiz: () => void;
 }
 
 export function QuizPlayer({
@@ -53,14 +49,19 @@ export function QuizPlayer({
   onUpdateSession,
   onSubmitQuiz,
   onDiscardQuiz,
+  onRestartQuiz,
 }: QuizPlayerProps) {
   const { userId, topicById, subjectById } = useCatalog();
   const study = useLocalStudy();
 
   const [submitConfirmOpen, setSubmitConfirmOpen] = React.useState(false);
   const [discardConfirmOpen, setDiscardConfirmOpen] = React.useState(false);
+  const [restartConfirmOpen, setRestartConfirmOpen] = React.useState(false);
   const [navigatorOpen, setNavigatorOpen] = React.useState(false);
   const [practiceMistakesOnly, setPracticeMistakesOnly] = React.useState(false);
+
+  // Warn before accidental page reload/close during an active quiz attempt
+  useBeforeUnloadWarning(true);
 
   const sessionRef = React.useRef(session);
   React.useEffect(() => {
@@ -80,6 +81,9 @@ export function QuizPlayer({
       if (nextSeconds <= 0) {
         window.clearInterval(interval);
         const expired = { ...current, remainingSeconds: 0 };
+        notifyInfo("Time is up", {
+          description: "Your quiz has been submitted automatically.",
+        });
         onSubmitQuiz(expired);
       } else {
         onUpdateSession({ ...current, remainingSeconds: nextSeconds });
@@ -139,7 +143,7 @@ export function QuizPlayer({
 
   const handleCheckPracticeAnswer = () => {
     if (!isQuestionAnswered(currentQuestion, currentAnswer)) {
-      toast.error("Enter or select an answer before checking.");
+      notifyError("Answer required", "Enter or select an answer before checking.");
       return;
     }
     if (!session.checkedIds.includes(currentQuestion.id)) {
@@ -162,13 +166,14 @@ export function QuizPlayer({
       topicId: currentQuestion.topic_id,
       subjectId: topic?.subject_id ?? "",
     });
-    toast.success(added ? "Question bookmarked" : "Bookmark removed");
+    notifySuccess(added ? "Question bookmarked" : "Bookmark removed");
   };
 
   const progressPct = Math.round(
     ((session.currentIndex + 1) / session.questions.length) * 100
   );
   const unansweredCount = session.questions.length - answeredCount;
+  const quizTypeLabel = isPracticeMode ? "quiz" : "exam";
 
   const renderNavigatorGrid = () => (
     <div className="space-y-4">
@@ -207,7 +212,7 @@ export function QuizPlayer({
               aria-label={`Question ${idx + 1}${answered ? ", answered" : ", unanswered"}`}
               aria-current={isCurrent ? "step" : undefined}
               className={cn(
-                "flex h-10 items-center justify-center rounded-[12px] border text-sm font-medium tabular-nums transition-colors cursor-pointer",
+                "flex h-10 items-center justify-center rounded-[12px] border text-sm font-medium tabular-nums transition-colors duration-150 cursor-pointer",
                 isCurrent
                   ? "border-primary bg-primary text-primary-foreground"
                   : checkRes?.isCorrect
@@ -260,10 +265,12 @@ export function QuizPlayer({
               </span>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               {session.remainingSeconds !== null ? (
                 <Badge
-                  variant={session.remainingSeconds <= 60 ? "destructive" : "highlight"}
+                  variant={
+                    session.remainingSeconds <= 60 ? "destructive" : "highlight"
+                  }
                   className="gap-1.5 px-3 py-1 tabular-nums"
                   aria-live="off"
                 >
@@ -282,6 +289,18 @@ export function QuizPlayer({
                 Questions
               </Button>
 
+              <IconTooltip label={`Restart ${quizTypeLabel}`}>
+                <Button
+                  variant="ghost"
+                  size="iconSm"
+                  aria-label={`Restart ${quizTypeLabel}`}
+                  onClick={() => setRestartConfirmOpen(true)}
+                  className="text-muted-foreground"
+                >
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </IconTooltip>
+
               <Button
                 variant="ghost"
                 size="sm"
@@ -297,7 +316,7 @@ export function QuizPlayer({
                 className="h-9"
               >
                 <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                Submit quiz
+                {isPracticeMode ? "Submit quiz" : "Submit exam"}
               </Button>
             </div>
           </div>
@@ -331,21 +350,29 @@ export function QuizPlayer({
                 {topic ? <Badge variant="outline">{topic.name}</Badge> : null}
               </div>
 
-              <Button
-                variant={isBookmarked ? "soft" : "ghost"}
-                size="iconSm"
-                onClick={handleToggleBookmark}
-                aria-label={isBookmarked ? "Remove question bookmark" : "Bookmark question"}
-                aria-pressed={isBookmarked}
+              <IconTooltip
+                label={isBookmarked ? "Remove bookmark" : "Bookmark question"}
               >
-                <Bookmark
-                  className={`h-4 w-4 ${isBookmarked ? "fill-current" : ""}`}
-                  aria-hidden="true"
-                />
-              </Button>
+                <Button
+                  variant={isBookmarked ? "soft" : "ghost"}
+                  size="iconSm"
+                  onClick={handleToggleBookmark}
+                  aria-label={
+                    isBookmarked
+                      ? "Remove question bookmark"
+                      : "Bookmark question"
+                  }
+                  aria-pressed={isBookmarked}
+                >
+                  <Bookmark
+                    className={`h-4 w-4 ${isBookmarked ? "fill-current" : ""}`}
+                    aria-hidden="true"
+                  />
+                </Button>
+              </IconTooltip>
             </div>
 
-            <h2 className="text-lg sm:text-[21px] font-medium leading-relaxed text-foreground">
+            <h2 className="text-lg sm:text-[21px] font-medium leading-relaxed text-foreground break-words">
               {currentQuestion.question}
             </h2>
 
@@ -372,12 +399,18 @@ export function QuizPlayer({
                 <div className="flex items-center gap-2 font-semibold text-sm">
                   {practiceFeedback.isCorrect ? (
                     <>
-                      <CheckCircle2 className="h-4 w-4 text-success-text" aria-hidden="true" />
+                      <CheckCircle2
+                        className="h-4 w-4 text-success-text"
+                        aria-hidden="true"
+                      />
                       <span className="text-success-text">Correct</span>
                     </>
                   ) : (
                     <>
-                      <XCircle className="h-4 w-4 text-destructive-text" aria-hidden="true" />
+                      <XCircle
+                        className="h-4 w-4 text-destructive-text"
+                        aria-hidden="true"
+                      />
                       <span className="text-destructive-text">Incorrect</span>
                     </>
                   )}
@@ -385,8 +418,12 @@ export function QuizPlayer({
 
                 {!practiceFeedback.isCorrect ? (
                   <p className="text-sm text-foreground">
-                    <span className="font-medium text-muted-foreground">Correct answer: </span>
-                    <span className="font-medium">{practiceFeedback.correctSummary}</span>
+                    <span className="font-medium text-muted-foreground">
+                      Correct answer:{" "}
+                    </span>
+                    <span className="font-medium">
+                      {practiceFeedback.correctSummary}
+                    </span>
                   </p>
                 ) : null}
 
@@ -472,51 +509,61 @@ export function QuizPlayer({
         </SheetContent>
       </Sheet>
 
-      {/* Submit Confirmation Dialog */}
-      <AlertDialog open={submitConfirmOpen} onOpenChange={setSubmitConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Submit quiz?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {unansweredCount > 0 ? (
-                <span className="inline-flex items-start gap-2">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-highlight-text" aria-hidden="true" />
-                  <span>
-                    You still have {unansweredCount} unanswered{" "}
-                    {unansweredCount === 1 ? "question" : "questions"}. Unanswered items will be marked incorrect.
-                  </span>
-                </span>
-              ) : (
-                "All questions have been answered. Submit now to see your final score and full answer review."
-              )}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep reviewing</AlertDialogCancel>
-            <AlertDialogAction onClick={() => onSubmitQuiz(session)}>
-              Submit quiz
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {/* Manual Submit Confirmation Dialog */}
+      <ConfirmDialog
+        open={submitConfirmOpen}
+        onOpenChange={setSubmitConfirmOpen}
+        tone={unansweredCount > 0 ? "warning" : "default"}
+        icon={unansweredCount > 0 ? AlertCircle : Send}
+        title={isPracticeMode ? "Submit practice quiz?" : "Submit exam?"}
+        description={
+          unansweredCount > 0 ? (
+            <>
+              You still have{" "}
+              <strong className="font-medium text-foreground">
+                {unansweredCount} unanswered{" "}
+                {unansweredCount === 1 ? "question" : "questions"}
+              </strong>
+              . Unanswered items will be scored as incorrect.
+            </>
+          ) : (
+            `All ${session.questions.length} questions have been answered. Submit now to grade your ${quizTypeLabel} and review explanations.`
+          )
+        }
+        cancelLabel="Keep reviewing"
+        confirmLabel={isPracticeMode ? "Submit quiz" : "Submit exam"}
+        loadingLabel="Submitting..."
+        onConfirm={() => onSubmitQuiz(session)}
+      />
 
-      {/* Exit Confirmation Dialog */}
-      <AlertDialog open={discardConfirmOpen} onOpenChange={setDiscardConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Leave active quiz?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Exiting now discards this unfinished attempt. Your saved progress from previous sessions remains untouched.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Stay in quiz</AlertDialogCancel>
-            <AlertDialogAction destructive onClick={onDiscardQuiz}>
-              Discard attempt
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {/* Restart Active Quiz Confirmation */}
+      <ConfirmDialog
+        open={restartConfirmOpen}
+        onOpenChange={setRestartConfirmOpen}
+        tone="warning"
+        icon={RotateCcw}
+        title={`Restart active ${quizTypeLabel}?`}
+        description="Restarting clears all answers in this session, returns to question 1, and resets the timer if enabled."
+        cancelLabel="Keep going"
+        confirmLabel={`Restart ${quizTypeLabel}`}
+        onConfirm={() => {
+          onRestartQuiz();
+          setPracticeMistakesOnly(false);
+        }}
+      />
+
+      {/* Abandon Unfinished Quiz Confirmation */}
+      <ConfirmDialog
+        open={discardConfirmOpen}
+        onOpenChange={setDiscardConfirmOpen}
+        tone="destructive"
+        icon={LogOut}
+        title={`Abandon unfinished ${quizTypeLabel}?`}
+        description="Leaving now discards this active session and its unsaved answers. Previously completed quiz history remains intact."
+        cancelLabel={`Stay in ${quizTypeLabel}`}
+        confirmLabel="Discard attempt"
+        onConfirm={onDiscardQuiz}
+      />
     </div>
   );
 }

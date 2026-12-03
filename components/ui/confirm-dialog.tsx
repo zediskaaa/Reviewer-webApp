@@ -1,0 +1,235 @@
+"use client";
+
+import * as React from "react";
+import { AlertTriangle, Loader2, Trash2, type LucideIcon } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Input } from "@/components/ui/input";
+import { getFriendlyErrorMessage } from "@/lib/ui/errors";
+import { cn } from "@/lib/utils";
+
+export type ConfirmTone = "destructive" | "warning" | "default";
+
+export interface ConfirmDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  description: React.ReactNode;
+  confirmLabel: string;
+  loadingLabel?: string;
+  cancelLabel?: string;
+  tone?: ConfirmTone;
+  icon?: LucideIcon;
+  /** Optional typed confirmation keyword (e.g. "DELETE") for exceptionally destructive operations */
+  confirmKeyword?: string;
+  confirmKeywordHint?: string;
+  /** Async or sync confirmation handler. Throw or return an error string to keep the dialog open with inline feedback. */
+  onConfirm: () => Promise<void | string | { ok: boolean; error?: string }> | void;
+  /** Optional external pending flag if caller manages loading state directly */
+  loading?: boolean;
+}
+
+const TONE_ICON_STYLES: Record<ConfirmTone, string> = {
+  destructive: "bg-destructive-soft text-destructive-text",
+  warning: "bg-highlight-soft text-highlight-text",
+  default: "bg-brand-soft text-brand-text",
+};
+
+export function ConfirmDialog({
+  open,
+  onOpenChange,
+  title,
+  description,
+  confirmLabel,
+  loadingLabel,
+  cancelLabel = "Cancel",
+  tone = "default",
+  icon,
+  confirmKeyword,
+  confirmKeywordHint,
+  onConfirm,
+  loading: externalLoading = false,
+}: ConfirmDialogProps) {
+  const [internalLoading, setInternalLoading] = React.useState(false);
+  const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const [typedValue, setTypedValue] = React.useState("");
+  const cancelButtonRef = React.useRef<HTMLButtonElement>(null);
+  const keywordInputRef = React.useRef<HTMLInputElement>(null);
+  const executingRef = React.useRef(false);
+
+  const isPending = internalLoading || externalLoading;
+  const isDestructive = tone === "destructive";
+  const Icon = icon ?? (isDestructive ? Trash2 : AlertTriangle);
+
+  const keywordMatches =
+    !confirmKeyword || typedValue.trim() === confirmKeyword;
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    // Prevent accidental dismissal while a critical operation is pending
+    if (isPending && !nextOpen) return;
+    if (!nextOpen) {
+      setErrorMessage(null);
+      setTypedValue("");
+    }
+    onOpenChange(nextOpen);
+  };
+
+  const handleConfirmClick = async (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    if (isPending || executingRef.current || !keywordMatches) return;
+
+    executingRef.current = true;
+    setInternalLoading(true);
+    setErrorMessage(null);
+
+    try {
+      const outcome = await onConfirm();
+
+      if (typeof outcome === "string" && outcome.trim()) {
+        setErrorMessage(getFriendlyErrorMessage(outcome));
+        return;
+      }
+
+      if (
+        outcome &&
+        typeof outcome === "object" &&
+        "ok" in outcome &&
+        outcome.ok === false
+      ) {
+        setErrorMessage(
+          getFriendlyErrorMessage(
+            outcome.error,
+            "Unable to complete this action. Please try again."
+          )
+        );
+        return;
+      }
+
+      setTypedValue("");
+      setErrorMessage(null);
+      onOpenChange(false);
+    } catch (err) {
+      setErrorMessage(
+        getFriendlyErrorMessage(
+          err,
+          "Unable to complete this action. Please check your connection and try again."
+        )
+      );
+    } finally {
+      executingRef.current = false;
+      setInternalLoading(false);
+    }
+  };
+
+  return (
+    <AlertDialog open={open} onOpenChange={handleOpenChange}>
+      <AlertDialogContent
+        onEscapeKeyDown={(event) => {
+          if (isPending) event.preventDefault();
+        }}
+        onOpenAutoFocus={(event) => {
+          // Default focus to the safer Cancel action for destructive dialogs,
+          // or the typed-confirmation input when explicit typing is required.
+          if (confirmKeyword && keywordInputRef.current) {
+            event.preventDefault();
+            keywordInputRef.current.focus();
+          } else if (isDestructive && cancelButtonRef.current) {
+            event.preventDefault();
+            cancelButtonRef.current.focus();
+          }
+        }}
+        className="max-w-[440px]"
+      >
+        <AlertDialogHeader className="gap-3">
+          <span
+            className={cn(
+              "inline-flex h-11 w-11 items-center justify-center rounded-[14px]",
+              TONE_ICON_STYLES[tone]
+            )}
+          >
+            <Icon className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div className="space-y-1.5">
+            <AlertDialogTitle className="text-[19px] font-semibold tracking-tight text-foreground">
+              {title}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-sm leading-relaxed text-muted-foreground">
+              {description}
+            </AlertDialogDescription>
+          </div>
+        </AlertDialogHeader>
+
+        {confirmKeyword ? (
+          <div className="space-y-2 pt-1">
+            <label
+              htmlFor="confirm-dialog-keyword"
+              className="block text-xs font-medium text-muted-foreground"
+            >
+              {confirmKeywordHint ?? (
+                <>
+                  Type{" "}
+                  <code className="rounded-md bg-surface-subtle px-1.5 py-0.5 font-semibold text-foreground border border-border">
+                    {confirmKeyword}
+                  </code>{" "}
+                  to confirm:
+                </>
+              )}
+            </label>
+            <Input
+              ref={keywordInputRef}
+              id="confirm-dialog-keyword"
+              value={typedValue}
+              onChange={(e) => setTypedValue(e.target.value)}
+              placeholder={confirmKeyword}
+              autoComplete="off"
+              disabled={isPending}
+            />
+          </div>
+        ) : null}
+
+        {errorMessage ? (
+          <div
+            role="alert"
+            className="rounded-[14px] border border-destructive/30 bg-destructive-soft px-3.5 py-2.5 text-sm text-destructive-text"
+          >
+            {errorMessage}
+          </div>
+        ) : null}
+
+        <AlertDialogFooter className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-2.5 pt-2">
+          <AlertDialogCancel
+            ref={cancelButtonRef}
+            disabled={isPending}
+            className="w-full min-h-[42px]"
+          >
+            {cancelLabel}
+          </AlertDialogCancel>
+          <AlertDialogAction
+            destructive={isDestructive}
+            onClick={(e) => void handleConfirmClick(e)}
+            disabled={isPending || !keywordMatches}
+            aria-busy={isPending || undefined}
+            className="w-full min-h-[42px]"
+          >
+            {isPending ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                <span>{loadingLabel ?? "Processing..."}</span>
+              </>
+            ) : (
+              confirmLabel
+            )}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}

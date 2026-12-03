@@ -6,7 +6,6 @@ import {
   AlertCircle,
   CheckCircle2,
   ClipboardCheck,
-  Loader2,
   Trash2,
 } from "lucide-react";
 import { useCatalog } from "@/components/providers/workspace-provider";
@@ -14,6 +13,7 @@ import { useLocalStudy } from "@/hooks/use-local-study";
 import { loadQuestionsByIds } from "@/lib/cache/repository";
 import { formatCorrectAnswer } from "@/lib/quiz/checker";
 import { clearMistakes, removeMistake } from "@/lib/storage/local-store";
+import { notifyError, notifySuccess } from "@/lib/ui/toast";
 import { QUESTION_TYPE_LABELS, type QuestionRecord } from "@/types/database";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -25,20 +25,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { QuestionBankSkeleton } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
 import { formatRelativeDate } from "@/lib/utils";
-import { toast } from "sonner";
 
 export default function MistakesPage() {
   const { userId, catalog, subjectById, topicById, topicsBySubject } =
@@ -46,15 +36,17 @@ export default function MistakesPage() {
   const study = useLocalStudy();
   const [selectedSubject, setSelectedSubject] = React.useState<string>("all");
   const [selectedTopic, setSelectedTopic] = React.useState<string>("all");
-  const [loadedMap, setLoadedMap] = React.useState<Map<string, QuestionRecord>>(
-    new Map()
-  );
-  const [loadingQuestions, setLoadingQuestions] = React.useState(false);
+  const [loadedState, setLoadedState] = React.useState<{
+    signature: string;
+    map: Map<string, QuestionRecord>;
+  }>({ signature: "", map: new Map() });
+  const [clearConfirmOpen, setClearConfirmOpen] = React.useState(false);
 
   const mistakeIds = React.useMemo(
     () => study.mistakes.map((m) => m.questionId),
     [study.mistakes]
   );
+  const requestSignature = mistakeIds.join(",");
 
   React.useEffect(() => {
     if (!study.hydrated || mistakeIds.length === 0) return;
@@ -63,23 +55,36 @@ export default function MistakesPage() {
     void loadQuestionsByIds(userId, mistakeIds)
       .then(({ questions }) => {
         if (cancelled) return;
-        setLoadedMap(new Map(questions.map((q) => [q.id, q])));
+        setLoadedState({
+          signature: requestSignature,
+          map: new Map(questions.map((q) => [q.id, q])),
+        });
       })
-      .finally(() => {
-        if (!cancelled) setLoadingQuestions(false);
+      .catch((err) => {
+        if (cancelled) return;
+        setLoadedState((prev) => ({
+          signature: requestSignature,
+          map: prev.map,
+        }));
+        notifyError("Unable to load missed questions", err);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [userId, study.hydrated, mistakeIds]);
+  }, [userId, study.hydrated, mistakeIds, requestSignature]);
+
+  const loadingQuestions =
+    study.hydrated &&
+    mistakeIds.length > 0 &&
+    loadedState.signature !== requestSignature;
 
   const questionsMap = React.useMemo(
     () =>
       mistakeIds.length === 0
         ? new Map<string, QuestionRecord>()
-        : loadedMap,
-    [mistakeIds.length, loadedMap]
+        : loadedState.map,
+    [mistakeIds.length, loadedState.map]
   );
 
   const topicOptions = React.useMemo(() => {
@@ -98,12 +103,14 @@ export default function MistakesPage() {
 
   const handleMarkMastered = (questionId: string) => {
     removeMistake(userId, questionId);
-    toast.success("Marked as mastered and removed");
+    notifySuccess("Marked as mastered", {
+      description: "Removed from your mistake review list.",
+    });
   };
 
   const handleClearAll = () => {
     clearMistakes(userId);
-    toast.success("Mistake history cleared");
+    notifySuccess("Mistake history cleared");
   };
 
   const practiceHref = React.useMemo(() => {
@@ -113,6 +120,8 @@ export default function MistakesPage() {
     return `/quiz?${params.toString()}`;
   }, [selectedSubject, selectedTopic]);
 
+  const hasFilter = selectedSubject !== "all" || selectedTopic !== "all";
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
@@ -121,7 +130,8 @@ export default function MistakesPage() {
             Mistakes
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Deduplicated questions missed in completed quizzes, filtered by subject or topic.
+            Deduplicated questions missed in completed quizzes, filtered by
+            subject or topic.
           </p>
         </div>
 
@@ -176,60 +186,50 @@ export default function MistakesPage() {
           ) : null}
 
           {study.mistakes.length > 0 ? (
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button variant="outline">
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  Clear history
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Clear mistake history?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    This removes all {study.mistakes.length} saved mistake records for your account on this device.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction destructive onClick={handleClearAll}>
-                    Clear mistakes
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
+            <Button
+              variant="outline"
+              onClick={() => setClearConfirmOpen(true)}
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              Clear history
+            </Button>
           ) : null}
         </div>
       </div>
 
       {loadingQuestions && questionsMap.size === 0 ? (
-        <Card>
-          <CardContent className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            Loading missed questions...
-          </CardContent>
-        </Card>
+        <QuestionBankSkeleton count={3} />
       ) : filteredMistakes.length === 0 ? (
         <EmptyState
           icon={AlertCircle}
           title={
-            (selectedSubject !== "all" || selectedTopic !== "all") &&
-            study.mistakes.length > 0
+            hasFilter && study.mistakes.length > 0
               ? "No mistakes match this filter"
               : "No mistakes to review"
           }
           description={
-            (selectedSubject !== "all" || selectedTopic !== "all") &&
-            study.mistakes.length > 0
+            hasFilter && study.mistakes.length > 0
               ? "Try switching back to All subjects and All topics."
               : "Questions you miss during a completed Practice Quiz will automatically appear here."
           }
           action={
-            <Button asChild>
-              <Link href="/quiz" prefetch={false}>
-                Start a practice quiz
-              </Link>
-            </Button>
+            hasFilter && study.mistakes.length > 0 ? (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setSelectedSubject("all");
+                  setSelectedTopic("all");
+                }}
+              >
+                Reset filters
+              </Button>
+            ) : (
+              <Button asChild>
+                <Link href="/quiz" prefetch={false}>
+                  Start a practice quiz
+                </Link>
+              </Button>
+            )
           }
         />
       ) : (
@@ -281,10 +281,10 @@ export default function MistakesPage() {
 
                   {question ? (
                     <>
-                      <p className="text-[15px] sm:text-base font-medium leading-relaxed text-foreground">
+                      <p className="text-[15px] sm:text-base font-medium leading-relaxed text-foreground break-words">
                         {question.question}
                       </p>
-                      <div className="rounded-[14px] border border-border bg-surface-subtle p-3.5 text-sm">
+                      <div className="rounded-[14px] border border-border bg-surface-subtle p-3.5 text-sm break-words">
                         <span className="font-medium text-muted-foreground">
                           Correct answer:{" "}
                         </span>
@@ -293,14 +293,15 @@ export default function MistakesPage() {
                         </span>
                       </div>
                       {question.explanation ? (
-                        <p className="text-sm text-muted-foreground leading-relaxed">
+                        <p className="text-sm text-muted-foreground leading-relaxed break-words">
                           {question.explanation}
                         </p>
                       ) : null}
                     </>
                   ) : (
                     <p className="text-sm text-muted-foreground">
-                      This question was deleted from your question bank or is unavailable offline. You can safely remove this record.
+                      This question was deleted from your question bank or is
+                      unavailable offline. You can safely remove this record.
                     </p>
                   )}
                 </CardContent>
@@ -309,6 +310,19 @@ export default function MistakesPage() {
           })}
         </div>
       )}
+
+      <ConfirmDialog
+        open={clearConfirmOpen}
+        onOpenChange={setClearConfirmOpen}
+        tone="destructive"
+        icon={Trash2}
+        title="Clear mistake history?"
+        description={`This permanently removes all ${study.mistakes.length} saved mistake ${
+          study.mistakes.length === 1 ? "record" : "records"
+        } for your account on this device. Your question bank remains intact.`}
+        confirmLabel="Clear mistakes"
+        onConfirm={handleClearAll}
+      />
     </div>
   );
 }

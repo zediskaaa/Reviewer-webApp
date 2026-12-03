@@ -1,8 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { requireVerifiedUser } from "@/lib/supabase/auth";
+import { getFriendlyErrorMessage } from "@/lib/ui/errors";
 import {
   bulkQuestionArraySchema,
   questionInputSchema,
@@ -11,6 +13,11 @@ import {
   topicInputSchema,
   uuidSchema,
 } from "@/lib/validation/schemas";
+
+const bulkDeleteIdsSchema = z
+  .array(uuidSchema)
+  .min(1, "Select at least one question to delete.")
+  .max(250, "Delete at most 250 questions at once.");
 
 export type ActionResult<T = undefined> =
   | { ok: true; data: T }
@@ -46,13 +53,18 @@ export async function createSubjectAction(
       .select("id")
       .single();
 
-    if (error) return { ok: false, error: error.message };
+    if (error) {
+      return {
+        ok: false,
+        error: getFriendlyErrorMessage(error.message, "Failed to create subject."),
+      };
+    }
     revalidatePath("/subjects");
     return { ok: true, data: { id: data.id } };
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Failed to create subject.",
+      error: getFriendlyErrorMessage(err, "Failed to create subject."),
     };
   }
 }
@@ -78,13 +90,18 @@ export async function updateSubjectAction(
       .eq("id", validId.data)
       .eq("user_id", userId);
 
-    if (error) return { ok: false, error: error.message };
+    if (error) {
+      return {
+        ok: false,
+        error: getFriendlyErrorMessage(error.message, "Failed to update subject."),
+      };
+    }
     revalidatePath("/subjects");
     return { ok: true, data: undefined };
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Failed to update subject.",
+      error: getFriendlyErrorMessage(err, "Failed to update subject."),
     };
   }
 }
@@ -102,13 +119,18 @@ export async function deleteSubjectAction(id: string): Promise<ActionResult> {
       .eq("id", validId.data)
       .eq("user_id", userId);
 
-    if (error) return { ok: false, error: error.message };
+    if (error) {
+      return {
+        ok: false,
+        error: getFriendlyErrorMessage(error.message, "Failed to delete subject."),
+      };
+    }
     revalidatePath("/subjects");
     return { ok: true, data: undefined };
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Failed to delete subject.",
+      error: getFriendlyErrorMessage(err, "Failed to delete subject."),
     };
   }
 }
@@ -134,13 +156,18 @@ export async function createTopicAction(
       .select("id")
       .single();
 
-    if (error) return { ok: false, error: error.message };
+    if (error) {
+      return {
+        ok: false,
+        error: getFriendlyErrorMessage(error.message, "Failed to create topic."),
+      };
+    }
     revalidatePath(`/subjects/${parsed.data.subject_id}`);
     return { ok: true, data: { id: data.id } };
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Failed to create topic.",
+      error: getFriendlyErrorMessage(err, "Failed to create topic."),
     };
   }
 }
@@ -170,13 +197,18 @@ export async function updateTopicAction(
       .eq("id", validId.data)
       .eq("user_id", userId);
 
-    if (error) return { ok: false, error: error.message };
+    if (error) {
+      return {
+        ok: false,
+        error: getFriendlyErrorMessage(error.message, "Failed to update topic."),
+      };
+    }
     revalidatePath(`/subjects/${parsed.data.subject_id}`);
     return { ok: true, data: undefined };
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Failed to update topic.",
+      error: getFriendlyErrorMessage(err, "Failed to update topic."),
     };
   }
 }
@@ -194,13 +226,18 @@ export async function deleteTopicAction(id: string): Promise<ActionResult> {
       .eq("id", validId.data)
       .eq("user_id", userId);
 
-    if (error) return { ok: false, error: error.message };
+    if (error) {
+      return {
+        ok: false,
+        error: getFriendlyErrorMessage(error.message, "Failed to delete topic."),
+      };
+    }
     revalidatePath("/subjects");
     return { ok: true, data: undefined };
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Failed to delete topic.",
+      error: getFriendlyErrorMessage(err, "Failed to delete topic."),
     };
   }
 }
@@ -226,13 +263,18 @@ export async function createReviewerAction(
       .select("id")
       .single();
 
-    if (error) return { ok: false, error: error.message };
+    if (error) {
+      return {
+        ok: false,
+        error: getFriendlyErrorMessage(error.message, "Failed to create reviewer."),
+      };
+    }
     revalidatePath("/reviewers");
     return { ok: true, data: { id: data.id } };
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Failed to create reviewer.",
+      error: getFriendlyErrorMessage(err, "Failed to create reviewer."),
     };
   }
 }
@@ -258,14 +300,19 @@ export async function updateReviewerAction(
       .eq("id", validId.data)
       .eq("user_id", userId);
 
-    if (error) return { ok: false, error: error.message };
+    if (error) {
+      return {
+        ok: false,
+        error: getFriendlyErrorMessage(error.message, "Failed to update reviewer."),
+      };
+    }
     revalidatePath("/reviewers");
     revalidatePath(`/reviewers/${validId.data}`);
     return { ok: true, data: undefined };
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Failed to update reviewer.",
+      error: getFriendlyErrorMessage(err, "Failed to update reviewer."),
     };
   }
 }
@@ -283,13 +330,18 @@ export async function deleteReviewerAction(id: string): Promise<ActionResult> {
       .eq("id", validId.data)
       .eq("user_id", userId);
 
-    if (error) return { ok: false, error: error.message };
+    if (error) {
+      return {
+        ok: false,
+        error: getFriendlyErrorMessage(error.message, "Failed to delete reviewer."),
+      };
+    }
     revalidatePath("/reviewers");
     return { ok: true, data: undefined };
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Failed to delete reviewer.",
+      error: getFriendlyErrorMessage(err, "Failed to delete reviewer."),
     };
   }
 }
@@ -325,12 +377,17 @@ export async function createQuestionAction(
       .select("id")
       .single();
 
-    if (error) return { ok: false, error: error.message };
+    if (error) {
+      return {
+        ok: false,
+        error: getFriendlyErrorMessage(error.message, "Failed to add question."),
+      };
+    }
     return { ok: true, data: { id: data.id } };
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Failed to add question.",
+      error: getFriendlyErrorMessage(err, "Failed to add question."),
     };
   }
 }
@@ -365,12 +422,17 @@ export async function updateQuestionAction(
       .eq("id", validId.data)
       .eq("user_id", userId);
 
-    if (error) return { ok: false, error: error.message };
+    if (error) {
+      return {
+        ok: false,
+        error: getFriendlyErrorMessage(error.message, "Failed to update question."),
+      };
+    }
     return { ok: true, data: undefined };
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Failed to update question.",
+      error: getFriendlyErrorMessage(err, "Failed to update question."),
     };
   }
 }
@@ -410,12 +472,20 @@ export async function duplicateQuestionAction(
       .select("id")
       .single();
 
-    if (insertError) return { ok: false, error: insertError.message };
+    if (insertError) {
+      return {
+        ok: false,
+        error: getFriendlyErrorMessage(
+          insertError.message,
+          "Failed to duplicate question."
+        ),
+      };
+    }
     return { ok: true, data: { id: inserted.id } };
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Failed to duplicate question.",
+      error: getFriendlyErrorMessage(err, "Failed to duplicate question."),
     };
   }
 }
@@ -433,12 +503,60 @@ export async function deleteQuestionAction(id: string): Promise<ActionResult> {
       .eq("id", validId.data)
       .eq("user_id", userId);
 
-    if (error) return { ok: false, error: error.message };
+    if (error) {
+      return {
+        ok: false,
+        error: getFriendlyErrorMessage(error.message, "Failed to delete question."),
+      };
+    }
     return { ok: true, data: undefined };
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Failed to delete question.",
+      error: getFriendlyErrorMessage(err, "Failed to delete question."),
+    };
+  }
+}
+
+export async function bulkDeleteQuestionsAction(
+  ids: unknown
+): Promise<ActionResult<{ deletedCount: number }>> {
+  try {
+    const { userId } = await requireVerifiedUser();
+    const parsed = bulkDeleteIdsSchema.safeParse(ids);
+    if (!parsed.success) {
+      return { ok: false, error: formatZodError(parsed.error.issues) };
+    }
+
+    const uniqueIds = Array.from(new Set(parsed.data));
+    const supabase = await createServerSupabaseClient();
+    const { data, error } = await supabase
+      .from("questions")
+      .delete()
+      .in("id", uniqueIds)
+      .eq("user_id", userId)
+      .select("id");
+
+    if (error) {
+      return {
+        ok: false,
+        error: getFriendlyErrorMessage(
+          error.message,
+          "Failed to delete selected questions."
+        ),
+      };
+    }
+    return {
+      ok: true,
+      data: { deletedCount: data?.length ?? uniqueIds.length },
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: getFriendlyErrorMessage(
+        err,
+        "Failed to delete selected questions."
+      ),
     };
   }
 }
@@ -469,7 +587,12 @@ export async function bulkImportQuestionsAction(
       .insert(rows)
       .select("id");
 
-    if (error) return { ok: false, error: error.message };
+    if (error) {
+      return {
+        ok: false,
+        error: getFriendlyErrorMessage(error.message, "Bulk import failed."),
+      };
+    }
     return {
       ok: true,
       data: { insertedCount: data?.length ?? rows.length },
@@ -477,7 +600,7 @@ export async function bulkImportQuestionsAction(
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Bulk import failed.",
+      error: getFriendlyErrorMessage(err, "Bulk import failed."),
     };
   }
 }

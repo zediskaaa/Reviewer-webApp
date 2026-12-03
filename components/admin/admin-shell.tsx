@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   ArrowLeft,
   LayoutGrid,
+  Loader2,
   LogOut,
   Menu,
   Moon,
@@ -17,6 +18,8 @@ import { useTheme } from "@/components/providers/theme-provider";
 import { adminSignOutAction } from "@/features/admin/user-actions";
 import { clearAllContentCache } from "@/lib/cache/indexed-db";
 import { Button } from "@/components/ui/button";
+import { IconTooltip } from "@/components/ui/tooltip";
+import { NetworkStatusBanner } from "@/components/ui/network-status-banner";
 import {
   Sheet,
   SheetContent,
@@ -109,9 +112,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           type="button"
           onClick={handleSignOut}
           disabled={signingOut}
-          className="flex w-full items-center gap-3 rounded-[14px] px-3 py-2.5 text-sm font-medium text-destructive-text hover:bg-destructive-soft transition-colors min-h-[44px] cursor-pointer disabled:opacity-60"
+          aria-busy={signingOut || undefined}
+          className="flex w-full items-center gap-3 rounded-[14px] px-3 py-2.5 text-sm font-medium text-destructive-text hover:bg-destructive-soft transition-colors duration-150 min-h-[44px] cursor-pointer disabled:opacity-60"
         >
-          <LogOut className="h-4 w-4" aria-hidden="true" />
+          {signingOut ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+          )}
           <span>{signingOut ? "Signing out..." : "Logout"}</span>
         </button>
       </div>
@@ -163,26 +171,36 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 </Link>
               </Button>
 
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={toggleTheme}
-                aria-label={
+              <IconTooltip
+                label={
                   mounted && resolvedTheme === "dark"
                     ? "Switch to light mode"
                     : "Switch to dark mode"
                 }
-                className="h-10 w-10"
+                side="bottom"
               >
-                {mounted && resolvedTheme === "dark" ? (
-                  <Sun className="h-4 w-4" aria-hidden="true" />
-                ) : (
-                  <Moon className="h-4 w-4" aria-hidden="true" />
-                )}
-              </Button>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={toggleTheme}
+                  aria-label={
+                    mounted && resolvedTheme === "dark"
+                      ? "Switch to light mode"
+                      : "Switch to dark mode"
+                  }
+                  className="h-10 w-10"
+                >
+                  {mounted && resolvedTheme === "dark" ? (
+                    <Sun className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Moon className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </Button>
+              </IconTooltip>
             </div>
           </div>
         </header>
+        <NetworkStatusBanner />
 
         <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           {children}

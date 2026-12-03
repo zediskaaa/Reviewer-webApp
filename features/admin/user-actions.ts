@@ -7,6 +7,7 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { requireAdminUser } from "@/lib/supabase/auth";
 import { hasSupabaseSecretKey } from "@/lib/supabase/env";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getFriendlyErrorMessage } from "@/lib/ui/errors";
 
 export interface AdminActionResult {
   ok: boolean;
@@ -58,7 +59,10 @@ export async function suspendUserAction(
     await adminClient.auth.admin.getUserById(parsedId.data);
 
   if (fetchError || !existing.user) {
-    return { ok: false, error: fetchError?.message ?? "Account not found." };
+    return {
+      ok: false,
+      error: getFriendlyErrorMessage(fetchError?.message, "Account not found."),
+    };
   }
 
   const nextAppMetadata: Record<string, unknown> = {
@@ -75,7 +79,13 @@ export async function suspendUserAction(
   );
 
   if (updateError) {
-    return { ok: false, error: updateError.message };
+    return {
+      ok: false,
+      error: getFriendlyErrorMessage(
+        updateError.message,
+        "Unable to update account status."
+      ),
+    };
   }
 
   revalidatePath("/admin");
@@ -112,7 +122,10 @@ export async function reactivateUserAction(
     await adminClient.auth.admin.getUserById(parsedId.data);
 
   if (fetchError || !existing.user) {
-    return { ok: false, error: fetchError?.message ?? "Account not found." };
+    return {
+      ok: false,
+      error: getFriendlyErrorMessage(fetchError?.message, "Account not found."),
+    };
   }
 
   const nextAppMetadata: Record<string, unknown> = {
@@ -129,7 +142,13 @@ export async function reactivateUserAction(
   );
 
   if (updateError) {
-    return { ok: false, error: updateError.message };
+    return {
+      ok: false,
+      error: getFriendlyErrorMessage(
+        updateError.message,
+        "Unable to update account status."
+      ),
+    };
   }
 
   revalidatePath("/admin");
@@ -174,7 +193,10 @@ export async function deleteUserAction(
     await adminClient.auth.admin.getUserById(parsedId.data);
 
   if (fetchError || !existing.user) {
-    return { ok: false, error: fetchError?.message ?? "Account not found." };
+    return {
+      ok: false,
+      error: getFriendlyErrorMessage(fetchError?.message, "Account not found."),
+    };
   }
 
   const { error: deleteError } = await adminClient.auth.admin.deleteUser(
@@ -183,7 +205,13 @@ export async function deleteUserAction(
   );
 
   if (deleteError) {
-    return { ok: false, error: deleteError.message };
+    return {
+      ok: false,
+      error: getFriendlyErrorMessage(
+        deleteError.message,
+        "Unable to delete user account."
+      ),
+    };
   }
 
   revalidatePath("/admin");

@@ -3,6 +3,7 @@
 import * as React from "react";
 import { SidebarNavigation } from "@/components/layout/sidebar";
 import { AppHeader } from "@/components/layout/header";
+import { NetworkStatusBanner } from "@/components/ui/network-status-banner";
 import {
   Sheet,
   SheetContent,
@@ -77,6 +78,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
       >
         <AppHeader onOpenMobileNav={() => setMobileOpen(true)} />
+        <NetworkStatusBanner />
         <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           {children}
         </main>

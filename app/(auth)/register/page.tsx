@@ -5,9 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2 } from "lucide-react";
 import { registerAccountAction } from "@/features/auth/actions";
 import { registerSchema } from "@/lib/validation/schemas";
+import { notifySuccess } from "@/lib/ui/toast";
 import type { z } from "zod";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { PasswordInput } from "@/components/auth/password-input";
@@ -42,6 +42,9 @@ export default function RegisterPage() {
       return;
     }
 
+    notifySuccess("Verification email sent", {
+      description: "Check your inbox to activate your workspace.",
+    });
     router.push(`/verify-email?email=${encodeURIComponent(values.email.trim())}`);
   };
 
@@ -72,12 +75,19 @@ export default function RegisterPage() {
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
         <div className="space-y-2">
-          <Label htmlFor="register-email">Email address</Label>
+          <Label htmlFor="register-email">
+            Email address{" "}
+            <span className="text-destructive-text" aria-hidden="true">
+              *
+            </span>
+            <span className="sr-only"> (required)</span>
+          </Label>
           <Input
             id="register-email"
             type="email"
             autoComplete="email"
             placeholder="you@example.com"
+            disabled={isSubmitting}
             aria-invalid={Boolean(errors.email)}
             {...register("email")}
           />
@@ -87,11 +97,18 @@ export default function RegisterPage() {
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="register-password">Password</Label>
+          <Label htmlFor="register-password">
+            Password{" "}
+            <span className="text-destructive-text" aria-hidden="true">
+              *
+            </span>
+            <span className="sr-only"> (required)</span>
+          </Label>
           <PasswordInput
             id="register-password"
             autoComplete="new-password"
             placeholder="At least 8 characters"
+            disabled={isSubmitting}
             aria-invalid={Boolean(errors.password)}
             {...register("password")}
           />
@@ -106,11 +123,18 @@ export default function RegisterPage() {
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="register-confirm-password">Confirm password</Label>
+          <Label htmlFor="register-confirm-password">
+            Confirm password{" "}
+            <span className="text-destructive-text" aria-hidden="true">
+              *
+            </span>
+            <span className="sr-only"> (required)</span>
+          </Label>
           <PasswordInput
             id="register-confirm-password"
             autoComplete="new-password"
             placeholder="Re-enter your password"
+            disabled={isSubmitting}
             aria-invalid={Boolean(errors.confirmPassword)}
             {...register("confirmPassword")}
           />
@@ -124,17 +148,11 @@ export default function RegisterPage() {
         <Button
           type="submit"
           size="lg"
-          disabled={isSubmitting}
+          loading={isSubmitting}
+          loadingText="Creating account..."
           className="w-full min-h-[44px]"
         >
-          {isSubmitting ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              Creating account...
-            </>
-          ) : (
-            "Create account"
-          )}
+          Create account
         </Button>
       </form>
     </AuthShell>

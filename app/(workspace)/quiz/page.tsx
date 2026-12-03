@@ -6,9 +6,9 @@ import { useSearchParams } from "next/navigation";
 import {
   ClipboardCheck,
   Clock,
-  Loader2,
   Play,
   SlidersHorizontal,
+  Trash2,
 } from "lucide-react";
 import { useCatalog } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
@@ -19,9 +19,11 @@ import {
 import { evaluateQuizSession, generateQuizSession } from "@/lib/quiz/engine";
 import {
   appendQuizHistory,
+  clearQuizHistory,
   recordMistakes,
   saveActiveQuizSession,
 } from "@/lib/storage/local-store";
+import { notifyError, notifyInfo, notifySuccess } from "@/lib/ui/toast";
 import {
   QUESTION_TYPES,
   QUESTION_TYPE_LABELS,
@@ -47,10 +49,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
+import { QuizSetupSkeleton } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { cn, formatDuration, formatRelativeDate } from "@/lib/utils";
-import { toast } from "sonner";
 
 const QUESTION_COUNT_OPTIONS = [5, 10, 15, 20, 30, 50];
 const TIME_LIMIT_OPTIONS: Array<{ label: string; value: string }> = [
@@ -104,6 +106,7 @@ function PracticeQuizContent() {
   const [modeOverride, setModeOverride] = React.useState<QuizMode | null>(null);
 
   const [starting, setStarting] = React.useState(false);
+  const [clearHistoryOpen, setClearHistoryOpen] = React.useState(false);
   const [localSession, setLocalSession] =
     React.useState<ActiveQuizSession | null>(null);
   const [sessionDismissed, setSessionDismissed] = React.useState(false);
@@ -183,13 +186,16 @@ function PracticeQuizContent() {
         }
 
         if (targetIds.length === 0) {
-          toast.error("No saved questions available for this session.");
+          notifyError("No saved questions available for this session.");
           return;
         }
 
         const { questions } = await loadQuestionsByIds(userId, targetIds);
         if (questions.length === 0) {
-          toast.error("Saved questions could not be loaded (they may have been deleted).");
+          notifyError(
+            "Unable to start session",
+            "Saved questions could not be loaded because they may have been deleted."
+          );
           return;
         }
 
@@ -210,8 +216,8 @@ function PracticeQuizContent() {
         setCompletedReport(null);
         setSessionDismissed(false);
         setLocalSession(session);
-      } catch {
-        toast.error("Could not load questions for practice.");
+      } catch (err) {
+        notifyError("Could not load questions for practice", err);
       } finally {
         setStarting(false);
       }
@@ -264,7 +270,7 @@ function PracticeQuizContent() {
     setSelectedTypes((prev) => {
       if (prev.includes(qType)) {
         if (prev.length === 1) {
-          toast.error("Select at least one question type.");
+          notifyError("Select at least one question type.");
           return prev;
         }
         return prev.filter((t) => t !== qType);
@@ -274,8 +280,9 @@ function PracticeQuizContent() {
   };
 
   const handleStartQuiz = async () => {
+    if (starting) return;
     if (effectiveTopicIds.length === 0) {
-      toast.error("No topics available for the selected subject.");
+      notifyError("No topics available for the selected subject.");
       return;
     }
 
@@ -288,13 +295,16 @@ function PracticeQuizContent() {
       );
 
       if (offlineFallback) {
-        toast.message("Using cached questions (offline mode)");
+        notifyInfo("Offline cache active", {
+          description: "Using locally cached questions for this session.",
+        });
       }
 
       const matching = questions.filter((q) => selectedTypes.includes(q.type));
       if (matching.length === 0) {
-        toast.error(
-          "No questions match the selected topics and question types."
+        notifyError(
+          "No matching questions",
+          "Try selecting additional topics or question types."
         );
         return;
       }
@@ -328,7 +338,7 @@ function PracticeQuizContent() {
       setSessionDismissed(false);
       setLocalSession(session);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Unable to start quiz.");
+      notifyError("Unable to start quiz", err);
     } finally {
       setStarting(false);
     }
@@ -377,7 +387,26 @@ function PracticeQuizContent() {
     saveActiveQuizSession(userId, null);
     setSessionDismissed(true);
     setLocalSession(null);
+    notifyInfo("Quiz attempt discarded");
   }, [userId, setSessionDismissed, setLocalSession]);
+
+  const handleRestartQuiz = React.useCallback(() => {
+    if (!activeSession) return;
+    const restarted: ActiveQuizSession = {
+      ...activeSession,
+      startedAt: Date.now(),
+      remainingSeconds:
+        activeSession.config.timeLimitMinutes !== null
+          ? activeSession.config.timeLimitMinutes * 60
+          : null,
+      currentIndex: 0,
+      answers: {},
+      checkedIds: [],
+    };
+    saveActiveQuizSession(userId, restarted);
+    setLocalSession(restarted);
+    notifyInfo("Quiz restarted");
+  }, [activeSession, userId, setLocalSession]);
 
   const handleRetakeAll = () => {
     if (!completedReport) return;
@@ -425,6 +454,7 @@ function PracticeQuizContent() {
         onUpdateSession={handleUpdateSession}
         onSubmitQuiz={handleSubmitQuiz}
         onDiscardQuiz={handleDiscardQuiz}
+        onRestartQuiz={handleRestartQuiz}
       />
     );
   }
@@ -441,12 +471,7 @@ function PracticeQuizContent() {
   }
 
   if (loading && !catalog) {
-    return (
-      <div className="mx-auto max-w-[960px] space-y-6">
-        <Skeleton className="h-10 w-52" />
-        <Skeleton className="h-[460px] rounded-[22px]" />
-      </div>
-    );
+    return <QuizSetupSkeleton />;
   }
 
   if (!catalog || catalog.totals.questions === 0) {
@@ -705,34 +730,35 @@ function PracticeQuizContent() {
               </p>
               <Button
                 size="lg"
-                disabled={starting || estimatedAvailableQuestions === 0}
+                loading={starting}
+                loadingText="Preparing quiz..."
+                disabled={estimatedAvailableQuestions === 0}
                 onClick={handleStartQuiz}
-                className="w-full sm:w-auto min-h-[44px]"
+                className="w-full sm:w-auto min-h-[44px] min-w-[180px]"
               >
-                {starting ? (
-                  <>
-                    <Loader2
-                      className="h-4 w-4 animate-spin"
-                      aria-hidden="true"
-                    />
-                    Loading questions...
-                  </>
-                ) : (
-                  <>
-                    <Play className="h-4 w-4" aria-hidden="true" />
-                    Start {mode === "exam" ? "Exam" : "Practice Quiz"}
-                  </>
-                )}
+                <Play className="h-4 w-4" aria-hidden="true" />
+                Start {mode === "exam" ? "Exam" : "Practice Quiz"}
               </Button>
             </div>
           </CardContent>
         </Card>
 
         <Card className="lg:col-span-4">
-          <CardHeader className="pb-3">
+          <CardHeader className="flex-row items-center justify-between space-y-0 pb-3">
             <CardTitle className="text-base font-semibold">
               Recent sessions
             </CardTitle>
+            {study.quizHistory.length > 0 ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 px-2.5 text-xs text-muted-foreground hover:text-destructive-text"
+                onClick={() => setClearHistoryOpen(true)}
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Clear
+              </Button>
+            ) : null}
           </CardHeader>
           <CardContent>
             {study.quizHistory.length === 0 ? (
@@ -777,20 +803,27 @@ function PracticeQuizContent() {
           </CardContent>
         </Card>
       </div>
+
+      <ConfirmDialog
+        open={clearHistoryOpen}
+        onOpenChange={setClearHistoryOpen}
+        tone="destructive"
+        icon={Trash2}
+        title="Clear quiz history?"
+        description={`This permanently removes all ${study.quizHistory.length} saved quiz session scores from this browser. Your question bank and saved mistakes remain intact.`}
+        confirmLabel="Clear quiz history"
+        onConfirm={() => {
+          clearQuizHistory(userId);
+          notifySuccess("Quiz history cleared");
+        }}
+      />
     </div>
   );
 }
 
 export default function PracticeQuizPage() {
   return (
-    <React.Suspense
-      fallback={
-        <div className="mx-auto max-w-[1040px] space-y-6">
-          <Skeleton className="h-10 w-52" />
-          <Skeleton className="h-[460px] rounded-[22px]" />
-        </div>
-      }
-    >
+    <React.Suspense fallback={<QuizSetupSkeleton />}>
       <PracticeQuizContent />
     </React.Suspense>
   );

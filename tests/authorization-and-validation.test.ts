@@ -6,6 +6,7 @@ import {
   sanitizeRedirectPath,
 } from "@/lib/supabase/auth-helpers";
 import { deriveAdminAccountStatus } from "@/lib/supabase/admin-users";
+import { getFriendlyErrorMessage } from "@/lib/ui/errors";
 import {
   questionInputSchema,
   registerSchema,
@@ -200,5 +201,30 @@ describe("Question schema & bulk import validation", () => {
     expect(csvRes.parseError).toBeUndefined();
     expect(csvRes.rows).toHaveLength(1);
     expect(csvRes.rows[0]?.valid).toBe(true);
+  });
+});
+
+describe("User-safe error message sanitization (getFriendlyErrorMessage)", () => {
+  it("never exposes raw database, RLS, network, or stack error strings", () => {
+    expect(
+      getFriendlyErrorMessage(
+        'new row violates row-level security policy for table "subjects"'
+      )
+    ).toBe("You do not have permission to access or modify this item.");
+
+    expect(
+      getFriendlyErrorMessage("TypeError: Failed to fetch")
+    ).toBe("Connection interrupted. Check your internet connection and try again.");
+
+    expect(
+      getFriendlyErrorMessage(
+        'syntax error at or near "SELECT" relation "public.questions" SQLSTATE 42601',
+        "Unable to save changes."
+      )
+    ).toBe("Unable to save changes.");
+
+    expect(
+      getFriendlyErrorMessage("Please enter a subject name.")
+    ).toBe("Please enter a subject name.");
   });
 });

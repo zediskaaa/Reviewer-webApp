@@ -198,7 +198,7 @@ export function GlobalSearch({ className }: { className?: string }) {
         <div
           id="global-search-results"
           role="listbox"
-          className="absolute left-0 right-0 top-[calc(100%+8px)] z-50 overflow-hidden rounded-[20px] border border-border bg-popover p-2 shadow-lg"
+          className="folio-popover absolute left-0 right-0 top-[calc(100%+8px)] z-50 overflow-hidden rounded-[20px] border border-border bg-popover p-2 shadow-lg"
         >
           {searching ? (
             <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
