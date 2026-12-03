@@ -5,6 +5,7 @@ import { listAdminUsers } from "@/lib/supabase/admin-users";
 import { UsersManager } from "@/components/admin/users-manager";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { PAGE_STACK_CLASS, PageHeader } from "@/components/layout/page-header";
 
 export const dynamic = "force-dynamic";
 
@@ -35,16 +36,11 @@ export default async function AdminUsersPage({
   });
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-[28px] sm:text-[34px] font-semibold tracking-tight text-foreground">
-          User Management
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Search accounts by email, review account status, suspend or reactivate
-          access, and remove accounts when required.
-        </p>
-      </div>
+    <div className={PAGE_STACK_CLASS}>
+      <PageHeader
+        title="User Management"
+        description="Search accounts by email, review account status, suspend or reactivate access, and remove accounts when required."
+      />
 
       {!result.configured ? (
         <Card className="border-highlight/40">

@@ -39,7 +39,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen overflow-x-clip bg-background text-foreground">
       {/* Desktop sidebar */}
       <aside
         className={cn(
@@ -79,7 +79,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         <AppHeader onOpenMobileNav={() => setMobileOpen(true)} />
         <NetworkStatusBanner />
-        <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-4 md:px-6 md:py-5 lg:px-8 lg:py-6">
           {children}
         </main>
       </div>

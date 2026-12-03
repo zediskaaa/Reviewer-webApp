@@ -90,6 +90,15 @@
   --duration-fast: 150ms;
   --duration-base: 200ms;
   --duration-slow: 250ms;
+
+  /* 4px-based semantic spacing scale */
+  --folion-space-xs: 4px;
+  --folion-space-sm: 8px;
+  --folion-space-compact: 12px;
+  --folion-space-mobile: 16px;
+  --folion-space-tablet: 20px;
+  --folion-space-desktop: 24px;
+  --folion-space-section: 32px;
 }
 
 .dark {

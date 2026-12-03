@@ -55,6 +55,11 @@ import { ImageOcclusionViewer } from "@/components/flashcards/image-occlusion-vi
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { SoundMuteToggle } from "@/components/ui/sound-mute-toggle";
 import {
+  PAGE_STACK_CLASS,
+  PageHeader,
+  PRIMARY_ACTION_BUTTON_CLASS,
+} from "@/components/layout/page-header";
+import {
   STUDY_ITEM_TYPE_LABELS,
   type FlashcardRecord,
   type QuestionRecord,
@@ -803,43 +808,39 @@ export function FlashcardStudio() {
     <div
       className={cn(
         focusMode
-          ? "fixed inset-0 z-40 overflow-y-auto bg-background px-4 py-6 sm:px-8"
-          : "mx-auto max-w-[920px] space-y-6"
+          ? "fixed inset-0 z-40 overflow-y-auto bg-background px-4 py-4 md:px-6 md:py-5 lg:px-8 lg:py-6"
+          : "mx-auto w-full max-w-[920px]"
       )}
     >
-      <div className={cn(focusMode && "mx-auto max-w-[820px] space-y-5")}>
+      <div className={cn(PAGE_STACK_CLASS, focusMode && "mx-auto max-w-[820px]")}>
         {!focusMode ? (
           <>
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <h1 className="text-[28px] sm:text-[34px] font-semibold tracking-tight text-foreground">
-                  Flashcards
-                </h1>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Spaced repetition across manual Basic, Cloze, Image Occlusion, and Question Bank cards.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {queueCounts.all > 0 ? (
+            <PageHeader
+              title="Flashcards"
+              description="Strengthen your memory through spaced repetition across Basic, Cloze, Image Occlusion, and Question Bank cards."
+              meta={
+                queueCounts.all > 0 ? (
                   <Badge variant="brand" className="px-3 py-1 tabular-nums">
                     {queueCounts.mastered} mastered · {queueCounts.due} due
                   </Badge>
-                ) : null}
+                ) : null
+              }
+              actions={
                 <Button
-                  size="sm"
                   onClick={openCreateFlashcard}
                   disabled={!catalog || catalog.topics.length === 0}
+                  className={PRIMARY_ACTION_BUTTON_CLASS}
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   Create flashcard
                 </Button>
-              </div>
-            </div>
+              }
+            />
 
             {/* Scope, Queue & Study Mode Controls */}
             <Card>
-              <CardContent className="space-y-3.5 p-4">
-                <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+              <CardContent className="space-y-3 p-4 sm:p-5">
+                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
                   <Select
                     value={subjectId}
                     onValueChange={(next) => {
@@ -851,7 +852,7 @@ export function FlashcardStudio() {
                     }}
                   >
                     <SelectTrigger
-                      className="w-full sm:w-48 rounded-full"
+                      className="h-11 sm:h-10 w-full sm:w-48 rounded-full"
                       aria-label="Select subject"
                     >
                       <SelectValue placeholder="All subjects" />
@@ -876,7 +877,7 @@ export function FlashcardStudio() {
                     }}
                   >
                     <SelectTrigger
-                      className="w-full sm:w-52 rounded-full"
+                      className="h-11 sm:h-10 w-full sm:w-52 rounded-full"
                       aria-label="Select topic"
                     >
                       <SelectValue placeholder="All topics" />
@@ -901,7 +902,7 @@ export function FlashcardStudio() {
                       }}
                     >
                       <SelectTrigger
-                        className="w-full sm:w-44 rounded-full"
+                        className="h-11 sm:h-10 w-full sm:w-44 rounded-full"
                         aria-label="Filter by tag"
                       >
                         <SelectValue placeholder="All tags" />
@@ -917,10 +918,11 @@ export function FlashcardStudio() {
                     </Select>
                   ) : null}
 
-                  <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
+                  <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
                     <Button
                       variant={learnUntilMastered ? "soft" : "outline"}
                       size="sm"
+                      className="h-10 sm:h-9"
                       onClick={() => setLearnUntilMastered((v) => !v)}
                       title="Re-queue cards rated Again or Hard until answered Good or Easy"
                     >
@@ -931,6 +933,7 @@ export function FlashcardStudio() {
                     <Button
                       variant={reverseDirection ? "soft" : "outline"}
                       size="sm"
+                      className="h-10 sm:h-9"
                       onClick={() => {
                         setReverseDirection((v) => !v);
                         setRevealed(false);
@@ -944,6 +947,7 @@ export function FlashcardStudio() {
                     <Button
                       variant="outline"
                       size="sm"
+                      className="h-10 sm:h-9"
                       onClick={() => {
                         rebuildQueue(queueFilter, tagFilteredUnits, true);
                         notifySuccess("Deck shuffled");
@@ -957,6 +961,7 @@ export function FlashcardStudio() {
                     <Button
                       variant="outline"
                       size="sm"
+                      className="h-10 sm:h-9"
                       onClick={() => setFocusMode(true)}
                       title="Focus Mode (F)"
                     >
@@ -964,12 +969,12 @@ export function FlashcardStudio() {
                       Focus
                     </Button>
 
-                    <SoundMuteToggle variant="outline" size="iconSm" className="h-9 w-9" />
+                    <SoundMuteToggle variant="outline" size="iconSm" className="h-10 w-10 sm:h-9 sm:w-9" />
                   </div>
                 </div>
 
                 {/* Queue Pills: Due / New / Difficult / All */}
-                <div className="flex flex-wrap items-center gap-1.5 border-t border-border pt-3">
+                <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
                   {(
                     [
                       { id: "all", label: "All cards", count: queueCounts.all },
@@ -992,7 +997,7 @@ export function FlashcardStudio() {
                         resetSessionCursor();
                       }}
                       className={cn(
-                        "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors",
+                        "inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer",
                         queueFilter === q.id
                           ? "bg-primary text-primary-foreground"
                           : "bg-surface-subtle text-muted-foreground hover:bg-muted hover:text-foreground"

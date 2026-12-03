@@ -58,6 +58,7 @@ import { ReviewerDetailSkeleton } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { IconTooltip } from "@/components/ui/tooltip";
+import { CARD_GRID_GAP_CLASS, PAGE_STACK_CLASS } from "@/components/layout/page-header";
 import { cn, formatRelativeDate } from "@/lib/utils";
 
 const ReviewerEditorDialog = dynamic(
@@ -459,12 +460,12 @@ export default function ReviewerDetailPage() {
     <div
       className={cn(
         focusMode
-          ? "fixed inset-0 z-40 overflow-y-auto bg-background px-4 py-6 sm:px-8 sm:py-10"
-          : "mx-auto max-w-[1160px] space-y-5"
+          ? "fixed inset-0 z-40 overflow-y-auto bg-background px-4 py-4 md:px-6 md:py-5 lg:px-8 lg:py-6"
+          : cn("mx-auto w-full max-w-[1160px]", PAGE_STACK_CLASS)
       )}
     >
       {focusMode ? (
-        <div className="mx-auto max-w-[820px] space-y-6">
+        <div className={cn("mx-auto max-w-[820px]", PAGE_STACK_CLASS)}>
           <div className="flex items-center justify-between gap-3 border-b border-border pb-4">
             <div className="min-w-0">
               <p className="text-xs font-medium text-brand-text">Focus Mode</p>
@@ -676,7 +677,7 @@ export default function ReviewerDetailPage() {
                       }}
                       placeholder="Find in this reviewer..."
                       aria-label="Search within current reviewer"
-                      className="h-9 rounded-full pl-9 pr-9 text-sm"
+                      className="h-10 sm:h-9 rounded-full pl-9 pr-9 text-sm"
                     />
                     {inDocSearch ? (
                       <button
@@ -775,7 +776,7 @@ export default function ReviewerDetailPage() {
             </CardContent>
           </Card>
 
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 items-start">
+          <div className={cn("grid grid-cols-1 xl:grid-cols-12 items-start", CARD_GRID_GAP_CLASS)}>
             <Card className={showToc ? "xl:col-span-9" : "xl:col-span-12"}>
               <CardContent className="px-5 py-7 sm:px-10 sm:py-10">
                 {readerArticle}

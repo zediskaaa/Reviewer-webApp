@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { IconTooltip } from "@/components/ui/tooltip";
+import { PAGE_STACK_CLASS } from "@/components/layout/page-header";
 import { notifySuccess } from "@/lib/ui/toast";
 import { cn, formatDuration } from "@/lib/utils";
 
@@ -60,7 +61,7 @@ export function QuizResults({
   const hasIncorrect = summary.incorrectQuestionIds.length > 0;
 
   return (
-    <div className="mx-auto max-w-[1040px] space-y-6">
+    <div className={cn("mx-auto w-full max-w-[1040px]", PAGE_STACK_CLASS)}>
       {/* Score Summary Bento */}
       <Card>
         <CardContent className="p-6 sm:p-8 space-y-6">
@@ -112,19 +113,19 @@ export function QuizResults({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 pt-1">
-            <Button onClick={onRetakeAll}>
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center pt-1">
+            <Button onClick={onRetakeAll} className="h-11 w-full sm:h-10 sm:w-auto">
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
               Retake quiz
             </Button>
 
             {hasIncorrect ? (
-              <Button variant="brand" onClick={onRetakeIncorrect}>
+              <Button variant="brand" onClick={onRetakeIncorrect} className="h-11 w-full sm:h-10 sm:w-auto">
                 Retake incorrect ({summary.incorrectQuestionIds.length})
               </Button>
             ) : null}
 
-            <Button variant="outline" onClick={onNewQuiz}>
+            <Button variant="outline" onClick={onNewQuiz} className="h-11 w-full sm:h-10 sm:w-auto">
               <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
               New quiz setup
             </Button>
@@ -152,7 +153,7 @@ export function QuizResults({
       </div>
 
       {/* Answer Review Cards */}
-      <div className="space-y-3.5">
+      <div className={PAGE_STACK_CLASS}>
         {filteredQuestions.map((question) => {
           const idx = report.questions.findIndex((q) => q.id === question.id);
           const result = report.results[question.id]!;

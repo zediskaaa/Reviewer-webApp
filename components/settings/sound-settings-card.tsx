@@ -231,7 +231,7 @@ export function SoundSettingsCard() {
             >
               <SelectTrigger
                 aria-label="Choose sound to preview"
-                className="h-10 w-full sm:max-w-[260px] text-xs"
+                className="h-11 sm:h-10 w-full sm:max-w-[260px] text-xs"
               >
                 <SelectValue />
               </SelectTrigger>
@@ -250,7 +250,7 @@ export function SoundSettingsCard() {
               size="sm"
               onClick={handlePreview}
               disabled={prefs.volume === 0}
-              className="h-10 w-full sm:w-auto shrink-0"
+              className="h-11 sm:h-10 w-full sm:w-auto shrink-0"
             >
               <Play className="h-3.5 w-3.5 text-brand-text" aria-hidden="true" />
               Preview sound

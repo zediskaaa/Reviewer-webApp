@@ -58,6 +58,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatRelativeDate } from "@/lib/utils";
+import {
+  PAGE_STACK_CLASS,
+  PRIMARY_ACTION_BUTTON_CLASS,
+} from "@/components/layout/page-header";
 
 const ReviewerEditorDialog = dynamic(
   () =>
@@ -248,7 +252,7 @@ function SubjectDetailContent() {
     : 0;
 
   return (
-    <div className="space-y-6">
+    <div className={PAGE_STACK_CLASS}>
       <nav
         aria-label="Breadcrumb"
         className="flex items-center gap-2 text-sm text-muted-foreground min-w-0"
@@ -267,9 +271,9 @@ function SubjectDetailContent() {
 
       {/* Subject Hero Card */}
       <Card>
-        <CardContent className="flex flex-col gap-5 p-6 lg:flex-row lg:items-center lg:justify-between">
+        <CardContent className="flex flex-col gap-4 p-5 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2 max-w-2xl min-w-0">
-            <h1 className="text-[26px] sm:text-[32px] font-semibold leading-tight tracking-tight text-foreground break-words">
+            <h1 className="text-2xl sm:text-[30px] font-semibold leading-tight tracking-tight text-foreground break-words">
               {subject.name}
             </h1>
             {subject.description ? (
@@ -292,16 +296,20 @@ function SubjectDetailContent() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center shrink-0">
+            <Button onClick={openCreateTopic} className={PRIMARY_ACTION_BUTTON_CLASS}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              New topic
+            </Button>
             {totalQuestions > 0 ? (
               <>
-                <Button asChild>
+                <Button asChild variant="outline" className="h-11 w-full sm:h-10 sm:w-auto">
                   <Link href={`/quiz?subject=${subject.id}`} prefetch={false}>
                     <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
                     Practice quiz
                   </Link>
                 </Button>
-                <Button asChild variant="outline">
+                <Button asChild variant="outline" className="h-11 w-full sm:h-10 sm:w-auto">
                   <Link
                     href={`/flashcards?subject=${subject.id}`}
                     prefetch={false}
@@ -332,7 +340,7 @@ function SubjectDetailContent() {
             onChange={(e) => setTopicQuery(e.target.value)}
             placeholder="Filter topics or notes..."
             aria-label="Filter topics or reviewer notes"
-            className="rounded-full pl-10 pr-9"
+            className="h-11 sm:h-10 rounded-full pl-10 pr-9"
           />
           {topicQuery ? (
             <button
@@ -370,7 +378,7 @@ function SubjectDetailContent() {
           }
         />
       ) : (
-        <div className="space-y-4">
+        <div className={PAGE_STACK_CLASS}>
           {filteredTopics.map((topic) => {
             const notes = reviewersByTopic.get(topic.id) ?? [];
             const qCount = questionCountByTopic.get(topic.id) ?? 0;

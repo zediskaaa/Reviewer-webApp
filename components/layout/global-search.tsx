@@ -26,9 +26,32 @@ const ENTITY_META: Record<
   question: { label: "Question", icon: HelpCircle },
 };
 
+const SM_MEDIA_QUERY = "(min-width: 640px)";
+
+function subscribeWidePlaceholder(onChange: () => void): () => void {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return () => {};
+  }
+  const mq = window.matchMedia(SM_MEDIA_QUERY);
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+}
+
+function getWidePlaceholderSnapshot(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
+  return window.matchMedia(SM_MEDIA_QUERY).matches;
+}
+
 export function GlobalSearch({ className }: { className?: string }) {
   const router = useRouter();
   const { userId, catalog } = useCatalog();
+  const isWideViewport = React.useSyncExternalStore(
+    subscribeWidePlaceholder,
+    getWidePlaceholderSnapshot,
+    () => false
+  );
   const [query, setQuery] = React.useState("");
   const [results, setResults] = React.useState<CatalogSearchResult[]>([]);
   const [searching, setSearching] = React.useState(false);
@@ -146,12 +169,13 @@ export function GlobalSearch({ className }: { className?: string }) {
   };
 
   const showPopover = open && query.trim().length >= 2;
+  const placeholder = isWideViewport ? "Search your workspace..." : "Search...";
 
   return (
-    <div ref={containerRef} className={cn("relative w-full max-w-md", className)}>
-      <div className="relative flex items-center">
+    <div ref={containerRef} className={cn("relative w-full min-w-0", className)}>
+      <div className="relative flex w-full min-w-0 items-center">
         <Search
-          className="pointer-events-none absolute left-3.5 h-4 w-4 text-subtle-foreground"
+          className="pointer-events-none absolute left-3.5 h-4 w-4 shrink-0 text-subtle-foreground"
           aria-hidden="true"
         />
         <input
@@ -168,8 +192,11 @@ export function GlobalSearch({ className }: { className?: string }) {
             setOpen(true);
           }}
           onKeyDown={handleKeyDown}
-          placeholder="Search your workspace..."
-          className="h-10 w-full rounded-full border border-border bg-card pl-10 pr-16 text-sm text-foreground placeholder:text-subtle-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-brand"
+          placeholder={placeholder}
+          className={cn(
+            "h-11 lg:h-10 w-full min-w-0 rounded-full border border-border bg-card pl-10 text-sm text-foreground placeholder:text-subtle-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-brand",
+            query ? "pr-10" : "pr-3.5 md:pr-16"
+          )}
         />
         {query ? (
           <button
@@ -180,14 +207,14 @@ export function GlobalSearch({ className }: { className?: string }) {
               inputRef.current?.focus();
             }}
             aria-label="Clear search"
-            className="absolute right-2.5 inline-flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:bg-surface-subtle hover:text-foreground cursor-pointer"
+            className="absolute right-2 inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-surface-subtle hover:text-foreground cursor-pointer"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         ) : (
           <kbd
             aria-hidden="true"
-            className="pointer-events-none absolute right-3 hidden sm:inline-flex items-center rounded-full border border-border bg-surface-subtle px-2 py-0.5 text-[11px] font-medium text-subtle-foreground"
+            className="pointer-events-none absolute right-3 hidden md:inline-flex items-center rounded-full border border-border bg-surface-subtle px-2 py-0.5 text-[11px] font-medium text-subtle-foreground"
           >
             Ctrl K
           </kbd>

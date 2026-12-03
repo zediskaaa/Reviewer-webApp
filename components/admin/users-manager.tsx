@@ -29,6 +29,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { PAGE_STACK_CLASS } from "@/components/layout/page-header";
 import { cn } from "@/lib/utils";
 
 interface UsersManagerProps {
@@ -128,15 +129,15 @@ export function UsersManager({
   const { users, totalFiltered, totalAll, page, totalPages } = initialData;
 
   return (
-    <div className="space-y-4">
+    <div className={PAGE_STACK_CLASS}>
       <Card>
-        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
           <form
             onSubmit={handleSearchSubmit}
             className="flex w-full max-w-md items-center gap-2"
             role="search"
           >
-            <div className="relative flex-1">
+            <div className="relative flex-1 min-w-0">
               <Search
                 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
                 aria-hidden="true"
@@ -147,7 +148,7 @@ export function UsersManager({
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Search users by email..."
                 aria-label="Search users by email"
-                className="rounded-full pl-10 pr-9"
+                className="h-11 sm:h-10 rounded-full pl-10 pr-9"
               />
               {searchInput ? (
                 <button
@@ -165,7 +166,7 @@ export function UsersManager({
               size="sm"
               loading={isNavigating}
               loadingText="Searching..."
-              className="min-w-[84px]"
+              className="h-11 sm:h-10 min-w-[84px] shrink-0"
             >
               Search
             </Button>
@@ -199,7 +200,8 @@ export function UsersManager({
       ) : (
         <div
           className={cn(
-            "space-y-4 transition-opacity duration-150",
+            PAGE_STACK_CLASS,
+            "transition-opacity duration-150",
             isNavigating && "opacity-65 pointer-events-none"
           )}
         >
@@ -314,8 +316,8 @@ export function UsersManager({
             </div>
           </Card>
 
-          {/* Mobile cards (zero horizontal overflow at 375px) */}
-          <div className="space-y-3 md:hidden">
+          {/* Mobile cards (zero horizontal overflow at 320px/375px) */}
+          <div className={cn(PAGE_STACK_CLASS, "md:hidden")}>
             {users.map((user) => {
               const isSelf = user.id === currentAdminId;
               return (

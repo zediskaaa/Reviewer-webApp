@@ -44,6 +44,13 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { IconTooltip } from "@/components/ui/tooltip";
 import {
+  CARD_GRID_GAP_CLASS,
+  PAGE_STACK_CLASS,
+  PageHeader,
+  PRIMARY_ACTION_BUTTON_CLASS,
+} from "@/components/layout/page-header";
+import { cn } from "@/lib/utils";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -200,42 +207,51 @@ function SubjectsContent() {
     : 0;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-[28px] sm:text-[34px] font-semibold tracking-tight text-foreground">
-            Subjects
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Organize your private subjects, topics, reviewer notes, and question banks.
-          </p>
-        </div>
+    <div className={PAGE_STACK_CLASS}>
+      <PageHeader
+        title="Subjects"
+        description="Organize your private subjects, topics, reviewer notes, and question banks."
+        actions={
+          <Button onClick={openCreate} className={PRIMARY_ACTION_BUTTON_CLASS}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            New subject
+          </Button>
+        }
+      />
 
-        <div className="relative w-full sm:w-72">
-          <Search
-            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            placeholder="Search subjects or topics..."
-            aria-label="Search subjects or topics"
-            className="rounded-full pl-10 pr-9"
-          />
-          {filter ? (
-            <button
-              type="button"
-              onClick={() => setFilter("")}
-              aria-label="Clear subject search"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-surface-subtle hover:text-foreground transition-colors cursor-pointer"
-            >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          ) : null}
-        </div>
-      </div>
+      <Card>
+        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+          <div className="relative flex-1 sm:max-w-sm">
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              type="search"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              placeholder="Search subjects or topics..."
+              aria-label="Search subjects or topics"
+              className="h-11 sm:h-10 rounded-full pl-10 pr-9"
+            />
+            {filter ? (
+              <button
+                type="button"
+                onClick={() => setFilter("")}
+                aria-label="Clear subject search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-surface-subtle hover:text-foreground transition-colors cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
+
+          <p className="text-xs font-medium text-muted-foreground tabular-nums">
+            {filteredSubjects.length}{" "}
+            {filteredSubjects.length === 1 ? "subject" : "subjects"}
+          </p>
+        </CardContent>
+      </Card>
 
       {loading && !catalog ? (
         <SubjectGridSkeleton count={6} />
@@ -262,7 +278,7 @@ function SubjectsContent() {
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className={cn("grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3", CARD_GRID_GAP_CLASS)}>
           {filteredSubjects.map((subject, idx) => {
             const topics = topicsBySubject.get(subject.id) ?? [];
             const reviewerCount = reviewerCountBySubject.get(subject.id) ?? 0;
@@ -569,7 +585,7 @@ export default function SubjectsPage() {
   return (
     <React.Suspense
       fallback={
-        <div className="space-y-6">
+        <div className={PAGE_STACK_CLASS}>
           <div className="space-y-2">
             <Skeleton className="h-9 w-36" />
             <Skeleton className="h-4 w-72 max-w-full" />

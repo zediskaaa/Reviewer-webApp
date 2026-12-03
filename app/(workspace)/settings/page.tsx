@@ -69,6 +69,7 @@ import {
 } from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PAGE_STACK_CLASS, PageHeader } from "@/components/layout/page-header";
 import { cn, formatRelativeDate } from "@/lib/utils";
 
 const THEME_OPTIONS: Array<{
@@ -246,16 +247,11 @@ export default function SettingsPage() {
     : 0;
 
   return (
-    <div className="mx-auto max-w-[880px] space-y-6">
-      <div>
-        <h1 className="text-[28px] sm:text-[34px] font-semibold tracking-tight text-foreground">
-          Settings
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Manage theme preferences, quiz defaults, offline cache, and local
-          study data for your account.
-        </p>
-      </div>
+    <div className={cn("mx-auto w-full max-w-[880px]", PAGE_STACK_CLASS)}>
+      <PageHeader
+        title="Settings"
+        description="Manage theme preferences, sound feedback, quiz defaults, offline cache, and local study data for your account."
+      />
 
       {/* Appearance */}
       <Card>
@@ -314,7 +310,7 @@ export default function SettingsPage() {
                   updatePref("defaultMode", v as "practice" | "exam")
                 }
               >
-                <SelectTrigger id="pref-mode">
+                <SelectTrigger id="pref-mode" className="h-11 sm:h-10">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -332,7 +328,7 @@ export default function SettingsPage() {
                   updatePref("defaultQuestionCount", Number(v))
                 }
               >
-                <SelectTrigger id="pref-count">
+                <SelectTrigger id="pref-count" className="h-11 sm:h-10">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -360,7 +356,7 @@ export default function SettingsPage() {
                   )
                 }
               >
-                <SelectTrigger id="pref-timer">
+                <SelectTrigger id="pref-timer" className="h-11 sm:h-10">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -425,8 +421,8 @@ export default function SettingsPage() {
             file.
           </CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-wrap items-center gap-3">
-          <Button variant="outline" onClick={handleExport}>
+        <CardContent className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+          <Button variant="outline" onClick={handleExport} className="h-11 w-full sm:h-10 sm:w-auto">
             <Download className="h-4 w-4" aria-hidden="true" />
             Export local progress
           </Button>
@@ -434,6 +430,7 @@ export default function SettingsPage() {
           <Button
             variant="outline"
             onClick={() => fileInputRef.current?.click()}
+            className="h-11 w-full sm:h-10 sm:w-auto"
           >
             <Upload className="h-4 w-4" aria-hidden="true" />
             Import local progress
@@ -578,8 +575,12 @@ export default function SettingsPage() {
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
-            <Button variant="outline" onClick={() => setClearCacheOpen(true)}>
+          <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:flex-wrap sm:items-center">
+            <Button
+              variant="outline"
+              onClick={() => setClearCacheOpen(true)}
+              className="h-11 w-full sm:h-10 sm:w-auto"
+            >
               <Database className="h-4 w-4" aria-hidden="true" />
               Clear cached content
             </Button>
@@ -588,6 +589,7 @@ export default function SettingsPage() {
               <Button
                 variant="outline"
                 onClick={() => setClearQuizHistoryOpen(true)}
+                className="h-11 w-full sm:h-10 sm:w-auto"
               >
                 <History className="h-4 w-4" aria-hidden="true" />
                 Clear quiz history ({study.quizHistory.length})
@@ -597,6 +599,7 @@ export default function SettingsPage() {
             <Button
               variant="destructiveOutline"
               onClick={() => setResetProgressOpen(true)}
+              className="h-11 w-full sm:h-10 sm:w-auto"
             >
               <Trash2 className="h-4 w-4" aria-hidden="true" />
               Reset local study progress

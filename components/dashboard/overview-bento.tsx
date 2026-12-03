@@ -24,7 +24,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { OverviewBentoSkeleton } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
-import { formatRelativeDate } from "@/lib/utils";
+import {
+  CARD_GRID_GAP_CLASS,
+  PAGE_STACK_CLASS,
+  PageHeader,
+} from "@/components/layout/page-header";
+import { cn, formatRelativeDate } from "@/lib/utils";
 import { notifyError, notifySuccess } from "@/lib/ui/toast";
 
 export function OverviewBento() {
@@ -95,40 +100,35 @@ export function OverviewBento() {
     : 0;
 
   return (
-    <div className="space-y-6 sm:space-y-8">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-[28px] sm:text-[34px] font-semibold leading-tight tracking-tight text-foreground">
-            Overview
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Your private subjects, Markdown reviewers, flashcards, and practice quizzes.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2.5 self-start sm:self-auto">
-          {source === "offline-cache" ? (
+    <div className={PAGE_STACK_CLASS}>
+      <PageHeader
+        title="Overview"
+        description="Your private subjects, Markdown reviewers, flashcards, and practice quizzes."
+        meta={
+          source === "offline-cache" ? (
             <Badge variant="highlight" className="gap-1.5 py-1 px-3">
               <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
               Offline cache
             </Badge>
-          ) : null}
+          ) : null
+        }
+        actions={
           <Button
             variant="outline"
             size="sm"
             onClick={handleRefresh}
             loading={refreshing}
             loadingText="Syncing..."
-            className="h-9 min-w-[98px]"
+            className="h-11 w-full sm:h-10 sm:w-auto min-w-[104px]"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             Refresh
           </Button>
-        </div>
-      </div>
+        }
+      />
 
       {/* Row 1: Summary Metric Cards */}
-      <section aria-label="Workspace totals" className="grid grid-cols-1 gap-3.5 sm:grid-cols-3 sm:gap-4">
+      <section aria-label="Workspace totals" className={cn("grid grid-cols-1 sm:grid-cols-3", CARD_GRID_GAP_CLASS)}>
         <Link href="/subjects" prefetch={false} className="group block focus-visible:outline-none">
           <Card className="h-full transition-colors duration-150 group-hover:border-border-strong group-focus-visible:ring-2 group-focus-visible:ring-ring">
             <CardContent className="flex items-start justify-between p-5 sm:p-6">
@@ -188,7 +188,7 @@ export function OverviewBento() {
       </section>
 
       {/* Row 2: Continue Reviewing + Mistakes & Bookmarks */}
-      <section aria-label="Study actions" className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <section aria-label="Study actions" className={cn("grid grid-cols-1 lg:grid-cols-12", CARD_GRID_GAP_CLASS)}>
         <Card className="lg:col-span-7 flex flex-col justify-between">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between gap-2">
@@ -323,7 +323,7 @@ export function OverviewBento() {
           </CardContent>
         </Card>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-1">
+        <div className={cn("grid grid-cols-1 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-1", CARD_GRID_GAP_CLASS)}>
           <Link href="/mistakes" prefetch={false} className="group block focus-visible:outline-none">
             <Card className="h-full transition-colors duration-150 group-hover:border-border-strong group-focus-visible:ring-2 group-focus-visible:ring-ring">
               <CardContent className="flex items-center justify-between gap-4 p-5 sm:p-6">
@@ -375,7 +375,7 @@ export function OverviewBento() {
       </section>
 
       {/* Row 3: Subject Overview + Recently Opened */}
-      <section aria-label="Subjects and recent notes" className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <section aria-label="Subjects and recent notes" className={cn("grid grid-cols-1 lg:grid-cols-12", CARD_GRID_GAP_CLASS)}>
         <Card className="lg:col-span-7">
           <CardHeader className="flex-row items-center justify-between space-y-0 pb-4">
             <CardTitle className="text-lg font-semibold">Subject overview</CardTitle>

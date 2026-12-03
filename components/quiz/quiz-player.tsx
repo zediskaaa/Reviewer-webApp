@@ -35,6 +35,7 @@ import {
 import { QuestionInput } from "@/components/quiz/question-input";
 import { RichTextViewer } from "@/components/editor/rich-text-viewer";
 import { SoundMuteToggle } from "@/components/ui/sound-mute-toggle";
+import { CARD_GRID_GAP_CLASS, PAGE_STACK_CLASS } from "@/components/layout/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -322,7 +323,7 @@ export function QuizPlayer({
   );
 
   return (
-    <div className="mx-auto max-w-[1120px] space-y-5">
+    <div className={cn("mx-auto w-full max-w-[1120px]", PAGE_STACK_CLASS)}>
       {/* Top Progress & Controls Bar */}
       <Card>
         <CardContent className="space-y-3.5 p-4 sm:p-5">
@@ -413,7 +414,7 @@ export function QuizPlayer({
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
+      <div className={cn("grid grid-cols-1 lg:grid-cols-12 items-start", CARD_GRID_GAP_CLASS)}>
         {/* Active Question Card */}
         <Card className="lg:col-span-8">
           <CardContent className="space-y-6 p-5 sm:p-8">

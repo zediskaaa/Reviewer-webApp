@@ -130,7 +130,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen overflow-x-clip bg-background text-foreground">
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-[256px] p-3 lg:block">
         <div className="h-full rounded-[24px] border border-border bg-card">
           {renderNav()}
@@ -149,8 +149,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
       <div className="flex min-h-screen flex-col lg:pl-[256px]">
         <header className="sticky top-0 z-30 border-b border-border bg-background/92 backdrop-blur-sm">
-          <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center gap-3 min-w-0">
+          <div className="flex h-16 items-center justify-between gap-2.5 px-3 sm:px-6 lg:px-8">
+            <div className="flex items-center gap-2.5 min-w-0">
               <Button
                 variant="outline"
                 size="icon"
@@ -166,7 +166,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              <Button asChild variant="outline" size="sm">
+              <Button asChild variant="outline" size="sm" className="h-11 lg:h-10">
                 <Link href="/" prefetch={false}>
                   <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                   <span className="hidden sm:inline">My Workspace</span>
@@ -191,7 +191,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                       ? "Switch to light mode"
                       : "Switch to dark mode"
                   }
-                  className="h-10 w-10"
+                  className="h-11 w-11 lg:h-10 lg:w-10 shrink-0"
                 >
                   {mounted && resolvedTheme === "dark" ? (
                     <Sun className="h-4 w-4" aria-hidden="true" />
@@ -205,7 +205,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </header>
         <NetworkStatusBanner />
 
-        <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-4 md:px-6 md:py-5 lg:px-8 lg:py-6">
           {children}
         </main>
       </div>

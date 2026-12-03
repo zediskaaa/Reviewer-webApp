@@ -13,6 +13,13 @@ import { getAdminUserStats } from "@/lib/supabase/admin-users";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import {
+  CARD_GRID_GAP_CLASS,
+  PAGE_STACK_CLASS,
+  PageHeader,
+  PRIMARY_ACTION_BUTTON_CLASS,
+} from "@/components/layout/page-header";
+import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -24,24 +31,19 @@ export default async function AdminOverviewPage() {
   const result = await getAdminUserStats();
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-[28px] sm:text-[34px] font-semibold tracking-tight text-foreground">
-            Account Overview
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Monitor registered accounts and basic account status across Folion.
-          </p>
-        </div>
-
-        <Button asChild size="sm">
-          <Link href="/admin/users" prefetch={false}>
-            Manage users
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        </Button>
-      </div>
+    <div className={PAGE_STACK_CLASS}>
+      <PageHeader
+        title="Account Overview"
+        description="Monitor registered accounts and basic account status across Folion."
+        actions={
+          <Button asChild className={PRIMARY_ACTION_BUTTON_CLASS}>
+            <Link href="/admin/users" prefetch={false}>
+              Manage users
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </Button>
+        }
+      />
 
       {!result.configured ? (
         <Card className="border-highlight/40">
@@ -82,7 +84,7 @@ export default async function AdminOverviewPage() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className={cn("grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4", CARD_GRID_GAP_CLASS)}>
           {[
             {
               label: "Total registered",
@@ -140,7 +142,7 @@ export default async function AdminOverviewPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className={cn("grid grid-cols-1 md:grid-cols-2", CARD_GRID_GAP_CLASS)}>
         <Card className="flex flex-col justify-between">
           <CardHeader>
             <div className="mb-2 flex items-center justify-between">

@@ -60,6 +60,10 @@ import {
   SubjectDetailSkeleton,
 } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
+import {
+  PAGE_STACK_CLASS,
+  PRIMARY_ACTION_BUTTON_CLASS,
+} from "@/components/layout/page-header";
 import { cn } from "@/lib/utils";
 
 const QuestionFormDialog = dynamic(
@@ -297,7 +301,7 @@ export default function TopicQuestionBankPage() {
   const hasActiveFilters = Boolean(search.trim()) || typeFilter !== "all";
 
   return (
-    <div className="space-y-6">
+    <div className={PAGE_STACK_CLASS}>
       <nav
         aria-label="Breadcrumb"
         className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground min-w-0"
@@ -326,7 +330,7 @@ export default function TopicQuestionBankPage() {
 
       {/* Topic Header Card */}
       <Card>
-        <CardContent className="flex flex-col gap-4 p-6 lg:flex-row lg:items-center lg:justify-between">
+        <CardContent className="flex flex-col gap-4 p-5 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="brand">{subject.name}</Badge>
@@ -335,24 +339,37 @@ export default function TopicQuestionBankPage() {
                 {questions.length === 1 ? "question" : "questions"}
               </Badge>
             </div>
-            <h1 className="text-[24px] sm:text-[30px] font-semibold tracking-tight text-foreground break-words">
+            <h1 className="text-2xl sm:text-[28px] font-semibold leading-tight tracking-tight text-foreground break-words">
               {topic.name} — Question Bank
             </h1>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-muted-foreground leading-relaxed">
               Add, edit, duplicate, bulk import, or manage questions for both
               Practice Quiz and Flashcards.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <Button variant="outline" size="sm" onClick={() => setBulkOpen(true)}>
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center shrink-0">
+            <Button onClick={openAdd} className={PRIMARY_ACTION_BUTTON_CLASS}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Add question
+            </Button>
+
+            <Button
+              variant="outline"
+              onClick={() => setBulkOpen(true)}
+              className="h-11 w-full sm:h-10 sm:w-auto"
+            >
               <Upload className="h-4 w-4" aria-hidden="true" />
               Bulk import
             </Button>
 
             {questions.length > 0 ? (
               <>
-                <Button asChild size="sm">
+                <Button
+                  asChild
+                  variant="soft"
+                  className="h-11 w-full sm:h-10 sm:w-auto"
+                >
                   <Link
                     href={`/quiz?subject=${subject.id}&topic=${topic.id}`}
                     prefetch={false}
@@ -361,7 +378,11 @@ export default function TopicQuestionBankPage() {
                     Practice quiz
                   </Link>
                 </Button>
-                <Button asChild variant="outline" size="sm">
+                <Button
+                  asChild
+                  variant="outline"
+                  className="h-11 w-full sm:h-10 sm:w-auto"
+                >
                   <Link
                     href={`/flashcards?subject=${subject.id}&topic=${topic.id}`}
                     prefetch={false}
@@ -376,93 +397,95 @@ export default function TopicQuestionBankPage() {
         </CardContent>
       </Card>
 
-      {/* Search, Type Filter & Bulk Selection Bar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center flex-1">
-          <div className="relative w-full sm:max-w-sm">
-            <Search
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
-              aria-hidden="true"
-            />
-            <Input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search questions or answers..."
-              aria-label="Search questions"
-              className="rounded-full pl-10 pr-9"
-            />
-            {search ? (
-              <button
-                type="button"
-                onClick={() => setSearch("")}
-                aria-label="Clear question search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-surface-subtle hover:text-foreground transition-colors cursor-pointer"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            ) : null}
-          </div>
-
-          <Select value={typeFilter} onValueChange={setTypeFilter}>
-            <SelectTrigger
-              className="w-full sm:w-52 rounded-full"
-              aria-label="Filter by question type"
-            >
-              <SelectValue placeholder="All question types" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All question types</SelectItem>
-              {QUESTION_TYPES.map((t) => (
-                <SelectItem key={t} value={t}>
-                  {QUESTION_TYPE_LABELS[t]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          {hasActiveFilters ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setSearch("");
-                setTypeFilter("all");
-              }}
-              className="self-start sm:self-auto"
-            >
-              Reset
-            </Button>
-          ) : null}
-        </div>
-
-        {filteredQuestions.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <label className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-2 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer select-none min-h-[36px]">
-              <Checkbox
-                checked={allVisibleSelected}
-                onCheckedChange={toggleSelectAllVisible}
-                aria-label="Select all visible questions"
+      {/* Search, Type Filter & Bulk Selection Card */}
+      <Card>
+        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center flex-1 min-w-0">
+            <div className="relative w-full sm:max-w-sm">
+              <Search
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
+                aria-hidden="true"
               />
-              <span>
-                {allVisibleSelected ? "Unselect all" : "Select all"}
-              </span>
-            </label>
+              <Input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search questions or answers..."
+                aria-label="Search questions"
+                className="h-11 sm:h-10 rounded-full pl-10 pr-9"
+              />
+              {search ? (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  aria-label="Clear question search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-surface-subtle hover:text-foreground transition-colors cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
 
-            {validSelectedIds.length > 0 ? (
-              <Button
-                variant="destructiveOutline"
-                size="sm"
-                onClick={() => setBulkDeleteOpen(true)}
-                className="h-9"
+            <Select value={typeFilter} onValueChange={setTypeFilter}>
+              <SelectTrigger
+                className="h-11 sm:h-10 w-full sm:w-52 rounded-full"
+                aria-label="Filter by question type"
               >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Delete selected ({validSelectedIds.length})
+                <SelectValue placeholder="All question types" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All question types</SelectItem>
+                {QUESTION_TYPES.map((t) => (
+                  <SelectItem key={t} value={t}>
+                    {QUESTION_TYPE_LABELS[t]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            {hasActiveFilters ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setSearch("");
+                  setTypeFilter("all");
+                }}
+                className="h-10 sm:h-9 self-start sm:self-auto"
+              >
+                Reset
               </Button>
             ) : null}
           </div>
-        ) : null}
-      </div>
+
+          {filteredQuestions.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <label className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-border bg-surface-subtle px-3.5 py-2 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer select-none">
+                <Checkbox
+                  checked={allVisibleSelected}
+                  onCheckedChange={toggleSelectAllVisible}
+                  aria-label="Select all visible questions"
+                />
+                <span>
+                  {allVisibleSelected ? "Unselect all" : "Select all"}
+                </span>
+              </label>
+
+              {validSelectedIds.length > 0 ? (
+                <Button
+                  variant="destructiveOutline"
+                  size="sm"
+                  onClick={() => setBulkDeleteOpen(true)}
+                  className="h-10"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Delete selected ({validSelectedIds.length})
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
 
       {/* Question Cards */}
       {loadingQuestions ? (
@@ -518,7 +541,7 @@ export default function TopicQuestionBankPage() {
           }
         />
       ) : (
-        <div className="space-y-3">
+        <div className={PAGE_STACK_CLASS}>
           {filteredQuestions.map((question, idx) => {
             const isSelected = selectedIds.has(question.id);
             const isDuplicating = duplicatingId === question.id;

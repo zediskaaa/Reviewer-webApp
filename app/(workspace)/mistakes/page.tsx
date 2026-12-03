@@ -28,6 +28,11 @@ import {
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { QuestionBankSkeleton } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
+import {
+  PAGE_STACK_CLASS,
+  PageHeader,
+  PRIMARY_ACTION_BUTTON_CLASS,
+} from "@/components/layout/page-header";
 import { formatRelativeDate } from "@/lib/utils";
 
 export default function MistakesPage() {
@@ -123,19 +128,24 @@ export default function MistakesPage() {
   const hasFilter = selectedSubject !== "all" || selectedTopic !== "all";
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <h1 className="text-[28px] sm:text-[34px] font-semibold tracking-tight text-foreground">
-            Mistakes
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Deduplicated questions missed in completed quizzes, filtered by
-            subject or topic.
-          </p>
-        </div>
+    <div className={PAGE_STACK_CLASS}>
+      <PageHeader
+        title="Mistakes"
+        description="Deduplicated questions missed in completed quizzes, filtered by subject or topic."
+        actions={
+          filteredMistakes.length > 0 ? (
+            <Button asChild className={PRIMARY_ACTION_BUTTON_CLASS}>
+              <Link href={practiceHref} prefetch={false}>
+                <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+                Retake mistakes ({filteredMistakes.length})
+              </Link>
+            </Button>
+          ) : undefined
+        }
+      />
 
-        <div className="flex flex-wrap items-center gap-2.5">
+      <Card>
+        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:p-5">
           <Select
             value={selectedSubject}
             onValueChange={(next) => {
@@ -144,7 +154,7 @@ export default function MistakesPage() {
             }}
           >
             <SelectTrigger
-              className="w-full sm:w-48 rounded-full"
+              className="h-11 sm:h-10 w-full sm:w-52 rounded-full"
               aria-label="Filter mistakes by subject"
             >
               <SelectValue placeholder="All subjects" />
@@ -161,7 +171,7 @@ export default function MistakesPage() {
 
           <Select value={selectedTopic} onValueChange={setSelectedTopic}>
             <SelectTrigger
-              className="w-full sm:w-48 rounded-full"
+              className="h-11 sm:h-10 w-full sm:w-52 rounded-full"
               aria-label="Filter mistakes by topic"
             >
               <SelectValue placeholder="All topics" />
@@ -176,26 +186,18 @@ export default function MistakesPage() {
             </SelectContent>
           </Select>
 
-          {filteredMistakes.length > 0 ? (
-            <Button asChild>
-              <Link href={practiceHref} prefetch={false}>
-                <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
-                Retake mistakes ({filteredMistakes.length})
-              </Link>
-            </Button>
-          ) : null}
-
           {study.mistakes.length > 0 ? (
             <Button
               variant="outline"
               onClick={() => setClearConfirmOpen(true)}
+              className="h-11 w-full sm:h-10 sm:w-auto sm:ml-auto"
             >
               <Trash2 className="h-4 w-4" aria-hidden="true" />
               Clear history
             </Button>
           ) : null}
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
       {loadingQuestions && questionsMap.size === 0 ? (
         <QuestionBankSkeleton count={3} />
@@ -233,7 +235,7 @@ export default function MistakesPage() {
           }
         />
       ) : (
-        <div className="space-y-3.5">
+        <div className={PAGE_STACK_CLASS}>
           {filteredMistakes.map((entry) => {
             const question = questionsMap.get(entry.questionId);
             const topic = topicById.get(entry.topicId);

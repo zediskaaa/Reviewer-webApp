@@ -53,6 +53,11 @@ import {
 import { QuizSetupSkeleton } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {
+  CARD_GRID_GAP_CLASS,
+  PAGE_STACK_CLASS,
+  PageHeader,
+} from "@/components/layout/page-header";
 import { cn, formatDuration, formatRelativeDate } from "@/lib/utils";
 
 const QUESTION_COUNT_OPTIONS = [5, 10, 15, 20, 30, 50];
@@ -507,17 +512,13 @@ function PracticeQuizContent() {
   }
 
   return (
-    <div className="mx-auto max-w-[1040px] space-y-6">
-      <div>
-        <h1 className="text-[28px] sm:text-[34px] font-semibold tracking-tight text-foreground">
-          Practice Quiz
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Generate custom practice or exam drills from your own question bank.
-        </p>
-      </div>
+    <div className={cn("mx-auto w-full max-w-[1040px]", PAGE_STACK_CLASS)}>
+      <PageHeader
+        title="Practice Quiz"
+        description="Generate custom practice or exam drills from your own question bank."
+      />
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
+      <div className={cn("grid grid-cols-1 lg:grid-cols-12 items-start", CARD_GRID_GAP_CLASS)}>
         <Card className="lg:col-span-8">
           <CardHeader className="pb-4">
             <CardTitle className="flex items-center gap-2 text-lg font-semibold">
@@ -577,7 +578,7 @@ function PracticeQuizContent() {
               <div className="space-y-2">
                 <Label htmlFor="quiz-subject-select">Subject</Label>
                 <Select value={subjectId} onValueChange={handleSubjectChange}>
-                  <SelectTrigger id="quiz-subject-select">
+                  <SelectTrigger id="quiz-subject-select" className="h-11 sm:h-10">
                     <SelectValue placeholder="Choose subject" />
                   </SelectTrigger>
                   <SelectContent>
@@ -597,7 +598,7 @@ function PracticeQuizContent() {
                   value={String(questionCount)}
                   onValueChange={(v) => setQuestionCountOverride(Number(v))}
                 >
-                  <SelectTrigger id="quiz-count-select">
+                  <SelectTrigger id="quiz-count-select" className="h-11 sm:h-10">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -697,7 +698,7 @@ function PracticeQuizContent() {
                     setTimeLimitOverride(v === "none" ? null : Number(v))
                   }
                 >
-                  <SelectTrigger id="quiz-timer-select">
+                  <SelectTrigger id="quiz-timer-select" className="h-11 sm:h-10">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

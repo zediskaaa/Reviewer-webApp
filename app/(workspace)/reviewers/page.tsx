@@ -41,7 +41,13 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { IconTooltip } from "@/components/ui/tooltip";
 import { ReviewerGridSkeleton } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
-import { formatRelativeDate } from "@/lib/utils";
+import {
+  CARD_GRID_GAP_CLASS,
+  PAGE_STACK_CLASS,
+  PageHeader,
+  PRIMARY_ACTION_BUTTON_CLASS,
+} from "@/components/layout/page-header";
+import { cn, formatRelativeDate } from "@/lib/utils";
 
 const ReviewerEditorDialog = dynamic(
   () =>
@@ -163,19 +169,21 @@ export default function ReviewersPage() {
     selectedTag !== "all";
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <h1 className="text-[28px] sm:text-[34px] font-semibold tracking-tight text-foreground">
-            Reviewers
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Your private rich-text study notes, fetched on demand and cached locally.
-          </p>
-        </div>
+    <div className={PAGE_STACK_CLASS}>
+      <PageHeader
+        title="Reviewers"
+        description="Your private rich-text study notes, fetched on demand and cached locally."
+        actions={
+          <Button onClick={openCreate} className={PRIMARY_ACTION_BUTTON_CLASS}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            New reviewer
+          </Button>
+        }
+      />
 
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-          <div className="relative w-full sm:w-64">
+      <Card>
+        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:p-5">
+          <div className="relative flex-1 min-w-0 sm:min-w-[220px] sm:max-w-sm">
             <Search
               className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
               aria-hidden="true"
@@ -186,7 +194,7 @@ export default function ReviewersPage() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search reviewers..."
               aria-label="Search reviewers"
-              className="rounded-full pl-10 pr-9"
+              className="h-11 sm:h-10 rounded-full pl-10 pr-9"
             />
             {query ? (
               <button
@@ -202,7 +210,7 @@ export default function ReviewersPage() {
 
           <Select value={selectedSubject} onValueChange={setSelectedSubject}>
             <SelectTrigger
-              className="w-full sm:w-52 rounded-full"
+              className="h-11 sm:h-10 w-full sm:w-52 rounded-full"
               aria-label="Filter by subject"
             >
               <SelectValue placeholder="All subjects" />
@@ -220,7 +228,7 @@ export default function ReviewersPage() {
           {availableTags.length > 0 ? (
             <Select value={selectedTag} onValueChange={setSelectedTag}>
               <SelectTrigger
-                className="w-full sm:w-44 rounded-full"
+                className="h-11 sm:h-10 w-full sm:w-44 rounded-full"
                 aria-label="Filter by tag"
               >
                 <SelectValue placeholder="All tags" />
@@ -245,13 +253,13 @@ export default function ReviewersPage() {
                 setSelectedSubject("all");
                 setSelectedTag("all");
               }}
-              className="self-start sm:self-auto"
+              className="h-10 sm:h-9 self-start sm:self-auto"
             >
               Reset
             </Button>
           ) : null}
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
       {loading && !catalog ? (
         <ReviewerGridSkeleton count={4} />
@@ -295,7 +303,7 @@ export default function ReviewersPage() {
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className={cn("grid grid-cols-1 md:grid-cols-2", CARD_GRID_GAP_CLASS)}>
           {filteredReviewers.map((reviewer) => {
             const topic = topicById.get(reviewer.topic_id);
             const subject = topic

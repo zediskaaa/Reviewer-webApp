@@ -37,7 +37,13 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { IconTooltip } from "@/components/ui/tooltip";
 import { QuestionBankSkeleton } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
-import { formatRelativeDate } from "@/lib/utils";
+import {
+  CARD_GRID_GAP_CLASS,
+  PAGE_STACK_CLASS,
+  PageHeader,
+  PRIMARY_ACTION_BUTTON_CLASS,
+} from "@/components/layout/page-header";
+import { cn, formatRelativeDate } from "@/lib/utils";
 
 export default function BookmarksPage() {
   const { userId, catalog, reviewerById, subjectById, topicById } = useCatalog();
@@ -116,88 +122,87 @@ export default function BookmarksPage() {
   );
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-[28px] sm:text-[34px] font-semibold tracking-tight text-foreground">
-            Bookmarks
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Saved reviewer notes and questions isolated to your account on this
-            device.
-          </p>
-        </div>
-
-        <Select value={selectedSubject} onValueChange={setSelectedSubject}>
-          <SelectTrigger
-            className="w-full sm:w-56 rounded-full"
-            aria-label="Filter bookmarks by subject"
-          >
-            <SelectValue placeholder="All subjects" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All subjects</SelectItem>
-            {(catalog?.subjects ?? []).map((s) => (
-              <SelectItem key={s.id} value={s.id}>
-                {s.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+    <div className={PAGE_STACK_CLASS}>
+      <PageHeader
+        title="Bookmarks"
+        description="Saved reviewer notes and questions isolated to your account on this device."
+        actions={
+          filteredQuestions.length > 0 ? (
+            <Button asChild className={PRIMARY_ACTION_BUTTON_CLASS}>
+              <Link
+                href={`/quiz?source=bookmarks${selectedSubject !== "all" ? `&subject=${selectedSubject}` : ""}`}
+                prefetch={false}
+              >
+                <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+                Quiz saved questions
+              </Link>
+            </Button>
+          ) : undefined
+        }
+      />
 
       <Tabs
         value={activeTab}
         onValueChange={(v) => setActiveTab(v as "reviewers" | "questions")}
+        className={PAGE_STACK_CLASS}
       >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <TabsList>
-            <TabsTrigger value="reviewers">
-              Saved reviewers ({filteredReviewers.length})
-            </TabsTrigger>
-            <TabsTrigger value="questions">
-              Saved questions ({filteredQuestions.length})
-            </TabsTrigger>
-          </TabsList>
+        <Card>
+          <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-5">
+            <TabsList className="w-full sm:w-auto">
+              <TabsTrigger value="reviewers" className="flex-1 sm:flex-none">
+                Saved reviewers ({filteredReviewers.length})
+              </TabsTrigger>
+              <TabsTrigger value="questions" className="flex-1 sm:flex-none">
+                Saved questions ({filteredQuestions.length})
+              </TabsTrigger>
+            </TabsList>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {activeTab === "reviewers" && study.bookmarkedReviewers.length > 0 ? (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setClearTarget("reviewers")}
-              >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Clear all reviewers
-              </Button>
-            ) : null}
-
-            {activeTab === "questions" && study.bookmarkedQuestions.length > 0 ? (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setClearTarget("questions")}
-              >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Clear all questions
-              </Button>
-            ) : null}
-
-            {filteredQuestions.length > 0 ? (
-              <Button asChild size="sm">
-                <Link
-                  href={`/quiz?source=bookmarks${selectedSubject !== "all" ? `&subject=${selectedSubject}` : ""}`}
-                  prefetch={false}
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+              <Select value={selectedSubject} onValueChange={setSelectedSubject}>
+                <SelectTrigger
+                  className="h-11 sm:h-10 w-full sm:w-52 rounded-full"
+                  aria-label="Filter bookmarks by subject"
                 >
-                  <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
-                  Quiz saved questions
-                </Link>
-              </Button>
-            ) : null}
-          </div>
-        </div>
+                  <SelectValue placeholder="All subjects" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All subjects</SelectItem>
+                  {(catalog?.subjects ?? []).map((s) => (
+                    <SelectItem key={s.id} value={s.id}>
+                      {s.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
-        <TabsContent value="reviewers" className="mt-5">
+              {activeTab === "reviewers" && study.bookmarkedReviewers.length > 0 ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-11 w-full sm:h-10 sm:w-auto"
+                  onClick={() => setClearTarget("reviewers")}
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Clear all reviewers
+                </Button>
+              ) : null}
+
+              {activeTab === "questions" && study.bookmarkedQuestions.length > 0 ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-11 w-full sm:h-10 sm:w-auto"
+                  onClick={() => setClearTarget("questions")}
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Clear all questions
+                </Button>
+              ) : null}
+            </div>
+          </CardContent>
+        </Card>
+
+        <TabsContent value="reviewers" className="mt-0">
           {filteredReviewers.length === 0 ? (
             <EmptyState
               icon={FileText}
@@ -229,7 +234,7 @@ export default function BookmarksPage() {
               }
             />
           ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className={cn("grid grid-cols-1 md:grid-cols-2", CARD_GRID_GAP_CLASS)}>
               {filteredReviewers.map((entry) => {
                 const reviewer = reviewerById.get(entry.reviewerId);
                 const topic = topicById.get(entry.topicId);
@@ -313,7 +318,7 @@ export default function BookmarksPage() {
           )}
         </TabsContent>
 
-        <TabsContent value="questions" className="mt-5">
+        <TabsContent value="questions" className="mt-0">
           {loadingQuestions && questionsMap.size === 0 ? (
             <QuestionBankSkeleton count={3} />
           ) : filteredQuestions.length === 0 ? (
@@ -347,7 +352,7 @@ export default function BookmarksPage() {
               }
             />
           ) : (
-            <div className="space-y-3.5">
+            <div className={PAGE_STACK_CLASS}>
               {filteredQuestions.map((entry) => {
                 const question = questionsMap.get(entry.questionId);
                 const topic = topicById.get(entry.topicId);
