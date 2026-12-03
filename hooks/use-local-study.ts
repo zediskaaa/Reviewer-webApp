@@ -11,6 +11,7 @@ import {
   getQuizHistory,
   getQuizPreferences,
   getRecentReviewers,
+  getSrsProgress,
   STUDY_STORE_EVENT,
 } from "@/lib/storage/local-store";
 import { useWorkspaceAuth } from "@/components/providers/workspace-provider";
@@ -22,6 +23,7 @@ import type {
   MistakeEntry,
   QuizPreferences,
   RecentReviewerEntry,
+  SrsCardState,
 } from "@/types/storage";
 
 export interface LocalStudySnapshot {
@@ -32,6 +34,7 @@ export interface LocalStudySnapshot {
   bookmarkedQuestions: BookmarkQuestionEntry[];
   mistakes: MistakeEntry[];
   flashcardProgress: Record<string, FlashcardProgressEntry>;
+  srsProgress: Record<string, SrsCardState>;
   recentReviewers: RecentReviewerEntry[];
   quizHistory: QuizResultSummary[];
   activeQuiz: ActiveQuizSession | null;
@@ -45,6 +48,7 @@ const SERVER_SNAPSHOT: LocalStudySnapshot = {
   bookmarkedQuestions: [],
   mistakes: [],
   flashcardProgress: {},
+  srsProgress: {},
   recentReviewers: [],
   quizHistory: [],
   activeQuiz: null,
@@ -61,6 +65,7 @@ function buildClientSnapshot(userId: string): LocalStudySnapshot {
     bookmarkedQuestions: getBookmarkedQuestions(userId),
     mistakes: getMistakes(userId),
     flashcardProgress: getFlashcardProgress(userId),
+    srsProgress: getSrsProgress(userId),
     recentReviewers: getRecentReviewers(userId),
     quizHistory: getQuizHistory(userId),
     activeQuiz: getActiveQuizSession(userId),

@@ -7,6 +7,7 @@ import { requireVerifiedUser } from "@/lib/supabase/auth";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
 import {
   bulkQuestionArraySchema,
+  flashcardInputSchema,
   questionInputSchema,
   reviewerInputSchema,
   subjectInputSchema,
@@ -365,9 +366,12 @@ export async function createQuestionAction(
       topic_id: parsed.data.topic_id,
       type: parsed.data.type,
       question: parsed.data.question,
+      question_json: parsed.data.question_json,
       choices: parsed.data.choices,
       answer: parsed.data.answer,
       explanation: parsed.data.explanation,
+      explanation_json: parsed.data.explanation_json,
+      tags: parsed.data.tags,
     };
 
     const supabase = await createServerSupabaseClient();
@@ -410,9 +414,12 @@ export async function updateQuestionAction(
       topic_id: parsed.data.topic_id,
       type: parsed.data.type,
       question: parsed.data.question,
+      question_json: parsed.data.question_json,
       choices: parsed.data.choices,
       answer: parsed.data.answer,
       explanation: parsed.data.explanation,
+      explanation_json: parsed.data.explanation_json,
+      tags: parsed.data.tags,
     };
 
     const supabase = await createServerSupabaseClient();
@@ -448,7 +455,9 @@ export async function duplicateQuestionAction(
     const supabase = await createServerSupabaseClient();
     const { data: source, error: fetchError } = await supabase
       .from("questions")
-      .select("topic_id, type, question, choices, answer, explanation")
+      .select(
+        "topic_id, type, question, question_json, choices, answer, explanation, explanation_json, tags"
+      )
       .eq("id", validId.data)
       .eq("user_id", userId)
       .single();
@@ -465,9 +474,12 @@ export async function duplicateQuestionAction(
         topic_id: source.topic_id,
         type: source.type,
         question: copyText,
+        question_json: source.question_json,
         choices: source.choices,
         answer: source.answer,
         explanation: source.explanation,
+        explanation_json: source.explanation_json,
+        tags: source.tags ?? [],
       })
       .select("id")
       .single();
@@ -576,9 +588,12 @@ export async function bulkImportQuestionsAction(
       topic_id: item.topic_id,
       type: item.type,
       question: item.question,
+      question_json: item.question_json,
       choices: item.choices,
       answer: item.answer,
       explanation: item.explanation,
+      explanation_json: item.explanation_json,
+      tags: item.tags,
     }));
 
     const supabase = await createServerSupabaseClient();
@@ -601,6 +616,105 @@ export async function bulkImportQuestionsAction(
     return {
       ok: false,
       error: getFriendlyErrorMessage(err, "Bulk import failed."),
+    };
+  }
+}
+
+// ============================================================================
+// MANUAL FLASHCARDS (BASIC / REVERSED / CLOZE / IMAGE OCCLUSION — OWNER-SCOPED)
+// ============================================================================
+
+export async function createFlashcardAction(
+  input: unknown
+): Promise<ActionResult<{ id: string }>> {
+  try {
+    const { userId } = await requireVerifiedUser();
+    const parsed = flashcardInputSchema.safeParse(input);
+    if (!parsed.success) {
+      return { ok: false, error: formatZodError(parsed.error.issues) };
+    }
+
+    const row = {
+      user_id: userId,
+      topic_id: parsed.data.topic_id,
+      type: parsed.data.type,
+      question: parsed.data.question,
+      question_json: parsed.data.question_json,
+      choices: parsed.data.choices,
+      answer: parsed.data.answer,
+      explanation: parsed.data.explanation,
+      explanation_json: parsed.data.explanation_json,
+      tags: parsed.data.tags,
+    };
+
+    const supabase = await createServerSupabaseClient();
+    const { data, error } = await supabase
+      .from("questions")
+      .insert(row)
+      .select("id")
+      .single();
+
+    if (error) {
+      return {
+        ok: false,
+        error: getFriendlyErrorMessage(error.message, "Failed to create flashcard."),
+      };
+    }
+    revalidatePath("/flashcards");
+    return { ok: true, data: { id: data.id } };
+  } catch (err) {
+    return {
+      ok: false,
+      error: getFriendlyErrorMessage(err, "Failed to create flashcard."),
+    };
+  }
+}
+
+export async function updateFlashcardAction(
+  id: string,
+  input: unknown
+): Promise<ActionResult> {
+  try {
+    const { userId } = await requireVerifiedUser();
+    const validId = uuidSchema.safeParse(id);
+    if (!validId.success) return { ok: false, error: "Invalid flashcard ID." };
+
+    const parsed = flashcardInputSchema.safeParse(input);
+    if (!parsed.success) {
+      return { ok: false, error: formatZodError(parsed.error.issues) };
+    }
+
+    const row = {
+      topic_id: parsed.data.topic_id,
+      type: parsed.data.type,
+      question: parsed.data.question,
+      question_json: parsed.data.question_json,
+      choices: parsed.data.choices,
+      answer: parsed.data.answer,
+      explanation: parsed.data.explanation,
+      explanation_json: parsed.data.explanation_json,
+      tags: parsed.data.tags,
+    };
+
+    const supabase = await createServerSupabaseClient();
+    const { error } = await supabase
+      .from("questions")
+      .update(row)
+      .eq("id", validId.data)
+      .eq("user_id", userId);
+
+    if (error) {
+      return {
+        ok: false,
+        error: getFriendlyErrorMessage(error.message, "Failed to update flashcard."),
+      };
+    }
+    revalidatePath("/flashcards");
+    return { ok: true, data: undefined };
+  } catch (err) {
+    return {
+      ok: false,
+      error: getFriendlyErrorMessage(err, "Failed to update flashcard."),
     };
   }
 }

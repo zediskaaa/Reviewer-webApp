@@ -17,6 +17,7 @@ import {
 import { useTheme } from "@/components/providers/theme-provider";
 import { adminSignOutAction } from "@/features/admin/user-actions";
 import { clearAllContentCache } from "@/lib/cache/indexed-db";
+import { revokeAllStudyImageObjectUrls } from "@/lib/images/storage";
 import { Button } from "@/components/ui/button";
 import { IconTooltip } from "@/components/ui/tooltip";
 import { NetworkStatusBanner } from "@/components/ui/network-status-banner";
@@ -49,6 +50,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const handleSignOut = React.useCallback(async () => {
     setSigningOut(true);
     try {
+      revokeAllStudyImageObjectUrls();
       await clearAllContentCache();
     } catch {
       // Best-effort cache wipe before server sign-out

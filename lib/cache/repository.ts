@@ -13,20 +13,23 @@ import {
   touchCachedCatalogTimestamp,
   type CachedReviewerRecord,
 } from "@/lib/cache/indexed-db";
-import { parseQuestionRow } from "@/lib/validation/schemas";
-import type {
-  CatalogSearchResult,
-  CatalogSnapshot,
-  CatalogVersionInfo,
-  QuestionRecord,
-  RawQuestionRow,
-  TopicQuestionStat,
+import { parseQuestionRow, parseStudyItemRow } from "@/lib/validation/schemas";
+import { sanitizeRichTextDoc } from "@/lib/rich-text/schema";
+import {
+  isQuizQuestionRecord,
+  type CatalogSearchResult,
+  type CatalogSnapshot,
+  type CatalogVersionInfo,
+  type QuestionRecord,
+  type RawQuestionRow,
+  type StudyItemRecord,
+  type TopicQuestionStat,
 } from "@/types/database";
 
 // User-keyed in-flight deduplication prevents duplicate fetches across mounts
 const inFlightCatalogs = new Map<string, Promise<CatalogLoadResult>>();
 const inFlightReviewers = new Map<string, Promise<ReviewerLoadResult>>();
-const inFlightTopicQuestions = new Map<string, Promise<QuestionRecord[]>>();
+const inFlightTopicItems = new Map<string, Promise<StudyItemRecord[]>>();
 
 export interface CatalogLoadResult {
   snapshot: CatalogSnapshot;
@@ -37,6 +40,9 @@ export interface ReviewerLoadResult {
   reviewer: CachedReviewerRecord | null;
   source: "cache" | "network" | "offline-cache";
 }
+
+const QUESTION_SELECT_COLUMNS =
+  "id, user_id, topic_id, type, question, question_json, choices, answer, explanation, explanation_json, tags, created_at, updated_at";
 
 async function fetchCatalogVersionFromNetwork(): Promise<CatalogVersionInfo | null> {
   const supabase = createClient();
@@ -66,7 +72,7 @@ async function fetchFullCatalogFromNetwork(
         .order("name", { ascending: true }),
       supabase
         .from("reviewers")
-        .select("id, topic_id, title, created_at, updated_at")
+        .select("id, topic_id, title, tags, created_at, updated_at")
         .eq("user_id", userId)
         .order("updated_at", { ascending: false }),
       supabase.rpc("get_my_topic_question_stats"),
@@ -81,7 +87,24 @@ async function fetchFullCatalogFromNetwork(
 
   const subjects = subjectsRes.data ?? [];
   const topics = topicsRes.data ?? [];
-  const reviewers = reviewersRes.data ?? [];
+  const rawReviewers = (reviewersRes.data ?? []) as Array<{
+    id: string;
+    topic_id: string;
+    title: string;
+    tags?: unknown;
+    created_at: string;
+    updated_at: string;
+  }>;
+  const reviewers = rawReviewers.map((r) => ({
+    id: r.id,
+    topic_id: r.topic_id,
+    title: r.title,
+    tags: Array.isArray(r.tags)
+      ? r.tags.filter((t): t is string => typeof t === "string")
+      : [],
+    created_at: r.created_at,
+    updated_at: r.updated_at,
+  }));
   const questionStats: TopicQuestionStat[] = Array.isArray(statsRes.data)
     ? (statsRes.data as TopicQuestionStat[])
     : [];
@@ -90,12 +113,16 @@ async function fetchFullCatalogFromNetwork(
     (sum, item) => sum + Number(item.question_count || 0),
     0
   );
+  const totalFlashcards = questionStats.reduce(
+    (sum, item) => sum + Number(item.flashcard_count ?? item.question_count ?? 0),
+    0
+  );
 
   const snapshot: CatalogSnapshot = {
     userId,
     version:
       versionInfo?.catalog_version ??
-      `${subjects.length}|${topics.length}|${reviewers.length}|${totalQuestions}|${Date.now()}`,
+      `${subjects.length}|${topics.length}|${reviewers.length}|${totalQuestions}|${totalFlashcards}|${Date.now()}`,
     cachedAt: Date.now(),
     subjects,
     topics,
@@ -106,6 +133,7 @@ async function fetchFullCatalogFromNetwork(
       topics: topics.length,
       reviewers: reviewers.length,
       questions: totalQuestions,
+      flashcards: totalFlashcards,
     },
   };
 
@@ -192,7 +220,9 @@ export async function loadReviewerContent(
       const supabase = createClient();
       const { data, error } = await supabase
         .from("reviewers")
-        .select("id, topic_id, title, content, created_at, updated_at")
+        .select(
+          "id, topic_id, title, content, content_json, tags, created_at, updated_at"
+        )
         .eq("id", reviewerId)
         .eq("user_id", userId)
         .maybeSingle();
@@ -200,11 +230,24 @@ export async function loadReviewerContent(
       if (error) throw new Error(error.message);
       if (!data) return { reviewer: null, source: "network" };
 
-      await setCachedReviewer(userId, data);
+      const normalized = {
+        id: data.id,
+        topic_id: data.topic_id,
+        title: data.title,
+        content: data.content,
+        content_json: data.content_json
+          ? sanitizeRichTextDoc(data.content_json)
+          : null,
+        tags: Array.isArray(data.tags) ? (data.tags as string[]) : [],
+        created_at: data.created_at,
+        updated_at: data.updated_at,
+      };
+
+      await setCachedReviewer(userId, normalized);
       const saved: CachedReviewerRecord = {
         cacheKey: `${userId}:${data.id}`,
         userId,
-        ...data,
+        ...normalized,
         cachedAt: Date.now(),
       };
       return { reviewer: saved, source: "network" };
@@ -222,15 +265,19 @@ export async function loadReviewerContent(
   return promise;
 }
 
-export async function loadQuestionsForTopics(
+/**
+ * Loads ALL study items (6 quiz question types + 3 manual flashcard types)
+ * for the requested topics with IndexedDB caching.
+ */
+export async function loadStudyItemsForTopics(
   userId: string,
   topicIds: string[],
   catalog?: CatalogSnapshot | null,
   forceRefresh = false
-): Promise<{ questions: QuestionRecord[]; offlineFallback: boolean }> {
+): Promise<{ items: StudyItemRecord[]; offlineFallback: boolean }> {
   const uniqueTopicIds = Array.from(new Set(topicIds.filter(Boolean)));
   if (uniqueTopicIds.length === 0) {
-    return { questions: [], offlineFallback: false };
+    return { items: [], offlineFallback: false };
   }
 
   const statMap = new Map<string, TopicQuestionStat>();
@@ -246,13 +293,14 @@ export async function loadQuestionsForTopics(
   );
 
   const missingOrStale: string[] = [];
-  const collected = new Map<string, QuestionRecord[]>();
+  const collected = new Map<string, StudyItemRecord[]>();
 
   for (const { topicId, cached } of cachedBanks) {
     const stat = statMap.get(topicId);
-    const hasNoQuestionsInCatalog =
-      stat !== undefined && stat.question_count === 0;
-    if (hasNoQuestionsInCatalog && !forceRefresh) {
+    const totalCount = stat
+      ? Number(stat.flashcard_count ?? stat.question_count ?? 0)
+      : undefined;
+    if (totalCount === 0 && !forceRefresh) {
       collected.set(topicId, []);
       continue;
     }
@@ -277,45 +325,43 @@ export async function loadQuestionsForTopics(
 
   if (missingOrStale.length > 0) {
     const batchKey = `${userId}:${[...missingOrStale].sort().join(",")}`;
-    let batchPromise = inFlightTopicQuestions.get(batchKey);
+    let batchPromise = inFlightTopicItems.get(batchKey);
 
     if (!batchPromise) {
       batchPromise = (async () => {
         const supabase = createClient();
         const { data, error } = await supabase
           .from("questions")
-          .select(
-            "id, user_id, topic_id, type, question, choices, answer, explanation, created_at, updated_at"
-          )
+          .select(QUESTION_SELECT_COLUMNS)
           .eq("user_id", userId)
           .in("topic_id", missingOrStale)
           .order("created_at", { ascending: true });
 
         if (error) throw new Error(error.message);
 
-        const parsed: QuestionRecord[] = [];
+        const parsed: StudyItemRecord[] = [];
         for (const row of (data ?? []) as RawQuestionRow[]) {
-          const valid = parseQuestionRow(row);
+          const valid = parseStudyItemRow(row);
           if (valid) parsed.push(valid);
         }
         return parsed;
       })().finally(() => {
-        inFlightTopicQuestions.delete(batchKey);
+        inFlightTopicItems.delete(batchKey);
       });
 
-      inFlightTopicQuestions.set(batchKey, batchPromise);
+      inFlightTopicItems.set(batchKey, batchPromise);
     }
 
     try {
       const fetched = await batchPromise;
-      const byTopic = new Map<string, QuestionRecord[]>();
+      const byTopic = new Map<string, StudyItemRecord[]>();
       for (const topicId of missingOrStale) {
         byTopic.set(topicId, []);
       }
-      for (const q of fetched) {
-        const arr = byTopic.get(q.topic_id) ?? [];
-        arr.push(q);
-        byTopic.set(q.topic_id, arr);
+      for (const item of fetched) {
+        const arr = byTopic.get(item.topic_id) ?? [];
+        arr.push(item);
+        byTopic.set(item.topic_id, arr);
       }
 
       await Promise.all(
@@ -338,13 +384,35 @@ export async function loadQuestionsForTopics(
     }
   }
 
-  const allQuestions: QuestionRecord[] = [];
+  const allItems: StudyItemRecord[] = [];
   for (const topicId of uniqueTopicIds) {
     const list = collected.get(topicId);
-    if (list) allQuestions.push(...list);
+    if (list) allItems.push(...list);
   }
 
-  return { questions: allQuestions, offlineFallback };
+  return { items: allItems, offlineFallback };
+}
+
+/**
+ * Loads ONLY quiz-compatible questions (6 core quiz types).
+ * Flashcard-only records (Basic, Cloze, Image Occlusion) are excluded automatically.
+ */
+export async function loadQuestionsForTopics(
+  userId: string,
+  topicIds: string[],
+  catalog?: CatalogSnapshot | null,
+  forceRefresh = false
+): Promise<{ questions: QuestionRecord[]; offlineFallback: boolean }> {
+  const { items, offlineFallback } = await loadStudyItemsForTopics(
+    userId,
+    topicIds,
+    catalog,
+    forceRefresh
+  );
+  return {
+    questions: items.filter(isQuizQuestionRecord),
+    offlineFallback,
+  };
 }
 
 export async function loadQuestionsByIds(
@@ -358,7 +426,9 @@ export async function loadQuestionsByIds(
   const cachedMap = new Map<string, QuestionRecord>();
   for (const bank of banks) {
     for (const q of bank.questions) {
-      cachedMap.set(q.id, q);
+      if (isQuizQuestionRecord(q)) {
+        cachedMap.set(q.id, q);
+      }
     }
   }
 
@@ -370,9 +440,7 @@ export async function loadQuestionsByIds(
       const supabase = createClient();
       const { data, error } = await supabase
         .from("questions")
-        .select(
-          "id, user_id, topic_id, type, question, choices, answer, explanation, created_at, updated_at"
-        )
+        .select(QUESTION_SELECT_COLUMNS)
         .eq("user_id", userId)
         .in("id", missingIds);
 
@@ -395,9 +463,8 @@ export async function loadQuestionsByIds(
 }
 
 /**
- * Hybrid user-scoped search: searches cached subjects/topics/reviewers/questions locally first,
- * and falls back to the indexed server-side `search_my_catalog` RPC when no local matches exist
- * (or when searching uncached question prompts) without downloading the entire question bank.
+ * Hybrid user-scoped search: searches cached subjects/topics/reviewers/questions/tags locally first,
+ * and falls back to the indexed server-side `search_my_catalog` RPC when no local matches exist.
  */
 export async function searchStudyContent(
   userId: string,
@@ -455,7 +522,10 @@ export async function searchStudyContent(
     }
 
     for (const reviewer of catalog.reviewers) {
-      if (reviewer.title.toLowerCase().includes(normalized)) {
+      const tagMatch = (reviewer.tags ?? []).some((t) =>
+        t.toLowerCase().includes(normalized)
+      );
+      if (reviewer.title.toLowerCase().includes(normalized) || tagMatch) {
         const topic = topicById.get(reviewer.topic_id);
         const subject = topic ? subjectById.get(topic.subject_id) : undefined;
         pushUnique({
@@ -477,9 +547,13 @@ export async function searchStudyContent(
       const subject = topic ? subjectById.get(topic.subject_id) : undefined;
       for (const q of bank.questions) {
         if (questionMatches >= 8) break;
+        const tagMatch = (q.tags ?? []).some((t) =>
+          t.toLowerCase().includes(normalized)
+        );
         if (
           q.question.toLowerCase().includes(normalized) ||
-          (q.explanation ?? "").toLowerCase().includes(normalized)
+          (q.explanation ?? "").toLowerCase().includes(normalized) ||
+          tagMatch
         ) {
           pushUnique({
             entity_type: "question",
@@ -499,7 +573,6 @@ export async function searchStudyContent(
     }
   }
 
-  // Limited server-side search fallback for uncached user questions or empty cache
   try {
     const supabase = createClient();
     const { data } = await supabase.rpc("search_my_catalog", {

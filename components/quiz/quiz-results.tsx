@@ -16,6 +16,7 @@ import { useCatalog } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
 import { toggleQuestionBookmark } from "@/lib/storage/local-store";
 import { Card, CardContent } from "@/components/ui/card";
+import { RichTextViewer } from "@/components/editor/rich-text-viewer";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -227,9 +228,15 @@ export function QuizResults({
                   </IconTooltip>
                 </div>
 
-                <p className="text-[15px] sm:text-base font-medium leading-relaxed text-foreground">
-                  {question.question}
-                </p>
+                {question.question_json ? (
+                  <div className="text-[15px] sm:text-base">
+                    <RichTextViewer doc={question.question_json} />
+                  </div>
+                ) : (
+                  <p className="text-[15px] sm:text-base font-medium leading-relaxed text-foreground">
+                    {question.question}
+                  </p>
+                )}
 
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   <div
@@ -254,7 +261,12 @@ export function QuizResults({
                   </div>
                 </div>
 
-                {question.explanation ? (
+                {question.explanation_json ? (
+                  <div className="rounded-[14px] border border-border bg-card px-4 py-3 text-sm text-muted-foreground leading-relaxed">
+                    <p className="mb-1 font-medium text-foreground">Explanation</p>
+                    <RichTextViewer doc={question.explanation_json} />
+                  </div>
+                ) : question.explanation ? (
                   <div className="rounded-[14px] border border-border bg-card px-4 py-3 text-sm text-muted-foreground leading-relaxed">
                     <span className="font-medium text-foreground">Explanation: </span>
                     {question.explanation}

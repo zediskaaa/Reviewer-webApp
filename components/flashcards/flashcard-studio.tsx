@@ -1,29 +1,64 @@
 "use client";
 
-import * as React from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
+  ArrowLeftRight,
   Bookmark,
-  Check,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Eye,
+  Flame,
+  Hash,
   Layers,
+  Maximize2,
+  Minimize2,
+  Pencil,
+  Plus,
+  RotateCcw,
   RotateCw,
   Shuffle,
+  Trash2,
 } from "lucide-react";
-import { useCatalog } from "@/components/providers/workspace-provider";
+import {
+  useCatalog,
+  useContextualHeaderAction,
+} from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
-import { loadQuestionsForTopics } from "@/lib/cache/repository";
+import { loadStudyItemsForTopics } from "@/lib/cache/repository";
+import {
+  invalidateCachedTopicQuestions,
+  invalidateCatalogCache,
+} from "@/lib/cache/indexed-db";
+import { deleteQuestionAction } from "@/features/study/actions";
 import { formatCorrectAnswer } from "@/lib/quiz/checker";
 import { shuffleArray } from "@/lib/quiz/engine";
 import {
-  setFlashcardCardStatus,
+  expandStudyItemsToReviewCards,
+  isSrsCardDifficult,
+  isSrsCardDue,
+  isSrsCardNew,
+  previewSrsIntervals,
+  type ReviewCardUnit,
+} from "@/lib/study/spaced-repetition";
+import {
+  recordSrsCardReview,
   toggleQuestionBookmark,
 } from "@/lib/storage/local-store";
 import { notifyError, notifySuccess } from "@/lib/ui/toast";
-import { QUESTION_TYPE_LABELS, type QuestionRecord } from "@/types/database";
+import { RichTextViewer } from "@/components/editor/rich-text-viewer";
+import { ImageOcclusionViewer } from "@/components/flashcards/image-occlusion-viewer";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {
+  STUDY_ITEM_TYPE_LABELS,
+  type FlashcardRecord,
+  type QuestionRecord,
+  type StudyItemRecord,
+} from "@/types/database";
+import type { SrsRating } from "@/types/storage";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -40,12 +75,28 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { IconTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
-function FlashcardFrontBody({ question }: { question: QuestionRecord }) {
+const FlashcardEditorDialog = dynamic(
+  () =>
+    import("@/components/flashcards/flashcard-editor-dialog").then(
+      (m) => m.FlashcardEditorDialog
+    ),
+  { ssr: false }
+);
+
+type QueueFilter = "due" | "new" | "difficult" | "all";
+
+function QuizQuestionFront({ question }: { question: QuestionRecord }) {
   return (
     <div className="space-y-5">
-      <p className="text-xl sm:text-[23px] font-medium leading-relaxed text-foreground">
-        {question.question}
-      </p>
+      {question.question_json ? (
+        <div className="text-left sm:text-center">
+          <RichTextViewer doc={question.question_json} />
+        </div>
+      ) : (
+        <p className="text-xl sm:text-[23px] font-medium leading-relaxed text-foreground">
+          {question.question}
+        </p>
+      )}
 
       {question.type === "multiple_choice" ? (
         <ul className="space-y-2 text-left max-w-xl mx-auto">
@@ -63,7 +114,8 @@ function FlashcardFrontBody({ question }: { question: QuestionRecord }) {
         </ul>
       ) : null}
 
-      {question.type === "modified_true_or_false" && question.choices?.underlinedTerm ? (
+      {question.type === "modified_true_or_false" &&
+      question.choices?.underlinedTerm ? (
         <p className="text-sm text-muted-foreground">
           Evaluated term:{" "}
           <span className="font-semibold underline decoration-brand decoration-2 underline-offset-4 text-foreground">
@@ -111,7 +163,7 @@ function FlashcardFrontBody({ question }: { question: QuestionRecord }) {
   );
 }
 
-function FlashcardBackBody({ question }: { question: QuestionRecord }) {
+function QuizQuestionBack({ question }: { question: QuestionRecord }) {
   return (
     <div className="space-y-4">
       <p className="text-xs font-semibold uppercase tracking-[0.06em] text-brand-text">
@@ -155,7 +207,11 @@ function FlashcardBackBody({ question }: { question: QuestionRecord }) {
         </p>
       )}
 
-      {question.explanation ? (
+      {question.explanation_json ? (
+        <div className="mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm">
+          <RichTextViewer doc={question.explanation_json} />
+        </div>
+      ) : question.explanation ? (
         <div className="mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm text-muted-foreground leading-relaxed">
           {question.explanation}
         </div>
@@ -173,20 +229,45 @@ export function FlashcardStudio() {
     userId,
     catalog,
     loading: catalogLoading,
+    refreshCatalog,
     subjectById,
     topicById,
     topicsBySubject,
   } = useCatalog();
   const study = useLocalStudy();
 
-  const [subjectOverride, setSubjectOverride] = React.useState<string | null>(null);
-  const [topicOverride, setTopicOverride] = React.useState<string | null>(null);
-  const [filterMode, setFilterMode] = React.useState<"all" | "learning">("all");
-  const [cards, setCards] = React.useState<QuestionRecord[]>([]);
-  const [loadingCards, setLoadingCards] = React.useState(false);
-  const [currentIndex, setCurrentIndex] = React.useState(0);
-  const [revealed, setRevealed] = React.useState(false);
-  const [shuffled, setShuffled] = React.useState(false);
+  const [subjectOverride, setSubjectOverride] = useState<string | null>(null);
+  const [topicOverride, setTopicOverride] = useState<string | null>(null);
+  const [selectedTag, setSelectedTag] = useState<string>("all");
+  const [queueFilter, setQueueFilter] = useState<QueueFilter>("all");
+  const [learnUntilMastered, setLearnUntilMastered] = useState(false);
+  const [reverseDirection, setReverseDirection] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
+
+  const [fetchedScope, setFetchedScope] = useState<{
+    key: string;
+    items: StudyItemRecord[];
+  }>({ key: "", items: [] });
+  const [reloadNonce, setReloadNonce] = useState(0);
+
+  // Active review session queue override (for shuffle / Learn-mode re-queue / retake missed)
+  const [customSession, setCustomSession] = useState<{
+    scopeKey: string;
+    queue: ReviewCardUnit[];
+  } | null>(null);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [revealed, setRevealed] = useState(false);
+  const [revealedMaskIds, setRevealedMaskIds] = useState<Set<string>>(
+    () => new Set()
+  );
+  const [missedCardKeys, setMissedCardKeys] = useState<string[]>([]);
+  const [sessionCompleted, setSessionCompleted] = useState(false);
+  const [sessionReviewedCount, setSessionReviewedCount] = useState(0);
+
+  // Manual flashcard create / edit / delete dialogs
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editingCard, setEditingCard] = useState<FlashcardRecord | null>(null);
+  const [deletingCard, setDeletingCard] = useState<FlashcardRecord | null>(null);
 
   const derivedTopic =
     initialTopic && topicById.has(initialTopic)
@@ -198,142 +279,352 @@ export function FlashcardStudio() {
     derivedTopic?.subject_id ??
     (initialSubject && subjectById.has(initialSubject) ? initialSubject : "all");
 
-  const topicId =
-    topicOverride ?? (derivedTopic ? derivedTopic.id : "all");
+  const topicId = topicOverride ?? (derivedTopic ? derivedTopic.id : "all");
 
-  const availableTopics = React.useMemo(() => {
+  const availableTopics = useMemo(() => {
     if (!catalog) return [];
     if (subjectId === "all") return catalog.topics;
     return topicsBySubject.get(subjectId) ?? [];
   }, [catalog, subjectId, topicsBySubject]);
 
-  const targetTopicIds = React.useMemo(() => {
+  const targetTopicIds = useMemo(() => {
     if (topicId !== "all") return [topicId];
     return availableTopics.map((t) => t.id);
   }, [topicId, availableTopics]);
 
-  // Fetch cached/remote question bank for selected scope
-  React.useEffect(() => {
-    if (!catalog || targetTopicIds.length === 0) {
-      return;
-    }
+  const openCreateFlashcard = () => {
+    setEditingCard(null);
+    setEditorOpen(true);
+  };
+
+  useContextualHeaderAction(
+    catalog && catalog.topics.length > 0 ? "New flashcard" : null,
+    openCreateFlashcard
+  );
+
+  const fetchScopeKey = `${userId}|${targetTopicIds.join(",")}|${reloadNonce}`;
+
+  // Load ALL study items (quiz bank + manual Basic/Cloze/Occlusion flashcards)
+  useEffect(() => {
+    if (!catalog || targetTopicIds.length === 0) return;
 
     let cancelled = false;
-    void loadQuestionsForTopics(userId, targetTopicIds, catalog)
-      .then(({ questions }) => {
+    void loadStudyItemsForTopics(
+      userId,
+      targetTopicIds,
+      catalog,
+      reloadNonce > 0
+    )
+      .then(({ items }) => {
         if (cancelled) return;
-        setCards(shuffled ? shuffleArray(questions) : questions);
-        setCurrentIndex(0);
-        setRevealed(false);
+        setFetchedScope({ key: fetchScopeKey, items });
       })
       .catch((err) => {
         if (!cancelled) {
+          setFetchedScope({ key: fetchScopeKey, items: [] });
           notifyError("Unable to load flashcards", err);
         }
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingCards(false);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [userId, catalog, targetTopicIds, shuffled]);
+  }, [userId, catalog, targetTopicIds, reloadNonce, fetchScopeKey]);
 
-  const activeDeck = React.useMemo(
-    () => (!catalog || targetTopicIds.length === 0 ? [] : cards),
-    [catalog, targetTopicIds.length, cards]
+  const hasTargets = Boolean(catalog && targetTopicIds.length > 0);
+  const loadingCards = hasTargets && fetchedScope.key !== fetchScopeKey;
+  const rawItems = useMemo(
+    () => (hasTargets && fetchedScope.key === fetchScopeKey ? fetchedScope.items : []),
+    [hasTargets, fetchedScope, fetchScopeKey]
   );
 
-  const visibleCards = React.useMemo(() => {
-    if (filterMode === "all") return activeDeck;
-    return activeDeck.filter(
-      (c) => study.flashcardProgress[c.id]?.status !== "known"
+  const allUnits = useMemo(
+    () => expandStudyItemsToReviewCards(rawItems),
+    [rawItems]
+  );
+
+  const availableTags = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const unit of allUnits) {
+      for (const tag of unit.tags) {
+        const lower = tag.toLowerCase();
+        if (!map.has(lower)) map.set(lower, tag);
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => a.localeCompare(b));
+  }, [allUnits]);
+
+  const tagFilteredUnits = useMemo(() => {
+    if (selectedTag === "all") return allUnits;
+    const lower = selectedTag.toLowerCase();
+    return allUnits.filter((u) =>
+      u.tags.some((t) => t.toLowerCase() === lower)
     );
-  }, [activeDeck, filterMode, study.flashcardProgress]);
+  }, [allUnits, selectedTag]);
+
+  // Snapshot timestamp for queue counts
+  const [queueNow, setQueueNow] = useState<number>(() => Date.now());
+
+  const queueCounts = useMemo(() => {
+    let due = 0;
+    let fresh = 0;
+    let difficult = 0;
+    let mastered = 0;
+    for (const unit of tagFilteredUnits) {
+      const s = study.srsProgress[unit.cardKey];
+      if (isSrsCardNew(s)) fresh += 1;
+      if (isSrsCardDue(s, queueNow)) due += 1;
+      if (isSrsCardDifficult(s)) difficult += 1;
+      if (s?.mastery === "mastered") mastered += 1;
+    }
+    return {
+      all: tagFilteredUnits.length,
+      due,
+      new: fresh,
+      difficult,
+      mastered,
+    };
+  }, [tagFilteredUnits, study.srsProgress, queueNow]);
+
+  const deckScopeKey = `${fetchScopeKey}|${selectedTag}|${queueFilter}`;
+
+  const defaultQueue = useMemo(() => {
+    return tagFilteredUnits.filter((unit) => {
+      const s = study.srsProgress[unit.cardKey];
+      if (queueFilter === "due") return isSrsCardDue(s, queueNow);
+      if (queueFilter === "new") return isSrsCardNew(s);
+      if (queueFilter === "difficult") return isSrsCardDifficult(s);
+      return true;
+    });
+  }, [tagFilteredUnits, study.srsProgress, queueFilter, queueNow]);
+
+  const sessionQueue = useMemo(() => {
+    if (customSession && customSession.scopeKey === deckScopeKey) {
+      return customSession.queue;
+    }
+    return defaultQueue;
+  }, [customSession, deckScopeKey, defaultQueue]);
+
+  const resetSessionCursor = () => {
+    setCurrentIndex(0);
+    setRevealed(false);
+    setRevealedMaskIds(new Set());
+    setMissedCardKeys([]);
+    setSessionCompleted(false);
+    setSessionReviewedCount(0);
+  };
+
+  const rebuildQueue = (
+    filter: QueueFilter,
+    sourceUnits: ReviewCardUnit[],
+    shouldShuffle = false
+  ) => {
+    const now = Date.now();
+    setQueueNow(now);
+    const filtered = sourceUnits.filter((unit) => {
+      const s = study.srsProgress[unit.cardKey];
+      if (filter === "due") return isSrsCardDue(s, now);
+      if (filter === "new") return isSrsCardNew(s);
+      if (filter === "difficult") return isSrsCardDifficult(s);
+      return true;
+    });
+    const nextQueue = shouldShuffle ? shuffleArray(filtered) : filtered;
+    setCustomSession({
+      scopeKey: `${fetchScopeKey}|${selectedTag}|${filter}`,
+      queue: nextQueue,
+    });
+    resetSessionCursor();
+  };
 
   const safeIndex =
-    visibleCards.length > 0 ? Math.min(currentIndex, visibleCards.length - 1) : 0;
+    sessionQueue.length > 0
+      ? Math.min(currentIndex, sessionQueue.length - 1)
+      : 0;
+  const currentUnit = sessionQueue[safeIndex] ?? null;
 
-  const currentCard = visibleCards[safeIndex] ?? null;
-  const knownCount = React.useMemo(
-    () =>
-      activeDeck.filter((c) => study.flashcardProgress[c.id]?.status === "known")
-        .length,
-    [activeDeck, study.flashcardProgress]
-  );
-
-  const goPrev = React.useCallback(() => {
-    if (visibleCards.length === 0) return;
-    setCurrentIndex((prev) => Math.max(0, Math.min(prev, visibleCards.length - 1) - 1));
-    setRevealed(false);
-  }, [visibleCards.length, setCurrentIndex, setRevealed]);
-
-  const goNext = React.useCallback(() => {
-    if (visibleCards.length === 0) return;
-    setCurrentIndex((prev) =>
-      Math.min(visibleCards.length - 1, Math.min(prev, visibleCards.length - 1) + 1)
-    );
-    setRevealed(false);
-  }, [visibleCards.length, setCurrentIndex, setRevealed]);
-
-  const markCard = React.useCallback(
-    (status: "learning" | "known") => {
-      if (!currentCard) return;
-      setFlashcardCardStatus(userId, currentCard.id, status);
-      if (safeIndex < visibleCards.length - 1) {
-        setCurrentIndex(safeIndex + 1);
+  const toggleReveal = () => {
+    if (!currentUnit) return;
+    setRevealed((prev) => {
+      const next = !prev;
+      if (currentUnit.kind === "occlusion") {
+        if (next) {
+          setRevealedMaskIds(
+            currentUnit.targetMaskId
+              ? new Set([currentUnit.targetMaskId])
+              : new Set(currentUnit.item.answer.masks.map((m) => m.id))
+          );
+        } else {
+          setRevealedMaskIds(new Set());
+        }
       }
-      setRevealed(false);
-    },
-    [userId, currentCard, safeIndex, visibleCards.length, setCurrentIndex, setRevealed]
-  );
+      return next;
+    });
+  };
 
-  // Keyboard navigation
-  React.useEffect(() => {
+  const goPrev = () => {
+    if (sessionQueue.length === 0) return;
+    setCurrentIndex((prev) => Math.max(0, prev - 1));
+    setRevealed(false);
+    setRevealedMaskIds(new Set());
+  };
+
+  const goNext = () => {
+    if (sessionQueue.length === 0) return;
+    setCurrentIndex((prev) => Math.min(sessionQueue.length - 1, prev + 1));
+    setRevealed(false);
+    setRevealedMaskIds(new Set());
+  };
+
+  const handleRate = (rating: SrsRating) => {
+    if (!currentUnit) return;
+
+    recordSrsCardReview(userId, currentUnit.cardKey, rating);
+    setSessionReviewedCount((c) => c + 1);
+
+    const needsRetry = rating === "again" || rating === "hard";
+    if (needsRetry) {
+      setMissedCardKeys((prev) =>
+        prev.includes(currentUnit.cardKey)
+          ? prev
+          : [...prev, currentUnit.cardKey]
+      );
+    }
+
+    if (learnUntilMastered && needsRetry) {
+      // Re-insert card 2 slots later (or end of queue) until rated Good or Easy
+      const baseQueue =
+        customSession && customSession.scopeKey === deckScopeKey
+          ? customSession.queue
+          : sessionQueue;
+      const insertAt = Math.min(baseQueue.length, safeIndex + 3);
+      const next = [...baseQueue];
+      next.splice(insertAt, 0, currentUnit);
+      setCustomSession({ scopeKey: deckScopeKey, queue: next });
+      setCurrentIndex(safeIndex + 1);
+      setRevealed(false);
+      setRevealedMaskIds(new Set());
+      return;
+    }
+
+    if (safeIndex < sessionQueue.length - 1) {
+      // Freeze the active queue order on first rating so mid-session SRS updates don't shift indices
+      if (!customSession || customSession.scopeKey !== deckScopeKey) {
+        setCustomSession({ scopeKey: deckScopeKey, queue: sessionQueue });
+      }
+      setCurrentIndex(safeIndex + 1);
+      setRevealed(false);
+      setRevealedMaskIds(new Set());
+    } else {
+      setSessionCompleted(true);
+      setRevealed(false);
+      setRevealedMaskIds(new Set());
+    }
+  };
+
+  const keyHandlersRef = useRef({
+    toggleReveal,
+    goPrev,
+    goNext,
+    handleRate,
+  });
+
+  useEffect(() => {
+    keyHandlersRef.current = {
+      toggleReveal,
+      goPrev,
+      goNext,
+      handleRate,
+    };
+  });
+
+  // Keyboard shortcuts
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT" ||
-          target.isContentEditable)
+        editorOpen ||
+        deletingCard ||
+        (target &&
+          (target.tagName === "INPUT" ||
+            target.tagName === "TEXTAREA" ||
+            target.tagName === "SELECT" ||
+            target.isContentEditable))
       ) {
         return;
       }
 
+      if (e.key === "Escape" && focusMode) {
+        setFocusMode(false);
+        return;
+      }
+
+      if (
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        e.key.toLowerCase() === "f"
+      ) {
+        e.preventDefault();
+        setFocusMode((prev) => !prev);
+        return;
+      }
+
+      if (sessionCompleted || !currentUnit) return;
+
       if (e.key === " " || e.key === "Enter") {
-        if (currentCard) {
-          e.preventDefault();
-          setRevealed((r) => !r);
-        }
+        e.preventDefault();
+        keyHandlersRef.current.toggleReveal();
       } else if (e.key === "ArrowLeft") {
         e.preventDefault();
-        goPrev();
+        keyHandlersRef.current.goPrev();
       } else if (e.key === "ArrowRight") {
         e.preventDefault();
-        goNext();
-      } else if (e.key === "1" && revealed) {
+        keyHandlersRef.current.goNext();
+      } else if (revealed && e.key === "1") {
         e.preventDefault();
-        markCard("learning");
-      } else if (e.key === "2" && revealed) {
+        keyHandlersRef.current.handleRate("again");
+      } else if (revealed && e.key === "2") {
         e.preventDefault();
-        markCard("known");
+        keyHandlersRef.current.handleRate("hard");
+      } else if (revealed && e.key === "3") {
+        e.preventDefault();
+        keyHandlersRef.current.handleRate("good");
+      } else if (revealed && e.key === "4") {
+        e.preventDefault();
+        keyHandlersRef.current.handleRate("easy");
       }
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [currentCard, revealed, goPrev, goNext, markCard]);
+  }, [editorOpen, deletingCard, focusMode, sessionCompleted, currentUnit, revealed]);
 
-  const handleShuffle = () => {
-    setShuffled(true);
-    setCards((prev) => shuffleArray(prev));
-    setCurrentIndex(0);
-    setRevealed(false);
-    notifySuccess("Flashcards shuffled");
+  const handleDeleteManualCard = async () => {
+    if (!deletingCard) return;
+    const res = await deleteQuestionAction(deletingCard.id);
+    if (!res.ok) {
+      notifyError("Unable to delete flashcard", res.error);
+      return res;
+    }
+    await invalidateCatalogCache(userId);
+    await invalidateCachedTopicQuestions(userId, deletingCard.topic_id);
+    await refreshCatalog();
+    setDeletingCard(null);
+    setReloadNonce((n) => n + 1);
+    notifySuccess("Flashcard deleted");
   };
+
+  const currentTopic = currentUnit ? topicById.get(currentUnit.topicId) : undefined;
+  const currentSubject = currentTopic
+    ? subjectById.get(currentTopic.subject_id)
+    : undefined;
+  const currentSrs = currentUnit
+    ? study.srsProgress[currentUnit.cardKey]
+    : undefined;
+  const intervalPreview = useMemo(
+    () => previewSrsIntervals(currentSrs),
+    [currentSrs]
+  );
 
   if (catalogLoading && !catalog) {
     return (
@@ -345,290 +636,736 @@ export function FlashcardStudio() {
     );
   }
 
-  const currentTopic = currentCard ? topicById.get(currentCard.topic_id) : undefined;
-  const currentSubject = currentTopic
-    ? subjectById.get(currentTopic.subject_id)
-    : undefined;
-  const cardStatus = currentCard
-    ? study.flashcardProgress[currentCard.id]?.status
-    : undefined;
-  const isBookmarked = currentCard
-    ? study.bookmarkedQuestions.some((b) => b.questionId === currentCard.id)
+  const isBookmarked = currentUnit
+    ? study.bookmarkedQuestions.some(
+        (b) => b.questionId === currentUnit.sourceId
+      )
     : false;
 
+  const isManualFlashcard =
+    currentUnit !== null && currentUnit.kind !== "quiz";
+
   const progressPct =
-    visibleCards.length > 0
-      ? Math.round(((safeIndex + 1) / visibleCards.length) * 100)
+    sessionQueue.length > 0
+      ? Math.round(((safeIndex + 1) / sessionQueue.length) * 100)
       : 0;
 
-  return (
-    <div className="mx-auto max-w-[860px] space-y-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-[28px] sm:text-[34px] font-semibold tracking-tight text-foreground">
-            Flashcards
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Active recall powered directly by the question bank.
-          </p>
-        </div>
-        {activeDeck.length > 0 ? (
-          <Badge variant="brand" className="self-start sm:self-auto px-3 py-1 tabular-nums">
-            {knownCount} of {activeDeck.length} marked Know It
-          </Badge>
-        ) : null}
-      </div>
+  // Render front & back faces cleanly for every card type
+  const renderCardStage = (unit: ReviewCardUnit) => {
+    if (unit.kind === "basic") {
+      const flippedByDirection =
+        unit.reversedVariant !== reverseDirection;
+      const showBackContent = flippedByDirection ? !revealed : revealed;
 
-      {/* Scope & Controls Toolbar */}
-      <Card>
-        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center flex-1">
-            <Select
-              value={subjectId}
-              onValueChange={(next) => {
-                setLoadingCards(true);
-                setSubjectOverride(next);
-                setTopicOverride("all");
-              }}
-            >
-              <SelectTrigger className="w-full sm:w-52 rounded-full" aria-label="Select subject">
-                <SelectValue placeholder="All subjects" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All subjects</SelectItem>
-                {(catalog?.subjects ?? []).map((s) => (
-                  <SelectItem key={s.id} value={s.id}>
-                    {s.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Select
-              value={topicId}
-              onValueChange={(next) => {
-                setLoadingCards(true);
-                setTopicOverride(next);
-              }}
-            >
-              <SelectTrigger className="w-full sm:w-56 rounded-full" aria-label="Select topic">
-                <SelectValue placeholder="All topics" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All topics</SelectItem>
-                {availableTopics.map((t) => (
-                  <SelectItem key={t.id} value={t.id}>
-                    {t.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant={filterMode === "learning" ? "soft" : "outline"}
-              size="sm"
-              onClick={() => {
-                setFilterMode((prev) => (prev === "all" ? "learning" : "all"));
-                setCurrentIndex(0);
-                setRevealed(false);
-              }}
-            >
-              {filterMode === "learning" ? "Showing Still Learning" : "Still Learning only"}
-            </Button>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleShuffle}
-              disabled={cards.length < 2}
-            >
-              <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
-              Shuffle
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Main Flashcard Stage */}
-      {loadingCards ? (
-        <FlashcardStageSkeleton />
-      ) : !currentCard ? (
-        <EmptyState
-          icon={Layers}
-          title={
-            filterMode === "learning" && cards.length > 0
-              ? "All cards in this deck are marked Know It"
-              : "No flashcards available"
-          }
-          description={
-            filterMode === "learning" && cards.length > 0
-              ? "Switch back to All cards to review the entire deck again."
-              : "Add questions inside any topic under Subjects, or select a different subject/topic."
-          }
-          action={
-            filterMode === "learning" && cards.length > 0 ? (
-              <Button onClick={() => setFilterMode("all")}>Show all cards</Button>
-            ) : (
-              <Button asChild variant="outline">
-                <Link href="/subjects" prefetch={false}>
-                  Go to Subjects
-                </Link>
-              </Button>
-            )
-          }
-        />
-      ) : (
+      return (
         <div className="space-y-4">
-          {/* Progress Header */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs text-muted-foreground tabular-nums">
-              <span>
-                Card {safeIndex + 1} of {visibleCards.length}
-              </span>
-              <span>{progressPct}%</span>
-            </div>
-            <div
-              role="progressbar"
-              aria-label="Flashcard deck progress"
-              aria-valuenow={progressPct}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              className="h-1.5 w-full overflow-hidden rounded-full bg-card border border-border"
-            >
-              <div
-                className="h-full rounded-full bg-brand transition-[width] duration-200"
-                style={{ width: `${progressPct}%` }}
-              />
-            </div>
+          <p className="text-xs font-semibold uppercase tracking-[0.06em] text-brand-text">
+            {showBackContent ? "Back" : "Front"}
+            {flippedByDirection && !revealed ? " (Reversed)" : ""}
+          </p>
+          <div className="text-left sm:text-center">
+            {showBackContent ? (
+              unit.item.answer.backJson ? (
+                <RichTextViewer doc={unit.item.answer.backJson} />
+              ) : (
+                <p className="text-xl sm:text-2xl font-medium text-foreground">
+                  {unit.item.answer.backText}
+                </p>
+              )
+            ) : unit.item.question_json ? (
+              <RichTextViewer doc={unit.item.question_json} />
+            ) : (
+              <p className="text-xl sm:text-2xl font-medium text-foreground">
+                {unit.item.question}
+              </p>
+            )}
           </div>
 
-          {/* Interactive Centered Flashcard */}
-          <Card className="overflow-hidden">
-            <CardContent className="p-0">
-              <div className="flex items-center justify-between gap-2 border-b border-border px-5 py-3.5 sm:px-6">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Badge variant="brand">
-                    {QUESTION_TYPE_LABELS[currentCard.type]}
-                  </Badge>
-                  {currentSubject ? (
-                    <Badge variant="outline">{currentSubject.name}</Badge>
-                  ) : null}
-                  {cardStatus === "known" ? (
-                    <Badge variant="success">Know It</Badge>
-                  ) : cardStatus === "learning" ? (
-                    <Badge variant="highlight">Still Learning</Badge>
-                  ) : null}
-                </div>
+          {revealed && unit.item.explanation_json ? (
+            <div className="mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm">
+              <RichTextViewer doc={unit.item.explanation_json} />
+            </div>
+          ) : revealed && unit.item.explanation ? (
+            <div className="mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm text-muted-foreground">
+              {unit.item.explanation}
+            </div>
+          ) : null}
+        </div>
+      );
+    }
 
-                <IconTooltip
-                  label={isBookmarked ? "Remove bookmark" : "Bookmark card"}
+    if (unit.kind === "cloze") {
+      return (
+        <div className="space-y-4">
+          <p className="text-xs font-semibold uppercase tracking-[0.06em] text-brand-text">
+            Cloze Deletion · Group c{unit.clozeGroup}
+          </p>
+          <div className="text-left sm:text-center text-lg sm:text-xl leading-relaxed">
+            <RichTextViewer
+              doc={unit.item.question_json}
+              clozeMode={revealed ? "revealed" : "hidden"}
+              activeClozeGroup={unit.clozeGroup}
+              onRevealCloze={() => setRevealed(true)}
+            />
+          </div>
+          {revealed && unit.item.explanation_json ? (
+            <div className="mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm">
+              <RichTextViewer doc={unit.item.explanation_json} />
+            </div>
+          ) : revealed && unit.item.explanation ? (
+            <div className="mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm text-muted-foreground">
+              {unit.item.explanation}
+            </div>
+          ) : null}
+        </div>
+      );
+    }
+
+    if (unit.kind === "occlusion") {
+      return (
+        <div className="space-y-4">
+          <div className="space-y-1">
+            <p className="text-xs font-semibold uppercase tracking-[0.06em] text-brand-text">
+              Image Occlusion
+              {unit.maskIndex !== null ? ` · Target #${unit.maskIndex + 1}` : ""}
+            </p>
+            <p className="text-base sm:text-lg font-medium text-foreground">
+              {unit.item.question}
+            </p>
+          </div>
+          <ImageOcclusionViewer
+            userId={userId}
+            imageId={unit.item.answer.imageId}
+            masks={unit.item.answer.masks}
+            revealedMaskIds={revealedMaskIds}
+            activeMaskId={unit.targetMaskId}
+            onToggleMask={(maskId) => {
+              setRevealedMaskIds((prev) => {
+                const next = new Set(prev);
+                if (next.has(maskId)) next.delete(maskId);
+                else next.add(maskId);
+                return next;
+              });
+              setRevealed(true);
+            }}
+          />
+          {revealed && unit.item.explanation_json ? (
+            <div className="mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm">
+              <RichTextViewer doc={unit.item.explanation_json} />
+            </div>
+          ) : revealed && unit.item.explanation ? (
+            <div className="mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm text-muted-foreground">
+              {unit.item.explanation}
+            </div>
+          ) : null}
+        </div>
+      );
+    }
+
+    // Quiz question bank item (supports optional reverse direction!)
+    const showBack = reverseDirection ? !revealed : revealed;
+    return showBack ? (
+      <QuizQuestionBack question={unit.item} />
+    ) : (
+      <QuizQuestionFront question={unit.item} />
+    );
+  };
+
+  return (
+    <div
+      className={cn(
+        focusMode
+          ? "fixed inset-0 z-40 overflow-y-auto bg-background px-4 py-6 sm:px-8"
+          : "mx-auto max-w-[920px] space-y-6"
+      )}
+    >
+      <div className={cn(focusMode && "mx-auto max-w-[820px] space-y-5")}>
+        {!focusMode ? (
+          <>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <h1 className="text-[28px] sm:text-[34px] font-semibold tracking-tight text-foreground">
+                  Flashcards
+                </h1>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Spaced repetition across manual Basic, Cloze, Image Occlusion, and Question Bank cards.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {queueCounts.all > 0 ? (
+                  <Badge variant="brand" className="px-3 py-1 tabular-nums">
+                    {queueCounts.mastered} mastered · {queueCounts.due} due
+                  </Badge>
+                ) : null}
+                <Button
+                  size="sm"
+                  onClick={openCreateFlashcard}
+                  disabled={!catalog || catalog.topics.length === 0}
                 >
-                  <Button
-                    variant={isBookmarked ? "soft" : "ghost"}
-                    size="iconSm"
-                    aria-label={isBookmarked ? "Remove bookmark" : "Bookmark card"}
-                    aria-pressed={isBookmarked}
-                    onClick={() => {
-                      const added = toggleQuestionBookmark(userId, {
-                        questionId: currentCard.id,
-                        topicId: currentCard.topic_id,
-                        subjectId: currentTopic?.subject_id ?? "",
-                      });
-                      notifySuccess(
-                        added ? "Question bookmarked" : "Bookmark removed"
-                      );
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  Create flashcard
+                </Button>
+              </div>
+            </div>
+
+            {/* Scope, Queue & Study Mode Controls */}
+            <Card>
+              <CardContent className="space-y-3.5 p-4">
+                <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+                  <Select
+                    value={subjectId}
+                    onValueChange={(next) => {
+                      setSubjectOverride(next);
+                      setTopicOverride("all");
+                      setSelectedTag("all");
+                      setCustomSession(null);
+                      resetSessionCursor();
                     }}
                   >
-                    <Bookmark
-                      className={`h-4 w-4 ${isBookmarked ? "fill-current" : ""}`}
-                      aria-hidden="true"
-                    />
-                  </Button>
-                </IconTooltip>
-              </div>
+                    <SelectTrigger
+                      className="w-full sm:w-48 rounded-full"
+                      aria-label="Select subject"
+                    >
+                      <SelectValue placeholder="All subjects" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All subjects</SelectItem>
+                      {(catalog?.subjects ?? []).map((s) => (
+                        <SelectItem key={s.id} value={s.id}>
+                          {s.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
 
-              <button
-                type="button"
-                onClick={() => setRevealed((r) => !r)}
-                aria-expanded={revealed}
-                className="flex min-h-[340px] sm:min-h-[380px] w-full flex-col items-center justify-center px-6 py-10 sm:px-12 text-center transition-colors duration-150 hover:bg-surface-subtle/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring cursor-pointer"
-              >
-                <div className="w-full max-w-2xl">
-                  {revealed ? (
-                    <FlashcardBackBody question={currentCard} />
-                  ) : (
-                    <FlashcardFrontBody question={currentCard} />
-                  )}
+                  <Select
+                    value={topicId}
+                    onValueChange={(next) => {
+                      setTopicOverride(next);
+                      setSelectedTag("all");
+                      setCustomSession(null);
+                      resetSessionCursor();
+                    }}
+                  >
+                    <SelectTrigger
+                      className="w-full sm:w-52 rounded-full"
+                      aria-label="Select topic"
+                    >
+                      <SelectValue placeholder="All topics" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All topics</SelectItem>
+                      {availableTopics.map((t) => (
+                        <SelectItem key={t.id} value={t.id}>
+                          {t.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
+                  {availableTags.length > 0 ? (
+                    <Select
+                      value={selectedTag}
+                      onValueChange={(next) => {
+                        setSelectedTag(next);
+                        setCustomSession(null);
+                        resetSessionCursor();
+                      }}
+                    >
+                      <SelectTrigger
+                        className="w-full sm:w-44 rounded-full"
+                        aria-label="Filter by tag"
+                      >
+                        <SelectValue placeholder="All tags" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All tags</SelectItem>
+                        {availableTags.map((tag) => (
+                          <SelectItem key={tag} value={tag}>
+                            #{tag}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : null}
+
+                  <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
+                    <Button
+                      variant={learnUntilMastered ? "soft" : "outline"}
+                      size="sm"
+                      onClick={() => setLearnUntilMastered((v) => !v)}
+                      title="Re-queue cards rated Again or Hard until answered Good or Easy"
+                    >
+                      <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+                      Learn mode
+                    </Button>
+
+                    <Button
+                      variant={reverseDirection ? "soft" : "outline"}
+                      size="sm"
+                      onClick={() => {
+                        setReverseDirection((v) => !v);
+                        setRevealed(false);
+                      }}
+                      title="Study cards Back to Front"
+                    >
+                      <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      Reverse
+                    </Button>
+
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        rebuildQueue(queueFilter, tagFilteredUnits, true);
+                        notifySuccess("Deck shuffled");
+                      }}
+                      disabled={sessionQueue.length < 2}
+                    >
+                      <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
+                      Shuffle
+                    </Button>
+
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setFocusMode(true)}
+                      title="Focus Mode (F)"
+                    >
+                      <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      Focus
+                    </Button>
+                  </div>
                 </div>
 
-                <span className="mt-8 inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-subtle px-3.5 py-1.5 text-xs font-medium text-muted-foreground">
-                  {revealed ? (
-                    <>
-                      <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
-                      Tap or press Space to show question
-                    </>
-                  ) : (
-                    <>
-                      <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                      Tap or press Space to reveal answer
-                    </>
-                  )}
-                </span>
-              </button>
+                {/* Queue Pills: Due / New / Difficult / All */}
+                <div className="flex flex-wrap items-center gap-1.5 border-t border-border pt-3">
+                  {(
+                    [
+                      { id: "all", label: "All cards", count: queueCounts.all },
+                      { id: "due", label: "Due now", count: queueCounts.due },
+                      { id: "new", label: "New", count: queueCounts.new },
+                      {
+                        id: "difficult",
+                        label: "Difficult",
+                        count: queueCounts.difficult,
+                      },
+                    ] as const
+                  ).map((q) => (
+                    <button
+                      key={q.id}
+                      type="button"
+                      onClick={() => {
+                        setQueueFilter(q.id);
+                        setQueueNow(Date.now());
+                        setCustomSession(null);
+                        resetSessionCursor();
+                      }}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors",
+                        queueFilter === q.id
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-surface-subtle text-muted-foreground hover:bg-muted hover:text-foreground"
+                      )}
+                    >
+                      <span>{q.label}</span>
+                      <span className="tabular-nums opacity-75">{q.count}</span>
+                    </button>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </>
+        ) : (
+          <div className="flex items-center justify-between border-b border-border pb-3">
+            <div>
+              <p className="text-xs font-medium text-brand-text">Focus Mode</p>
+              <p className="text-sm font-semibold text-foreground">
+                Flashcard Review
+              </p>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setFocusMode(false)}
+            >
+              <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+              Exit Focus (Esc)
+            </Button>
+          </div>
+        )}
+
+        {/* Main Flashcard Stage */}
+        {loadingCards ? (
+          <FlashcardStageSkeleton />
+        ) : sessionCompleted ? (
+          <Card>
+            <CardContent className="flex flex-col items-center justify-center gap-4 px-6 py-12 text-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-success-soft text-success-text">
+                <CheckCircle2 className="h-7 w-7" aria-hidden="true" />
+              </div>
+              <div className="space-y-1">
+                <h2 className="text-xl font-semibold text-foreground">
+                  Session complete
+                </h2>
+                <p className="text-sm text-muted-foreground max-w-md">
+                  You completed {sessionReviewedCount} review
+                  {sessionReviewedCount === 1 ? "" : "s"}. Next review dates were
+                  scheduled locally using SM-2 spaced repetition.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+                {missedCardKeys.length > 0 ? (
+                  <Button
+                    onClick={() => {
+                      const missedSet = new Set(missedCardKeys);
+                      const retryUnits = tagFilteredUnits.filter((u) =>
+                        missedSet.has(u.cardKey)
+                      );
+                      setCustomSession({
+                        scopeKey: deckScopeKey,
+                        queue: retryUnits,
+                      });
+                      resetSessionCursor();
+                    }}
+                  >
+                    <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                    Retake difficult ({missedCardKeys.length})
+                  </Button>
+                ) : null}
+                <Button
+                  variant="outline"
+                  onClick={() => rebuildQueue("all", tagFilteredUnits, false)}
+                >
+                  Study full deck again
+                </Button>
+              </div>
             </CardContent>
           </Card>
-
-          {/* Study Controls */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                onClick={goPrev}
-                disabled={safeIndex === 0}
-                className="flex-1 sm:flex-initial min-h-[44px]"
+        ) : !currentUnit ? (
+          <EmptyState
+            icon={Layers}
+            title={
+              allUnits.length > 0
+                ? `No cards in "${queueFilter}" queue`
+                : "No flashcards in this scope yet"
+            }
+            description={
+              allUnits.length > 0
+                ? "Switch back to All cards or pick a different queue/tag filter."
+                : "Create your first Basic, Cloze Deletion, or Image Occlusion flashcard — or add questions to a topic."
+            }
+            action={
+              allUnits.length > 0 ? (
+                <Button
+                  onClick={() => {
+                    setQueueFilter("all");
+                    setSelectedTag("all");
+                  }}
+                >
+                  Show all cards
+                </Button>
+              ) : catalog && catalog.topics.length > 0 ? (
+                <Button onClick={openCreateFlashcard}>
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  Create flashcard
+                </Button>
+              ) : (
+                <Button asChild variant="outline">
+                  <Link href="/subjects" prefetch={false}>
+                    Create a subject & topic first
+                  </Link>
+                </Button>
+              )
+            }
+          />
+        ) : (
+          <div className="space-y-4">
+            {/* Progress Bar */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs text-muted-foreground tabular-nums">
+                <span>
+                  Card {safeIndex + 1} of {sessionQueue.length}
+                  {learnUntilMastered ? " · Learn mode active" : ""}
+                </span>
+                <span>{progressPct}%</span>
+              </div>
+              <div
+                role="progressbar"
+                aria-label="Flashcard deck progress"
+                aria-valuenow={progressPct}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                className="h-1.5 w-full overflow-hidden rounded-full bg-card border border-border"
               >
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                Previous
-              </Button>
-              <Button
-                variant="outline"
-                onClick={goNext}
-                disabled={safeIndex >= visibleCards.length - 1}
-                className="flex-1 sm:flex-initial min-h-[44px]"
-              >
-                Next
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </Button>
+                <div
+                  className="h-full rounded-full bg-brand transition-[width] duration-200"
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
             </div>
 
-            <div className="flex items-center gap-2.5">
-              <Button
-                variant="outline"
-                onClick={() => markCard("learning")}
-                className={cn(
-                  "flex-1 sm:flex-initial min-h-[44px]",
-                  cardStatus === "learning" && "border-highlight text-highlight-text bg-highlight-soft"
-                )}
-              >
-                Still Learning
-              </Button>
-              <Button
-                onClick={() => markCard("known")}
-                className="flex-1 sm:flex-initial min-h-[44px]"
-              >
-                <Check className="h-4 w-4" aria-hidden="true" />
-                Know It
-              </Button>
-            </div>
+            {/* Interactive Card Surface */}
+            <Card className="overflow-hidden">
+              <CardContent className="p-0">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-3.5 sm:px-6">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge variant="brand">
+                      {STUDY_ITEM_TYPE_LABELS[currentUnit.item.type]}
+                    </Badge>
+                    {currentSubject ? (
+                      <Badge variant="outline">{currentSubject.name}</Badge>
+                    ) : null}
+                    {currentSrs ? (
+                      <Badge
+                        variant={
+                          currentSrs.mastery === "mastered"
+                            ? "success"
+                            : currentSrs.mastery === "learning"
+                              ? "highlight"
+                              : "default"
+                        }
+                        className="capitalize"
+                      >
+                        {currentSrs.mastery}
+                      </Badge>
+                    ) : (
+                      <Badge variant="default">New</Badge>
+                    )}
+                    {currentUnit.tags.slice(0, 3).map((tag) => (
+                      <Badge
+                        key={tag}
+                        variant="default"
+                        className="gap-0.5 font-normal"
+                      >
+                        <Hash className="h-2.5 w-2.5 opacity-60" aria-hidden="true" />
+                        {tag}
+                      </Badge>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    {isManualFlashcard ? (
+                      <>
+                        <IconTooltip label="Edit flashcard">
+                          <Button
+                            variant="ghost"
+                            size="iconSm"
+                            aria-label="Edit flashcard"
+                            onClick={() => {
+                              setEditingCard(currentUnit.item as FlashcardRecord);
+                              setEditorOpen(true);
+                            }}
+                          >
+                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                          </Button>
+                        </IconTooltip>
+                        <IconTooltip label="Delete flashcard">
+                          <Button
+                            variant="ghost"
+                            size="iconSm"
+                            aria-label="Delete flashcard"
+                            onClick={() =>
+                              setDeletingCard(currentUnit.item as FlashcardRecord)
+                            }
+                          >
+                            <Trash2
+                              className="h-3.5 w-3.5 text-destructive-text"
+                              aria-hidden="true"
+                            />
+                          </Button>
+                        </IconTooltip>
+                      </>
+                    ) : null}
+
+                    <IconTooltip
+                      label={isBookmarked ? "Remove bookmark" : "Bookmark card"}
+                    >
+                      <Button
+                        variant={isBookmarked ? "soft" : "ghost"}
+                        size="iconSm"
+                        aria-label={
+                          isBookmarked ? "Remove bookmark" : "Bookmark card"
+                        }
+                        aria-pressed={isBookmarked}
+                        onClick={() => {
+                          const added = toggleQuestionBookmark(userId, {
+                            questionId: currentUnit.sourceId,
+                            topicId: currentUnit.topicId,
+                            subjectId: currentTopic?.subject_id ?? "",
+                          });
+                          notifySuccess(
+                            added ? "Card bookmarked" : "Bookmark removed"
+                          );
+                        }}
+                      >
+                        <Bookmark
+                          className={`h-4 w-4 ${isBookmarked ? "fill-current" : ""}`}
+                          aria-hidden="true"
+                        />
+                      </Button>
+                    </IconTooltip>
+                  </div>
+                </div>
+
+                {/* Card Body */}
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => {
+                    if (currentUnit.kind !== "occlusion") toggleReveal();
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === " " || e.key === "Enter") {
+                      e.preventDefault();
+                      toggleReveal();
+                    }
+                  }}
+                  aria-expanded={revealed}
+                  className="flex min-h-[340px] sm:min-h-[380px] w-full flex-col items-center justify-center px-6 py-8 sm:px-12 text-center transition-colors duration-150 hover:bg-surface-subtle/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring cursor-pointer"
+                >
+                  <div className="w-full max-w-2xl">
+                    {renderCardStage(currentUnit)}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleReveal();
+                    }}
+                    className="mt-7 inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-subtle px-4 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    {revealed ? (
+                      <>
+                        <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                        Hide answer (Space)
+                      </>
+                    ) : (
+                      <>
+                        <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                        Reveal answer (Space)
+                      </>
+                    )}
+                  </button>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* SM-2 Confidence Rating Bar (shown once answer is revealed) + Navigation */}
+            {revealed ? (
+              <div className="space-y-2.5">
+                <p className="text-center text-xs font-medium text-muted-foreground">
+                  How well did you recall this card?
+                </p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <button
+                    type="button"
+                    onClick={() => handleRate("again")}
+                    className="flex min-h-[54px] flex-col items-center justify-center rounded-2xl border border-destructive/30 bg-destructive-soft/70 px-3 py-2 text-destructive-text transition-colors hover:bg-destructive-soft"
+                  >
+                    <span className="text-sm font-semibold">1 · Again</span>
+                    <span className="text-[11px] opacity-80">
+                      {intervalPreview.again}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleRate("hard")}
+                    className="flex min-h-[54px] flex-col items-center justify-center rounded-2xl border border-highlight/40 bg-highlight-soft/70 px-3 py-2 text-highlight-text transition-colors hover:bg-highlight-soft"
+                  >
+                    <span className="text-sm font-semibold">2 · Hard</span>
+                    <span className="text-[11px] opacity-80">
+                      {intervalPreview.hard}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleRate("good")}
+                    className="flex min-h-[54px] flex-col items-center justify-center rounded-2xl border border-brand/40 bg-brand-soft/80 px-3 py-2 text-brand-text transition-colors hover:bg-brand-soft"
+                  >
+                    <span className="text-sm font-semibold">3 · Good</span>
+                    <span className="text-[11px] opacity-80">
+                      {intervalPreview.good}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleRate("easy")}
+                    className="flex min-h-[54px] flex-col items-center justify-center rounded-2xl border border-success/40 bg-success-soft/80 px-3 py-2 text-success-text transition-colors hover:bg-success-soft"
+                  >
+                    <span className="text-sm font-semibold">4 · Easy</span>
+                    <span className="text-[11px] opacity-80">
+                      {intervalPreview.easy}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-2">
+                <Button
+                  variant="outline"
+                  onClick={goPrev}
+                  disabled={safeIndex === 0}
+                  className="min-h-[44px]"
+                >
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                  Previous
+                </Button>
+                <Button onClick={toggleReveal} className="min-h-[44px] px-6">
+                  <Eye className="h-4 w-4" aria-hidden="true" />
+                  Show answer
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={goNext}
+                  disabled={safeIndex >= sessionQueue.length - 1}
+                  className="min-h-[44px]"
+                >
+                  Next
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </div>
+            )}
+
+            <p className="hidden sm:block text-center text-xs text-subtle-foreground">
+              Shortcuts: Space reveal · 1 Again · 2 Hard · 3 Good · 4 Easy · ←/→
+              navigate · F Focus Mode
+            </p>
           </div>
+        )}
+      </div>
 
-          <p className="hidden sm:block text-center text-xs text-subtle-foreground">
-            Keyboard: Space to flip · Left / Right arrows to navigate · 1 Still Learning · 2 Know It
-          </p>
-        </div>
-      )}
+      {/* Create / Edit Manual Flashcard Modal */}
+      {editorOpen && catalog ? (
+        <FlashcardEditorDialog
+          key={editingCard ? `edit-fc-${editingCard.id}` : "new-fc"}
+          open={editorOpen}
+          onOpenChange={setEditorOpen}
+          userId={userId}
+          subjects={catalog.subjects}
+          topics={catalog.topics}
+          defaultTopicId={topicId !== "all" ? topicId : availableTopics[0]?.id}
+          editingCard={editingCard}
+          onSaved={() => {
+            void refreshCatalog();
+            setReloadNonce((n) => n + 1);
+          }}
+        />
+      ) : null}
+
+      {/* Delete Manual Flashcard Confirmation */}
+      <ConfirmDialog
+        open={Boolean(deletingCard)}
+        onOpenChange={(open) => !open && setDeletingCard(null)}
+        tone="destructive"
+        icon={Trash2}
+        title="Delete flashcard?"
+        description="This manual flashcard will be permanently removed from your deck."
+        confirmLabel="Delete flashcard"
+        loadingLabel="Deleting..."
+        onConfirm={handleDeleteManualCard}
+      />
     </div>
   );
 }

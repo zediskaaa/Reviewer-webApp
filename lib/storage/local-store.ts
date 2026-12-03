@@ -8,9 +8,12 @@ import type {
   MistakeEntry,
   QuizPreferences,
   RecentReviewerEntry,
+  SrsCardState,
+  SrsRating,
   ThemePreference,
 } from "@/types/storage";
 import { localStudyExportSchema } from "@/lib/validation/schemas";
+import { reviewSrsCard } from "@/lib/study/spaced-repetition";
 
 const GLOBAL_PREFIX = "reviewer_app:v2:";
 
@@ -27,6 +30,7 @@ export function getUserStorageKeys(userId: string) {
     bookmarkedQuestions: `${p}bookmarked_questions`,
     mistakes: `${p}mistakes`,
     flashcardProgress: `${p}flashcard_progress`,
+    srsProgress: `${p}srs_progress`,
     recentReviewers: `${p}recent_reviewers`,
     quizHistory: `${p}quiz_history`,
     activeQuiz: `${p}active_quiz`,
@@ -309,6 +313,43 @@ export function setFlashcardCardStatus(
   writeStorageJson(getUserStorageKeys(userId).flashcardProgress, current);
 }
 
+// Client-side SM-2 Spaced Repetition progress (zero backend writes per rating)
+export function getSrsProgress(userId: string): Record<string, SrsCardState> {
+  const raw = readStorageJson<unknown>(
+    getUserStorageKeys(userId).srsProgress,
+    {}
+  );
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  return raw as Record<string, SrsCardState>;
+}
+
+export function recordSrsCardReview(
+  userId: string,
+  cardKey: string,
+  rating: SrsRating,
+  now = Date.now()
+): SrsCardState {
+  const current = getSrsProgress(userId);
+  const nextState = reviewSrsCard(current[cardKey], rating, now);
+  current[cardKey] = nextState;
+  writeStorageJson(getUserStorageKeys(userId).srsProgress, current);
+
+  // Keep lightweight flashcardProgress in sync for dashboard summaries
+  const simpleStatus: FlashcardStatus =
+    rating === "again" || rating === "hard" ? "learning" : "known";
+  setFlashcardCardStatus(userId, cardKey, simpleStatus);
+
+  return nextState;
+}
+
+export function resetSrsCard(userId: string, cardKey: string): void {
+  const current = getSrsProgress(userId);
+  if (cardKey in current) {
+    delete current[cardKey];
+    writeStorageJson(getUserStorageKeys(userId).srsProgress, current);
+  }
+}
+
 // Recently opened reviewers
 export function getRecentReviewers(userId: string): RecentReviewerEntry[] {
   const list = readStorageJson<unknown>(
@@ -397,6 +438,7 @@ export function exportLocalStudyData(userId: string): LocalStudyExportPayload {
     bookmarkedQuestions: getBookmarkedQuestions(userId),
     mistakes: getMistakes(userId),
     flashcardProgress: getFlashcardProgress(userId),
+    srsProgress: getSrsProgress(userId),
     recentReviewers: getRecentReviewers(userId),
     quizHistory: getQuizHistory(userId),
     activeQuiz: null,
@@ -438,6 +480,9 @@ export function applyImportedLocalStudyData(
   writeStorageJson(keys.bookmarkedQuestions, data.bookmarkedQuestions);
   writeStorageJson(keys.mistakes, data.mistakes);
   writeStorageJson(keys.flashcardProgress, data.flashcardProgress);
+  if (data.srsProgress) {
+    writeStorageJson(keys.srsProgress, data.srsProgress);
+  }
   writeStorageJson(
     keys.recentReviewers,
     data.recentReviewers.slice(0, MAX_RECENT_REVIEWERS)
@@ -464,6 +509,7 @@ export function resetLocalStudyProgress(userId: string): void {
   removeStorageKey(keys.bookmarkedQuestions);
   removeStorageKey(keys.mistakes);
   removeStorageKey(keys.flashcardProgress);
+  removeStorageKey(keys.srsProgress);
   removeStorageKey(keys.recentReviewers);
   removeStorageKey(keys.quizHistory);
   removeStorageKey(keys.activeQuiz);

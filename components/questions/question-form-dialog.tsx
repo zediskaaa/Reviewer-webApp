@@ -1,13 +1,23 @@
 "use client";
 
 import * as React from "react";
-import { AlertTriangle, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Plus, Sparkles, Trash2 } from "lucide-react";
 import {
   QUESTION_TYPES,
   QUESTION_TYPE_LABELS,
   type QuestionRecord,
   type QuestionType,
+  type RichTextDoc,
 } from "@/types/database";
+import {
+  EMPTY_RICH_TEXT_DOC,
+  countImagesInDoc,
+  extractPlainTextFromDoc,
+  plainTextToRichTextDoc,
+  sanitizeRichTextDoc,
+} from "@/lib/rich-text/schema";
+import { LazyRichTextEditor } from "@/components/editor/lazy-rich-text-editor";
+import { TagInput } from "@/components/ui/tag-input";
 import {
   createQuestionAction,
   updateQuestionAction,
@@ -99,6 +109,24 @@ export function QuestionFormDialog({
   const [explanation, setExplanation] = React.useState(
     editingQuestion?.explanation ?? ""
   );
+  const [useRichMode, setUseRichMode] = React.useState<boolean>(() =>
+    Boolean(editingQuestion?.question_json || editingQuestion?.explanation_json)
+  );
+  const [questionDoc, setQuestionDoc] = React.useState<RichTextDoc>(() =>
+    editingQuestion?.question_json
+      ? sanitizeRichTextDoc(editingQuestion.question_json) ?? EMPTY_RICH_TEXT_DOC
+      : editingQuestion?.question
+        ? plainTextToRichTextDoc(editingQuestion.question)
+        : EMPTY_RICH_TEXT_DOC
+  );
+  const [explanationDoc, setExplanationDoc] = React.useState<RichTextDoc>(() =>
+    editingQuestion?.explanation_json
+      ? sanitizeRichTextDoc(editingQuestion.explanation_json) ?? EMPTY_RICH_TEXT_DOC
+      : editingQuestion?.explanation
+        ? plainTextToRichTextDoc(editingQuestion.explanation)
+        : EMPTY_RICH_TEXT_DOC
+  );
+  const [tags, setTags] = React.useState<string[]>(editingQuestion?.tags ?? []);
 
   const [mcChoices, setMcChoices] = React.useState(() =>
     editingQuestion?.type === "multiple_choice"
@@ -198,6 +226,10 @@ export function QuestionFormDialog({
         type,
         questionText,
         explanation,
+        useRichMode,
+        questionDoc,
+        explanationDoc,
+        tags,
         mcChoices,
         mcCorrectId,
         idAnswersText,
@@ -219,6 +251,10 @@ export function QuestionFormDialog({
       type,
       questionText,
       explanation,
+      useRichMode,
+      questionDoc,
+      explanationDoc,
+      tags,
       mcChoices,
       mcCorrectId,
       idAnswersText,
@@ -251,10 +287,26 @@ export function QuestionFormDialog({
   };
 
   const buildPayload = () => {
+    const derivedQuestionText = useRichMode
+      ? extractPlainTextFromDoc(questionDoc) ||
+        (countImagesInDoc(questionDoc) > 0 ? "[Visual question]" : "")
+      : questionText;
+    const derivedExplanationText = useRichMode
+      ? extractPlainTextFromDoc(explanationDoc) ||
+        (countImagesInDoc(explanationDoc) > 0 ? "[Visual explanation]" : "")
+      : explanation;
+    const hasExplanationContent =
+      derivedExplanationText.trim().length > 0 ||
+      (useRichMode && countImagesInDoc(explanationDoc) > 0);
+
     const common = {
       topic_id: topicId,
-      question: questionText,
-      explanation: explanation || null,
+      question: derivedQuestionText,
+      question_json: useRichMode ? questionDoc : null,
+      explanation: hasExplanationContent ? derivedExplanationText : null,
+      explanation_json:
+        useRichMode && hasExplanationContent ? explanationDoc : null,
+      tags,
     };
 
     switch (type) {
@@ -470,21 +522,56 @@ export function QuestionFormDialog({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="q-prompt">
-              Question text{" "}
-              <span className="text-destructive-text" aria-hidden="true">
-                *
-              </span>
-              <span className="sr-only"> (required)</span>
-            </Label>
-            <Textarea
-              id="q-prompt"
-              rows={3}
-              value={questionText}
-              disabled={saving}
-              onChange={(e) => setQuestionText(e.target.value)}
-              placeholder="Write the question prompt clearly..."
-            />
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="q-prompt">
+                Question text{" "}
+                <span className="text-destructive-text" aria-hidden="true">
+                  *
+                </span>
+                <span className="sr-only"> (required)</span>
+              </Label>
+              <Button
+                type="button"
+                variant={useRichMode ? "soft" : "outline"}
+                size="sm"
+                className="h-7 text-xs"
+                onClick={() => {
+                  if (!useRichMode) {
+                    setQuestionDoc(plainTextToRichTextDoc(questionText));
+                    setExplanationDoc(plainTextToRichTextDoc(explanation));
+                  } else {
+                    setQuestionText(extractPlainTextFromDoc(questionDoc));
+                    setExplanation(extractPlainTextFromDoc(explanationDoc));
+                  }
+                  setUseRichMode((v) => !v);
+                }}
+              >
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                {useRichMode ? "Rich formatting on" : "Add formatting / images"}
+              </Button>
+            </div>
+            {useRichMode ? (
+              <LazyRichTextEditor
+                value={questionDoc}
+                onChange={setQuestionDoc}
+                context="quiz_question"
+                variant="compact"
+                enableTables={false}
+                enableFindReplace={false}
+                placeholder="Write the formatted question prompt or attach up to 2 images..."
+                minHeightClassName="min-h-[120px]"
+                ariaLabel="Rich question prompt editor"
+              />
+            ) : (
+              <Textarea
+                id="q-prompt"
+                rows={3}
+                value={questionText}
+                disabled={saving}
+                onChange={(e) => setQuestionText(e.target.value)}
+                placeholder="Write the question prompt clearly..."
+              />
+            )}
           </div>
 
           <div className="rounded-[16px] border border-border bg-surface-subtle/55 p-4 space-y-3.5">
@@ -857,12 +944,39 @@ export function QuestionFormDialog({
 
           <div className="space-y-2">
             <Label htmlFor="q-explanation">Explanation (optional)</Label>
-            <Textarea
-              id="q-explanation"
-              rows={2}
-              value={explanation}
-              onChange={(e) => setExplanation(e.target.value)}
-              placeholder="Explain why the answer is correct..."
+            {useRichMode ? (
+              <LazyRichTextEditor
+                value={explanationDoc}
+                onChange={setExplanationDoc}
+                context="explanation"
+                variant="compact"
+                enableTables={false}
+                enableFindReplace={false}
+                placeholder="Explain why the answer is correct (supports up to 2 images)..."
+                minHeightClassName="min-h-[100px]"
+                ariaLabel="Rich explanation editor"
+              />
+            ) : (
+              <Textarea
+                id="q-explanation"
+                rows={2}
+                value={explanation}
+                onChange={(e) => setExplanation(e.target.value)}
+                placeholder="Explain why the answer is correct..."
+              />
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="q-tags" className="text-xs text-muted-foreground">
+              Tags (optional, up to 10)
+            </Label>
+            <TagInput
+              id="q-tags"
+              value={tags}
+              onChange={setTags}
+              disabled={saving}
+              placeholder="e.g., exam-1, formulas"
             />
           </div>
 

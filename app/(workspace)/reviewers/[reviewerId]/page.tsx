@@ -10,12 +10,17 @@ import {
   ChevronDown,
   ChevronUp,
   ClipboardCheck,
+  EyeOff,
   FileText,
+  Hash,
   Layers,
   List,
+  Maximize2,
+  Minimize2,
   Pencil,
   RefreshCw,
   Search,
+  Sparkles,
   Trash2,
   WifiOff,
   X,
@@ -33,12 +38,18 @@ import {
   invalidateCatalogCache,
   type CachedReviewerRecord,
 } from "@/lib/cache/indexed-db";
+import {
+  extractHeadingsFromRichDoc,
+  extractImageIdsFromDoc,
+} from "@/lib/rich-text/schema";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
 import { notifyError, notifySuccess } from "@/lib/ui/toast";
 import {
   extractMarkdownHeadings,
   MarkdownReader,
 } from "@/components/reviewers/markdown-reader";
+import { RichTextViewer } from "@/components/editor/rich-text-viewer";
+import type { FlashcardInitialDraft } from "@/components/flashcards/flashcard-editor-dialog";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -47,12 +58,20 @@ import { ReviewerDetailSkeleton } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { IconTooltip } from "@/components/ui/tooltip";
-import { formatRelativeDate } from "@/lib/utils";
+import { cn, formatRelativeDate } from "@/lib/utils";
 
 const ReviewerEditorDialog = dynamic(
   () =>
     import("@/components/reviewers/reviewer-editor-dialog").then(
       (m) => m.ReviewerEditorDialog
+    ),
+  { ssr: false }
+);
+
+const FlashcardEditorDialog = dynamic(
+  () =>
+    import("@/components/flashcards/flashcard-editor-dialog").then(
+      (m) => m.FlashcardEditorDialog
     ),
   { ssr: false }
 );
@@ -68,6 +87,7 @@ export default function ReviewerDetailPage() {
     topicById,
     subjectById,
     questionCountByTopic,
+    flashcardCountByTopic,
   } = useCatalog();
   const study = useLocalStudy();
 
@@ -85,9 +105,21 @@ export default function ReviewerDetailPage() {
   const [matchCount, setMatchCount] = React.useState(0);
   const [activeMatch, setActiveMatch] = React.useState(0);
   const [mobileTocOpen, setMobileTocOpen] = React.useState(false);
+  const [focusMode, setFocusMode] = React.useState(false);
 
   const [editOpen, setEditOpen] = React.useState(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
+
+  // Convert Reviewer Notes -> Flashcard contextual selection state
+  const articleRef = React.useRef<HTMLDivElement | null>(null);
+  const [selectedSnippet, setSelectedSnippet] = React.useState<{
+    text: string;
+    top: number;
+    left: number;
+  } | null>(null);
+  const [flashcardDraft, setFlashcardDraft] =
+    React.useState<FlashcardInitialDraft | null>(null);
+  const [flashcardDialogOpen, setFlashcardDialogOpen] = React.useState(false);
 
   const catalogMeta = reviewerById.get(params.reviewerId);
   const expectedUpdatedAt = catalogMeta?.updated_at;
@@ -162,10 +194,34 @@ export default function ReviewerDetailPage() {
     });
   }, [userId, reviewer, topicById]);
 
-  const headings = React.useMemo(
-    () => (reviewer ? extractMarkdownHeadings(reviewer.content) : []),
-    [reviewer]
+  const isRichDoc = Boolean(reviewer?.content_json);
+
+  const headings = React.useMemo(() => {
+    if (!reviewer) return [];
+    if (reviewer.content_json) {
+      return extractHeadingsFromRichDoc(reviewer.content_json);
+    }
+    return extractMarkdownHeadings(reviewer.content);
+  }, [reviewer]);
+
+  const reviewerImageIds = React.useMemo(
+    () => extractImageIdsFromDoc(reviewer?.content_json),
+    [reviewer?.content_json]
   );
+
+  // Sync match count for rich-text viewer DOM marks
+  React.useEffect(() => {
+    if (!isRichDoc) return;
+    const raf = window.requestAnimationFrame(() => {
+      if (inDocSearch.trim().length < 2) {
+        setMatchCount(0);
+        return;
+      }
+      const hits = articleRef.current?.querySelectorAll("[data-search-hit]") ?? [];
+      setMatchCount(hits.length);
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [isRichDoc, inDocSearch, reviewer]);
 
   React.useEffect(() => {
     if (!inDocSearch.trim() || matchCount === 0) return;
@@ -175,10 +231,92 @@ export default function ReviewerDetailPage() {
     el?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [activeMatch, inDocSearch, matchCount]);
 
+  // Keyboard shortcuts: F for Focus Mode, Escape to exit Focus Mode
+  React.useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const inEditable =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable);
+
+      if (e.key === "Escape" && focusMode) {
+        setFocusMode(false);
+        return;
+      }
+      if (
+        !inEditable &&
+        !editOpen &&
+        !flashcardDialogOpen &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        e.key.toLowerCase() === "f"
+      ) {
+        e.preventDefault();
+        setFocusMode((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [focusMode, editOpen, flashcardDialogOpen]);
+
+  // Contextual "Convert selection to flashcard" popover when selecting text inside reviewer
+  const handleReaderSelection = React.useCallback(() => {
+    const container = articleRef.current;
+    if (!container) return;
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+      setSelectedSnippet(null);
+      return;
+    }
+    const text = sel.toString().trim();
+    if (text.length < 3 || text.length > 1500) {
+      setSelectedSnippet(null);
+      return;
+    }
+    const range = sel.getRangeAt(0);
+    if (!container.contains(range.commonAncestorContainer)) {
+      setSelectedSnippet(null);
+      return;
+    }
+
+    const rangeRect = range.getBoundingClientRect();
+    const containerRect = container.getBoundingClientRect();
+    const left = Math.max(
+      110,
+      Math.min(
+        containerRect.width - 110,
+        rangeRect.left + rangeRect.width / 2 - containerRect.left
+      )
+    );
+    const top = Math.max(8, rangeRect.top - containerRect.top - 48);
+    setSelectedSnippet({ text, top, left });
+  }, []);
+
+  const openNoteToFlashcard = (mode: "flashcard_basic" | "flashcard_cloze") => {
+    if (!reviewer) return;
+    const snippet = selectedSnippet?.text ?? "";
+    setFlashcardDraft({
+      type: mode,
+      topicId: reviewer.topic_id,
+      frontText: snippet,
+      tags: reviewer.tags ?? [],
+      suggestedImageIds: reviewerImageIds,
+    });
+    setSelectedSnippet(null);
+    window.getSelection()?.removeAllRanges();
+    setFlashcardDialogOpen(true);
+  };
+
   const topic = reviewer ? topicById.get(reviewer.topic_id) : undefined;
   const subject = topic ? subjectById.get(topic.subject_id) : undefined;
   const topicQuestionCount = reviewer
     ? (questionCountByTopic.get(reviewer.topic_id) ?? 0)
+    : 0;
+  const topicFlashcardCount = reviewer
+    ? (flashcardCountByTopic.get(reviewer.topic_id) ?? topicQuestionCount)
     : 0;
 
   const isBookmarked = study.bookmarkedReviewers.some(
@@ -252,74 +390,89 @@ export default function ReviewerDetailPage() {
     );
   }
 
-  const showToc = headings.length >= 2;
+  const showToc = !focusMode && headings.length >= 2;
+  const reviewerTags = reviewer.tags ?? [];
+
+  const readerArticle = (
+    <div
+      ref={articleRef}
+      onMouseUp={handleReaderSelection}
+      onTouchEnd={handleReaderSelection}
+      className="relative mx-auto max-w-[68ch]"
+    >
+      {/* Floating Note-to-Flashcard Contextual Pill */}
+      {selectedSnippet ? (
+        <div
+          role="toolbar"
+          aria-label="Convert selected notes to flashcard"
+          style={{
+            top: selectedSnippet.top,
+            left: selectedSnippet.left,
+            transform: "translateX(-50%)",
+          }}
+          className="folio-popover absolute z-20 flex items-center gap-1 rounded-full border border-border-strong bg-popover px-2 py-1 shadow-md"
+        >
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-7 rounded-full px-2.5 text-xs text-foreground hover:bg-brand-soft hover:text-brand-text"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => openNoteToFlashcard("flashcard_basic")}
+          >
+            <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+            Create flashcard
+          </Button>
+          <span className="h-3.5 w-px bg-border" aria-hidden="true" />
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-7 rounded-full px-2.5 text-xs text-foreground hover:bg-brand-soft hover:text-brand-text"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => openNoteToFlashcard("flashcard_cloze")}
+          >
+            <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+            Create Cloze
+          </Button>
+        </div>
+      ) : null}
+
+      {reviewer.content_json ? (
+        <RichTextViewer
+          doc={reviewer.content_json}
+          searchQuery={inDocSearch}
+          activeMatchIndex={activeMatch}
+        />
+      ) : (
+        <MarkdownReader
+          content={reviewer.content}
+          searchQuery={inDocSearch}
+          activeMatchIndex={activeMatch}
+          onMatchCountChange={setMatchCount}
+        />
+      )}
+    </div>
+  );
 
   return (
-    <div className="mx-auto max-w-[1160px] space-y-5">
-      <nav
-        aria-label="Breadcrumb"
-        className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground min-w-0"
-      >
-        <Link
-          href={subject ? `/subjects/${subject.id}` : "/reviewers"}
-          prefetch={false}
-          className="inline-flex items-center gap-1.5 hover:text-foreground transition-colors"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          {subject ? subject.name : "Reviewers"}
-        </Link>
-        {topic ? (
-          <>
-            <span aria-hidden="true">/</span>
-            <Link
-              href={`/subjects/${topic.subject_id}?topic=${topic.id}`}
-              prefetch={false}
-              className="truncate max-w-[200px] hover:text-foreground transition-colors"
-            >
-              {topic.name}
-            </Link>
-          </>
-        ) : null}
-        <span aria-hidden="true">/</span>
-        <span className="truncate max-w-[260px] font-medium text-foreground">
-          {reviewer.title}
-        </span>
-      </nav>
-
-      <Card>
-        <CardContent className="space-y-4 p-5 sm:p-6">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="space-y-2 min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                {subject ? <Badge variant="brand">{subject.name}</Badge> : null}
-                {topic ? <Badge variant="default">{topic.name}</Badge> : null}
-                {source === "offline-cache" ? (
-                  <Badge variant="highlight">Offline copy</Badge>
-                ) : null}
-              </div>
-              <h1 className="text-[24px] sm:text-[32px] font-semibold leading-tight tracking-tight text-foreground break-words">
+    <div
+      className={cn(
+        focusMode
+          ? "fixed inset-0 z-40 overflow-y-auto bg-background px-4 py-6 sm:px-8 sm:py-10"
+          : "mx-auto max-w-[1160px] space-y-5"
+      )}
+    >
+      {focusMode ? (
+        <div className="mx-auto max-w-[820px] space-y-6">
+          <div className="flex items-center justify-between gap-3 border-b border-border pb-4">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-brand-text">Focus Mode</p>
+              <h1 className="truncate text-lg font-semibold text-foreground">
                 {reviewer.title}
               </h1>
-              <p className="text-xs text-subtle-foreground">
-                Created {formatRelativeDate(reviewer.created_at)} · Updated{" "}
-                {formatRelativeDate(reviewer.updated_at)}
-              </p>
             </div>
-
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <Button
-                variant={isBookmarked ? "soft" : "outline"}
-                size="sm"
-                onClick={handleToggleBookmark}
-                aria-pressed={isBookmarked}
-              >
-                <Bookmark
-                  className={`h-4 w-4 ${isBookmarked ? "fill-current" : ""}`}
-                  aria-hidden="true"
-                />
-                {isBookmarked ? "Bookmarked" : "Bookmark"}
-              </Button>
-
+            <div className="flex items-center gap-2 shrink-0">
               <Button
                 variant="outline"
                 size="sm"
@@ -328,204 +481,289 @@ export default function ReviewerDetailPage() {
                 <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                 Edit
               </Button>
-
-              <IconTooltip label="Delete reviewer">
-                <Button
-                  variant="ghost"
-                  size="iconSm"
-                  aria-label="Delete reviewer"
-                  onClick={() => setDeleteOpen(true)}
-                >
-                  <Trash2
-                    className="h-4 w-4 text-destructive-text"
-                    aria-hidden="true"
-                  />
-                </Button>
-              </IconTooltip>
-
-              <IconTooltip label="Sync latest copy">
-                <Button
-                  variant="outline"
-                  size="iconSm"
-                  onClick={() => void fetchContent(true, true)}
-                  disabled={refreshing}
-                  aria-label="Refresh reviewer content"
-                >
-                  <RefreshCw
-                    className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
-                    aria-hidden="true"
-                  />
-                </Button>
-              </IconTooltip>
-
-              {topicQuestionCount > 0 ? (
-                <>
-                  <Button asChild size="sm">
-                    <Link
-                      href={`/quiz?subject=${topic?.subject_id ?? "all"}&topic=${reviewer.topic_id}`}
-                      prefetch={false}
-                    >
-                      <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
-                      Practice quiz
-                    </Link>
-                  </Button>
-                  <Button asChild variant="outline" size="sm">
-                    <Link
-                      href={`/flashcards?subject=${topic?.subject_id ?? "all"}&topic=${reviewer.topic_id}`}
-                      prefetch={false}
-                    >
-                      <Layers className="h-4 w-4" aria-hidden="true" />
-                      Flashcards
-                    </Link>
-                  </Button>
-                </>
-              ) : null}
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setFocusMode(false)}
+              >
+                <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Exit Focus (Esc)
+              </Button>
             </div>
           </div>
 
-          <div className="flex flex-col gap-2.5 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2 w-full sm:max-w-sm">
-              <div className="relative flex-1">
-                <Search
-                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
-                  aria-hidden="true"
-                />
-                <Input
-                  type="search"
-                  value={inDocSearch}
-                  onChange={(e) => {
-                    setInDocSearch(e.target.value);
-                    setActiveMatch(0);
-                  }}
-                  placeholder="Find in this reviewer..."
-                  aria-label="Search within current reviewer"
-                  className="h-9 rounded-full pl-9 pr-9 text-sm"
-                />
-                {inDocSearch ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setInDocSearch("");
-                      setActiveMatch(0);
-                    }}
-                    aria-label="Clear find in reviewer"
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-surface-subtle hover:text-foreground cursor-pointer"
+          <Card>
+            <CardContent className="px-6 py-8 sm:px-12 sm:py-12">
+              {readerArticle}
+            </CardContent>
+          </Card>
+        </div>
+      ) : (
+        <>
+          <nav
+            aria-label="Breadcrumb"
+            className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground min-w-0"
+          >
+            <Link
+              href={subject ? `/subjects/${subject.id}` : "/reviewers"}
+              prefetch={false}
+              className="inline-flex items-center gap-1.5 hover:text-foreground transition-colors"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              {subject ? subject.name : "Reviewers"}
+            </Link>
+            {topic ? (
+              <>
+                <span aria-hidden="true">/</span>
+                <Link
+                  href={`/subjects/${topic.subject_id}?topic=${topic.id}`}
+                  prefetch={false}
+                  className="truncate max-w-[200px] hover:text-foreground transition-colors"
+                >
+                  {topic.name}
+                </Link>
+              </>
+            ) : null}
+            <span aria-hidden="true">/</span>
+            <span className="truncate max-w-[260px] font-medium text-foreground">
+              {reviewer.title}
+            </span>
+          </nav>
+
+          <Card>
+            <CardContent className="space-y-4 p-5 sm:p-6">
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                <div className="space-y-2 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {subject ? (
+                      <Badge variant="brand">{subject.name}</Badge>
+                    ) : null}
+                    {topic ? <Badge variant="default">{topic.name}</Badge> : null}
+                    {source === "offline-cache" ? (
+                      <Badge variant="highlight">Offline copy</Badge>
+                    ) : null}
+                    {reviewerTags.map((tag) => (
+                      <Badge
+                        key={tag}
+                        variant="default"
+                        className="gap-1 font-normal"
+                      >
+                        <Hash className="h-2.5 w-2.5 opacity-60" aria-hidden="true" />
+                        {tag}
+                      </Badge>
+                    ))}
+                  </div>
+                  <h1 className="text-[24px] sm:text-[32px] font-semibold leading-tight tracking-tight text-foreground break-words">
+                    {reviewer.title}
+                  </h1>
+                  <p className="text-xs text-subtle-foreground">
+                    Created {formatRelativeDate(reviewer.created_at)} · Updated{" "}
+                    {formatRelativeDate(reviewer.updated_at)} · Tip: highlight any
+                    passage below to turn it into a flashcard or Cloze card
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setFocusMode(true)}
+                    title="Distraction-free Focus Mode (F)"
                   >
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
+                    <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Focus
+                  </Button>
+
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => openNoteToFlashcard("flashcard_basic")}
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-brand-text" aria-hidden="true" />
+                    New card
+                  </Button>
+
+                  <Button
+                    variant={isBookmarked ? "soft" : "outline"}
+                    size="sm"
+                    onClick={handleToggleBookmark}
+                    aria-pressed={isBookmarked}
+                  >
+                    <Bookmark
+                      className={`h-4 w-4 ${isBookmarked ? "fill-current" : ""}`}
+                      aria-hidden="true"
+                    />
+                    {isBookmarked ? "Bookmarked" : "Bookmark"}
+                  </Button>
+
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setEditOpen(true)}
+                  >
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    Edit
+                  </Button>
+
+                  <IconTooltip label="Delete reviewer">
+                    <Button
+                      variant="ghost"
+                      size="iconSm"
+                      aria-label="Delete reviewer"
+                      onClick={() => setDeleteOpen(true)}
+                    >
+                      <Trash2
+                        className="h-4 w-4 text-destructive-text"
+                        aria-hidden="true"
+                      />
+                    </Button>
+                  </IconTooltip>
+
+                  <IconTooltip label="Sync latest copy">
+                    <Button
+                      variant="outline"
+                      size="iconSm"
+                      onClick={() => void fetchContent(true, true)}
+                      disabled={refreshing}
+                      aria-label="Refresh reviewer content"
+                    >
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
+                        aria-hidden="true"
+                      />
+                    </Button>
+                  </IconTooltip>
+
+                  {topicQuestionCount > 0 ? (
+                    <Button asChild size="sm">
+                      <Link
+                        href={`/quiz?subject=${topic?.subject_id ?? "all"}&topic=${reviewer.topic_id}`}
+                        prefetch={false}
+                      >
+                        <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+                        Practice quiz
+                      </Link>
+                    </Button>
+                  ) : null}
+
+                  {topicFlashcardCount > 0 ? (
+                    <Button asChild variant="outline" size="sm">
+                      <Link
+                        href={`/flashcards?subject=${topic?.subject_id ?? "all"}&topic=${reviewer.topic_id}`}
+                        prefetch={false}
+                      >
+                        <Layers className="h-4 w-4" aria-hidden="true" />
+                        Flashcards ({topicFlashcardCount})
+                      </Link>
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2.5 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-2 w-full sm:max-w-sm">
+                  <div className="relative flex-1">
+                    <Search
+                      className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
+                      aria-hidden="true"
+                    />
+                    <Input
+                      type="search"
+                      value={inDocSearch}
+                      onChange={(e) => {
+                        setInDocSearch(e.target.value);
+                        setActiveMatch(0);
+                      }}
+                      placeholder="Find in this reviewer..."
+                      aria-label="Search within current reviewer"
+                      className="h-9 rounded-full pl-9 pr-9 text-sm"
+                    />
+                    {inDocSearch ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setInDocSearch("");
+                          setActiveMatch(0);
+                        }}
+                        aria-label="Clear find in reviewer"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-surface-subtle hover:text-foreground cursor-pointer"
+                      >
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    ) : null}
+                  </div>
+
+                  {inDocSearch.trim().length >= 2 ? (
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span className="text-xs text-muted-foreground tabular-nums px-1.5">
+                        {matchCount > 0 ? `${activeMatch + 1}/${matchCount}` : "0"}
+                      </span>
+                      <IconTooltip label="Previous match">
+                        <Button
+                          variant="outline"
+                          size="iconSm"
+                          disabled={matchCount === 0}
+                          aria-label="Previous match"
+                          onClick={() =>
+                            setActiveMatch((prev) =>
+                              prev <= 0 ? matchCount - 1 : prev - 1
+                            )
+                          }
+                          className="h-8 w-8"
+                        >
+                          <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Button>
+                      </IconTooltip>
+                      <IconTooltip label="Next match">
+                        <Button
+                          variant="outline"
+                          size="iconSm"
+                          disabled={matchCount === 0}
+                          aria-label="Next match"
+                          onClick={() =>
+                            setActiveMatch((prev) => (prev + 1) % matchCount)
+                          }
+                          className="h-8 w-8"
+                        >
+                          <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Button>
+                      </IconTooltip>
+                    </div>
+                  ) : null}
+                </div>
+
+                {showToc ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setMobileTocOpen((v) => !v)}
+                    aria-expanded={mobileTocOpen}
+                    className="xl:hidden self-start sm:self-auto"
+                  >
+                    <List className="h-4 w-4" aria-hidden="true" />
+                    Contents ({headings.length})
+                  </Button>
                 ) : null}
               </div>
 
-              {inDocSearch.trim().length >= 2 ? (
-                <div className="flex items-center gap-1 shrink-0">
-                  <span className="text-xs text-muted-foreground tabular-nums px-1.5">
-                    {matchCount > 0 ? `${activeMatch + 1}/${matchCount}` : "0"}
-                  </span>
-                  <IconTooltip label="Previous match">
-                    <Button
-                      variant="outline"
-                      size="iconSm"
-                      disabled={matchCount === 0}
-                      aria-label="Previous match"
-                      onClick={() =>
-                        setActiveMatch((prev) =>
-                          prev <= 0 ? matchCount - 1 : prev - 1
-                        )
-                      }
-                      className="h-8 w-8"
-                    >
-                      <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Button>
-                  </IconTooltip>
-                  <IconTooltip label="Next match">
-                    <Button
-                      variant="outline"
-                      size="iconSm"
-                      disabled={matchCount === 0}
-                      aria-label="Next match"
-                      onClick={() =>
-                        setActiveMatch((prev) => (prev + 1) % matchCount)
-                      }
-                      className="h-8 w-8"
-                    >
-                      <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Button>
-                  </IconTooltip>
-                </div>
-              ) : null}
-            </div>
-
-            {showToc ? (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setMobileTocOpen((v) => !v)}
-                aria-expanded={mobileTocOpen}
-                className="xl:hidden self-start sm:self-auto"
-              >
-                <List className="h-4 w-4" aria-hidden="true" />
-                Contents ({headings.length})
-              </Button>
-            ) : null}
-          </div>
-
-          {showToc && mobileTocOpen ? (
-            <nav
-              aria-label="Table of contents"
-              className="rounded-[16px] border border-border bg-surface-subtle p-4 xl:hidden"
-            >
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-subtle-foreground">
-                On this page
-              </p>
-              <ul className="space-y-1.5 text-sm">
-                {headings.map((h) => (
-                  <li key={h.id} className={h.level === 3 ? "pl-4" : undefined}>
-                    <a
-                      href={`#${h.id}`}
-                      onClick={() => setMobileTocOpen(false)}
-                      className="block py-0.5 text-muted-foreground hover:text-brand-text transition-colors"
-                    >
-                      {h.text}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          ) : null}
-        </CardContent>
-      </Card>
-
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 items-start">
-        <Card className={showToc ? "xl:col-span-9" : "xl:col-span-12"}>
-          <CardContent className="px-5 py-7 sm:px-10 sm:py-10">
-            <div className="mx-auto max-w-[68ch]">
-              <MarkdownReader
-                content={reviewer.content}
-                searchQuery={inDocSearch}
-                activeMatchIndex={activeMatch}
-                onMatchCountChange={setMatchCount}
-              />
-            </div>
-          </CardContent>
-        </Card>
-
-        {showToc ? (
-          <aside className="hidden xl:block xl:col-span-3 sticky top-24">
-            <Card>
-              <CardContent className="p-5">
-                <p className="mb-3 text-xs font-semibold uppercase tracking-[0.06em] text-subtle-foreground">
-                  Table of contents
-                </p>
-                <nav aria-label="Table of contents">
-                  <ul className="space-y-2 text-sm">
+              {showToc && mobileTocOpen ? (
+                <nav
+                  aria-label="Table of contents"
+                  className="rounded-[16px] border border-border bg-surface-subtle p-4 xl:hidden"
+                >
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-subtle-foreground">
+                    On this page
+                  </p>
+                  <ul className="space-y-1.5 text-sm">
                     {headings.map((h) => (
                       <li
                         key={h.id}
-                        className={h.level === 3 ? "pl-3.5" : undefined}
+                        className={h.level === 3 ? "pl-4" : undefined}
                       >
                         <a
                           href={`#${h.id}`}
-                          className="block leading-snug text-muted-foreground hover:text-brand-text transition-colors"
+                          onClick={() => setMobileTocOpen(false)}
+                          className="block py-0.5 text-muted-foreground hover:text-brand-text transition-colors"
                         >
                           {h.text}
                         </a>
@@ -533,11 +771,48 @@ export default function ReviewerDetailPage() {
                     ))}
                   </ul>
                 </nav>
+              ) : null}
+            </CardContent>
+          </Card>
+
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 items-start">
+            <Card className={showToc ? "xl:col-span-9" : "xl:col-span-12"}>
+              <CardContent className="px-5 py-7 sm:px-10 sm:py-10">
+                {readerArticle}
               </CardContent>
             </Card>
-          </aside>
-        ) : null}
-      </div>
+
+            {showToc ? (
+              <aside className="hidden xl:block xl:col-span-3 sticky top-24">
+                <Card>
+                  <CardContent className="p-5">
+                    <p className="mb-3 text-xs font-semibold uppercase tracking-[0.06em] text-subtle-foreground">
+                      Table of contents
+                    </p>
+                    <nav aria-label="Table of contents">
+                      <ul className="space-y-2 text-sm">
+                        {headings.map((h) => (
+                          <li
+                            key={h.id}
+                            className={h.level === 3 ? "pl-3.5" : undefined}
+                          >
+                            <a
+                              href={`#${h.id}`}
+                              className="block leading-snug text-muted-foreground hover:text-brand-text transition-colors"
+                            >
+                              {h.text}
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    </nav>
+                  </CardContent>
+                </Card>
+              </aside>
+            ) : null}
+          </div>
+        </>
+      )}
 
       {editOpen ? (
         <ReviewerEditorDialog
@@ -552,10 +827,28 @@ export default function ReviewerDetailPage() {
             topic_id: reviewer.topic_id,
             title: reviewer.title,
             content: reviewer.content,
+            content_json: reviewer.content_json,
+            tags: reviewer.tags,
           }}
           onSaved={() => {
             void refreshCatalog();
             void fetchContent(true, false);
+          }}
+        />
+      ) : null}
+
+      {flashcardDialogOpen ? (
+        <FlashcardEditorDialog
+          key={`note-to-fc-${flashcardDraft?.type ?? "basic"}-${flashcardDraft?.frontText?.slice(0, 16) ?? "empty"}`}
+          open={flashcardDialogOpen}
+          onOpenChange={setFlashcardDialogOpen}
+          userId={userId}
+          subjects={catalog?.subjects ?? []}
+          topics={catalog?.topics ?? []}
+          defaultTopicId={reviewer.topic_id}
+          initialDraft={flashcardDraft}
+          onSaved={() => {
+            void refreshCatalog();
           }}
         />
       ) : null}

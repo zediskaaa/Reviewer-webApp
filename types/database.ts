@@ -7,7 +7,22 @@ export const QUESTION_TYPES = [
   "matching",
 ] as const;
 
+export const QUIZ_QUESTION_TYPES = QUESTION_TYPES;
+
+export const FLASHCARD_ONLY_TYPES = [
+  "flashcard_basic",
+  "flashcard_cloze",
+  "flashcard_occlusion",
+] as const;
+
+export const STUDY_ITEM_TYPES = [
+  ...QUESTION_TYPES,
+  ...FLASHCARD_ONLY_TYPES,
+] as const;
+
 export type QuestionType = (typeof QUESTION_TYPES)[number];
+export type FlashcardOnlyType = (typeof FLASHCARD_ONLY_TYPES)[number];
+export type StudyItemType = (typeof STUDY_ITEM_TYPES)[number];
 
 export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
   multiple_choice: "Multiple Choice",
@@ -17,6 +32,64 @@ export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
   enumeration: "Enumeration",
   matching: "Matching Type",
 };
+
+export const FLASHCARD_ONLY_TYPE_LABELS: Record<FlashcardOnlyType, string> = {
+  flashcard_basic: "Flashcard",
+  flashcard_cloze: "Cloze Deletion",
+  flashcard_occlusion: "Image Occlusion",
+};
+
+export const STUDY_ITEM_TYPE_LABELS: Record<StudyItemType, string> = {
+  ...QUESTION_TYPE_LABELS,
+  ...FLASHCARD_ONLY_TYPE_LABELS,
+};
+
+// ============================================================================
+// STRUCTURED RICH-TEXT JSON TYPES (ALLOWLISTED TIPTAP SCHEMA)
+// ============================================================================
+
+export type HighlightPresetId =
+  | "yellow"
+  | "green"
+  | "blue"
+  | "pink"
+  | "purple"
+  | "orange";
+
+export type CalloutTone = "info" | "tip" | "warning" | "note";
+
+export type ImageAlignment = "left" | "center" | "right";
+
+export interface RichTextMark {
+  type: string;
+  attrs?: Record<string, unknown>;
+}
+
+export interface RichTextNode {
+  type: string;
+  attrs?: Record<string, unknown>;
+  content?: RichTextNode[];
+  marks?: RichTextMark[];
+  text?: string;
+}
+
+export interface RichTextDoc {
+  type: "doc";
+  content: RichTextNode[];
+}
+
+export interface StudyImageRow {
+  id: string;
+  user_id: string;
+  storage_path: string;
+  mime_type: "image/jpeg" | "image/png" | "image/webp";
+  byte_size: number;
+  width: number;
+  height: number;
+  sha256: string | null;
+  alt_text: string | null;
+  created_at: string;
+}
 
 export interface SubjectRow {
   id: string;
@@ -42,12 +115,14 @@ export interface ReviewerSummaryRow {
   user_id: string;
   topic_id: string;
   title: string;
+  tags?: string[];
   created_at: string;
   updated_at: string;
 }
 
 export interface ReviewerRow extends ReviewerSummaryRow {
   content: string;
+  content_json?: RichTextDoc | null;
 }
 
 export interface MultipleChoiceOption {
@@ -102,12 +177,52 @@ export interface MatchingAnswer {
   pairs: Record<string, string>;
 }
 
+// Flashcard-only payload contracts (stored in `public.questions` without polluting quiz modes)
+export interface FlashcardBasicChoices {
+  reversible: boolean;
+}
+
+export interface FlashcardBasicAnswer {
+  backText: string;
+  backJson: RichTextDoc | null;
+}
+
+export interface FlashcardClozeGroup {
+  group: number;
+  hint?: string | null;
+  answers: string[];
+}
+
+export interface FlashcardClozeAnswer {
+  groups: FlashcardClozeGroup[];
+}
+
+export interface ImageOcclusionMask {
+  id: string;
+  /** Normalized coordinates [0..1] relative to image intrinsic dimensions */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  label?: string;
+  answer?: string;
+}
+
+export interface FlashcardOcclusionAnswer {
+  imageId: string;
+  masks: ImageOcclusionMask[];
+  mode: "hide_all_guess_one" | "hide_all_reveal_all";
+}
+
 interface QuestionBase {
   id: string;
   user_id: string;
   topic_id: string;
   question: string;
+  question_json?: RichTextDoc | null;
   explanation: string | null;
+  explanation_json?: RichTextDoc | null;
+  tags?: string[];
   created_at: string;
   updated_at: string;
 }
@@ -148,6 +263,24 @@ export interface MatchingQuestion extends QuestionBase {
   answer: MatchingAnswer;
 }
 
+export interface FlashcardBasicRecord extends QuestionBase {
+  type: "flashcard_basic";
+  choices: FlashcardBasicChoices;
+  answer: FlashcardBasicAnswer;
+}
+
+export interface FlashcardClozeRecord extends QuestionBase {
+  type: "flashcard_cloze";
+  choices: null;
+  answer: FlashcardClozeAnswer;
+}
+
+export interface FlashcardOcclusionRecord extends QuestionBase {
+  type: "flashcard_occlusion";
+  choices: null;
+  answer: FlashcardOcclusionAnswer;
+}
+
 export type QuestionRecord =
   | MultipleChoiceQuestion
   | IdentificationQuestion
@@ -156,15 +289,25 @@ export type QuestionRecord =
   | EnumerationQuestion
   | MatchingQuestion;
 
+export type FlashcardRecord =
+  | FlashcardBasicRecord
+  | FlashcardClozeRecord
+  | FlashcardOcclusionRecord;
+
+export type StudyItemRecord = QuestionRecord | FlashcardRecord;
+
 export interface RawQuestionRow {
   id: string;
   user_id: string;
   topic_id: string;
   type: string;
   question: string;
+  question_json?: unknown;
   choices: unknown;
   answer: unknown;
   explanation: string | null;
+  explanation_json?: unknown;
+  tags?: unknown;
   created_at: string;
   updated_at: string;
 }
@@ -180,6 +323,7 @@ export interface CatalogVersionInfo {
 export interface TopicQuestionStat {
   topic_id: string;
   question_count: number;
+  flashcard_count?: number;
   latest_updated_at: string;
 }
 
@@ -189,13 +333,14 @@ export interface CatalogSnapshot {
   cachedAt: number;
   subjects: Pick<SubjectRow, "id" | "name" | "description" | "created_at" | "updated_at">[];
   topics: Pick<TopicRow, "id" | "subject_id" | "name" | "description" | "created_at" | "updated_at">[];
-  reviewers: Pick<ReviewerSummaryRow, "id" | "topic_id" | "title" | "created_at" | "updated_at">[];
+  reviewers: Pick<ReviewerSummaryRow, "id" | "topic_id" | "title" | "tags" | "created_at" | "updated_at">[];
   questionStats: TopicQuestionStat[];
   totals: {
     subjects: number;
     topics: number;
     reviewers: number;
     questions: number;
+    flashcards?: number;
   };
 }
 
@@ -206,4 +351,16 @@ export interface CatalogSearchResult {
   subtitle: string;
   subject_id: string;
   topic_id: string | null;
+}
+
+export function isQuizQuestionRecord(
+  item: StudyItemRecord
+): item is QuestionRecord {
+  return (QUESTION_TYPES as readonly string[]).includes(item.type);
+}
+
+export function isFlashcardOnlyRecord(
+  item: StudyItemRecord
+): item is FlashcardRecord {
+  return (FLASHCARD_ONLY_TYPES as readonly string[]).includes(item.type);
 }

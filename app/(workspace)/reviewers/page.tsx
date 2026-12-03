@@ -7,6 +7,7 @@ import {
   ArrowRight,
   Bookmark,
   FileText,
+  Hash,
   Pencil,
   Plus,
   Search,
@@ -57,6 +58,7 @@ export default function ReviewersPage() {
 
   const [query, setQuery] = React.useState("");
   const [selectedSubject, setSelectedSubject] = React.useState<string>("all");
+  const [selectedTag, setSelectedTag] = React.useState<string>("all");
   const [editorOpen, setEditorOpen] = React.useState(false);
   const [editingReviewer, setEditingReviewer] = React.useState<{
     id: string;
@@ -89,12 +91,30 @@ export default function ReviewersPage() {
     [study.bookmarkedReviewers]
   );
 
+  const availableTags = React.useMemo(() => {
+    const map = new Map<string, string>();
+    for (const r of catalog?.reviewers ?? []) {
+      for (const tag of r.tags ?? []) {
+        const lower = tag.toLowerCase();
+        if (!map.has(lower)) map.set(lower, tag);
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => a.localeCompare(b));
+  }, [catalog]);
+
   const filteredReviewers = React.useMemo(() => {
     const list = catalog?.reviewers ?? [];
     const q = query.trim().toLowerCase();
+    const tagLower = selectedTag.toLowerCase();
     return list.filter((reviewer) => {
       const topic = topicById.get(reviewer.topic_id);
       if (selectedSubject !== "all" && topic?.subject_id !== selectedSubject) {
+        return false;
+      }
+      if (
+        selectedTag !== "all" &&
+        !(reviewer.tags ?? []).some((t) => t.toLowerCase() === tagLower)
+      ) {
         return false;
       }
       if (!q) return true;
@@ -102,10 +122,11 @@ export default function ReviewersPage() {
       return (
         reviewer.title.toLowerCase().includes(q) ||
         (topic?.name ?? "").toLowerCase().includes(q) ||
-        (subject?.name ?? "").toLowerCase().includes(q)
+        (subject?.name ?? "").toLowerCase().includes(q) ||
+        (reviewer.tags ?? []).some((t) => t.toLowerCase().includes(q))
       );
     });
-  }, [catalog, query, selectedSubject, topicById, subjectById]);
+  }, [catalog, query, selectedSubject, selectedTag, topicById, subjectById]);
 
   const handleToggleBookmark = (
     reviewerId: string,
@@ -136,7 +157,10 @@ export default function ReviewersPage() {
     setDeleteTarget(null);
   };
 
-  const hasActiveFilters = Boolean(query.trim()) || selectedSubject !== "all";
+  const hasActiveFilters =
+    Boolean(query.trim()) ||
+    selectedSubject !== "all" ||
+    selectedTag !== "all";
 
   return (
     <div className="space-y-6">
@@ -146,7 +170,7 @@ export default function ReviewersPage() {
             Reviewers
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Your private Markdown study notes, fetched on demand and cached locally.
+            Your private rich-text study notes, fetched on demand and cached locally.
           </p>
         </div>
 
@@ -193,6 +217,25 @@ export default function ReviewersPage() {
             </SelectContent>
           </Select>
 
+          {availableTags.length > 0 ? (
+            <Select value={selectedTag} onValueChange={setSelectedTag}>
+              <SelectTrigger
+                className="w-full sm:w-44 rounded-full"
+                aria-label="Filter by tag"
+              >
+                <SelectValue placeholder="All tags" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All tags</SelectItem>
+                {availableTags.map((tag) => (
+                  <SelectItem key={tag} value={tag}>
+                    #{tag}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : null}
+
           {hasActiveFilters ? (
             <Button
               variant="ghost"
@@ -200,6 +243,7 @@ export default function ReviewersPage() {
               onClick={() => {
                 setQuery("");
                 setSelectedSubject("all");
+                setSelectedTag("all");
               }}
               className="self-start sm:self-auto"
             >
@@ -231,6 +275,7 @@ export default function ReviewersPage() {
                 onClick={() => {
                   setQuery("");
                   setSelectedSubject("all");
+                  setSelectedTag("all");
                 }}
               >
                 Reset filters
@@ -360,6 +405,22 @@ export default function ReviewersPage() {
                         {reviewer.title}
                       </h2>
                     </Link>
+
+                    {reviewer.tags && reviewer.tags.length > 0 ? (
+                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                        {reviewer.tags.slice(0, 4).map((tag) => (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() => setSelectedTag(tag)}
+                            className="inline-flex items-center gap-0.5 rounded-full bg-surface-subtle px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-brand-soft hover:text-brand-text transition-colors"
+                          >
+                            <Hash className="h-2.5 w-2.5 opacity-60" aria-hidden="true" />
+                            {tag}
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
                   </div>
 
                   <div className="flex items-center justify-between border-t border-border pt-3.5">

@@ -23,6 +23,7 @@ import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
 import { toggleQuestionBookmark } from "@/lib/storage/local-store";
 import { notifyError, notifyInfo, notifySuccess } from "@/lib/ui/toast";
 import { QuestionInput } from "@/components/quiz/question-input";
+import { RichTextViewer } from "@/components/editor/rich-text-viewer";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -372,9 +373,15 @@ export function QuizPlayer({
               </IconTooltip>
             </div>
 
-            <h2 className="text-lg sm:text-[21px] font-medium leading-relaxed text-foreground break-words">
-              {currentQuestion.question}
-            </h2>
+            {currentQuestion.question_json ? (
+              <div className="text-base sm:text-lg">
+                <RichTextViewer doc={currentQuestion.question_json} />
+              </div>
+            ) : (
+              <h2 className="text-lg sm:text-[21px] font-medium leading-relaxed text-foreground break-words">
+                {currentQuestion.question}
+              </h2>
+            )}
 
             <QuestionInput
               question={currentQuestion}
@@ -427,7 +434,11 @@ export function QuizPlayer({
                   </p>
                 ) : null}
 
-                {currentQuestion.explanation ? (
+                {currentQuestion.explanation_json ? (
+                  <div className="text-sm text-muted-foreground">
+                    <RichTextViewer doc={currentQuestion.explanation_json} />
+                  </div>
+                ) : currentQuestion.explanation ? (
                   <p className="text-sm text-muted-foreground leading-relaxed">
                     {currentQuestion.explanation}
                   </p>

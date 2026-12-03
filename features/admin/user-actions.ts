@@ -199,6 +199,29 @@ export async function deleteUserAction(
     };
   }
 
+  // Clean up all private study images belonging to the user in Supabase Storage
+  // before deleting the auth account (DB rows cascade automatically).
+  try {
+    let offset = 0;
+    const limit = 100;
+    for (let page = 0; page < 20; page += 1) {
+      const { data: objects } = await adminClient.storage
+        .from("study-images")
+        .list(parsedId.data, { limit, offset });
+      if (!objects || objects.length === 0) break;
+      const paths = objects
+        .filter((obj) => Boolean(obj.name))
+        .map((obj) => `${parsedId.data}/${obj.name}`);
+      if (paths.length > 0) {
+        await adminClient.storage.from("study-images").remove(paths);
+      }
+      if (objects.length < limit) break;
+      offset += limit;
+    }
+  } catch {
+    // Proceed with account deletion even if storage bucket is empty
+  }
+
   const { error: deleteError } = await adminClient.auth.admin.deleteUser(
     parsedId.data,
     false

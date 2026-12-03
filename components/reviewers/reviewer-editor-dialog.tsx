@@ -1,7 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { AlertTriangle, Eye } from "lucide-react";
+import {
+  AlertTriangle,
+  Check,
+  Eye,
+  History,
+  Maximize2,
+  Minimize2,
+} from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
   createReviewerAction,
@@ -12,10 +19,18 @@ import {
   invalidateCatalogCache,
 } from "@/lib/cache/indexed-db";
 import { reviewerInputSchema } from "@/lib/validation/schemas";
+import {
+  EMPTY_RICH_TEXT_DOC,
+  extractPlainTextFromDoc,
+  markdownToRichTextDoc,
+  sanitizeRichTextDoc,
+} from "@/lib/rich-text/schema";
 import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
 import { notifyError, notifySuccess } from "@/lib/ui/toast";
-import { MarkdownReader } from "@/components/reviewers/markdown-reader";
+import { LazyRichTextEditor } from "@/components/editor/lazy-rich-text-editor";
+import { RichTextViewer } from "@/components/editor/rich-text-viewer";
+import { TagInput } from "@/components/ui/tag-input";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -28,7 +43,6 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -38,6 +52,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+import type { RichTextDoc } from "@/types/database";
 
 interface TopicOption {
   id: string;
@@ -48,6 +64,14 @@ interface TopicOption {
 interface SubjectOption {
   id: string;
   name: string;
+}
+
+interface ReviewerDraftPayload {
+  topicId: string;
+  title: string;
+  doc: RichTextDoc;
+  tags: string[];
+  savedAt: number;
 }
 
 interface ReviewerEditorDialogProps {
@@ -62,13 +86,44 @@ interface ReviewerEditorDialogProps {
     topic_id: string;
     title: string;
     content?: string;
+    content_json?: RichTextDoc | null;
+    tags?: string[];
   } | null;
   onSaved: (reviewerId?: string) => void;
 }
 
-const DRAFT_PREFIX = "folio:draft:reviewer:";
-const DEFAULT_MARKDOWN =
-  "## Key Concepts\n\nWrite concise, structured Markdown notes here.\n";
+const DRAFT_PREFIX = "folio:draft:reviewer:v2:";
+
+function readStoredDraft(key: string): ReviewerDraftPayload | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<ReviewerDraftPayload>;
+    const doc = sanitizeRichTextDoc(parsed.doc);
+    if (!doc) return null;
+    return {
+      topicId: typeof parsed.topicId === "string" ? parsed.topicId : "",
+      title: typeof parsed.title === "string" ? parsed.title : "",
+      doc,
+      tags: Array.isArray(parsed.tags)
+        ? parsed.tags.filter((t): t is string => typeof t === "string")
+        : [],
+      savedAt: typeof parsed.savedAt === "number" ? parsed.savedAt : Date.now(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function clearStoredDraft(key: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // Ignore restricted storage
+  }
+}
 
 export function ReviewerEditorDialog({
   open,
@@ -85,75 +140,68 @@ export function ReviewerEditorDialog({
     [subjects]
   );
 
-  const draftKey = `${DRAFT_PREFIX}${userId}:new`;
+  const draftKey = `${DRAFT_PREFIX}${userId}:${editingReviewer?.id ?? "new"}`;
   const initialTopicId =
     editingReviewer?.topic_id ?? defaultTopicId ?? topics[0]?.id ?? "";
 
+  const initialDoc = React.useMemo<RichTextDoc>(() => {
+    if (editingReviewer?.content_json) {
+      return sanitizeRichTextDoc(editingReviewer.content_json) ?? EMPTY_RICH_TEXT_DOC;
+    }
+    if (editingReviewer?.content) {
+      return markdownToRichTextDoc(editingReviewer.content);
+    }
+    return EMPTY_RICH_TEXT_DOC;
+  }, [editingReviewer]);
+
   const [topicId, setTopicId] = React.useState(initialTopicId);
-  const [title, setTitle] = React.useState(() => {
-    if (editingReviewer) return editingReviewer.title;
-    if (typeof window !== "undefined") {
-      try {
-        const saved = window.sessionStorage.getItem(draftKey);
-        if (saved) {
-          const parsed = JSON.parse(saved) as { title?: string };
-          if (parsed.title) return parsed.title;
-        }
-      } catch {
-        // Ignore storage access errors
-      }
-    }
-    return "";
-  });
-  const [content, setContent] = React.useState(() => {
-    if (editingReviewer) return editingReviewer.content ?? "";
-    if (typeof window !== "undefined") {
-      try {
-        const saved = window.sessionStorage.getItem(draftKey);
-        if (saved) {
-          const parsed = JSON.parse(saved) as { content?: string };
-          if (parsed.content) return parsed.content;
-        }
-      } catch {
-        // Ignore storage access errors
-      }
-    }
-    return DEFAULT_MARKDOWN;
-  });
+  const [title, setTitle] = React.useState(editingReviewer?.title ?? "");
+  const [doc, setDoc] = React.useState<RichTextDoc>(initialDoc);
+  const [tags, setTags] = React.useState<string[]>(editingReviewer?.tags ?? []);
 
-  const [baseline, setBaseline] = React.useState(() => ({
-    topicId: initialTopicId,
-    title: editingReviewer ? editingReviewer.title : "",
-    content: editingReviewer
-      ? (editingReviewer.content ?? "")
-      : DEFAULT_MARKDOWN,
-  }));
-
-  const [loadingRemote, setLoadingRemote] = React.useState(
-    Boolean(editingReviewer && editingReviewer.content === undefined)
+  const [baselineHash, setBaselineHash] = React.useState(() =>
+    JSON.stringify({
+      topicId: initialTopicId,
+      title: editingReviewer?.title ?? "",
+      doc: initialDoc,
+      tags: editingReviewer?.tags ?? [],
+    })
   );
+
+  const [recoverableDraft, setRecoverableDraft] =
+    React.useState<ReviewerDraftPayload | null>(() => readStoredDraft(draftKey));
+  const [savedDraftHash, setSavedDraftHash] = React.useState<string | null>(null);
+  const [focusMode, setFocusMode] = React.useState(false);
+
+  const needsRemoteFetch = Boolean(
+    editingReviewer &&
+      editingReviewer.content_json === undefined &&
+      editingReviewer.content === undefined
+  );
+
+  const [loadingRemote, setLoadingRemote] = React.useState(needsRemoteFetch);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [discardOpen, setDiscardOpen] = React.useState(false);
 
-  const isDirty =
-    !loadingRemote &&
-    (topicId !== baseline.topicId ||
-      title !== baseline.title ||
-      content !== baseline.content);
+  const currentHash = React.useMemo(
+    () => JSON.stringify({ topicId, title, doc, tags }),
+    [topicId, title, doc, tags]
+  );
+  const isDirty = !loadingRemote && currentHash !== baselineHash;
 
   useBeforeUnloadWarning(open && isDirty);
 
-  // Lazy-load reviewer content when editing from a list card
+  // Lazy-load reviewer content & rich JSON when editing from a metadata card
   React.useEffect(() => {
-    if (!editingReviewer || editingReviewer.content !== undefined) return;
+    if (!editingReviewer || !needsRemoteFetch) return;
     let cancelled = false;
     const supabase = createClient();
 
     async function fetchContent() {
       const { data, error: fetchError } = await supabase
         .from("reviewers")
-        .select("content")
+        .select("content, content_json, tags")
         .eq("id", editingReviewer!.id)
         .eq("user_id", userId)
         .single();
@@ -167,13 +215,29 @@ export function ReviewerEditorDialog({
           )
         );
       } else if (data) {
-        const loaded = (data as { content?: string | null }).content ?? "";
-        setContent(loaded);
-        setBaseline({
-          topicId: editingReviewer!.topic_id,
-          title: editingReviewer!.title,
-          content: loaded,
-        });
+        const row = data as {
+          content?: string | null;
+          content_json?: unknown;
+          tags?: unknown;
+        };
+        const loadedDoc = row.content_json
+          ? sanitizeRichTextDoc(row.content_json) ?? EMPTY_RICH_TEXT_DOC
+          : row.content
+            ? markdownToRichTextDoc(row.content)
+            : EMPTY_RICH_TEXT_DOC;
+        const loadedTags = Array.isArray(row.tags)
+          ? row.tags.filter((t): t is string => typeof t === "string")
+          : [];
+        setDoc(loadedDoc);
+        setTags(loadedTags);
+        setBaselineHash(
+          JSON.stringify({
+            topicId: editingReviewer!.topic_id,
+            title: editingReviewer!.title,
+            doc: loadedDoc,
+            tags: loadedTags,
+          })
+        );
       }
       setLoadingRemote(false);
     }
@@ -182,20 +246,49 @@ export function ReviewerEditorDialog({
     return () => {
       cancelled = true;
     };
-  }, [editingReviewer, userId]);
+  }, [editingReviewer, needsRemoteFetch, userId]);
 
-  // Preserve draft for newly created notes in sessionStorage
+  // Debounced localStorage draft autosave (zero backend writes per keystroke!)
   React.useEffect(() => {
-    if (editingReviewer) return;
-    try {
-      window.sessionStorage.setItem(
-        draftKey,
-        JSON.stringify({ title, content })
-      );
-    } catch {
-      // Ignore storage restrictions
+    if (!open || !isDirty || loadingRemote) return;
+    const hashToSave = currentHash;
+    const timer = window.setTimeout(() => {
+      try {
+        const payload: ReviewerDraftPayload = {
+          topicId,
+          title,
+          doc,
+          tags,
+          savedAt: Date.now(),
+        };
+        window.localStorage.setItem(draftKey, JSON.stringify(payload));
+        setSavedDraftHash(hashToSave);
+      } catch {
+        // Ignore restricted storage
+      }
+    }, 800);
+
+    return () => window.clearTimeout(timer);
+  }, [open, isDirty, loadingRemote, draftKey, topicId, title, doc, tags, currentHash]);
+
+  const draftSavedLocally = isDirty && savedDraftHash === currentHash;
+
+  const applyDraft = () => {
+    if (!recoverableDraft) return;
+    if (recoverableDraft.topicId && topics.some((t) => t.id === recoverableDraft.topicId)) {
+      setTopicId(recoverableDraft.topicId);
     }
-  }, [editingReviewer, draftKey, title, content]);
+    setTitle(recoverableDraft.title);
+    setDoc(recoverableDraft.doc);
+    setTags(recoverableDraft.tags);
+    setRecoverableDraft(null);
+    notifySuccess("Local draft restored");
+  };
+
+  const dismissDraft = () => {
+    clearStoredDraft(draftKey);
+    setRecoverableDraft(null);
+  };
 
   const requestClose = () => {
     if (saving) return;
@@ -211,11 +304,15 @@ export function ReviewerEditorDialog({
     if (saving) return;
     setError(null);
 
+    const plainText = extractPlainTextFromDoc(doc);
     const validated = reviewerInputSchema.safeParse({
       topic_id: topicId,
       title,
-      content,
+      content: plainText,
+      content_json: doc,
+      tags,
     });
+
     if (!validated.success) {
       setError(
         validated.error.issues[0]?.message ??
@@ -236,19 +333,14 @@ export function ReviewerEditorDialog({
         return;
       }
 
+      clearStoredDraft(draftKey);
       await invalidateCatalogCache(userId);
       if (editingReviewer) {
         await invalidateCachedReviewer(userId, editingReviewer.id);
-      } else {
-        try {
-          window.sessionStorage.removeItem(draftKey);
-        } catch {
-          // Ignore
-        }
       }
 
       notifySuccess(editingReviewer ? "Reviewer saved" : "Reviewer created", {
-        description: "Your changes have been saved successfully.",
+        description: "Your rich-text notes have been saved successfully.",
       });
       onOpenChange(false);
       onSaved(editingReviewer ? editingReviewer.id : res.data?.id);
@@ -277,23 +369,55 @@ export function ReviewerEditorDialog({
         }}
       >
         <DialogContent
-          className="max-w-4xl"
+          className={cn(
+            "transition-all duration-200 max-h-[92vh] overflow-y-auto",
+            focusMode ? "max-w-[96vw] sm:max-w-[1180px]" : "max-w-4xl"
+          )}
           onEscapeKeyDown={(event) => {
             if (saving) event.preventDefault();
           }}
         >
           <DialogHeader>
-            <DialogTitle>
-              {editingReviewer ? "Edit reviewer notes" : "New reviewer"}
-            </DialogTitle>
-            <DialogDescription>
-              Supports Markdown headings, bold/italic, lists, tables,
-              blockquotes, and dividers. Raw HTML is disabled for security.
-            </DialogDescription>
+            <div className="flex items-start justify-between gap-3 pr-8">
+              <div>
+                <DialogTitle>
+                  {editingReviewer ? "Edit reviewer notes" : "New reviewer"}
+                </DialogTitle>
+                <DialogDescription>
+                  Rich-text notes with highlights, callouts, checklists, tables,
+                  and compressed private images. Drafts save locally while you
+                  type.
+                </DialogDescription>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setFocusMode((prev) => !prev)}
+                className="shrink-0 h-8 text-xs"
+                aria-pressed={focusMode}
+              >
+                {focusMode ? (
+                  <>
+                    <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Compact
+                  </>
+                ) : (
+                  <>
+                    <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Focus
+                  </>
+                )}
+              </Button>
+            </div>
           </DialogHeader>
 
           {loadingRemote ? (
-            <div className="space-y-4 py-2" role="status" aria-label="Loading reviewer content">
+            <div
+              className="space-y-4 py-2"
+              role="status"
+              aria-label="Loading reviewer content"
+            >
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Skeleton className="h-10 rounded-[12px]" />
                 <Skeleton className="h-10 rounded-[12px]" />
@@ -303,6 +427,42 @@ export function ReviewerEditorDialog({
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+              {recoverableDraft ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand/30 bg-brand-soft/40 px-3.5 py-2.5 text-xs">
+                  <span className="inline-flex items-center gap-2 text-foreground">
+                    <History
+                      className="h-4 w-4 text-brand-text shrink-0"
+                      aria-hidden="true"
+                    />
+                    Unsaved local draft found from{" "}
+                    {new Date(recoverableDraft.savedAt).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                    .
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="h-7 text-xs"
+                      onClick={applyDraft}
+                    >
+                      Restore draft
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 text-xs"
+                      onClick={dismissDraft}
+                    >
+                      Dismiss
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+
               {error ? (
                 <div
                   role="alert"
@@ -360,45 +520,65 @@ export function ReviewerEditorDialog({
                 </div>
               </div>
 
+              <div className="space-y-1.5">
+                <Label htmlFor="rev-tags" className="text-xs text-muted-foreground">
+                  Tags (optional, up to 10)
+                </Label>
+                <TagInput
+                  id="rev-tags"
+                  value={tags}
+                  onChange={setTags}
+                  disabled={saving}
+                  placeholder="e.g., midterm, high-yield, formulas"
+                />
+              </div>
+
               <Tabs defaultValue="write">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <TabsList>
-                    <TabsTrigger value="write">Markdown</TabsTrigger>
+                    <TabsTrigger value="write">Editor</TabsTrigger>
                     <TabsTrigger value="preview">
                       <Eye className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
                       Preview
                     </TabsTrigger>
                   </TabsList>
-                  {isDirty ? (
-                    <span className="text-xs text-subtle-foreground">
-                      Unsaved changes
-                    </span>
-                  ) : null}
+
+                  <div className="flex items-center gap-2 text-xs text-subtle-foreground">
+                    {draftSavedLocally ? (
+                      <span className="inline-flex items-center gap-1 text-success-text">
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                        Draft saved locally
+                      </span>
+                    ) : isDirty ? (
+                      <span>Saving local draft...</span>
+                    ) : null}
+                  </div>
                 </div>
 
-                <TabsContent value="write">
-                  <Textarea
-                    aria-label="Reviewer Markdown content"
-                    rows={14}
-                    value={content}
-                    disabled={saving}
-                    onChange={(e) => setContent(e.target.value)}
-                    placeholder="## Overview&#10;&#10;Write structured study notes..."
-                    className="font-mono text-sm leading-relaxed"
+                <TabsContent value="write" className="mt-2">
+                  <LazyRichTextEditor
+                    value={doc}
+                    onChange={setDoc}
+                    context="reviewer"
+                    variant="full"
+                    placeholder="Start writing structured study notes, paste screenshots, or press Ctrl+F to find and replace..."
+                    minHeightClassName={
+                      focusMode ? "min-h-[460px]" : "min-h-[300px]"
+                    }
+                    ariaLabel="Reviewer rich-text editor"
                   />
                 </TabsContent>
 
-                <TabsContent value="preview">
-                  <div className="max-h-[420px] overflow-y-auto rounded-[16px] border border-border bg-surface-subtle/50 p-5">
-                    <MarkdownReader
-                      content={content || "*Nothing to preview yet.*"}
-                    />
+                <TabsContent value="preview" className="mt-2">
+                  <div className="max-h-[460px] overflow-y-auto rounded-2xl border border-border bg-surface-subtle/50 p-5">
+                    <RichTextViewer doc={doc} interactiveImages={false} />
                   </div>
                 </TabsContent>
               </Tabs>
 
               <DialogFooter>
                 <Button
+                  type="button"
                   variant="outline"
                   disabled={saving}
                   onClick={requestClose}
@@ -425,17 +605,11 @@ export function ReviewerEditorDialog({
         tone="warning"
         icon={AlertTriangle}
         title="Discard unsaved changes?"
-        description="Your edits to this reviewer note have not been saved yet. Discarding will close the editor."
+        description="Your edits to this reviewer note have not been saved to your account yet. Discarding will close the editor and remove the local draft."
         cancelLabel="Keep editing"
         confirmLabel="Discard changes"
         onConfirm={() => {
-          if (!editingReviewer) {
-            try {
-              window.sessionStorage.removeItem(draftKey);
-            } catch {
-              // Ignore
-            }
-          }
+          clearStoredDraft(draftKey);
           onOpenChange(false);
         }}
       />

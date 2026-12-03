@@ -48,6 +48,19 @@ export interface FlashcardProgressEntry {
   updatedAt: number;
 }
 
+export type SrsRating = "again" | "hard" | "good" | "easy";
+export type SrsMasteryState = "new" | "learning" | "review" | "mastered";
+
+export interface SrsCardState {
+  easeFactor: number;
+  intervalDays: number;
+  repetitions: number;
+  lapses: number;
+  dueAt: number;
+  lastReviewedAt: number;
+  mastery: SrsMasteryState;
+}
+
 export interface LocalStudyExportPayload {
   schemaVersion: 1;
   exportedAt: string;
@@ -57,6 +70,7 @@ export interface LocalStudyExportPayload {
   bookmarkedQuestions: BookmarkQuestionEntry[];
   mistakes: MistakeEntry[];
   flashcardProgress: Record<string, FlashcardProgressEntry>;
+  srsProgress?: Record<string, SrsCardState>;
   recentReviewers: RecentReviewerEntry[];
   quizHistory: QuizResultSummary[];
   activeQuiz: ActiveQuizSession | null;

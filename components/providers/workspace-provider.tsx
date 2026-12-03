@@ -3,6 +3,7 @@
 import * as React from "react";
 import { loadCatalog, type CatalogLoadResult } from "@/lib/cache/repository";
 import { clearAllContentCache } from "@/lib/cache/indexed-db";
+import { revokeAllStudyImageObjectUrls } from "@/lib/images/storage";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
 import type { CatalogSnapshot } from "@/types/database";
 
@@ -25,6 +26,8 @@ interface CatalogDerived {
   reviewersByTopic: Map<string, CatalogSnapshot["reviewers"]>;
   questionCountByTopic: Map<string, number>;
   questionCountBySubject: Map<string, number>;
+  flashcardCountByTopic: Map<string, number>;
+  flashcardCountBySubject: Map<string, number>;
   reviewerCountBySubject: Map<string, number>;
 }
 
@@ -115,6 +118,7 @@ export function WorkspaceProvider({
   }, [userId]);
 
   const signOutClientCleanup = React.useCallback(async () => {
+    revokeAllStudyImageObjectUrls();
     await clearAllContentCache();
   }, []);
 
@@ -126,6 +130,8 @@ export function WorkspaceProvider({
     const reviewersByTopic = new Map<string, CatalogSnapshot["reviewers"]>();
     const questionCountByTopic = new Map<string, number>();
     const questionCountBySubject = new Map<string, number>();
+    const flashcardCountByTopic = new Map<string, number>();
+    const flashcardCountBySubject = new Map<string, number>();
     const reviewerCountBySubject = new Map<string, number>();
 
     if (!catalog) {
@@ -137,6 +143,8 @@ export function WorkspaceProvider({
         reviewersByTopic,
         questionCountByTopic,
         questionCountBySubject,
+        flashcardCountByTopic,
+        flashcardCountBySubject,
         reviewerCountBySubject,
       };
     }
@@ -145,6 +153,7 @@ export function WorkspaceProvider({
       subjectById.set(s.id, s);
       topicsBySubject.set(s.id, []);
       questionCountBySubject.set(s.id, 0);
+      flashcardCountBySubject.set(s.id, 0);
       reviewerCountBySubject.set(s.id, 0);
     }
 
@@ -155,6 +164,7 @@ export function WorkspaceProvider({
       topicsBySubject.set(t.subject_id, list);
       reviewersByTopic.set(t.id, []);
       questionCountByTopic.set(t.id, 0);
+      flashcardCountByTopic.set(t.id, 0);
     }
 
     for (const r of catalog.reviewers) {
@@ -173,12 +183,18 @@ export function WorkspaceProvider({
 
     for (const stat of catalog.questionStats) {
       const count = Number(stat.question_count || 0);
+      const cardCount = Number(stat.flashcard_count ?? count);
       questionCountByTopic.set(stat.topic_id, count);
+      flashcardCountByTopic.set(stat.topic_id, cardCount);
       const topic = topicById.get(stat.topic_id);
       if (topic) {
         questionCountBySubject.set(
           topic.subject_id,
           (questionCountBySubject.get(topic.subject_id) ?? 0) + count
+        );
+        flashcardCountBySubject.set(
+          topic.subject_id,
+          (flashcardCountBySubject.get(topic.subject_id) ?? 0) + cardCount
         );
       }
     }
@@ -191,6 +207,8 @@ export function WorkspaceProvider({
       reviewersByTopic,
       questionCountByTopic,
       questionCountBySubject,
+      flashcardCountByTopic,
+      flashcardCountBySubject,
       reviewerCountBySubject,
     };
   }, [catalog]);

@@ -6,9 +6,11 @@ import {
   Database,
   Download,
   History,
+  Image as ImageIcon,
   Monitor,
   Moon,
   RotateCcw,
+  Sparkles,
   Sun,
   Trash2,
   Upload,
@@ -21,6 +23,17 @@ import {
   getCacheStats,
   type CacheStats,
 } from "@/lib/cache/indexed-db";
+import {
+  getImageCacheStats,
+  type ImageCacheStats,
+} from "@/lib/cache/image-cache";
+import { revokeAllStudyImageObjectUrls } from "@/lib/images/storage";
+import { formatBytes, getUserImageQuotaBytes } from "@/lib/images/config";
+import {
+  cleanupOrphanedImagesAction,
+  getMyStorageUsageAction,
+  type StorageUsageSummary,
+} from "@/features/images/actions";
 import {
   applyImportedLocalStudyData,
   clearQuizHistory,
@@ -73,6 +86,11 @@ export default function SettingsPage() {
 
   const prefs = study.quizPreferences;
   const [cacheStats, setCacheStats] = React.useState<CacheStats | null>(null);
+  const [imageCacheStats, setImageCacheStats] =
+    React.useState<ImageCacheStats | null>(null);
+  const [storageUsage, setStorageUsage] =
+    React.useState<StorageUsageSummary | null>(null);
+  const [cleanupImagesOpen, setCleanupImagesOpen] = React.useState(false);
   const [clearCacheOpen, setClearCacheOpen] = React.useState(false);
   const [clearQuizHistoryOpen, setClearQuizHistoryOpen] = React.useState(false);
   const [resetProgressOpen, setResetProgressOpen] = React.useState(false);
@@ -81,14 +99,31 @@ export default function SettingsPage() {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   const loadStats = React.useCallback(async () => {
-    const stats = await getCacheStats(userId);
+    const [stats, imgCache, usageRes] = await Promise.all([
+      getCacheStats(userId),
+      getImageCacheStats(userId),
+      getMyStorageUsageAction(),
+    ]);
     setCacheStats(stats);
+    setImageCacheStats(imgCache);
+    if (usageRes.ok && usageRes.data) {
+      setStorageUsage(usageRes.data);
+    }
   }, [userId]);
 
   React.useEffect(() => {
     let cancelled = false;
-    void getCacheStats(userId).then((stats) => {
-      if (!cancelled) setCacheStats(stats);
+    void Promise.all([
+      getCacheStats(userId),
+      getImageCacheStats(userId),
+      getMyStorageUsageAction(),
+    ]).then(([stats, imgCache, usageRes]) => {
+      if (cancelled) return;
+      setCacheStats(stats);
+      setImageCacheStats(imgCache);
+      if (usageRes.ok && usageRes.data) {
+        setStorageUsage(usageRes.data);
+      }
     });
     return () => {
       cancelled = true;
@@ -156,12 +191,33 @@ export default function SettingsPage() {
   };
 
   const handleClearCache = async () => {
+    revokeAllStudyImageObjectUrls();
     await clearAllContentCache();
     await loadStats();
-    notifySuccess("Cached content cleared", {
+    notifySuccess("Cached content & images cleared", {
       description: "Fresh copies will sync automatically on next load.",
     });
     void refreshCatalog().then(loadStats).catch(() => {});
+  };
+
+  const handleCleanupUnusedImages = async () => {
+    const res = await cleanupOrphanedImagesAction(5);
+    if (!res.ok) {
+      notifyError("Cleanup failed", res.error ?? "Could not clean up images.");
+      return res;
+    }
+    await loadStats();
+    if (res.data && res.data.removedCount > 0) {
+      notifySuccess("Unused images removed", {
+        description: `Freed ${formatBytes(res.data.freedBytes)} across ${
+          res.data.removedCount
+        } unreferenced image${res.data.removedCount === 1 ? "" : "s"}.`,
+      });
+    } else {
+      notifySuccess("Storage is already clean", {
+        description: "All uploaded images are currently referenced in your study materials.",
+      });
+    }
   };
 
   const handleClearQuizHistory = () => {
@@ -382,6 +438,84 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
+      {/* Private Image Storage & Quota */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <ImageIcon className="h-5 w-5 text-brand-text" aria-hidden="true" />
+            Private image storage
+          </CardTitle>
+          <CardDescription>
+            Compressed diagrams and attachments are stored privately for your
+            account. Active images in reviewers, flashcards, and quizzes are
+            protected from accidental deletion.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {storageUsage ? (
+            <>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-muted-foreground">
+                    Account image quota ({storageUsage.imageCount} image
+                    {storageUsage.imageCount === 1 ? "" : "s"})
+                  </span>
+                  <span className="font-medium tabular-nums text-foreground">
+                    {formatBytes(storageUsage.usedBytes)} /{" "}
+                    {formatBytes(
+                      storageUsage.quotaBytes || getUserImageQuotaBytes()
+                    )}
+                  </span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-surface-subtle">
+                  <div
+                    className={cn(
+                      "h-full rounded-full transition-all duration-200",
+                      storageUsage.usedBytes /
+                        Math.max(1, storageUsage.quotaBytes) >=
+                        0.9
+                        ? "bg-destructive"
+                        : "bg-brand"
+                    )}
+                    style={{
+                      width: `${Math.min(
+                        100,
+                        Math.round(
+                          (storageUsage.usedBytes /
+                            Math.max(1, storageUsage.quotaBytes)) *
+                            100
+                        )
+                      )}%`,
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <p className="text-xs text-muted-foreground">
+                  Local browser image cache:{" "}
+                  <strong className="font-medium text-foreground">
+                    {imageCacheStats?.count ?? 0} images (
+                    {formatBytes(imageCacheStats?.totalBytes ?? 0)})
+                  </strong>
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCleanupImagesOpen(true)}
+                  disabled={storageUsage.imageCount === 0}
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-brand-text" aria-hidden="true" />
+                  Clean up unused images
+                </Button>
+              </div>
+            </>
+          ) : (
+            <Skeleton className="h-16 w-full rounded-[16px]" />
+          )}
+        </CardContent>
+      </Card>
+
       {/* Cache & Device Data Management */}
       <Card>
         <CardHeader>
@@ -482,6 +616,19 @@ export default function SettingsPage() {
         cancelLabel="Cancel"
         confirmLabel="Replace & restore"
         onConfirm={handleConfirmImport}
+      />
+
+      {/* Clean Up Unreferenced Images Confirmation */}
+      <ConfirmDialog
+        open={cleanupImagesOpen}
+        onOpenChange={setCleanupImagesOpen}
+        tone="default"
+        icon={Sparkles}
+        title="Clean up unused images?"
+        description="This scans your private image library and permanently deletes any uploaded images that are no longer referenced in any reviewer, flashcard, or question. Images actively in use will not be touched."
+        confirmLabel="Remove unused images"
+        loadingLabel="Cleaning up..."
+        onConfirm={handleCleanupUnusedImages}
       />
 
       {/* Clear IndexedDB Cache Confirmation */}

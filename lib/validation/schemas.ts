@@ -1,6 +1,18 @@
 import { z } from "zod";
 import { QUESTION_TYPES } from "@/types/database";
-import type { QuestionRecord, RawQuestionRow } from "@/types/database";
+import type {
+  QuestionRecord,
+  RawQuestionRow,
+  RichTextDoc,
+  StudyItemRecord,
+} from "@/types/database";
+import { IMAGE_CONTEXT_LIMITS } from "@/lib/images/config";
+import {
+  countImagesInDoc,
+  extractPlainTextFromDoc,
+  richTextDocSchema,
+  sanitizeRichTextDoc,
+} from "@/lib/rich-text/schema";
 
 const trimmedString = (min: number, max: number, label: string) =>
   z
@@ -14,6 +26,55 @@ const trimmedString = (min: number, max: number, label: string) =>
     );
 
 export const uuidSchema = z.string().uuid("Invalid identifier");
+
+export const tagsSchema = z
+  .array(
+    z
+      .string()
+      .transform((v) => v.trim().replace(/^#+/, "").replace(/\s+/g, " "))
+      .pipe(z.string().min(1).max(32))
+  )
+  .max(10, "Maximum 10 tags allowed")
+  .optional()
+  .default([])
+  .transform((arr) => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const tag of arr) {
+      const key = tag.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push(tag);
+      }
+    }
+    return out;
+  });
+
+function optionalRichTextDocSchema(maxImages: number, label: string) {
+  return z
+    .unknown()
+    .optional()
+    .nullable()
+    .transform((val, ctx): RichTextDoc | null => {
+      if (val === undefined || val === null) return null;
+      const sanitized = sanitizeRichTextDoc(val);
+      if (!sanitized) {
+        ctx.addIssue({
+          code: "custom",
+          message: `${label} contains invalid rich-text structure`,
+        });
+        return z.NEVER;
+      }
+      if (countImagesInDoc(sanitized) > maxImages) {
+        ctx.addIssue({
+          code: "custom",
+          message: `${label} can include at most ${maxImages} image${maxImages === 1 ? "" : "s"}`,
+        });
+        return z.NEVER;
+      }
+      return sanitized;
+    });
+}
 
 // ============================================================================
 // AUTHENTICATION SCHEMAS
@@ -88,14 +149,44 @@ export const topicInputSchema = z.object({
     }),
 });
 
-export const reviewerInputSchema = z.object({
-  topic_id: uuidSchema,
-  title: trimmedString(1, 240, "Reviewer title"),
-  content: z
-    .string()
-    .transform((v) => v.trim())
-    .pipe(z.string().min(1, "Reviewer content is required")),
-});
+export const reviewerInputSchema = z
+  .object({
+    topic_id: uuidSchema,
+    title: trimmedString(1, 240, "Reviewer title"),
+    content: z.string().optional().default(""),
+    content_json: optionalRichTextDocSchema(
+      IMAGE_CONTEXT_LIMITS.reviewer,
+      "Reviewer notes"
+    ),
+    tags: tagsSchema,
+  })
+  .transform((data, ctx) => {
+    const derived = data.content_json
+      ? extractPlainTextFromDoc(data.content_json)
+      : "";
+    const trimmedContent = data.content.trim() || derived;
+    const hasImages = data.content_json
+      ? countImagesInDoc(data.content_json) > 0
+      : false;
+    const finalContent = trimmedContent || (hasImages ? "[Visual study notes]" : "");
+
+    if (!finalContent) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["content"],
+        message: "Reviewer content is required",
+      });
+      return z.NEVER;
+    }
+
+    return {
+      topic_id: data.topic_id,
+      title: data.title,
+      content: finalContent,
+      content_json: data.content_json,
+      tags: data.tags,
+    };
+  });
 
 const choiceOptionSchema = z.object({
   id: trimmedString(1, 40, "Choice ID"),
@@ -258,9 +349,127 @@ export const matchingPayloadSchema = z
     }
   });
 
+// ============================================================================
+// FLASHCARD-ONLY PAYLOAD SCHEMAS (EXCLUDED FROM PRACTICE QUIZZES)
+// ============================================================================
+
+export const imageOcclusionMaskSchema = z
+  .object({
+    id: trimmedString(1, 64, "Mask ID"),
+    x: z.number().min(0).max(0.98),
+    y: z.number().min(0).max(0.98),
+    width: z.number().min(0.02).max(1),
+    height: z.number().min(0.02).max(1),
+    label: z
+      .string()
+      .max(120)
+      .optional()
+      .transform((v) => {
+        const t = v?.trim();
+        return t ? t : undefined;
+      }),
+    answer: z
+      .string()
+      .max(300)
+      .optional()
+      .transform((v) => {
+        const t = v?.trim();
+        return t ? t : undefined;
+      }),
+  })
+  .superRefine((m, ctx) => {
+    if (m.x + m.width > 1.001 || m.y + m.height > 1.001) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Occlusion mask bounds must stay inside the image",
+      });
+    }
+  });
+
+export const flashcardBasicPayloadSchema = z.object({
+  type: z.literal("flashcard_basic"),
+  choices: z
+    .object({
+      reversible: z.boolean().default(false),
+    })
+    .optional()
+    .default({ reversible: false }),
+  answer: z
+    .object({
+      backText: z.string().max(4000).optional().default(""),
+      backJson: optionalRichTextDocSchema(
+        IMAGE_CONTEXT_LIMITS.flashcard_back,
+        "Flashcard back"
+      ),
+    })
+    .transform((ans, ctx) => {
+      const derived = ans.backJson ? extractPlainTextFromDoc(ans.backJson) : "";
+      const hasImage = ans.backJson ? countImagesInDoc(ans.backJson) > 0 : false;
+      const backText = ans.backText.trim() || derived || (hasImage ? "[Image answer]" : "");
+      if (!backText) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["backText"],
+          message: "Flashcard back content is required",
+        });
+        return z.NEVER;
+      }
+      return {
+        backText,
+        backJson: ans.backJson,
+      };
+    }),
+});
+
+export const flashcardClozePayloadSchema = z.object({
+  type: z.literal("flashcard_cloze"),
+  choices: z.null().optional().transform(() => null),
+  answer: z.object({
+    groups: z
+      .array(
+        z.object({
+          group: z.number().int().min(1).max(20),
+          hint: z
+            .string()
+            .max(120)
+            .nullable()
+            .optional()
+            .transform((v) => {
+              const t = v?.trim();
+              return t ? t : null;
+            }),
+          answers: z
+            .array(trimmedString(1, 300, "Cloze term"))
+            .min(1, "Each cloze group must hide at least one term")
+            .max(20),
+        })
+      )
+      .min(1, "Mark at least one hidden term using Cloze"),
+  }),
+});
+
+export const flashcardOcclusionPayloadSchema = z.object({
+  type: z.literal("flashcard_occlusion"),
+  choices: z.null().optional().transform(() => null),
+  answer: z.object({
+    imageId: uuidSchema,
+    masks: z
+      .array(imageOcclusionMaskSchema)
+      .min(1, "Draw at least one occlusion box on the image")
+      .max(30, "Maximum 30 occlusion masks per image"),
+    mode: z
+      .enum(["hide_all_guess_one", "hide_all_reveal_all"])
+      .default("hide_all_guess_one"),
+  }),
+});
+
 const questionCommonSchema = z.object({
   topic_id: uuidSchema,
   question: trimmedString(1, 2000, "Question text"),
+  question_json: optionalRichTextDocSchema(
+    IMAGE_CONTEXT_LIMITS.quiz_question,
+    "Question content"
+  ),
   explanation: z
     .string()
     .max(4000, "Explanation must be 4000 characters or fewer")
@@ -270,6 +479,11 @@ const questionCommonSchema = z.object({
       const cleaned = v?.trim() ?? "";
       return cleaned.length > 0 ? cleaned : null;
     }),
+  explanation_json: optionalRichTextDocSchema(
+    IMAGE_CONTEXT_LIMITS.explanation,
+    "Answer explanation"
+  ),
+  tags: tagsSchema,
 });
 
 export const questionTypedPayloadSchema = z.discriminatedUnion("type", [
@@ -281,12 +495,49 @@ export const questionTypedPayloadSchema = z.discriminatedUnion("type", [
   matchingPayloadSchema,
 ]);
 
+export const flashcardTypedPayloadSchema = z.discriminatedUnion("type", [
+  flashcardBasicPayloadSchema,
+  flashcardClozePayloadSchema,
+  flashcardOcclusionPayloadSchema,
+]);
+
+export const studyItemTypedPayloadSchema = z.discriminatedUnion("type", [
+  multipleChoicePayloadSchema,
+  identificationPayloadSchema,
+  trueOrFalsePayloadSchema,
+  modifiedTrueOrFalsePayloadSchema,
+  enumerationPayloadSchema,
+  matchingPayloadSchema,
+  flashcardBasicPayloadSchema,
+  flashcardClozePayloadSchema,
+  flashcardOcclusionPayloadSchema,
+]);
+
 export const questionInputSchema = questionCommonSchema.and(
   questionTypedPayloadSchema
 );
 
-export type QuestionInput = z.infer<typeof questionInputSchema>;
+export const flashcardInputSchema = questionCommonSchema.and(
+  flashcardTypedPayloadSchema
+);
 
+export const studyItemInputSchema = questionCommonSchema.and(
+  studyItemTypedPayloadSchema
+);
+
+export type QuestionInput = z.infer<typeof questionInputSchema>;
+export type FlashcardInput = z.infer<typeof flashcardInputSchema>;
+export type StudyItemInput = z.infer<typeof studyItemInputSchema>;
+
+function normalizeRowTags(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((item): item is string => typeof item === "string" && item.trim().length > 0);
+}
+
+/**
+ * Parses ONLY quiz-compatible question types (6 core types).
+ * Flashcard-only rows return null so Practice Quiz / Exam modes never include them.
+ */
 export function parseQuestionRow(row: RawQuestionRow): QuestionRecord | null {
   const payload = questionTypedPayloadSchema.safeParse({
     type: row.type,
@@ -300,17 +551,61 @@ export function parseQuestionRow(row: RawQuestionRow): QuestionRecord | null {
     user_id: row.user_id,
     topic_id: row.topic_id,
     question: row.question,
+    question_json: row.question_json ? sanitizeRichTextDoc(row.question_json) : null,
     explanation: row.explanation,
+    explanation_json: row.explanation_json
+      ? sanitizeRichTextDoc(row.explanation_json)
+      : null,
+    tags: normalizeRowTags(row.tags),
     created_at: row.created_at,
     updated_at: row.updated_at,
     ...payload.data,
   } as QuestionRecord;
 }
 
+/**
+ * Parses ALL study items (6 quiz question types + 3 manual flashcard types)
+ * for Flashcard Studio and Topic management views.
+ */
+export function parseStudyItemRow(row: RawQuestionRow): StudyItemRecord | null {
+  const payload = studyItemTypedPayloadSchema.safeParse({
+    type: row.type,
+    choices: row.choices,
+    answer: row.answer,
+  });
+  if (!payload.success) return null;
+
+  return {
+    id: row.id,
+    user_id: row.user_id,
+    topic_id: row.topic_id,
+    question: row.question,
+    question_json: row.question_json ? sanitizeRichTextDoc(row.question_json) : null,
+    explanation: row.explanation,
+    explanation_json: row.explanation_json
+      ? sanitizeRichTextDoc(row.explanation_json)
+      : null,
+    tags: normalizeRowTags(row.tags),
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    ...payload.data,
+  } as StudyItemRecord;
+}
+
 export const bulkQuestionArraySchema = z
   .array(questionInputSchema)
   .min(1, "Import must contain at least one question")
   .max(250, "Import at most 250 questions per batch");
+
+export const srsCardStateSchema = z.object({
+  easeFactor: z.number().min(1.3).max(5),
+  intervalDays: z.number().min(0).max(3650),
+  repetitions: z.number().int().min(0),
+  lapses: z.number().int().min(0),
+  dueAt: z.number(),
+  lastReviewedAt: z.number(),
+  mastery: z.enum(["new", "learning", "review", "mastered"]),
+});
 
 export const localStudyExportSchema = z.object({
   schemaVersion: z.literal(1),
@@ -356,6 +651,7 @@ export const localStudyExportSchema = z.object({
       updatedAt: z.number(),
     })
   ),
+  srsProgress: z.record(z.string(), srsCardStateSchema).optional(),
   recentReviewers: z.array(
     z.object({
       reviewerId: uuidSchema,
@@ -388,3 +684,5 @@ export function isValidQuestionType(
 ): value is (typeof QUESTION_TYPES)[number] {
   return (QUESTION_TYPES as readonly string[]).includes(value);
 }
+
+export { richTextDocSchema };

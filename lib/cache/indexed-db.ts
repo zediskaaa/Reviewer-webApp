@@ -1,8 +1,13 @@
 import type {
   CatalogSnapshot,
-  QuestionRecord,
   ReviewerRow,
+  RichTextDoc,
+  StudyItemRecord,
 } from "@/types/database";
+import {
+  clearAllImageCache,
+  ensureImageCacheScopeForUser,
+} from "@/lib/cache/image-cache";
 
 const DB_NAME = "reviewer_webapp_cache_v2";
 const DB_VERSION = 1;
@@ -27,6 +32,8 @@ export interface CachedReviewerRecord {
   topic_id: string;
   title: string;
   content: string;
+  content_json?: RichTextDoc | null;
+  tags?: string[];
   created_at: string;
   updated_at: string;
   cachedAt: number;
@@ -38,7 +45,7 @@ export interface CachedTopicQuestionBank {
   topic_id: string;
   latest_updated_at: string;
   cachedAt: number;
-  questions: QuestionRecord[];
+  questions: StudyItemRecord[];
 }
 
 export interface CacheStats {
@@ -131,8 +138,8 @@ export function isCacheFresh(
 }
 
 /**
- * Ensures the browser's IndexedDB cache belongs exclusively to `userId`.
- * If a different account previously used this browser, wipes all private cached content.
+ * Ensures the browser's IndexedDB caches (content + private images) belong
+ * exclusively to `userId`. Wipes all private cached content on account switch.
  */
 export async function ensureCacheScopeForUser(userId: string): Promise<void> {
   const lastOwner = await withStore<string | undefined>(
@@ -145,6 +152,7 @@ export async function ensureCacheScopeForUser(userId: string): Promise<void> {
     await clearAllContentCache();
   }
 
+  await ensureImageCacheScopeForUser(userId);
   await withStore(STORES.meta, "readwrite", (store) =>
     store.put(userId, "active_user_id")
   );
@@ -204,7 +212,14 @@ export async function setCachedReviewer(
   userId: string,
   reviewer: Pick<
     ReviewerRow,
-    "id" | "topic_id" | "title" | "content" | "created_at" | "updated_at"
+    | "id"
+    | "topic_id"
+    | "title"
+    | "content"
+    | "content_json"
+    | "tags"
+    | "created_at"
+    | "updated_at"
   >
 ): Promise<void> {
   const record: CachedReviewerRecord = {
@@ -214,6 +229,8 @@ export async function setCachedReviewer(
     topic_id: reviewer.topic_id,
     title: reviewer.title,
     content: reviewer.content,
+    content_json: reviewer.content_json ?? null,
+    tags: reviewer.tags ?? [],
     created_at: reviewer.created_at,
     updated_at: reviewer.updated_at,
     cachedAt: Date.now(),
@@ -252,7 +269,7 @@ export async function invalidateCachedReviewer(
   );
 }
 
-// Topic Question Banks (User-Scoped + Bounded)
+// Topic Study Item Banks (Quiz Questions + Flashcards — User-Scoped + Bounded)
 export async function getCachedTopicQuestions(
   userId: string,
   topicId: string
@@ -269,7 +286,7 @@ export async function getCachedTopicQuestions(
 export async function setCachedTopicQuestions(
   userId: string,
   topicId: string,
-  questions: QuestionRecord[],
+  questions: StudyItemRecord[],
   latestUpdatedAt: string
 ): Promise<void> {
   const record: CachedTopicQuestionBank = {
@@ -284,7 +301,6 @@ export async function setCachedTopicQuestions(
     store.put(record)
   );
 
-  // Enforce bounded question bank cache size per user
   const userBanks = await getAllCachedQuestionBanks(userId);
   if (userBanks.length > MAX_CACHED_TOPIC_BANKS) {
     const toEvict = [...userBanks]
@@ -317,6 +333,7 @@ export async function invalidateCachedTopicQuestions(
 }
 
 export async function clearAllContentCache(): Promise<void> {
+  await clearAllImageCache();
   if (!isIndexedDbAvailable()) return;
   let db: IDBDatabase | null = null;
   try {

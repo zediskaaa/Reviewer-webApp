@@ -395,22 +395,22 @@
 @keyframes folio-dialog-in {
   from {
     opacity: 0;
-    transform: translate(-50%, -48%) scale(0.975);
+    transform: scale(0.975);
   }
   to {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
+    transform: scale(1);
   }
 }
 
 @keyframes folio-dialog-out {
   from {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
+    transform: scale(1);
   }
   to {
     opacity: 0;
-    transform: translate(-50%, -49%) scale(0.98);
+    transform: scale(0.98);
   }
 }
 
@@ -484,4 +484,186 @@
     animation: none !important;
     background-image: none !important;
   }
+}
+
+/* ============================================================================
+   Folio Rich-Text Editor (Tiptap v3) & Viewer Typography
+   ============================================================================ */
+
+.reviewer-prose h1 {
+  font-size: 1.625rem;
+  line-height: 1.25;
+  margin-top: 1.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.reviewer-prose a {
+  color: var(--accent-brand-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.reviewer-prose a:hover {
+  opacity: 0.85;
+}
+
+.reviewer-prose mark:not(.search-hit) {
+  color: #141414;
+  border-radius: 4px;
+  padding: 0.05rem 0.25rem;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.dark .reviewer-prose mark:not(.search-hit) {
+  color: #141414;
+}
+
+/* Checklists (TaskList & TaskItem) */
+.reviewer-prose ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0.25rem;
+}
+
+.reviewer-prose ul[data-type="taskList"] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+}
+
+.reviewer-prose ul[data-type="taskList"] li > label {
+  flex: 0 0 auto;
+  margin-top: 0.3rem;
+  user-select: none;
+}
+
+.reviewer-prose ul[data-type="taskList"] li > label input[type="checkbox"] {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--accent-brand);
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.reviewer-prose ul[data-type="taskList"] li > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.reviewer-prose ul[data-type="taskList"] li > div > p {
+  margin: 0;
+}
+
+.reviewer-prose ul[data-type="taskList"] li[data-checked="true"] > div {
+  text-decoration: line-through;
+  color: var(--muted-foreground);
+}
+
+/* Callout blocks */
+.folio-callout {
+  margin: 1rem 0;
+  padding: 0.875rem 1rem;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  border-left-width: 4px;
+  background-color: var(--surface-subtle);
+}
+
+.folio-callout > p:first-child {
+  margin-top: 0;
+}
+
+.folio-callout > p:last-child {
+  margin-bottom: 0;
+}
+
+.folio-callout[data-callout-tone="info"] {
+  border-left-color: #2563eb;
+  background-color: rgba(37, 99, 235, 0.06);
+}
+
+.folio-callout[data-callout-tone="tip"] {
+  border-left-color: #16a34a;
+  background-color: rgba(22, 163, 74, 0.06);
+}
+
+.folio-callout[data-callout-tone="warning"] {
+  border-left-color: #d97706;
+  background-color: rgba(217, 119, 6, 0.08);
+}
+
+.folio-callout[data-callout-tone="note"] {
+  border-left-color: var(--accent-brand);
+  background-color: var(--accent-brand-soft);
+}
+
+/* Cloze deletion highlight inside editor */
+.folio-cloze-mark {
+  background-color: var(--accent-brand-soft);
+  color: var(--accent-brand-text);
+  border: 1px dashed var(--accent-brand);
+  border-radius: 6px;
+  padding: 0.05rem 0.3rem;
+  font-weight: 500;
+}
+
+.folio-cloze-mark::before {
+  content: "c" attr(data-cloze-group) " ";
+  font-size: 0.7em;
+  font-weight: 700;
+  opacity: 0.8;
+  vertical-align: super;
+  margin-right: 0.1rem;
+}
+
+/* Find & Replace decorations inside ProseMirror */
+.folio-search-match {
+  background-color: rgba(250, 204, 21, 0.45);
+  border-radius: 3px;
+}
+
+.folio-search-match-active {
+  background-color: var(--accent-brand);
+  color: #ffffff;
+  border-radius: 3px;
+}
+
+/* Tiptap ProseMirror editor surface */
+.folio-tiptap-surface .ProseMirror {
+  outline: none;
+  min-height: inherit;
+}
+
+.folio-tiptap-surface .ProseMirror > *:first-child {
+  margin-top: 0;
+}
+
+.folio-tiptap-surface .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: var(--subtle-foreground);
+  pointer-events: none;
+  height: 0;
+}
+
+.folio-tiptap-surface .ProseMirror table {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  margin: 1rem 0;
+}
+
+.folio-tiptap-surface .ProseMirror th,
+.folio-tiptap-surface .ProseMirror td {
+  border: 1px solid var(--border);
+  min-width: 80px;
+  position: relative;
+}
+
+.folio-tiptap-surface .ProseMirror .selectedCell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--accent-brand-soft);
+  pointer-events: none;
 }
