@@ -1,8 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { BookOpen, Moon, Sun } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 import { useTheme } from "@/components/providers/theme-provider";
+import { BrandMark } from "@/components/ui/brand-mark";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -32,16 +33,14 @@ export function AuthShell({
     <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4 py-10">
       <div className="w-full max-w-[440px] space-y-5">
         <div className="flex items-center justify-between px-1">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-10 w-10 items-center justify-center rounded-[14px] bg-brand text-brand-foreground">
-              <BookOpen className="h-4 w-4" aria-hidden="true" />
-            </span>
+          <div className="flex items-center gap-3">
+            <BrandMark size="lg" />
             <div>
-              <p className="text-base font-semibold leading-tight text-foreground">
-                Folio
+              <p className="text-[20px] font-bold leading-none tracking-[-0.03em] text-foreground">
+                folion<span className="text-brand">.</span>
               </p>
-              <p className="text-xs text-subtle-foreground">
-                Personal Study Workspace
+              <p className="mt-1 text-xs text-subtle-foreground">
+                Your knowledge, organized.
               </p>
             </div>
           </div>

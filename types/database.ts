@@ -78,6 +78,30 @@ export interface RichTextDoc {
   content: RichTextNode[];
 }
 
+export type MediaAssetStatus = "pending" | "ready" | "failed" | "deleted";
+export type MediaStorageProvider = "r2" | "supabase_legacy";
+export type MediaAssetKind = "image" | "document" | "audio";
+
+export interface MediaAssetRow {
+  id: string;
+  user_id: string;
+  object_key: string;
+  storage_provider: MediaStorageProvider;
+  asset_kind: MediaAssetKind;
+  original_filename: string | null;
+  mime_type: "image/jpeg" | "image/png" | "image/webp";
+  size_bytes: number;
+  width: number | null;
+  height: number | null;
+  sha256: string | null;
+  alt_text: string | null;
+  status: MediaAssetStatus;
+  expires_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** @deprecated Alias kept for backward compatibility with existing UI references */
 export interface StudyImageRow {
   id: string;
   user_id: string;

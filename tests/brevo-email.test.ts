@@ -12,24 +12,24 @@ import {
 describe("Brevo email templates", () => {
   it("renders verify email and password reset HTML + plain text with escaped URLs", () => {
     const confirmUrl =
-      'https://folio.example/auth/confirm?token_hash=abc123&type=signup&x="quote"';
+      'https://folion.example/auth/confirm?token_hash=abc123&type=signup&x="quote"';
     const verify = buildVerifyEmailTemplate(confirmUrl);
 
     expect(verify.subject).toContain("Verify your email");
     expect(verify.htmlContent).toContain("Verify email address");
     expect(verify.htmlContent).toContain(
-      "https://folio.example/auth/confirm?token_hash=abc123&amp;type=signup&amp;x=&quot;quote&quot;"
+      "https://folion.example/auth/confirm?token_hash=abc123&amp;type=signup&amp;x=&quot;quote&quot;"
     );
     expect(verify.textContent).toContain(confirmUrl);
 
     const resetUrl =
-      "https://folio.example/auth/confirm?token_hash=rec999&type=recovery";
+      "https://folion.example/auth/confirm?token_hash=rec999&type=recovery";
     const reset = buildResetPasswordTemplate(resetUrl);
 
     expect(reset.subject).toContain("Reset your password");
     expect(reset.htmlContent).toContain("Reset password");
     expect(reset.htmlContent).toContain(
-      "https://folio.example/auth/confirm?token_hash=rec999&amp;type=recovery"
+      "https://folion.example/auth/confirm?token_hash=rec999&amp;type=recovery"
     );
     expect(reset.textContent).toContain(resetUrl);
   });
@@ -55,15 +55,15 @@ describe("Brevo REST API v3 client", () => {
     const result = await sendBrevoEmail(
       {
         to: "student@example.com",
-        subject: "Verify your email address — Folio",
+        subject: "Verify your email address — Folion",
         htmlContent: "<p>Verify</p>",
         textContent: "Verify",
-        tags: ["folio", "verify-email"],
+        tags: ["folion", "verify-email"],
       },
       {
         apiKey: "xkeysib-test-key",
-        senderEmail: "no-reply@folio.example",
-        senderName: "Folio",
+        senderEmail: "no-reply@folion.example",
+        senderName: "Folion",
       }
     );
 
@@ -80,11 +80,11 @@ describe("Brevo REST API v3 client", () => {
 
     const body = JSON.parse(String(init.body));
     expect(body.sender).toEqual({
-      name: "Folio",
-      email: "no-reply@folio.example",
+      name: "Folion",
+      email: "no-reply@folion.example",
     });
     expect(body.to).toEqual([{ email: "student@example.com" }]);
-    expect(body.tags).toEqual(["folio", "verify-email"]);
+    expect(body.tags).toEqual(["folion", "verify-email"]);
   });
 
   it("surfaces Brevo API errors cleanly without throwing", async () => {
@@ -102,14 +102,14 @@ describe("Brevo REST API v3 client", () => {
     const result = await sendBrevoEmail(
       {
         to: "student@example.com",
-        subject: "Reset your password — Folio",
+        subject: "Reset your password — Folion",
         htmlContent: "<p>Reset</p>",
         textContent: "Reset",
       },
       {
         apiKey: "bad-key",
-        senderEmail: "no-reply@folio.example",
-        senderName: "Folio",
+        senderEmail: "no-reply@folion.example",
+        senderName: "Folion",
       }
     );
 

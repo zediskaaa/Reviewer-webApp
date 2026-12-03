@@ -14,18 +14,20 @@ export type ImageContextKind =
   | "explanation";
 
 /**
- * Configurable per-context image count limits to keep documents focused
- * and Supabase Storage / bandwidth usage lean.
+ * Configurable per-context image count limits (Cloudflare R2-backed).
  */
 export const IMAGE_CONTEXT_LIMITS: Record<ImageContextKind, number> = {
-  reviewer: 10,
-  flashcard_front: 2,
-  flashcard_back: 2,
-  quiz_question: 2,
-  explanation: 2,
+  reviewer: 15,
+  flashcard_front: 3,
+  flashcard_back: 3,
+  quiz_question: 3,
+  explanation: 3,
 };
 
-export const DEFAULT_USER_IMAGE_QUOTA_BYTES = 5 * 1024 * 1024; // 5 MB
+/** Default per-user private storage quota: 20 MB */
+export const DEFAULT_USER_IMAGE_QUOTA_BYTES = 20 * 1024 * 1024;
+/** Default application-wide storage soft limit: 8 GB (protects R2 10 GB free tier) */
+export const DEFAULT_GLOBAL_STORAGE_SOFT_LIMIT_BYTES = 8 * 1024 * 1024 * 1024;
 
 export function getUserImageQuotaBytes(): number {
   const raw =
@@ -38,13 +40,25 @@ export function getUserImageQuotaBytes(): number {
   return DEFAULT_USER_IMAGE_QUOTA_BYTES;
 }
 
+export function getGlobalStorageSoftLimitBytes(): number {
+  const raw = process.env.GLOBAL_STORAGE_SOFT_LIMIT_BYTES;
+  const parsed = raw ? Number(raw) : NaN;
+  if (Number.isFinite(parsed) && parsed >= 100 * 1024 * 1024) {
+    return Math.floor(parsed);
+  }
+  return DEFAULT_GLOBAL_STORAGE_SOFT_LIMIT_BYTES;
+}
+
 export const MAX_RAW_UPLOAD_BYTES = 15 * 1024 * 1024; // 15 MB pre-compression ceiling
-export const MAX_COMPRESSED_UPLOAD_BYTES = 2 * 1024 * 1024; // 2 MB hard bucket ceiling
+export const DEFAULT_MAX_STORED_IMAGE_BYTES = 1 * 1024 * 1024; // 1 MB standard stored limit
+export const HIGH_DETAIL_MAX_STORED_IMAGE_BYTES = Math.round(1.5 * 1024 * 1024); // 1.5 MB scientific diagram exception
+export const MAX_COMPRESSED_UPLOAD_BYTES = 2 * 1024 * 1024; // 2 MB hard DB constraint ceiling
 
 export interface CompressionProfile {
   label: string;
   targetBytes: number;
   maxBytes: number;
+  maxStoredBytes: number;
   maxDimension: number;
   initialQuality: number;
   minQuality: number;
@@ -52,17 +66,19 @@ export interface CompressionProfile {
 
 export const COMPRESSION_PROFILES: Record<"standard" | "diagram", CompressionProfile> = {
   standard: {
-    label: "Standard (100–200 KB)",
-    targetBytes: 180 * 1024,
-    maxBytes: 240 * 1024,
+    label: "Standard (100–250 KB WebP)",
+    targetBytes: 220 * 1024,
+    maxBytes: 250 * 1024,
+    maxStoredBytes: DEFAULT_MAX_STORED_IMAGE_BYTES,
     maxDimension: 1600,
-    initialQuality: 0.84,
+    initialQuality: 0.8,
     minQuality: 0.45,
   },
   diagram: {
-    label: "High-detail diagram (up to 450 KB)",
-    targetBytes: 380 * 1024,
-    maxBytes: 480 * 1024,
+    label: "High-detail diagram (anatomy / histology / charts)",
+    targetBytes: 500 * 1024,
+    maxBytes: 950 * 1024,
+    maxStoredBytes: HIGH_DETAIL_MAX_STORED_IMAGE_BYTES,
     maxDimension: 2200,
     initialQuality: 0.9,
     minQuality: 0.62,
@@ -83,7 +99,7 @@ export function isAllowedImageMimeType(
 
 /**
  * Inspects binary file headers (magic bytes) so renamed GIFs, SVGs, PDFs,
- * or scripts cannot bypass MIME checks.
+ * or executable scripts cannot bypass MIME checks.
  */
 export function detectImageMimeFromMagicBytes(
   bytes: Uint8Array
@@ -132,5 +148,7 @@ export function formatBytes(bytes: number): string {
   const kb = bytes / 1024;
   if (kb < 1024) return `${kb.toFixed(kb < 10 ? 1 : 0)} KB`;
   const mb = kb / 1024;
-  return `${mb.toFixed(2)} MB`;
+  if (mb < 1024) return `${mb.toFixed(2)} MB`;
+  const gb = mb / 1024;
+  return `${gb.toFixed(2)} GB`;
 }

@@ -26,7 +26,7 @@ function ForgotPasswordContent() {
   const [sentNotice, setSentNotice] = React.useState<string | null>(null);
   const [rateError, setRateError] = React.useState<string | null>(null);
   const { remaining, isCoolingDown, startCooldown } = useResendCooldown(
-    "folio:cooldown:forgot_password"
+    "folion:cooldown:forgot_password"
   );
 
   const {

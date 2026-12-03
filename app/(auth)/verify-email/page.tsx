@@ -24,7 +24,7 @@ function VerifyEmailContent() {
   const [statusMessage, setStatusMessage] = React.useState<string | null>(null);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const { remaining, isCoolingDown, startCooldown } = useResendCooldown(
-    "folio:cooldown:verify_email"
+    "folion:cooldown:verify_email"
   );
 
   const handleResend = async (e: React.FormEvent) => {
@@ -102,7 +102,7 @@ function VerifyEmailContent() {
             <Mail className="h-4 w-4" aria-hidden="true" />
           </span>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            Check your inbox (and spam folder) for a message from Folio. Click{" "}
+            Check your inbox (and spam folder) for a message from Folion. Click{" "}
             <strong className="font-medium text-foreground">
               Verify email address
             </strong>{" "}

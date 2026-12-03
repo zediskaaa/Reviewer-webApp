@@ -13,7 +13,7 @@ function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
-function buildFolioEmailShell(params: {
+function buildFolionEmailShell(params: {
   title: string;
   heading: string;
   bodyText: string;
@@ -42,8 +42,8 @@ function buildFolioEmailShell(params: {
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:520px;background-color:#FFFFFF;border:1px solid #E5E5E5;border-radius:20px;padding:36px 32px;">
             <tr>
               <td style="padding-bottom:20px;">
-                <span style="display:inline-block;background-color:#EDE8FC;color:#5B3FD6;font-size:13px;font-weight:600;padding:6px 12px;border-radius:9999px;">
-                  Folio
+                <span style="display:inline-block;background-color:#141414;color:#FFFFFF;font-size:16px;font-weight:700;letter-spacing:-0.03em;padding:6px 14px;border-radius:9999px;">
+                  folion<span style="color:#7357F6;">.</span>
                 </span>
               </td>
             </tr>
@@ -90,24 +90,24 @@ export function buildVerifyEmailTemplate(
   confirmUrl: string
 ): RenderedEmailTemplate {
   return {
-    subject: "Verify your email address — Folio",
-    htmlContent: buildFolioEmailShell({
-      title: "Verify your email — Folio",
+    subject: "Verify your email address — Folion",
+    htmlContent: buildFolionEmailShell({
+      title: "Verify your email — Folion",
       heading: "Verify your email address",
       bodyText:
-        "Confirm your email address to activate your private Folio study workspace. For your security, this verification link expires automatically.",
+        "Confirm your email address to activate your private Folion study workspace. For your security, this verification link expires automatically.",
       ctaLabel: "Verify email address",
       actionUrl: confirmUrl,
       footerNote:
-        "If you did not create a Folio account, you can safely ignore this email—no account will be activated.",
+        "If you did not create a Folion account, you can safely ignore this email—no account will be activated.",
     }),
     textContent: [
-      "Folio — Verify your email address",
+      "Folion — Verify your email address",
       "",
-      "Confirm your email address to activate your private Folio study workspace:",
+      "Confirm your email address to activate your private Folion study workspace:",
       confirmUrl,
       "",
-      "If you did not create a Folio account, you can safely ignore this email.",
+      "If you did not create a Folion account, you can safely ignore this email.",
     ].join("\n"),
   };
 }
@@ -116,21 +116,21 @@ export function buildResetPasswordTemplate(
   resetUrl: string
 ): RenderedEmailTemplate {
   return {
-    subject: "Reset your password — Folio",
-    htmlContent: buildFolioEmailShell({
-      title: "Reset your password — Folio",
+    subject: "Reset your password — Folion",
+    htmlContent: buildFolionEmailShell({
+      title: "Reset your password — Folion",
       heading: "Reset your password",
       bodyText:
-        "We received a request to reset the password for your Folio account. Select the button below to choose a new password.",
+        "We received a request to reset the password for your Folion account. Select the button below to choose a new password.",
       ctaLabel: "Reset password",
       actionUrl: resetUrl,
       footerNote:
         "If you did not request a password reset, you can safely ignore this message. Your current password will remain unchanged.",
     }),
     textContent: [
-      "Folio — Reset your password",
+      "Folion — Reset your password",
       "",
-      "We received a request to reset the password for your Folio account.",
+      "We received a request to reset the password for your Folion account.",
       "Open the link below to choose a new password:",
       resetUrl,
       "",

@@ -7,6 +7,7 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { requireAdminUser } from "@/lib/supabase/auth";
 import { hasSupabaseSecretKey } from "@/lib/supabase/env";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { deleteAllUserR2Objects } from "@/lib/r2/client";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
 
 export interface AdminActionResult {
@@ -199,8 +200,15 @@ export async function deleteUserAction(
     };
   }
 
-  // Clean up all private study images belonging to the user in Supabase Storage
-  // before deleting the auth account (DB rows cascade automatically).
+  // Clean up all private files belonging to the user in Cloudflare R2
+  // (`users/{userId}/`) before deleting the auth account (DB rows cascade automatically).
+  try {
+    await deleteAllUserR2Objects(parsedId.data);
+  } catch {
+    // Proceed with legacy cleanup & account deletion even if R2 prefix is empty
+  }
+
+  // Also remove any pre-migration legacy files in Supabase Storage (`study-images`)
   try {
     let offset = 0;
     const limit = 100;
@@ -219,7 +227,7 @@ export async function deleteUserAction(
       offset += limit;
     }
   } catch {
-    // Proceed with account deletion even if storage bucket is empty
+    // Proceed with account deletion even if legacy storage bucket is empty
   }
 
   const { error: deleteError } = await adminClient.auth.admin.deleteUser(

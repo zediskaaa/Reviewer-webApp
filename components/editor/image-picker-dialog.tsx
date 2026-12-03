@@ -1,7 +1,18 @@
 "use client";
 
 import * as React from "react";
-import { Check, ImagePlus, Library, Loader2, Upload } from "lucide-react";
+import {
+  AlertCircle,
+  Check,
+  CheckCircle2,
+  ImagePlus,
+  Library,
+  Loader2,
+  RotateCw,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -9,47 +20,74 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
+  deleteStudyImageAction,
   listMyStudyImagesAction,
+  type LibraryMediaAsset,
   type StorageUsageSummary,
 } from "@/features/images/actions";
 import {
+  evictLocalStudyImage,
+  isUploadAbortError,
   resolveStudyImageUrl,
   uploadStudyImage,
   type UploadedStudyImage,
 } from "@/lib/images/storage";
-import { formatBytes, getUserImageQuotaBytes } from "@/lib/images/config";
+import {
+  DEFAULT_MAX_STORED_IMAGE_BYTES,
+  HIGH_DETAIL_MAX_STORED_IMAGE_BYTES,
+  formatBytes,
+  getUserImageQuotaBytes,
+} from "@/lib/images/config";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
-import { notifyInfo, notifySuccess } from "@/lib/ui/toast";
+import { notifyError, notifyInfo, notifySuccess } from "@/lib/ui/toast";
 import { cn } from "@/lib/utils";
-import type { StudyImageRow } from "@/types/database";
+
+export interface ImageSelection {
+  imageId: string;
+  alt?: string;
+  width?: number;
+  height?: number;
+}
 
 interface ImagePickerDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   userId: string;
-  onSelectImage: (selection: {
-    imageId: string;
-    alt?: string;
-    width?: number;
-    height?: number;
-  }) => void;
+  onSelectImage: (selection: ImageSelection) => void;
+  /** Optional batch callback enabling multi-image uploads in one step */
+  onSelectImages?: (selections: ImageSelection[]) => void;
+  /** Maximum number of images that may be selected in this session (defaults to 1) */
+  maxSelectable?: number;
   title?: string;
+}
+
+interface UploadQueueItem {
+  localId: string;
+  file: File;
+  previewUrl: string;
+  status: "queued" | "uploading" | "done" | "error" | "cancelled";
+  progress: number;
+  error: string | null;
+  result: UploadedStudyImage | null;
 }
 
 function LibraryThumbnail({
   userId,
   image,
   onSelect,
+  onRequestDelete,
 }: {
   userId: string;
-  image: StudyImageRow;
+  image: LibraryMediaAsset;
   onSelect: () => void;
+  onRequestDelete: () => void;
 }) {
   const [src, setSrc] = React.useState<string | null>(null);
 
@@ -63,31 +101,53 @@ function LibraryThumbnail({
     };
   }, [userId, image.id]);
 
+  const label =
+    image.altText ||
+    image.originalFilename ||
+    (image.width > 0 && image.height > 0
+      ? `${image.width}×${image.height}`
+      : "Study image");
+
   return (
-    <button
-      type="button"
-      onClick={onSelect}
-      className="group relative flex flex-col overflow-hidden rounded-2xl border border-border bg-surface-subtle text-left transition-colors hover:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <div className="aspect-[4/3] w-full overflow-hidden bg-muted flex items-center justify-center">
-        {src ? (
-          /* eslint-disable-next-line @next/next/no-img-element */
-          <img
-            src={src}
-            alt={image.alt_text || "Uploaded study image"}
-            className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
-          />
-        ) : (
-          <div className="folio-skeleton h-full w-full" />
-        )}
-      </div>
-      <div className="flex items-center justify-between gap-2 px-2.5 py-2 text-[11px] text-muted-foreground">
-        <span className="truncate font-medium text-foreground">
-          {image.alt_text || `${image.width}×${image.height}`}
-        </span>
-        <span className="shrink-0">{formatBytes(image.byte_size)}</span>
-      </div>
-    </button>
+    <div className="group relative flex flex-col overflow-hidden rounded-2xl border border-border bg-surface-subtle transition-colors hover:border-brand">
+      <button
+        type="button"
+        onClick={onSelect}
+        className="flex flex-1 flex-col text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+      >
+        <div className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-muted">
+          {src ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src={src}
+              alt={image.altText || "Uploaded study image"}
+              className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+            />
+          ) : (
+            <div className="folio-skeleton h-full w-full" />
+          )}
+        </div>
+        <div className="flex w-full items-center justify-between gap-2 px-2.5 py-2 text-[11px] text-muted-foreground">
+          <span className="truncate font-medium text-foreground">{label}</span>
+          <span className="shrink-0 tabular-nums">
+            {formatBytes(image.sizeBytes)}
+          </span>
+        </div>
+      </button>
+
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onRequestDelete();
+        }}
+        title="Delete unused image"
+        aria-label={`Delete ${label}`}
+        className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-full border border-border/80 bg-card/90 text-muted-foreground shadow-sm backdrop-blur-sm transition-colors hover:border-destructive/40 hover:bg-destructive-soft hover:text-destructive-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+      >
+        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+      </button>
+    </div>
   );
 }
 
@@ -96,47 +156,76 @@ export function ImagePickerDialog({
   onOpenChange,
   userId,
   onSelectImage,
+  onSelectImages,
+  maxSelectable = 1,
   title = "Insert image",
 }: ImagePickerDialogProps) {
+  const allowMultiple = Boolean(onSelectImages) && maxSelectable > 1;
+  const effectiveMax = allowMultiple ? Math.max(1, maxSelectable) : 1;
+
   const [tab, setTab] = React.useState<"upload" | "library">("upload");
-  const [file, setFile] = React.useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
+  const [queue, setQueue] = React.useState<UploadQueueItem[]>([]);
   const [altText, setAltText] = React.useState("");
   const [highDetail, setHighDetail] = React.useState(false);
-  const [uploading, setUploading] = React.useState(false);
-  const [progress, setProgress] = React.useState(0);
+  const [batchUploading, setBatchUploading] = React.useState(false);
   const [dragging, setDragging] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
+  const [notice, setNotice] = React.useState<string | null>(null);
 
   const [libraryLoading, setLibraryLoading] = React.useState(false);
-  const [libraryImages, setLibraryImages] = React.useState<StudyImageRow[]>([]);
+  const [libraryImages, setLibraryImages] = React.useState<LibraryMediaAsset[]>(
+    []
+  );
   const [usage, setUsage] = React.useState<StorageUsageSummary | null>(null);
+  const [pendingDelete, setPendingDelete] =
+    React.useState<LibraryMediaAsset | null>(null);
 
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
-  const previewUrlRef = React.useRef<string | null>(null);
+  const previewUrlsRef = React.useRef<Set<string>>(new Set());
+  const controllersRef = React.useRef<Map<string, AbortController>>(new Map());
+  const queueRef = React.useRef<UploadQueueItem[]>([]);
 
-  // Revoke any active object URL when component unmounts
   React.useEffect(() => {
-    return () => {
-      if (previewUrlRef.current) {
-        URL.revokeObjectURL(previewUrlRef.current);
-        previewUrlRef.current = null;
-      }
-    };
+    queueRef.current = queue;
+  }, [queue]);
+
+  const abortAllActiveUploads = React.useCallback(() => {
+    for (const controller of controllersRef.current.values()) {
+      controller.abort();
+    }
+    controllersRef.current.clear();
   }, []);
 
-  const resetUploadForm = React.useCallback(() => {
-    if (previewUrlRef.current) {
-      URL.revokeObjectURL(previewUrlRef.current);
-      previewUrlRef.current = null;
+  const revokeAllPreviews = React.useCallback(() => {
+    for (const url of previewUrlsRef.current) {
+      URL.revokeObjectURL(url);
     }
-    setPreviewUrl(null);
-    setFile(null);
+    previewUrlsRef.current.clear();
+  }, []);
+
+  React.useEffect(() => {
+    return () => {
+      abortAllActiveUploads();
+      revokeAllPreviews();
+    };
+  }, [abortAllActiveUploads, revokeAllPreviews]);
+
+  const resetUploadForm = React.useCallback(() => {
+    abortAllActiveUploads();
+    revokeAllPreviews();
+    setQueue([]);
     setAltText("");
     setHighDetail(false);
-    setError(null);
-    setProgress(0);
+    setNotice(null);
     setDragging(false);
+    setBatchUploading(false);
+  }, [abortAllActiveUploads, revokeAllPreviews]);
+
+  const refreshLibrary = React.useCallback(async () => {
+    const res = await listMyStudyImagesAction();
+    if (res.ok && res.data) {
+      setLibraryImages(res.data.images);
+      setUsage(res.data.usage);
+    }
   }, []);
 
   React.useEffect(() => {
@@ -161,7 +250,7 @@ export function ImagePickerDialog({
   }, [open]);
 
   const handleDialogOpenChange = (next: boolean) => {
-    if (uploading) return;
+    if (batchUploading) return;
     if (!next) {
       resetUploadForm();
     } else {
@@ -170,295 +259,804 @@ export function ImagePickerDialog({
     onOpenChange(next);
   };
 
-  const handleFilePicked = (picked: File | null | undefined) => {
-    if (!picked) return;
-    setError(null);
-    if (previewUrlRef.current) {
-      URL.revokeObjectURL(previewUrlRef.current);
-    }
-    const url = URL.createObjectURL(picked);
-    previewUrlRef.current = url;
-    setPreviewUrl(url);
-    setFile(picked);
-  };
-
-  const handleUpload = async () => {
-    if (!file || uploading) return;
-    setUploading(true);
-    setError(null);
-    setProgress(5);
-
-    try {
-      const uploaded: UploadedStudyImage = await uploadStudyImage(userId, file, {
-        highDetail,
-        altText: altText.trim() || undefined,
-        onProgress: setProgress,
-      });
-
-      if (uploaded.deduplicated) {
-        notifyInfo("Reused matching image from your library (0 B added).");
+  const emitSelectionsAndClose = React.useCallback(
+    (selections: ImageSelection[]) => {
+      if (selections.length === 0) return;
+      if (onSelectImages) {
+        onSelectImages(selections);
       } else {
-        notifySuccess(
-          `Image compressed (${formatBytes(uploaded.originalByteSize)} → ${formatBytes(
-            uploaded.byteSize
-          )}) and added.`
+        onSelectImage(selections[0]!);
+      }
+      resetUploadForm();
+      onOpenChange(false);
+    },
+    [onOpenChange, onSelectImage, onSelectImages, resetUploadForm]
+  );
+
+  const enqueueFiles = (fileList: FileList | File[] | null | undefined) => {
+    if (!fileList || fileList.length === 0) return;
+    setNotice(null);
+
+    const incoming = Array.from(fileList);
+
+    setQueue((prev) => {
+      let base = prev;
+      if (!allowMultiple) {
+        // Single-file mode replaces previous preview cleanly
+        for (const item of prev) {
+          if (previewUrlsRef.current.has(item.previewUrl)) {
+            URL.revokeObjectURL(item.previewUrl);
+            previewUrlsRef.current.delete(item.previewUrl);
+          }
+        }
+        base = [];
+      }
+
+      const slotsLeft = Math.max(0, effectiveMax - base.length);
+      if (slotsLeft === 0) {
+        setNotice(
+          `You can add up to ${effectiveMax} image${effectiveMax === 1 ? "" : "s"} in this field.`
+        );
+        return base;
+      }
+
+      const accepted = incoming.slice(0, slotsLeft);
+      if (incoming.length > slotsLeft) {
+        setNotice(
+          `Added ${accepted.length} of ${incoming.length} files (limit of ${effectiveMax} remaining image${effectiveMax === 1 ? "" : "s"}).`
         );
       }
 
-      onSelectImage({
-        imageId: uploaded.imageId,
-        alt: altText.trim() || undefined,
-        width: uploaded.width,
-        height: uploaded.height,
+      const created: UploadQueueItem[] = accepted.map((file) => {
+        const previewUrl = URL.createObjectURL(file);
+        previewUrlsRef.current.add(previewUrl);
+        return {
+          localId: crypto.randomUUID(),
+          file,
+          previewUrl,
+          status: "queued",
+          progress: 0,
+          error: null,
+          result: null,
+        };
       });
-      onOpenChange(false);
-    } catch (err) {
-      setError(
-        getFriendlyErrorMessage(err, "Unable to upload image. Please try again.")
-      );
-    } finally {
-      setUploading(false);
+
+      return [...base, ...created];
+    });
+  };
+
+  const removeQueueItem = (localId: string) => {
+    const controller = controllersRef.current.get(localId);
+    if (controller) {
+      controller.abort();
+      controllersRef.current.delete(localId);
     }
+
+    setQueue((prev) => {
+      const target = prev.find((item) => item.localId === localId);
+      if (target && previewUrlsRef.current.has(target.previewUrl)) {
+        URL.revokeObjectURL(target.previewUrl);
+        previewUrlsRef.current.delete(target.previewUrl);
+      }
+      return prev.filter((item) => item.localId !== localId);
+    });
+  };
+
+  const cancelQueueItem = (localId: string) => {
+    const controller = controllersRef.current.get(localId);
+    if (controller) {
+      controller.abort();
+      controllersRef.current.delete(localId);
+    }
+  };
+
+  const uploadSingleItem = async (
+    item: UploadQueueItem,
+    useAltText: string | undefined
+  ): Promise<UploadedStudyImage | null> => {
+    const controller = new AbortController();
+    controllersRef.current.set(item.localId, controller);
+
+    setQueue((prev) =>
+      prev.map((q) =>
+        q.localId === item.localId
+          ? { ...q, status: "uploading", progress: 4, error: null }
+          : q
+      )
+    );
+
+    try {
+      const uploaded = await uploadStudyImage(userId, item.file, {
+        highDetail,
+        altText: useAltText,
+        signal: controller.signal,
+        onProgress: (percent) => {
+          setQueue((prev) =>
+            prev.map((q) =>
+              q.localId === item.localId ? { ...q, progress: percent } : q
+            )
+          );
+        },
+      });
+
+      setQueue((prev) =>
+        prev.map((q) =>
+          q.localId === item.localId
+            ? {
+                ...q,
+                status: "done",
+                progress: 100,
+                error: null,
+                result: uploaded,
+              }
+            : q
+        )
+      );
+
+      return uploaded;
+    } catch (err) {
+      if (isUploadAbortError(err)) {
+        setQueue((prev) =>
+          prev.map((q) =>
+            q.localId === item.localId
+              ? {
+                  ...q,
+                  status: "cancelled",
+                  progress: 0,
+                  error: "Upload cancelled.",
+                }
+              : q
+          )
+        );
+        return null;
+      }
+
+      const message = getFriendlyErrorMessage(
+        err,
+        "Unable to upload image. Please retry."
+      );
+      setQueue((prev) =>
+        prev.map((q) =>
+          q.localId === item.localId
+            ? {
+                ...q,
+                status: "error",
+                progress: 0,
+                error: message,
+              }
+            : q
+        )
+      );
+      return null;
+    } finally {
+      controllersRef.current.delete(item.localId);
+    }
+  };
+
+  const handleRetrySingleItem = async (localId: string) => {
+    if (batchUploading) return;
+    const item = queueRef.current.find((q) => q.localId === localId);
+    if (!item || item.status === "uploading" || item.status === "done") return;
+
+    setBatchUploading(true);
+    try {
+      const singleAlt =
+        queueRef.current.length === 1 ? altText.trim() || undefined : undefined;
+      const uploaded = await uploadSingleItem(item, singleAlt);
+      if (uploaded) {
+        void refreshLibrary();
+        // If every item in the queue is now done, insert & close cleanly
+        const snapshot = queueRef.current;
+        const allDone = snapshot.every(
+          (q) => q.localId === localId || (q.status === "done" && q.result)
+        );
+        if (allDone) {
+          const selections: ImageSelection[] = [];
+          for (const q of snapshot) {
+            const res = q.localId === localId ? uploaded : q.result;
+            if (!res) continue;
+            selections.push({
+              imageId: res.imageId,
+              alt:
+                snapshot.length === 1 ? altText.trim() || undefined : undefined,
+              width: res.width,
+              height: res.height,
+            });
+          }
+
+          if (selections.length === 1 && uploaded.deduplicated) {
+            notifyInfo("Reused matching image from your library (0 B added).");
+          } else {
+            notifySuccess(
+              selections.length === 1
+                ? `Image compressed (${formatBytes(uploaded.originalByteSize)} → ${formatBytes(uploaded.byteSize)}) and inserted.`
+                : `Inserted ${selections.length} images.`
+            );
+          }
+          emitSelectionsAndClose(selections);
+        }
+      }
+    } finally {
+      setBatchUploading(false);
+    }
+  };
+
+  const handleUploadAll = async () => {
+    if (batchUploading) return;
+    const snapshot = queueRef.current;
+    if (snapshot.length === 0) return;
+
+    const pendingItems = snapshot.filter((q) => q.status !== "done");
+    if (pendingItems.length === 0) {
+      const readySelections: ImageSelection[] = snapshot
+        .filter((q) => q.result)
+        .map((q) => ({
+          imageId: q.result!.imageId,
+          alt: snapshot.length === 1 ? altText.trim() || undefined : undefined,
+          width: q.result!.width,
+          height: q.result!.height,
+        }));
+      emitSelectionsAndClose(readySelections);
+      return;
+    }
+
+    setBatchUploading(true);
+    setNotice(null);
+
+    const resultsByLocalId = new Map<string, UploadedStudyImage>();
+    for (const existing of snapshot) {
+      if (existing.status === "done" && existing.result) {
+        resultsByLocalId.set(existing.localId, existing.result);
+      }
+    }
+
+    let failedCount = 0;
+    let deduplicatedCount = 0;
+
+    try {
+      const singleAlt =
+        snapshot.length === 1 ? altText.trim() || undefined : undefined;
+
+      for (const item of pendingItems) {
+        // Re-check item is still in queue before starting
+        if (!queueRef.current.some((q) => q.localId === item.localId)) {
+          continue;
+        }
+        const uploaded = await uploadSingleItem(item, singleAlt);
+        if (uploaded) {
+          resultsByLocalId.set(item.localId, uploaded);
+          if (uploaded.deduplicated) deduplicatedCount += 1;
+        } else {
+          failedCount += 1;
+        }
+      }
+
+      if (resultsByLocalId.size > 0) {
+        void refreshLibrary();
+      }
+
+      if (failedCount === 0 && resultsByLocalId.size > 0) {
+        const orderedSelections: ImageSelection[] = [];
+        for (const item of snapshot) {
+          const res = resultsByLocalId.get(item.localId);
+          if (res) {
+            orderedSelections.push({
+              imageId: res.imageId,
+              alt:
+                snapshot.length === 1 ? altText.trim() || undefined : undefined,
+              width: res.width,
+              height: res.height,
+            });
+          }
+        }
+
+        if (orderedSelections.length === 1) {
+          const only = resultsByLocalId.get(snapshot[0]!.localId)!;
+          if (only.deduplicated) {
+            notifyInfo("Reused matching image from your library (0 B added).");
+          } else {
+            notifySuccess(
+              `Image compressed (${formatBytes(only.originalByteSize)} → ${formatBytes(
+                only.byteSize
+              )}) and inserted.`
+            );
+          }
+        } else {
+          notifySuccess(
+            `Uploaded & inserted ${orderedSelections.length} images${
+              deduplicatedCount > 0 ? ` (${deduplicatedCount} reused)` : ""
+            }.`
+          );
+        }
+
+        emitSelectionsAndClose(orderedSelections);
+      }
+    } finally {
+      setBatchUploading(false);
+    }
+  };
+
+  const handleInsertCompletedOnly = () => {
+    const doneItems = queue.filter((q) => q.status === "done" && q.result);
+    if (doneItems.length === 0) return;
+    emitSelectionsAndClose(
+      doneItems.map((q) => ({
+        imageId: q.result!.imageId,
+        alt: queue.length === 1 ? altText.trim() || undefined : undefined,
+        width: q.result!.width,
+        height: q.result!.height,
+      }))
+    );
+  };
+
+  const handleConfirmDeleteLibraryImage = async () => {
+    if (!pendingDelete) return;
+    const target = pendingDelete;
+    const res = await deleteStudyImageAction(target.id);
+    if (!res.ok) {
+      notifyError(
+        "Cannot delete image",
+        res.error ?? "This image could not be deleted."
+      );
+      return;
+    }
+
+    await evictLocalStudyImage(userId, target.id);
+    setLibraryImages((prev) => prev.filter((img) => img.id !== target.id));
+    setUsage((prev) =>
+      prev
+        ? {
+            ...prev,
+            usedBytes: Math.max(0, prev.usedBytes - target.sizeBytes),
+            imageCount: Math.max(0, prev.imageCount - 1),
+          }
+        : prev
+    );
+    setPendingDelete(null);
+    notifySuccess("Image deleted permanently", {
+      description: `Freed ${formatBytes(res.data?.freedBytes ?? target.sizeBytes)} from private storage.`,
+    });
   };
 
   const quotaBytes = usage?.quotaBytes ?? getUserImageQuotaBytes();
   const usedBytes = usage?.usedBytes ?? 0;
   const usedPct = Math.min(100, Math.round((usedBytes / quotaBytes) * 100));
 
+  const doneCount = queue.filter((q) => q.status === "done").length;
+  const pendingOrRetryCount = queue.filter((q) => q.status !== "done").length;
+  const hasFailures = queue.some(
+    (q) => q.status === "error" || q.status === "cancelled"
+  );
+
   return (
-    <Dialog open={open} onOpenChange={handleDialogOpenChange}>
-      <DialogContent className="max-w-xl">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <ImagePlus className="h-5 w-5 text-brand-text" aria-hidden="true" />
-            {title}
-          </DialogTitle>
-          <DialogDescription>
-            Images are automatically compressed in your browser (JPEG, PNG, or WebP) and stored privately for your account.
-          </DialogDescription>
-        </DialogHeader>
-
-        {/* Quota bar */}
-        <div className="rounded-2xl border border-border bg-surface-subtle px-3.5 py-2.5">
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-muted-foreground">Private image storage</span>
-            <span className="font-medium text-foreground">
-              {formatBytes(usedBytes)} / {formatBytes(quotaBytes)} ({usedPct}%)
-            </span>
-          </div>
-          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-            <div
-              className={cn(
-                "h-full rounded-full transition-all duration-200",
-                usedPct >= 90 ? "bg-destructive" : "bg-brand"
-              )}
-              style={{ width: `${usedPct}%` }}
-            />
-          </div>
-        </div>
-
-        <Tabs
-          value={tab}
-          onValueChange={(v) => setTab(v as "upload" | "library")}
-          className="mt-1"
-        >
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="upload" className="gap-1.5">
-              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-              Upload new
-            </TabsTrigger>
-            <TabsTrigger value="library" className="gap-1.5">
-              <Library className="h-3.5 w-3.5" aria-hidden="true" />
-              My library ({libraryImages.length})
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="upload" className="mt-4 space-y-4">
-            <div
-              onDragOver={(e) => {
-                e.preventDefault();
-                setDragging(true);
-              }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setDragging(false);
-                const dropped = e.dataTransfer.files?.[0];
-                if (dropped) handleFilePicked(dropped);
-              }}
-              onClick={() => !uploading && fileInputRef.current?.click()}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  fileInputRef.current?.click();
-                }
-              }}
-              className={cn(
-                "flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-5 text-center transition-colors cursor-pointer",
-                dragging
-                  ? "border-brand bg-brand-soft/40"
-                  : "border-border-strong bg-surface-subtle hover:border-brand/60"
-              )}
-            >
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                className="hidden"
-                onChange={(e) => handleFilePicked(e.target.files?.[0])}
+    <>
+      <Dialog open={open} onOpenChange={handleDialogOpenChange}>
+        <DialogContent className="max-w-xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ImagePlus
+                className="h-5 w-5 text-brand-text"
+                aria-hidden="true"
               />
+              {title}
+            </DialogTitle>
+            <DialogDescription>
+              Images are optimized in your browser to WebP (~100–250 KB) and
+              stored privately in Cloudflare R2 for your account.
+            </DialogDescription>
+          </DialogHeader>
 
-              {previewUrl && file ? (
-                <div className="space-y-2.5 w-full">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={previewUrl}
-                    alt="Selected upload preview"
-                    className="mx-auto max-h-44 rounded-xl border border-border object-contain"
+          {/* Private R2 Storage Quota Meter */}
+          <div className="rounded-2xl border border-border bg-surface-subtle px-3.5 py-2.5">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="text-muted-foreground">
+                Private R2 storage quota
+              </span>
+              <span className="font-medium tabular-nums text-foreground">
+                {formatBytes(usedBytes)} / {formatBytes(quotaBytes)} ({usedPct}%)
+              </span>
+            </div>
+            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+              <div
+                className={cn(
+                  "h-full rounded-full transition-all duration-200",
+                  usedPct >= 90 ? "bg-destructive" : "bg-brand"
+                )}
+                style={{ width: `${usedPct}%` }}
+              />
+            </div>
+          </div>
+
+          <Tabs
+            value={tab}
+            onValueChange={(v) => setTab(v as "upload" | "library")}
+            className="mt-1"
+          >
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="upload" className="gap-1.5">
+                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                Upload new
+              </TabsTrigger>
+              <TabsTrigger value="library" className="gap-1.5">
+                <Library className="h-3.5 w-3.5" aria-hidden="true" />
+                My library ({libraryImages.length})
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="upload" className="mt-4 space-y-4">
+              {/* Drop zone */}
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  if (!batchUploading) setDragging(true);
+                }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragging(false);
+                  if (batchUploading) return;
+                  enqueueFiles(e.dataTransfer.files);
+                }}
+                onClick={() => !batchUploading && fileInputRef.current?.click()}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    if (!batchUploading) fileInputRef.current?.click();
+                  }
+                }}
+                className={cn(
+                  "flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-5 text-center transition-colors cursor-pointer",
+                  dragging
+                    ? "border-brand bg-brand-soft/40"
+                    : "border-border-strong bg-surface-subtle hover:border-brand/60",
+                  batchUploading && "pointer-events-none opacity-60"
+                )}
+              >
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  multiple={allowMultiple}
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    enqueueFiles(e.target.files);
+                    e.target.value = "";
+                  }}
+                />
+
+                <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-2xl bg-brand-soft text-brand-text">
+                  <Upload className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <p className="text-sm font-medium text-foreground">
+                  {allowMultiple
+                    ? "Drop images here or click to browse"
+                    : "Drop an image here or click to browse"}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  JPEG, PNG, or WebP · Max{" "}
+                  {formatBytes(
+                    highDetail
+                      ? HIGH_DETAIL_MAX_STORED_IMAGE_BYTES
+                      : DEFAULT_MAX_STORED_IMAGE_BYTES
+                  )}{" "}
+                  each
+                  {allowMultiple
+                    ? ` · Up to ${effectiveMax} remaining slot${effectiveMax === 1 ? "" : "s"}`
+                    : ""}
+                </p>
+              </div>
+
+              {notice ? (
+                <p
+                  role="status"
+                  className="rounded-xl border border-border bg-surface-subtle px-3 py-2 text-xs text-muted-foreground"
+                >
+                  {notice}
+                </p>
+              ) : null}
+
+              {/* Queued / Uploading / Failed Preview List */}
+              {queue.length > 0 ? (
+                <div className="max-h-56 space-y-2 overflow-y-auto pr-0.5">
+                  {queue.map((item) => (
+                    <div
+                      key={item.localId}
+                      className={cn(
+                        "flex items-center gap-3 rounded-2xl border p-2.5 transition-colors",
+                        item.status === "error" || item.status === "cancelled"
+                          ? "border-destructive/40 bg-destructive-soft/40"
+                          : item.status === "done"
+                            ? "border-emerald-500/30 bg-emerald-500/5"
+                            : "border-border bg-surface-subtle"
+                      )}
+                    >
+                      {/* Rounded preview thumbnail */}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={item.previewUrl}
+                        alt={item.file.name}
+                        className="h-12 w-12 shrink-0 rounded-xl border border-border object-cover bg-muted"
+                      />
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="truncate text-xs font-medium text-foreground">
+                            {item.file.name}
+                          </p>
+                          <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                            {item.result
+                              ? `${formatBytes(item.result.byteSize)}`
+                              : formatBytes(item.file.size)}
+                          </span>
+                        </div>
+
+                        {item.status === "uploading" ? (
+                          <div className="mt-1.5 space-y-1">
+                            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                              <span className="inline-flex items-center gap-1">
+                                <Loader2
+                                  className="h-3 w-3 animate-spin text-brand-text"
+                                  aria-hidden="true"
+                                />
+                                {item.progress < 18
+                                  ? "Optimizing..."
+                                  : item.progress < 90
+                                    ? "Uploading to R2..."
+                                    : "Verifying..."}
+                              </span>
+                              <span className="tabular-nums">
+                                {item.progress}%
+                              </span>
+                            </div>
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                              <div
+                                className="h-full rounded-full bg-brand transition-all duration-150"
+                                style={{ width: `${item.progress}%` }}
+                              />
+                            </div>
+                          </div>
+                        ) : item.status === "done" ? (
+                          <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400">
+                            <CheckCircle2
+                              className="h-3.5 w-3.5 shrink-0"
+                              aria-hidden="true"
+                            />
+                            {item.result?.deduplicated
+                              ? "Reused from library (0 B added)"
+                              : "Ready to insert"}
+                          </p>
+                        ) : item.status === "error" ||
+                          item.status === "cancelled" ? (
+                          <p
+                            role="alert"
+                            className="mt-1 inline-flex items-start gap-1 text-[11px] text-destructive-text"
+                          >
+                            <AlertCircle
+                              className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span className="line-clamp-2">{item.error}</span>
+                          </p>
+                        ) : (
+                          <p className="mt-1 text-[11px] text-muted-foreground">
+                            Queued · Will compress to WebP on upload
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Per-item action button: Cancel / Retry / Remove */}
+                      <div className="flex shrink-0 items-center gap-1">
+                        {item.status === "uploading" ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-8 px-2.5 text-xs"
+                            onClick={() => cancelQueueItem(item.localId)}
+                          >
+                            Cancel
+                          </Button>
+                        ) : item.status === "error" ||
+                          item.status === "cancelled" ? (
+                          <>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-8 gap-1 px-2.5 text-xs"
+                              disabled={batchUploading}
+                              onClick={() =>
+                                void handleRetrySingleItem(item.localId)
+                              }
+                            >
+                              <RotateCw
+                                className="h-3 w-3"
+                                aria-hidden="true"
+                              />
+                              Retry
+                            </Button>
+                            <button
+                              type="button"
+                              onClick={() => removeQueueItem(item.localId)}
+                              disabled={batchUploading}
+                              aria-label={`Remove ${item.file.name}`}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                              <X className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => removeQueueItem(item.localId)}
+                            disabled={batchUploading}
+                            aria-label={`Remove ${item.file.name}`}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            <X className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+
+              {queue.length <= 1 ? (
+                <div className="space-y-2">
+                  <Label htmlFor="study-img-alt">
+                    Alternative text (optional)
+                  </Label>
+                  <Input
+                    id="study-img-alt"
+                    value={altText}
+                    onChange={(e) => setAltText(e.target.value)}
+                    placeholder="Describe the diagram or photo for accessibility"
+                    maxLength={300}
+                    disabled={batchUploading}
                   />
-                  <p className="text-xs text-muted-foreground">
-                    <span className="font-medium text-foreground">{file.name}</span>{" "}
-                    ({formatBytes(file.size)}) · Click to choose a different file
+                </div>
+              ) : null}
+
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface-subtle px-3.5 py-2.5">
+                <div>
+                  <p className="text-xs font-medium text-foreground">
+                    High-detail scientific diagram mode
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">
+                    Preserves sharper labels for dense anatomy, histology, or
+                    charts (up to{" "}
+                    {formatBytes(HIGH_DETAIL_MAX_STORED_IMAGE_BYTES)}).
+                  </p>
+                </div>
+                <Switch
+                  checked={highDetail}
+                  onCheckedChange={setHighDetail}
+                  disabled={batchUploading}
+                  aria-label="Enable high-detail diagram compression"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                {batchUploading ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={abortAllActiveUploads}
+                  >
+                    Cancel upload
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => handleDialogOpenChange(false)}
+                  >
+                    Cancel
+                  </Button>
+                )}
+
+                {!batchUploading && doneCount > 0 && hasFailures ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={handleInsertCompletedOnly}
+                  >
+                    Insert {doneCount} uploaded
+                  </Button>
+                ) : null}
+
+                <Button
+                  type="button"
+                  onClick={() => void handleUploadAll()}
+                  disabled={queue.length === 0 || batchUploading}
+                  loading={batchUploading}
+                  loadingText="Uploading..."
+                >
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                  {hasFailures && pendingOrRetryCount > 0
+                    ? `Retry failed (${pendingOrRetryCount})`
+                    : queue.length > 1
+                      ? `Upload & insert ${queue.length} images`
+                      : "Insert image"}
+                </Button>
+              </div>
+            </TabsContent>
+
+            <TabsContent value="library" className="mt-4">
+              {libraryLoading ? (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {Array.from({ length: 6 }).map((_, i) => (
+                    <div key={i} className="folio-skeleton h-32 rounded-2xl" />
+                  ))}
+                </div>
+              ) : libraryImages.length === 0 ? (
+                <div className="rounded-2xl border border-border bg-surface-subtle p-8 text-center">
+                  <p className="text-sm font-medium text-foreground">
+                    No uploaded images yet
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Upload your first diagram or visual reference to reuse it
+                    across reviewers, flashcards, and quizzes without using
+                    extra storage.
                   </p>
                 </div>
               ) : (
-                <>
-                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-soft text-brand-text mb-2.5">
-                    <Upload className="h-5 w-5" aria-hidden="true" />
-                  </div>
-                  <p className="text-sm font-medium text-foreground">
-                    Drop an image here or click to browse
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    JPEG, PNG, or WebP · Automatically optimized to ~100–200 KB
-                  </p>
-                </>
+                <div className="grid max-h-72 grid-cols-2 gap-3 overflow-y-auto pr-1 sm:grid-cols-3">
+                  {libraryImages.map((img) => (
+                    <LibraryThumbnail
+                      key={img.id}
+                      userId={userId}
+                      image={img}
+                      onSelect={() => {
+                        emitSelectionsAndClose([
+                          {
+                            imageId: img.id,
+                            alt: img.altText || undefined,
+                            width: img.width || undefined,
+                            height: img.height || undefined,
+                          },
+                        ]);
+                      }}
+                      onRequestDelete={() => setPendingDelete(img)}
+                    />
+                  ))}
+                </div>
               )}
-            </div>
+            </TabsContent>
+          </Tabs>
+        </DialogContent>
+      </Dialog>
 
-            <div className="space-y-2">
-              <Label htmlFor="study-img-alt">Alternative text (optional)</Label>
-              <Input
-                id="study-img-alt"
-                value={altText}
-                onChange={(e) => setAltText(e.target.value)}
-                placeholder="Describe the diagram or photo for accessibility"
-                maxLength={300}
-                disabled={uploading}
-              />
-            </div>
-
-            <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface-subtle px-3.5 py-2.5">
-              <div>
-                <p className="text-xs font-medium text-foreground">
-                  High-detail diagram mode
-                </p>
-                <p className="text-[11px] text-muted-foreground">
-                  Keeps finer labels crisp for dense charts or anatomy figures (up to ~450 KB).
-                </p>
-              </div>
-              <Switch
-                checked={highDetail}
-                onCheckedChange={setHighDetail}
-                disabled={uploading}
-                aria-label="Enable high-detail diagram compression"
-              />
-            </div>
-
-            {uploading ? (
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-brand-text" />
-                    {progress < 45
-                      ? "Optimizing image..."
-                      : progress < 85
-                        ? "Uploading privately..."
-                        : "Finalizing..."}
-                  </span>
-                  <span>{progress}%</span>
-                </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                  <div
-                    className="h-full rounded-full bg-brand transition-all duration-150"
-                    style={{ width: `${progress}%` }}
-                  />
-                </div>
-              </div>
-            ) : null}
-
-            {error ? (
-              <p
-                role="alert"
-                className="rounded-xl border border-destructive/30 bg-destructive-soft px-3 py-2 text-xs text-destructive-text"
-              >
-                {error}
-              </p>
-            ) : null}
-
-            <div className="flex justify-end gap-2 pt-1">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => onOpenChange(false)}
-                disabled={uploading}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                onClick={handleUpload}
-                disabled={!file || uploading}
-                loading={uploading}
-                loadingText="Uploading..."
-              >
-                <Check className="h-4 w-4" aria-hidden="true" />
-                Insert image
-              </Button>
-            </div>
-          </TabsContent>
-
-          <TabsContent value="library" className="mt-4">
-            {libraryLoading ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {Array.from({ length: 6 }).map((_, i) => (
-                  <div key={i} className="folio-skeleton h-32 rounded-2xl" />
-                ))}
-              </div>
-            ) : libraryImages.length === 0 ? (
-              <div className="rounded-2xl border border-border bg-surface-subtle p-8 text-center">
-                <p className="text-sm font-medium text-foreground">
-                  No uploaded images yet
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Upload your first diagram or visual reference to reuse it across reviewers, flashcards, and quizzes without using extra storage.
-                </p>
-              </div>
-            ) : (
-              <div className="grid max-h-72 grid-cols-2 sm:grid-cols-3 gap-3 overflow-y-auto pr-1">
-                {libraryImages.map((img) => (
-                  <LibraryThumbnail
-                    key={img.id}
-                    userId={userId}
-                    image={img}
-                    onSelect={() => {
-                      onSelectImage({
-                        imageId: img.id,
-                        alt: img.alt_text || undefined,
-                        width: img.width,
-                        height: img.height,
-                      });
-                      onOpenChange(false);
-                    }}
-                  />
-                ))}
-              </div>
-            )}
-          </TabsContent>
-        </Tabs>
-      </DialogContent>
-    </Dialog>
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        onOpenChange={(next) => {
+          if (!next) setPendingDelete(null);
+        }}
+        tone="destructive"
+        icon={Trash2}
+        title="Delete image permanently?"
+        description={
+          pendingDelete ? (
+            <>
+              This permanently removes{" "}
+              <strong className="font-medium text-foreground">
+                {pendingDelete.altText ||
+                  pendingDelete.originalFilename ||
+                  "this image"}
+              </strong>{" "}
+              ({formatBytes(pendingDelete.sizeBytes)}) from your private
+              Cloudflare R2 storage. Deletion is blocked if the image is still
+              used in any reviewer, flashcard, or quiz question.
+            </>
+          ) : null
+        }
+        confirmLabel="Delete image"
+        loadingLabel="Deleting..."
+        onConfirm={handleConfirmDeleteLibraryImage}
+      />
+    </>
   );
 }

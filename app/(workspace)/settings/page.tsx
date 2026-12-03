@@ -147,7 +147,7 @@ export default function SettingsPage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `folio-study-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    link.download = `folion-study-backup-${new Date().toISOString().slice(0, 10)}.json`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -443,11 +443,12 @@ export default function SettingsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <ImageIcon className="h-5 w-5 text-brand-text" aria-hidden="true" />
-            Private image storage
+            Private Cloudflare R2 storage
           </CardTitle>
           <CardDescription>
-            Compressed diagrams and attachments are stored privately for your
-            account. Active images in reviewers, flashcards, and quizzes are
+            Compressed WebP diagrams and study images are stored privately in
+            Cloudflare R2 for your account with zero public access. Active
+            images referenced in reviewers, flashcards, and quizzes are
             protected from accidental deletion.
           </CardDescription>
         </CardHeader>
@@ -458,7 +459,11 @@ export default function SettingsPage() {
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-muted-foreground">
                     Account image quota ({storageUsage.imageCount} image
-                    {storageUsage.imageCount === 1 ? "" : "s"})
+                    {storageUsage.imageCount === 1 ? "" : "s"}
+                    {storageUsage.pendingBytes > 0
+                      ? ` · ${formatBytes(storageUsage.pendingBytes)} pending`
+                      : ""}
+                    )
                   </span>
                   <span className="font-medium tabular-nums text-foreground">
                     {formatBytes(storageUsage.usedBytes)} /{" "}
@@ -503,7 +508,10 @@ export default function SettingsPage() {
                   variant="outline"
                   size="sm"
                   onClick={() => setCleanupImagesOpen(true)}
-                  disabled={storageUsage.imageCount === 0}
+                  disabled={
+                    storageUsage.imageCount === 0 &&
+                    storageUsage.pendingBytes === 0
+                  }
                 >
                   <Sparkles className="h-3.5 w-3.5 text-brand-text" aria-hidden="true" />
                   Clean up unused images

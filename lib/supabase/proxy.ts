@@ -59,18 +59,33 @@ export async function updateAppSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
+  const isApiRoute = pathname.startsWith("/api/");
   const isAuthPage = PUBLIC_AUTH_ROUTES.has(pathname);
   const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
 
-  // 1. Suspended user: revoke cookies and redirect to login with clear suspension notice
+  // 1. Suspended user: revoke cookies and redirect (or return 403 JSON for API routes)
   if (user && isUserSuspended(user)) {
     await supabase.auth.signOut();
+    if (isApiRoute) {
+      return applyCookies(
+        supabaseResponse,
+        NextResponse.json(
+          { error: "Your account has been suspended." },
+          { status: 403, headers: { "Cache-Control": "private, no-store" } }
+        )
+      );
+    }
     if (pathname !== "/login") {
       const target = request.nextUrl.clone();
       target.pathname = "/login";
       target.search = "?error=suspended";
       return applyCookies(supabaseResponse, NextResponse.redirect(target));
     }
+    return supabaseResponse;
+  }
+
+  // API routes enforce authentication and return structured JSON 401/403 responses themselves
+  if (isApiRoute) {
     return supabaseResponse;
   }
 

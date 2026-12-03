@@ -1,11 +1,5 @@
 "use client";
 
-import { createClient } from "@/lib/supabase/client";
-import {
-  MIME_TO_EXTENSION,
-  formatBytes,
-  getUserImageQuotaBytes,
-} from "@/lib/images/config";
 import { compressStudyImage } from "@/lib/images/compress";
 import {
   deleteCachedImageBlob,
@@ -14,11 +8,8 @@ import {
   setCachedImageBlob,
 } from "@/lib/cache/image-cache";
 
-export const STUDY_IMAGES_BUCKET = "study-images";
-
 export interface UploadedStudyImage {
   imageId: string;
-  storagePath: string;
   width: number;
   height: number;
   byteSize: number;
@@ -32,12 +23,40 @@ export interface ResolvedStudyImage {
   height: number;
 }
 
-// In-memory ObjectURL pool scoped by `${userId}:${imageId}`
+interface SessionSignedUrlEntry {
+  url: string;
+  expiresAtMs: number;
+  width: number;
+  height: number;
+  mimeType: string;
+  sizeBytes: number;
+}
+
+// In-memory ObjectURL pool & session signed-URL cache scoped by `${userId}:${imageId}`
+// Expiring signed URLs are NEVER persisted to localStorage, IndexedDB, or Postgres.
 const activeObjectUrls = new Map<string, ResolvedStudyImage>();
 const inFlightResolutions = new Map<string, Promise<ResolvedStudyImage | null>>();
+const sessionSignedUrls = new Map<string, SessionSignedUrlEntry>();
+
+const SIGNED_URL_SAFETY_WINDOW_MS = 30_000;
 
 function makeUrlKey(userId: string, imageId: string): string {
   return `${userId}:${imageId}`;
+}
+
+export function isUploadAbortError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const name = (err as { name?: string }).name;
+  return name === "AbortError";
+}
+
+function createAbortError(): Error {
+  if (typeof DOMException !== "undefined") {
+    return new DOMException("Upload cancelled.", "AbortError");
+  }
+  const err = new Error("Upload cancelled.");
+  err.name = "AbortError";
+  return err;
 }
 
 export function revokeStudyImageObjectUrl(userId: string, imageId: string): void {
@@ -47,6 +66,7 @@ export function revokeStudyImageObjectUrl(userId: string, imageId: string): void
     URL.revokeObjectURL(existing.url);
     activeObjectUrls.delete(key);
   }
+  sessionSignedUrls.delete(key);
 }
 
 export function revokeAllStudyImageObjectUrls(): void {
@@ -55,165 +75,375 @@ export function revokeAllStudyImageObjectUrls(): void {
   }
   activeObjectUrls.clear();
   inFlightResolutions.clear();
+  sessionSignedUrls.clear();
 }
 
 export interface UploadStudyImageOptions {
   highDetail?: boolean;
   altText?: string;
   onProgress?: (percent: number) => void;
+  signal?: AbortSignal;
+}
+
+function putBlobToPresignedUrl(params: {
+  uploadUrl: string;
+  blob: Blob;
+  requiredHeaders: Record<string, string>;
+  onProgress?: (percent: number) => void;
+  signal?: AbortSignal;
+}): Promise<void> {
+  const { uploadUrl, blob, requiredHeaders, onProgress, signal } = params;
+
+  return new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(createAbortError());
+      return;
+    }
+
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", uploadUrl, true);
+
+    for (const [headerName, headerValue] of Object.entries(requiredHeaders)) {
+      xhr.setRequestHeader(headerName, headerValue);
+    }
+
+    const handleAbort = () => {
+      xhr.abort();
+    };
+
+    const cleanup = () => {
+      signal?.removeEventListener("abort", handleAbort);
+    };
+
+    signal?.addEventListener("abort", handleAbort, { once: true });
+
+    xhr.upload.onprogress = (event) => {
+      if (!event.lengthComputable || event.total <= 0) return;
+      const ratio = Math.min(1, Math.max(0, event.loaded / event.total));
+      // Map network transfer cleanly between 20% and 88%
+      onProgress?.(Math.round(20 + ratio * 68));
+    };
+
+    xhr.onload = () => {
+      cleanup();
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress?.(90);
+        resolve();
+        return;
+      }
+      if (xhr.status === 403) {
+        reject(
+          new Error(
+            "Upload URL expired or was rejected by storage. Please retry."
+          )
+        );
+        return;
+      }
+      reject(
+        new Error(
+          `Direct upload to storage failed (HTTP ${xhr.status}). Please retry.`
+        )
+      );
+    };
+
+    xhr.onerror = () => {
+      cleanup();
+      reject(
+        new Error(
+          "Could not reach Cloudflare R2 storage. Check your connection and R2 CORS policy, then retry."
+        )
+      );
+    };
+
+    xhr.onabort = () => {
+      cleanup();
+      reject(createAbortError());
+    };
+
+    xhr.send(blob);
+  });
+}
+
+async function releasePendingUploadReservation(assetId: string): Promise<void> {
+  try {
+    await fetch("/api/assets/abort", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ assetId }),
+      keepalive: true,
+    });
+  } catch {
+    // Best-effort cleanup; expired pending rows are also reclaimed automatically server-side
+  }
+}
+
+async function readErrorMessage(
+  response: Response,
+  fallback: string
+): Promise<string> {
+  try {
+    const data = (await response.json()) as { error?: string };
+    if (data?.error && typeof data.error === "string") {
+      return data.error;
+    }
+  } catch {
+    // Ignore non-JSON error body
+  }
+  return fallback;
 }
 
 /**
- * Compresses an image client-side, deduplicates identical uploads via SHA-256,
- * uploads to the private `study-images` bucket under `${userId}/${imageId}.${ext}`,
- * registers metadata with concurrency-safe 5 MB quota enforcement, and automatically
- * cleans up the Storage blob if registration fails.
+ * Full Cloudflare R2 presigned upload flow:
+ * 1) Client validates magic bytes, strips metadata, & compresses to WebP (~80%, max 1600px)
+ * 2) Requests short-lived presigned PUT URL via `POST /api/assets/upload-url`
+ *    (handles SHA-256 dedup & atomic per-user 20 MB + global 8 GB quota reservation)
+ * 3) Streams compressed binary directly from browser to Cloudflare R2 via XHR PUT
+ *    with real byte upload progress and `AbortSignal` cancellation
+ * 4) Confirms upload via `POST /api/assets/finalize` (server verifies actual R2 size & magic bytes)
+ * 5) Primes local IndexedDB & ObjectURL cache so the image renders with zero download egress
  */
 export async function uploadStudyImage(
   userId: string,
   file: File | Blob,
   options: UploadStudyImageOptions = {}
 ): Promise<UploadedStudyImage> {
-  const { highDetail = false, altText, onProgress } = options;
-  await ensureImageCacheScopeForUser(userId);
+  const { highDetail = false, altText, onProgress, signal } = options;
 
-  onProgress?.(10);
-  const compressed = await compressStudyImage(file, { highDetail });
-  onProgress?.(35);
-
-  const supabase = createClient();
-
-  // Deduplication check: if this user already uploaded the exact same compressed image, reuse it!
-  if (compressed.sha256) {
-    const { data: existing } = await supabase
-      .from("study_images")
-      .select("id, storage_path, width, height, byte_size")
-      .eq("user_id", userId)
-      .eq("sha256", compressed.sha256)
-      .limit(1)
-      .maybeSingle();
-
-    if (existing) {
-      await setCachedImageBlob(userId, {
-        imageId: existing.id,
-        storagePath: existing.storage_path,
-        mimeType: compressed.mimeType,
-        byteSize: existing.byte_size,
-        width: existing.width,
-        height: existing.height,
-        blob: compressed.blob,
-      });
-
-      const key = makeUrlKey(userId, existing.id);
-      if (!activeObjectUrls.has(key)) {
-        activeObjectUrls.set(key, {
-          url: URL.createObjectURL(compressed.blob),
-          width: existing.width,
-          height: existing.height,
-        });
-      }
-
-      onProgress?.(100);
-      return {
-        imageId: existing.id,
-        storagePath: existing.storage_path,
-        width: existing.width,
-        height: existing.height,
-        byteSize: existing.byte_size,
-        originalByteSize: compressed.originalByteSize,
-        deduplicated: true,
-      };
-    }
+  if (signal?.aborted) {
+    throw createAbortError();
   }
 
-  const imageId = crypto.randomUUID();
-  const ext = MIME_TO_EXTENSION[compressed.mimeType];
-  const storagePath = `${userId}/${imageId}.${ext}`;
+  await ensureImageCacheScopeForUser(userId);
+  onProgress?.(5);
 
-  onProgress?.(50);
+  const compressed = await compressStudyImage(file, { highDetail });
+  if (signal?.aborted) {
+    throw createAbortError();
+  }
+  onProgress?.(15);
 
-  const { error: uploadError } = await supabase.storage
-    .from(STUDY_IMAGES_BUCKET)
-    .upload(storagePath, compressed.blob, {
-      contentType: compressed.mimeType,
-      cacheControl: "31536000",
-      upsert: false,
-    });
+  const originalFilename =
+    file instanceof File && file.name ? file.name.slice(0, 255) : undefined;
 
-  if (uploadError) {
+  const initResponse = await fetch("/api/assets/upload-url", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      mimeType: compressed.mimeType,
+      sizeBytes: compressed.byteSize,
+      width: compressed.width,
+      height: compressed.height,
+      originalFilename,
+      sha256: compressed.sha256,
+      altText: altText?.trim().slice(0, 300) || undefined,
+      highDetail,
+    }),
+    signal,
+  });
+
+  if (!initResponse.ok) {
     throw new Error(
-      uploadError.message.toLowerCase().includes("payload") ||
-        uploadError.message.toLowerCase().includes("size")
-        ? "Image exceeds the allowed upload size."
-        : "Unable to upload image. Please check your connection and try again."
+      await readErrorMessage(
+        initResponse,
+        "Unable to authorize image upload. Please try again."
+      )
     );
   }
 
-  onProgress?.(80);
+  const initPayload = (await initResponse.json()) as
+    | {
+        deduplicated: true;
+        asset: {
+          id: string;
+          mimeType: string;
+          sizeBytes: number;
+          width: number;
+          height: number;
+        };
+      }
+    | {
+        deduplicated: false;
+        assetId: string;
+        uploadUrl: string;
+        expiresAt: string;
+        requiredHeaders: Record<string, string>;
+      };
 
-  const quotaBytes = getUserImageQuotaBytes();
-  const { error: registerError } = await supabase.rpc("register_study_image", {
-    p_id: imageId,
-    p_storage_path: storagePath,
-    p_mime_type: compressed.mimeType,
-    p_byte_size: compressed.byteSize,
-    p_width: compressed.width,
-    p_height: compressed.height,
-    p_sha256: compressed.sha256,
-    p_alt_text: altText?.trim().slice(0, 300) || null,
-    p_quota_bytes: quotaBytes,
-  });
+  // Deduplicated hit: reuse existing private R2 asset without uploading again
+  if (initPayload.deduplicated) {
+    const existing = initPayload.asset;
+    await setCachedImageBlob(userId, {
+      imageId: existing.id,
+      mimeType: existing.mimeType,
+      byteSize: existing.sizeBytes,
+      width: existing.width || compressed.width,
+      height: existing.height || compressed.height,
+      blob: compressed.blob,
+    });
 
-  if (registerError) {
-    // Immediate cleanup of uploaded Storage object when quota/metadata registration fails
-    await supabase.storage.from(STUDY_IMAGES_BUCKET).remove([storagePath]);
-
-    if (registerError.message.toLowerCase().includes("quota")) {
-      throw new Error(
-        `Storage limit reached (${formatBytes(
-          quotaBytes
-        )} per account). Remove unused images in Settings to free space.`
-      );
+    const key = makeUrlKey(userId, existing.id);
+    if (!activeObjectUrls.has(key)) {
+      activeObjectUrls.set(key, {
+        url: URL.createObjectURL(compressed.blob),
+        width: existing.width || compressed.width,
+        height: existing.height || compressed.height,
+      });
     }
-    throw new Error("Could not register uploaded image. Please try again.");
+
+    onProgress?.(100);
+    return {
+      imageId: existing.id,
+      width: existing.width || compressed.width,
+      height: existing.height || compressed.height,
+      byteSize: existing.sizeBytes,
+      originalByteSize: compressed.originalByteSize,
+      deduplicated: true,
+    };
   }
 
-  // Prime local cache & ObjectURL so the newly uploaded image renders with zero egress
-  await setCachedImageBlob(userId, {
-    imageId,
-    storagePath,
-    mimeType: compressed.mimeType,
-    byteSize: compressed.byteSize,
-    width: compressed.width,
-    height: compressed.height,
-    blob: compressed.blob,
-  });
+  const { assetId, uploadUrl, requiredHeaders } = initPayload;
+  onProgress?.(20);
 
-  const url = URL.createObjectURL(compressed.blob);
-  activeObjectUrls.set(makeUrlKey(userId, imageId), {
-    url,
-    width: compressed.width,
-    height: compressed.height,
-  });
+  let finalized = false;
+  try {
+    await putBlobToPresignedUrl({
+      uploadUrl,
+      blob: compressed.blob,
+      requiredHeaders,
+      onProgress,
+      signal,
+    });
 
-  onProgress?.(100);
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
 
-  return {
-    imageId,
-    storagePath,
-    width: compressed.width,
-    height: compressed.height,
-    byteSize: compressed.byteSize,
-    originalByteSize: compressed.originalByteSize,
-    deduplicated: false,
+    onProgress?.(94);
+
+    const finalizeResponse = await fetch("/api/assets/finalize", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ assetId, highDetail }),
+      signal,
+    });
+
+    if (!finalizeResponse.ok) {
+      throw new Error(
+        await readErrorMessage(
+          finalizeResponse,
+          "Could not verify uploaded image. Please retry."
+        )
+      );
+    }
+
+    const finalizePayload = (await finalizeResponse.json()) as {
+      asset: {
+        id: string;
+        mimeType: string;
+        sizeBytes: number;
+        width: number;
+        height: number;
+      };
+    };
+
+    finalized = true;
+
+    const finalWidth = finalizePayload.asset.width || compressed.width;
+    const finalHeight = finalizePayload.asset.height || compressed.height;
+    const finalBytes = finalizePayload.asset.sizeBytes || compressed.byteSize;
+
+    // Prime local IndexedDB & ObjectURL cache so newly uploaded images render with 0 R2 reads
+    await setCachedImageBlob(userId, {
+      imageId: assetId,
+      mimeType: finalizePayload.asset.mimeType || compressed.mimeType,
+      byteSize: finalBytes,
+      width: finalWidth,
+      height: finalHeight,
+      blob: compressed.blob,
+    });
+
+    const url = URL.createObjectURL(compressed.blob);
+    activeObjectUrls.set(makeUrlKey(userId, assetId), {
+      url,
+      width: finalWidth,
+      height: finalHeight,
+    });
+
+    onProgress?.(100);
+
+    return {
+      imageId: assetId,
+      width: finalWidth,
+      height: finalHeight,
+      byteSize: finalBytes,
+      originalByteSize: compressed.originalByteSize,
+      deduplicated: false,
+    };
+  } catch (err) {
+    if (!finalized) {
+      void releasePendingUploadReservation(assetId);
+    }
+    throw err;
+  }
+}
+
+async function getSessionSignedDownloadUrl(
+  userId: string,
+  imageId: string,
+  forceRefresh = false
+): Promise<SessionSignedUrlEntry | null> {
+  const key = makeUrlKey(userId, imageId);
+  if (!forceRefresh) {
+    const cached = sessionSignedUrls.get(key);
+    if (cached && cached.expiresAtMs - Date.now() > SIGNED_URL_SAFETY_WINDOW_MS) {
+      return cached;
+    }
+  } else {
+    sessionSignedUrls.delete(key);
+  }
+
+  const response = await fetch(
+    `/api/assets/${encodeURIComponent(imageId)}/url`,
+    {
+      method: "GET",
+      cache: "no-store",
+    }
+  );
+
+  if (!response.ok) {
+    return null;
+  }
+
+  const data = (await response.json()) as {
+    url: string;
+    expiresAt: string;
+    mimeType: string;
+    sizeBytes: number;
+    width: number | null;
+    height: number | null;
   };
+
+  if (!data?.url) return null;
+
+  const entry: SessionSignedUrlEntry = {
+    url: data.url,
+    expiresAtMs: Date.parse(data.expiresAt) || Date.now() + 240_000,
+    width: data.width ?? 0,
+    height: data.height ?? 0,
+    mimeType: data.mimeType || "image/webp",
+    sizeBytes: Number(data.sizeBytes ?? 0),
+  };
+
+  sessionSignedUrls.set(key, entry);
+  return entry;
 }
 
 /**
- * Resolves a private study image by UUID using:
+ * Resolves a private study image by stable asset UUID using:
  * 1) In-memory ObjectURL cache
- * 2) User-scoped bounded IndexedDB blob cache
- * 3) Authenticated private Storage download (NEVER persists expiring signed URLs)
+ * 2) User-scoped bounded LRU IndexedDB blob cache (with 7-day TTL)
+ * 3) Authenticated short-lived presigned Cloudflare R2 GET URL (`GET /api/assets/:id/url`),
+ *    reused within the active session and NEVER persisted to permanent storage
  */
 export async function resolveStudyImageUrl(
   userId: string,
@@ -243,37 +473,37 @@ export async function resolveStudyImageUrl(
       return resolved;
     }
 
-    const supabase = createClient();
-    const { data: meta, error: metaError } = await supabase
-      .from("study_images")
-      .select("storage_path, mime_type, byte_size, width, height")
-      .eq("id", imageId)
-      .eq("user_id", userId)
-      .maybeSingle();
+    let signed = await getSessionSignedDownloadUrl(userId, imageId, false);
+    if (!signed) return null;
 
-    if (metaError || !meta) return null;
+    let downloadRes = await fetch(signed.url, { mode: "cors" });
 
-    const { data: blob, error: dlError } = await supabase.storage
-      .from(STUDY_IMAGES_BUCKET)
-      .download(meta.storage_path);
+    // If a cached in-session signed URL expired right before fetch, refresh once
+    if (downloadRes.status === 403) {
+      signed = await getSessionSignedDownloadUrl(userId, imageId, true);
+      if (!signed) return null;
+      downloadRes = await fetch(signed.url, { mode: "cors" });
+    }
 
-    if (dlError || !blob) return null;
+    if (!downloadRes.ok) return null;
+
+    const blob = await downloadRes.blob();
+    if (blob.size <= 0) return null;
 
     await setCachedImageBlob(userId, {
       imageId,
-      storagePath: meta.storage_path,
-      mimeType: meta.mime_type,
-      byteSize: meta.byte_size,
-      width: meta.width,
-      height: meta.height,
+      mimeType: signed.mimeType || blob.type || "image/webp",
+      byteSize: blob.size || signed.sizeBytes,
+      width: signed.width,
+      height: signed.height,
       blob,
     });
 
     const url = URL.createObjectURL(blob);
     const resolved: ResolvedStudyImage = {
       url,
-      width: meta.width,
-      height: meta.height,
+      width: signed.width,
+      height: signed.height,
     };
     activeObjectUrls.set(key, resolved);
     return resolved;

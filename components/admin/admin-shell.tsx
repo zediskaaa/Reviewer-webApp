@@ -10,7 +10,6 @@ import {
   LogOut,
   Menu,
   Moon,
-  Shield,
   Sun,
   Users,
 } from "lucide-react";
@@ -18,6 +17,7 @@ import { useTheme } from "@/components/providers/theme-provider";
 import { adminSignOutAction } from "@/features/admin/user-actions";
 import { clearAllContentCache } from "@/lib/cache/indexed-db";
 import { revokeAllStudyImageObjectUrls } from "@/lib/images/storage";
+import { BrandMark } from "@/components/ui/brand-mark";
 import { Button } from "@/components/ui/button";
 import { IconTooltip } from "@/components/ui/tooltip";
 import { NetworkStatusBanner } from "@/components/ui/network-status-banner";
@@ -62,12 +62,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     <div className="flex h-full flex-col justify-between p-4">
       <div className="space-y-6">
         <div className="flex items-center gap-2.5 px-1.5 pt-1">
-          <span className="flex h-9 w-9 items-center justify-center rounded-[12px] bg-primary text-primary-foreground">
-            <Shield className="h-4 w-4" aria-hidden="true" />
-          </span>
+          <BrandMark size="md" />
           <div>
-            <p className="text-base font-semibold leading-tight text-foreground">
-              Folio Admin
+            <p className="text-[18px] font-bold leading-tight tracking-[-0.03em] text-foreground">
+              folion<span className="text-brand">.</span>{" "}
+              <span className="text-sm font-semibold tracking-normal text-muted-foreground">
+                Admin
+              </span>
             </p>
             <p className="text-[11px] text-subtle-foreground">
               User Administration

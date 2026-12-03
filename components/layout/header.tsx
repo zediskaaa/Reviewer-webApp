@@ -1,11 +1,13 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, Moon, Plus, Sun } from "lucide-react";
 import { useTheme } from "@/components/providers/theme-provider";
 import { useHeaderActionState } from "@/components/providers/workspace-provider";
 import { GlobalSearch } from "@/components/layout/global-search";
+import { BrandMark } from "@/components/ui/brand-mark";
 import { Button } from "@/components/ui/button";
 import { IconTooltip } from "@/components/ui/tooltip";
 
@@ -60,7 +62,18 @@ export function AppHeader({ onOpenMobileNav }: AppHeaderProps) {
           >
             <Menu className="h-5 w-5" aria-hidden="true" />
           </Button>
-          <span className="hidden md:inline-block truncate text-sm font-medium text-muted-foreground">
+          <Link
+            href="/"
+            prefetch={false}
+            aria-label="Folion home"
+            className="flex items-center gap-2 lg:hidden shrink-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <BrandMark size="sm" />
+            <span className="hidden sm:inline text-[17px] font-bold tracking-[-0.03em] text-foreground">
+              folion<span className="text-brand">.</span>
+            </span>
+          </Link>
+          <span className="hidden lg:inline-block truncate text-sm font-medium text-muted-foreground">
             {currentTitle}
           </span>
         </div>

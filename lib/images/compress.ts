@@ -1,6 +1,5 @@
 import {
   COMPRESSION_PROFILES,
-  MAX_COMPRESSED_UPLOAD_BYTES,
   MAX_RAW_UPLOAD_BYTES,
   detectImageMimeFromMagicBytes,
   formatBytes,
@@ -97,6 +96,9 @@ function canvasToBlob(
   });
 }
 
+/**
+ * Preserves aspect ratio and NEVER upscales low-resolution images.
+ */
 function fitDimensions(
   srcWidth: number,
   srcHeight: number,
@@ -113,9 +115,10 @@ function fitDimensions(
 }
 
 /**
- * Validates binary magic bytes (JPEG, PNG, WebP only) and adaptively compresses
- * images in the browser using native Canvas APIs targeting ~100–200 KB for normal
- * study visuals and up to ~450 KB for dense diagrams.
+ * Validates binary magic bytes (JPEG, PNG, WebP only), strips EXIF/camera metadata
+ * by rendering through HTML Canvas, converts to WebP (~80% quality) when supported,
+ * never upscales low-res images, and enforces per-image storage ceilings (1 MB standard,
+ * 1.5 MB high-detail scientific diagram exception).
  */
 export async function compressStudyImage(
   file: File | Blob,
@@ -152,24 +155,6 @@ export async function compressStudyImage(
       throw new Error("Image has invalid dimensions.");
     }
 
-    // Fast path: if already compact & within bounds, preserve lossless crispness without re-encoding
-    if (
-      file.size <= profile.targetBytes &&
-      decoded.width <= profile.maxDimension &&
-      decoded.height <= profile.maxDimension
-    ) {
-      const sha256 = await computeSha256Hex(file);
-      return {
-        blob: file,
-        mimeType: detectedMime,
-        width: decoded.width,
-        height: decoded.height,
-        byteSize: file.size,
-        originalByteSize: file.size,
-        sha256,
-      };
-    }
-
     let { width, height } = fitDimensions(
       decoded.width,
       decoded.height,
@@ -182,23 +167,6 @@ export async function compressStudyImage(
       throw new Error("Your browser could not initialize image compression.");
     }
 
-    const renderAt = (w: number, h: number) => {
-      canvas.width = w;
-      canvas.height = h;
-      ctx.clearRect(0, 0, w, h);
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = "high";
-      decoded.drawToCanvas(ctx, w, h);
-    };
-
-    renderAt(width, height);
-
-    // Prefer WebP (smaller + preserves transparency); fall back to JPEG if WebP encoding isn't supported
-    const probeWebp = await canvasToBlob(canvas, "image/webp", profile.initialQuality);
-    const preferredMime: AllowedImageMimeType =
-      probeWebp && probeWebp.type === "image/webp" ? "image/webp" : "image/jpeg";
-
-    // If falling back to JPEG, fill a clean white background so transparent PNGs don't turn black
     const renderForMime = (w: number, h: number, mime: AllowedImageMimeType) => {
       canvas.width = w;
       canvas.height = h;
@@ -213,6 +181,12 @@ export async function compressStudyImage(
       decoded.drawToCanvas(ctx, w, h);
     };
 
+    // Always render through Canvas to strip EXIF/GPS metadata and convert to WebP when supported
+    renderForMime(width, height, "image/webp");
+    const probeWebp = await canvasToBlob(canvas, "image/webp", profile.initialQuality);
+    const preferredMime: AllowedImageMimeType =
+      probeWebp && probeWebp.type === "image/webp" ? "image/webp" : "image/jpeg";
+
     if (preferredMime === "image/jpeg") {
       renderForMime(width, height, preferredMime);
     }
@@ -224,27 +198,27 @@ export async function compressStudyImage(
     let bestWidth = width;
     let bestHeight = height;
 
-    // Step 1: adjust quality downward until within targetBytes
+    // Step 1: reduce quality in 0.08 steps until within targetBytes (~100-250 KB standard)
     let quality = profile.initialQuality;
     while (
       bestBlob &&
       bestBlob.size > profile.targetBytes &&
       quality > profile.minQuality
     ) {
-      quality = Math.max(profile.minQuality, Number((quality - 0.1).toFixed(2)));
+      quality = Math.max(profile.minQuality, Number((quality - 0.08).toFixed(2)));
       const candidate = await canvasToBlob(canvas, preferredMime, quality);
       if (candidate && candidate.size < bestBlob.size) {
         bestBlob = candidate;
       }
     }
 
-    // Step 2: if still above maxBytes, gently scale dimensions down (max 3 passes)
+    // Step 2: if still above maxBytes or maxStoredBytes, gently downscale dimensions (up to 4 passes)
     let scalePass = 0;
     while (
       bestBlob &&
-      bestBlob.size > profile.maxBytes &&
-      scalePass < 3 &&
-      Math.max(width, height) > 640
+      (bestBlob.size > profile.maxBytes || bestBlob.size > profile.maxStoredBytes) &&
+      scalePass < 4 &&
+      Math.max(width, height) > 560
     ) {
       scalePass += 1;
       width = Math.max(320, Math.round(width * 0.82));
@@ -266,40 +240,22 @@ export async function compressStudyImage(
       throw new Error("Could not compress image. Please try another file.");
     }
 
-    // If compression made the file larger than original (rare tiny optimized PNG), keep original if within limits
-    let finalBlob = bestBlob;
-    let finalMime: AllowedImageMimeType = preferredMime;
-    let finalWidth = bestWidth;
-    let finalHeight = bestHeight;
-
-    if (
-      file.size < bestBlob.size &&
-      file.size <= profile.maxBytes &&
-      decoded.width <= profile.maxDimension &&
-      decoded.height <= profile.maxDimension
-    ) {
-      finalBlob = file;
-      finalMime = detectedMime;
-      finalWidth = decoded.width;
-      finalHeight = decoded.height;
-    }
-
-    if (finalBlob.size > MAX_COMPRESSED_UPLOAD_BYTES) {
+    if (bestBlob.size > profile.maxStoredBytes) {
       throw new Error(
-        `Compressed image (${formatBytes(finalBlob.size)}) still exceeds the ${formatBytes(
-          MAX_COMPRESSED_UPLOAD_BYTES
-        )} upload limit.`
+        `Compressed image (${formatBytes(bestBlob.size)}) still exceeds the ${formatBytes(
+          profile.maxStoredBytes
+        )} per-image limit. Try cropping or reducing the image resolution.`
       );
     }
 
-    const sha256 = await computeSha256Hex(finalBlob);
+    const sha256 = await computeSha256Hex(bestBlob);
 
     return {
-      blob: finalBlob,
-      mimeType: finalMime,
-      width: finalWidth,
-      height: finalHeight,
-      byteSize: finalBlob.size,
+      blob: bestBlob,
+      mimeType: preferredMime,
+      width: bestWidth,
+      height: bestHeight,
+      byteSize: bestBlob.size,
       originalByteSize: file.size,
       sha256,
     };

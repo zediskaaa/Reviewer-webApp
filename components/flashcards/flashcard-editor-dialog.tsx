@@ -19,6 +19,7 @@ import {
   invalidateCatalogCache,
 } from "@/lib/cache/indexed-db";
 import { flashcardInputSchema } from "@/lib/validation/schemas";
+import { IMAGE_CONTEXT_LIMITS } from "@/lib/images/config";
 import {
   EMPTY_RICH_TEXT_DOC,
   countImagesInDoc,
@@ -320,10 +321,12 @@ function FlashcardEditorDialogInner({
       ],
     });
     if (target === "front") {
-      if (countImagesInDoc(frontDoc) >= 2) return;
+      if (countImagesInDoc(frontDoc) >= IMAGE_CONTEXT_LIMITS.flashcard_front)
+        return;
       setFrontDoc(appendToDoc);
     } else {
-      if (countImagesInDoc(backDoc) >= 2) return;
+      if (countImagesInDoc(backDoc) >= IMAGE_CONTEXT_LIMITS.flashcard_back)
+        return;
       setBackDoc(appendToDoc);
     }
   };

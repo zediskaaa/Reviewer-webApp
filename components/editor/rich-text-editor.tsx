@@ -867,6 +867,7 @@ export function RichTextEditor({
             }
           }}
           userId={userId}
+          maxSelectable={Math.max(1, maxImages - currentImageCount)}
           onSelectImage={(sel) => {
             editor
               ?.chain()
@@ -879,6 +880,24 @@ export function RichTextEditor({
                 alt: sel.alt ?? "",
               })
               .run();
+          }}
+          onSelectImages={(selections) => {
+            if (!editor || selections.length === 0) return;
+            const allowed = selections.slice(
+              0,
+              Math.max(1, maxImages - currentImageCount)
+            );
+            const chain = editor.chain().focus();
+            for (const sel of allowed) {
+              chain.insertStudyImage({
+                imageId: sel.imageId,
+                widthPercent: 100,
+                align: "center",
+                caption: "",
+                alt: sel.alt ?? "",
+              });
+            }
+            chain.run();
           }}
         />
       ) : null}

@@ -6,8 +6,9 @@ const STORES = {
   blobs: "blobs",
 } as const;
 
-export const MAX_CACHED_IMAGES = 40;
-export const MAX_CACHED_IMAGE_BYTES = 8 * 1024 * 1024; // 8 MB local LRU cap
+export const MAX_CACHED_IMAGES = 60;
+export const MAX_CACHED_IMAGE_BYTES = 16 * 1024 * 1024; // 16 MB local LRU cap
+export const IMAGE_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
 export interface CachedImageRecord {
   cacheKey: string;
@@ -34,6 +35,10 @@ function isIndexedDbAvailable(): boolean {
 
 function makeKey(userId: string, imageId: string): string {
   return `${userId}:${imageId}`;
+}
+
+function isRecordExpired(record: CachedImageRecord, now = Date.now()): boolean {
+  return now - record.cachedAt > IMAGE_CACHE_TTL_MS;
 }
 
 function openImageDb(): Promise<IDBDatabase> {
@@ -103,19 +108,40 @@ export async function ensureImageCacheScopeForUser(
 }
 
 export async function getUserCachedImages(
-  userId: string
+  userId: string,
+  now = Date.now()
 ): Promise<CachedImageRecord[]> {
   const list = await withImageStore<CachedImageRecord[]>(
     STORES.blobs,
     "readonly",
     (store) => store.index("by_user").getAll(userId)
   );
-  return list ?? [];
+  if (!list || list.length === 0) return [];
+
+  const valid: CachedImageRecord[] = [];
+  const expiredIds: string[] = [];
+
+  for (const item of list) {
+    if (isRecordExpired(item, now)) {
+      expiredIds.push(item.imageId);
+    } else {
+      valid.push(item);
+    }
+  }
+
+  if (expiredIds.length > 0) {
+    void Promise.all(
+      expiredIds.map((id) => deleteCachedImageBlob(userId, id))
+    );
+  }
+
+  return valid;
 }
 
 export async function getCachedImageBlob(
   userId: string,
-  imageId: string
+  imageId: string,
+  now = Date.now()
 ): Promise<CachedImageRecord | null> {
   const record = await withImageStore<CachedImageRecord | undefined>(
     STORES.blobs,
@@ -124,10 +150,15 @@ export async function getCachedImageBlob(
   );
   if (!record || record.userId !== userId) return null;
 
+  if (isRecordExpired(record, now)) {
+    await deleteCachedImageBlob(userId, imageId);
+    return null;
+  }
+
   // Touch LRU timestamp asynchronously without blocking render
   const updated: CachedImageRecord = {
     ...record,
-    lastAccessedAt: Date.now(),
+    lastAccessedAt: now,
   };
   void withImageStore(STORES.blobs, "readwrite", (store) => store.put(updated));
 
@@ -136,14 +167,23 @@ export async function getCachedImageBlob(
 
 export async function setCachedImageBlob(
   userId: string,
-  entry: Omit<CachedImageRecord, "cacheKey" | "userId" | "cachedAt" | "lastAccessedAt">
+  entry: Omit<
+    CachedImageRecord,
+    "cacheKey" | "userId" | "cachedAt" | "lastAccessedAt" | "storagePath"
+  > & { storagePath?: string },
+  now = Date.now()
 ): Promise<void> {
   await ensureImageCacheScopeForUser(userId);
-  const now = Date.now();
   const record: CachedImageRecord = {
     cacheKey: makeKey(userId, entry.imageId),
     userId,
-    ...entry,
+    imageId: entry.imageId,
+    storagePath: entry.storagePath ?? "",
+    mimeType: entry.mimeType,
+    byteSize: entry.byteSize,
+    width: entry.width,
+    height: entry.height,
+    blob: entry.blob,
     cachedAt: now,
     lastAccessedAt: now,
   };
@@ -151,9 +191,12 @@ export async function setCachedImageBlob(
   await withImageStore(STORES.blobs, "readwrite", (store) => store.put(record));
 
   // Enforce bounded LRU cache (max count AND max total bytes)
-  const existing = await getUserCachedImages(userId);
+  const existing = await getUserCachedImages(userId, now);
   let totalBytes = existing.reduce((sum, item) => sum + item.byteSize, 0);
-  if (existing.length <= MAX_CACHED_IMAGES && totalBytes <= MAX_CACHED_IMAGE_BYTES) {
+  if (
+    existing.length <= MAX_CACHED_IMAGES &&
+    totalBytes <= MAX_CACHED_IMAGE_BYTES
+  ) {
     return;
   }
 

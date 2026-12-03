@@ -21,6 +21,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { useWorkspaceAuth } from "@/components/providers/workspace-provider";
 import { IconTooltip } from "@/components/ui/tooltip";
+import { BrandMark } from "@/components/ui/brand-mark";
 import { notifyError, notifyInfo } from "@/lib/ui/toast";
 import { cn } from "@/lib/utils";
 
@@ -171,12 +172,10 @@ export function SidebarNavigation({
             onClick={onNavigate}
             className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl"
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-brand text-brand-foreground">
-              <BookOpen className="h-4 w-4" aria-hidden="true" />
-            </span>
+            <BrandMark size="md" />
             {!collapsed ? (
-              <span className="text-[17px] font-semibold tracking-tight text-foreground">
-                Folio
+              <span className="text-[20px] font-bold tracking-[-0.03em] text-foreground">
+                folion<span className="text-brand">.</span>
               </span>
             ) : null}
           </Link>

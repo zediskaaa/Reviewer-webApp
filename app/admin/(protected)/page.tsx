@@ -31,7 +31,7 @@ export default async function AdminOverviewPage() {
             Account Overview
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Monitor registered accounts and basic account status across Folio.
+            Monitor registered accounts and basic account status across Folion.
           </p>
         </div>
 

@@ -15,11 +15,11 @@ const dmSans = DM_Sans({
 
 export const metadata: Metadata = {
   title: {
-    default: "Folio — Focused Reviewer & Exam Studio",
-    template: "%s · Folio",
+    default: "Folion — Your knowledge, organized.",
+    template: "%s · Folion",
   },
   description:
-    "Lightweight, distraction-free study workspace for structured reviewer notes, active recall flashcards, and practice examinations.",
+    "Your knowledge, organized. Lightweight, private study workspace for structured reviewer notes, active recall flashcards, and practice examinations.",
 };
 
 export const viewport: Viewport = {
