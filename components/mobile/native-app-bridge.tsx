@@ -64,6 +64,7 @@ export function NativeAppBridge() {
         FolionNativeSplash?: {
           syncTheme?: (isDark: boolean) => void;
           syncThemeWithPreference?: (isDark: boolean, preference: string) => void;
+          hasNativeSafeInsets?: () => boolean;
         };
       }
     ).FolionNativeSplash;
@@ -74,17 +75,62 @@ export function NativeAppBridge() {
       nativeBridge?.syncTheme?.(dark);
     }
 
-    void import("@capacitor/status-bar")
-      .then(async ({ StatusBar, Style }) => {
+    const syncStatusBarAndSafeArea = async () => {
+      try {
+        const { StatusBar, Style } = await import("@capacitor/status-bar");
         if (cancelled) return;
+
+        await StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});
         await StatusBar.setStyle({
           style: dark ? Style.Dark : Style.Light,
         }).catch(() => {});
         await StatusBar.setBackgroundColor({
           color: dark ? "#0E0E11" : "#F2F2F2",
         }).catch(() => {});
-      })
-      .catch(() => {});
+
+        if (cancelled) return;
+
+        // If native MainActivity already physically inset the WebView below the status
+        // bar, keep the CSS fallback at 0px to guarantee zero double padding.
+        if (nativeBridge?.hasNativeSafeInsets?.() === true) {
+          document.documentElement.style.setProperty(
+            "--folion-status-bar-inset-top",
+            "0px"
+          );
+          return;
+        }
+
+        // Runtime safeguard for already-installed APKs or OEM Android 15/16 edge-to-edge
+        // shells where the WebView spans behind the status bar: apply exact dp height via
+        // CSS max() (which automatically deduplicates against env() / --safe-area-inset-top).
+        const info = await StatusBar.getInfo().catch(() => null);
+        if (cancelled) return;
+
+        const statusBarDp =
+          typeof info?.height === "number" && info.height > 0
+            ? Math.round(info.height)
+            : 0;
+        const viewportSpanDiff =
+          window.screen.height > 0 && window.innerHeight > 0
+            ? window.screen.height - window.innerHeight
+            : Infinity;
+        const isFullScreenUnderStatusBar =
+          Boolean(info?.overlays) ||
+          (statusBarDp > 0 &&
+            viewportSpanDiff < Math.max(12, statusBarDp * 0.6));
+
+        document.documentElement.style.setProperty(
+          "--folion-status-bar-inset-top",
+          isFullScreenUnderStatusBar && statusBarDp > 0
+            ? `${statusBarDp}px`
+            : "0px"
+        );
+      } catch {
+        // Ignore when StatusBar plugin is unavailable
+      }
+    };
+
+    void syncStatusBarAndSafeArea();
 
     return () => {
       cancelled = true;

@@ -1754,7 +1754,7 @@
   align-items: center;
   justify-content: center;
   padding:
-    calc(1.75rem + max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px)))
+    calc(1.75rem + max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px), var(--folion-status-bar-inset-top, 0px)))
     max(1rem, env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px))
     calc(2rem + max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px)))
     max(1rem, env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
@@ -2522,7 +2522,8 @@ html[data-folion-pwa-splash="exiting"] .folio-app-launch-wordmark {
 .folio-safe-top {
   padding-top: max(
     env(safe-area-inset-top, 0px),
-    var(--safe-area-inset-top, 0px)
+    var(--safe-area-inset-top, 0px),
+    var(--folion-status-bar-inset-top, 0px)
   );
 }
 
@@ -2545,26 +2546,29 @@ html[data-folion-pwa-splash="exiting"] .folio-app-launch-wordmark {
 }
 
 /* Shared sticky app header safe-area breathing room:
-   - Honors standard CSS env(safe-area-inset-top) on iPhone/iPad PWAs and mobile browsers
-   - Also honors Capacitor 8 SystemBars' injected --safe-area-inset-top variable so both
-     existing and updated Android APK builds never sit underneath the system status bar
-   - On Android v1.0.4+, MainActivity physically insets WebView via MarginLayoutParams so
-     both env() and --safe-area-inset-top stay 0px with zero double padding. */
+   - Honors standard CSS env(safe-area-inset-top) on iPhone/iPad PWAs, Android PWAs, and browsers
+   - Honors Capacitor 8 SystemBars' --safe-area-inset-top AND NativeAppBridge's
+     --folion-status-bar-inset-top fallback so existing and updated Android APKs never
+     sit underneath the system status bar
+   - When native MainActivity physically insets the WebView and zeroes forwarded insets,
+     all three inset values resolve to 0px so only a crisp 4px cushion is applied (zero double padding). */
 .folio-app-header {
   padding-top: max(
     env(safe-area-inset-top, 0px),
-    var(--safe-area-inset-top, 0px)
+    var(--safe-area-inset-top, 0px),
+    var(--folion-status-bar-inset-top, 0px)
   );
 }
 
-html[data-folion-shell="pwa"] .folio-app-header {
-  padding-top: calc(
-    max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px)) + 4px
-  );
-}
-
+html[data-folion-shell="pwa"] .folio-app-header,
 html[data-folion-shell="android"] .folio-app-header {
-  padding-top: 4px;
+  padding-top: calc(
+    max(
+      env(safe-area-inset-top, 0px),
+      var(--safe-area-inset-top, 0px),
+      var(--folion-status-bar-inset-top, 0px)
+    ) + 4px
+  );
 }
 
 /* ============================================================================

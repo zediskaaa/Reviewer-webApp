@@ -84,7 +84,7 @@ public class MainActivity extends BridgeActivity {
     private long launchOverlayShownAtMs = 0L;
     private boolean launchOverlayDismissed = false;
     private boolean currentDarkMode = false;
-    private int lastTopSafeInsetPx = 0;
+    private volatile int lastTopSafeInsetPx = 0;
     private int lastLeftSafeInsetPx = 0;
     private final Runnable failsafeDismissRunnable =
         () -> dismissLaunchOverlay(true, false, 0.5f, 0.5f, 0f);
@@ -112,6 +112,14 @@ public class MainActivity extends BridgeActivity {
         // Only play the 3-stage brand intro on a genuine cold app launch.
         if (savedInstanceState == null && !coldLaunchIntroCompleted) {
             attachNativeBrandIntro(this.currentDarkMode);
+        }
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (this.webContainerView != null) {
+            ViewCompat.requestApplyInsets(this.webContainerView);
         }
     }
 
@@ -223,38 +231,49 @@ public class MainActivity extends BridgeActivity {
 
         applySurfaceTheme(initialDark);
 
+        // Explicitly opt into consistent edge-to-edge WindowInsets dispatch across
+        // Android 7-16 so MainActivity always receives deterministic status bar &
+        // cutout metrics and physically insets the WebView below the status bar.
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+
         ViewCompat.setOnApplyWindowInsetsListener(container, (view, windowInsets) -> {
             Insets barAndCutout = windowInsets.getInsets(
                 WindowInsetsCompat.Type.systemBars()
                     | WindowInsetsCompat.Type.displayCutout()
             );
+            Insets stableTopAndCutout = windowInsets.getInsetsIgnoringVisibility(
+                WindowInsetsCompat.Type.statusBars()
+                    | WindowInsetsCompat.Type.displayCutout()
+            );
+            int effectiveTop = Math.max(barAndCutout.top, stableTopAndCutout.top);
             Insets imeInsets = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
             int effectiveBottom = Math.max(barAndCutout.bottom, imeInsets.bottom);
 
             this.lastLeftSafeInsetPx = barAndCutout.left;
-            this.lastTopSafeInsetPx = barAndCutout.top;
+            this.lastTopSafeInsetPx = effectiveTop;
 
             ViewGroup.LayoutParams rawParams = webView.getLayoutParams();
             if (rawParams instanceof ViewGroup.MarginLayoutParams) {
                 ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) rawParams;
                 if (
                     lp.leftMargin != barAndCutout.left
-                        || lp.topMargin != barAndCutout.top
+                        || lp.topMargin != effectiveTop
                         || lp.rightMargin != barAndCutout.right
                         || lp.bottomMargin != effectiveBottom
                 ) {
                     lp.setMargins(
                         barAndCutout.left,
-                        barAndCutout.top,
+                        effectiveTop,
                         barAndCutout.right,
                         effectiveBottom
                     );
                     webView.setLayoutParams(lp);
+                    webView.requestLayout();
                 }
             } else {
                 view.setPadding(
                     barAndCutout.left,
-                    barAndCutout.top,
+                    effectiveTop,
                     barAndCutout.right,
                     effectiveBottom
                 );
@@ -271,7 +290,25 @@ public class MainActivity extends BridgeActivity {
                 .setInsets(WindowInsetsCompat.Type.ime(), Insets.NONE)
                 .build();
         });
-        ViewCompat.requestApplyInsets(container);
+
+        // Guarantee insets are applied as soon as the container attaches to the window
+        // (calling requestApplyInsets during onCreate alone can be dropped on some OEMs).
+        if (container.isAttachedToWindow()) {
+            ViewCompat.requestApplyInsets(container);
+        } else {
+            container.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override
+                public void onViewAttachedToWindow(View v) {
+                    v.removeOnAttachStateChangeListener(this);
+                    ViewCompat.requestApplyInsets(v);
+                }
+
+                @Override
+                public void onViewDetachedFromWindow(View v) {
+                    // No-op
+                }
+            });
+        }
     }
 
     /**
@@ -807,6 +844,11 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public void flushCookies() {
             flushWebViewCookies();
+        }
+
+        @JavascriptInterface
+        public boolean hasNativeSafeInsets() {
+            return lastTopSafeInsetPx > 0;
         }
     }
 }

@@ -249,6 +249,9 @@ describe("Android Capacitor project hardening & Play Store compliance invariants
     expect(mainActivity).toContain("FolionNativeSplash");
     expect(mainActivity).toContain("configureSafeAreaSystemBars");
     expect(mainActivity).toContain("WindowInsetsCompat.Type.displayCutout()");
+    expect(mainActivity).toContain("getInsetsIgnoringVisibility");
+    expect(mainActivity).toContain("addOnAttachStateChangeListener");
+    expect(mainActivity).toContain("hasNativeSafeInsets()");
     expect(mainActivity).toContain("ViewGroup.MarginLayoutParams");
     expect(mainActivity).toContain("setMargins(");
 
@@ -283,6 +286,11 @@ describe("Android Capacitor project hardening & Play Store compliance invariants
     expect(css).toContain(".folio-app-header");
     expect(css).toContain("env(safe-area-inset-top");
     expect(css).toContain("var(--safe-area-inset-top");
+    expect(css).toContain("var(--folion-status-bar-inset-top");
+    // Android shell header rule must NEVER hardcode padding-top: 4px and erase safe-area insets
+    expect(css).not.toMatch(
+      /html\[data-folion-shell="android"\]\s+\.folio-app-header\s*\{\s*padding-top:\s*4px;\s*\}/
+    );
 
     const headerSrc = readRepoFile("components/layout/header.tsx");
     expect(headerSrc).toContain("folio-app-header");
