@@ -67,6 +67,13 @@ export interface RichTextEditorProps {
   fillHeight?: boolean;
   /** Subtle status caption anchored inside the bottom of the editor surface while actively editing */
   activeStatusLabel?: string;
+  /** Optional callback fired when this editor receives focus (used to snapshot nested field sessions) */
+  onFocusEditor?: () => void;
+  /**
+   * When true (mobile/tablet full-screen field editor), prevents accidental blur from
+   * silently closing the nested editor so explicit Done / Back / Cancel controls govern exit.
+   */
+  stayActiveOnBlur?: boolean;
   ariaLabel?: string;
   className?: string;
 }
@@ -86,6 +93,8 @@ export function RichTextEditor({
   minHeightClassName = variant === "full" ? "min-h-[260px]" : "min-h-[112px]",
   fillHeight = false,
   activeStatusLabel,
+  onFocusEditor,
+  stayActiveOnBlur = false,
   ariaLabel = "Rich text editor",
   className,
 }: RichTextEditorProps) {
@@ -130,6 +139,8 @@ export function RichTextEditor({
   const cursorScrollRafRef = React.useRef<number | null>(null);
   const lastEmittedJsonRef = React.useRef<string>("");
   const onChangeRef = React.useRef(onChange);
+  const onFocusEditorRef = React.useRef(onFocusEditor);
+  const stayActiveOnBlurRef = React.useRef(stayActiveOnBlur);
 
   const ensureCursorVisible = React.useCallback((force = false) => {
     if (typeof window === "undefined") return;
@@ -184,6 +195,11 @@ export function RichTextEditor({
   React.useEffect(() => {
     onChangeRef.current = onChange;
   }, [onChange]);
+
+  React.useEffect(() => {
+    onFocusEditorRef.current = onFocusEditor;
+    stayActiveOnBlurRef.current = stayActiveOnBlur;
+  }, [onFocusEditor, stayActiveOnBlur]);
 
   const imageNodeView = React.useMemo(
     () => ReactNodeViewRenderer(StudyImageNodeView),
@@ -405,6 +421,7 @@ export function RichTextEditor({
 
     const handleFocus = () => {
       setLocalFocused(true);
+      onFocusEditorRef.current?.();
       activateEditor?.(buildRegistrationRef.current(editor));
 
       if (isCompactViewport) {
@@ -427,6 +444,7 @@ export function RichTextEditor({
       );
 
       if (
+        stayActiveOnBlurRef.current ||
         insideEditorChrome ||
         activeBarOpenRef.current ||
         isChromeInteracting?.()
@@ -439,6 +457,7 @@ export function RichTextEditor({
       window.setTimeout(() => {
         if (
           !editor.isFocused &&
+          !stayActiveOnBlurRef.current &&
           !activeBarOpenRef.current &&
           !isChromeInteracting?.()
         ) {
@@ -505,18 +524,21 @@ export function RichTextEditor({
     };
   }, [unregisterEditor, editorId]);
 
-  // Sync external value updates (e.g. draft restore or opening another item) without clobbering cursor
+  // Sync external value updates (e.g. draft restore, nested cancel snapshot restore, or opening another item)
   React.useEffect(() => {
     if (!editor || !value) return;
-    const incoming = JSON.stringify(value);
-    if (incoming === lastEmittedJsonRef.current) return;
+    const incoming = JSON.stringify(
+      sanitizeRichTextDoc(value) ?? EMPTY_RICH_TEXT_DOC
+    );
     const current = JSON.stringify(
       sanitizeRichTextDoc(editor.getJSON()) ?? EMPTY_RICH_TEXT_DOC
     );
-    if (incoming !== current) {
+    if (incoming === current) {
       lastEmittedJsonRef.current = incoming;
-      editor.commands.setContent(value, { emitUpdate: false });
+      return;
     }
+    lastEmittedJsonRef.current = incoming;
+    editor.commands.setContent(value, { emitUpdate: false });
   }, [editor, value]);
 
   // Ctrl+F / Cmd+F opens inline Find & Replace when focus is inside the editor
@@ -628,6 +650,7 @@ export function RichTextEditor({
           }
           if (!isActive) {
             setLocalFocused(true);
+            onFocusEditorRef.current?.();
             activateEditor?.(buildRegistrationRef.current(editor));
           }
         }

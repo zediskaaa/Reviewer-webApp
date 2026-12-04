@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Check, Plus, Sparkles, Trash2 } from "lucide-react";
+import { Check, History, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { DiscardIcon } from "@/components/icons/folion-icons";
 import {
   QUESTION_TYPES,
@@ -29,10 +29,22 @@ import {
 } from "@/lib/cache/indexed-db";
 import { questionInputSchema } from "@/lib/validation/schemas";
 import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
+import { useBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
 import {
   computeAdaptiveEditorDialogStyle,
   useMobileViewport,
 } from "@/hooks/use-mobile-viewport";
+import {
+  buildFieldDiscardPrompt,
+  buildLocalDraftKey,
+  clearLocalDraft,
+  cloneRichTextDoc,
+  createFieldEditSession,
+  hasFieldSessionChanges,
+  readLocalDraft,
+  writeLocalDraft,
+  type FieldEditSession,
+} from "@/lib/editor/draft-manager";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
 import { playSound } from "@/lib/audio/sound-engine";
 import { notifySuccess } from "@/lib/ui/toast";
@@ -95,6 +107,98 @@ const DEFAULT_MC_CHOICES = [
   { id: "d", text: "" },
 ];
 
+type QuestionFieldKey = "question" | "explanation";
+
+interface QuestionLocalDraftPayload {
+  topicId: string;
+  type: QuestionType;
+  useRichMode: boolean;
+  questionText: string;
+  explanation: string;
+  questionDoc: RichTextDoc;
+  explanationDoc: RichTextDoc;
+  tags: string[];
+  mcChoices: Array<{ id: string; text: string }>;
+  mcCorrectId: string;
+  idAnswersText: string;
+  idCaseSensitive: boolean;
+  tfCorrect: boolean;
+  mtfUnderlined: string;
+  mtfIsTrue: boolean;
+  mtfCorrectionsText: string;
+  mtfCaseSensitive: boolean;
+  enumOrdered: boolean;
+  enumCaseSensitive: boolean;
+  enumRows: string[];
+  matchPrompts: Array<{ id: string; text: string }>;
+  matchOptions: Array<{ id: string; text: string }>;
+  matchPairs: Record<string, string>;
+  savedAt: number;
+}
+
+function parseQuestionDraft(raw: unknown): QuestionLocalDraftPayload | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Partial<QuestionLocalDraftPayload>;
+  const questionDoc = sanitizeRichTextDoc(obj.questionDoc);
+  const explanationDoc = sanitizeRichTextDoc(obj.explanationDoc);
+  if (!questionDoc || !explanationDoc) return null;
+  const type: QuestionType = QUESTION_TYPES.includes(obj.type as QuestionType)
+    ? (obj.type as QuestionType)
+    : "multiple_choice";
+  return {
+    topicId: typeof obj.topicId === "string" ? obj.topicId : "",
+    type,
+    useRichMode: obj.useRichMode !== false,
+    questionText: typeof obj.questionText === "string" ? obj.questionText : "",
+    explanation: typeof obj.explanation === "string" ? obj.explanation : "",
+    questionDoc,
+    explanationDoc,
+    tags: Array.isArray(obj.tags)
+      ? obj.tags.filter((t): t is string => typeof t === "string")
+      : [],
+    mcChoices:
+      Array.isArray(obj.mcChoices) && obj.mcChoices.length >= 2
+        ? obj.mcChoices
+        : DEFAULT_MC_CHOICES.map((c) => ({ ...c })),
+    mcCorrectId: typeof obj.mcCorrectId === "string" ? obj.mcCorrectId : "a",
+    idAnswersText:
+      typeof obj.idAnswersText === "string" ? obj.idAnswersText : "",
+    idCaseSensitive: Boolean(obj.idCaseSensitive),
+    tfCorrect: obj.tfCorrect !== false,
+    mtfUnderlined:
+      typeof obj.mtfUnderlined === "string" ? obj.mtfUnderlined : "",
+    mtfIsTrue: Boolean(obj.mtfIsTrue),
+    mtfCorrectionsText:
+      typeof obj.mtfCorrectionsText === "string" ? obj.mtfCorrectionsText : "",
+    mtfCaseSensitive: Boolean(obj.mtfCaseSensitive),
+    enumOrdered: Boolean(obj.enumOrdered),
+    enumCaseSensitive: Boolean(obj.enumCaseSensitive),
+    enumRows:
+      Array.isArray(obj.enumRows) && obj.enumRows.length >= 2
+        ? obj.enumRows
+        : ["", ""],
+    matchPrompts:
+      Array.isArray(obj.matchPrompts) && obj.matchPrompts.length >= 2
+        ? obj.matchPrompts
+        : [
+            { id: "p1", text: "" },
+            { id: "p2", text: "" },
+          ],
+    matchOptions:
+      Array.isArray(obj.matchOptions) && obj.matchOptions.length >= 2
+        ? obj.matchOptions
+        : [
+            { id: "o1", text: "" },
+            { id: "o2", text: "" },
+          ],
+    matchPairs:
+      obj.matchPairs && typeof obj.matchPairs === "object"
+        ? obj.matchPairs
+        : { p1: "o1", p2: "o2" },
+    savedAt: typeof obj.savedAt === "number" ? obj.savedAt : Date.now(),
+  };
+}
+
 function QuestionFormDialogInner({
   open,
   onOpenChange,
@@ -108,6 +212,7 @@ function QuestionFormDialogInner({
   const activeEditorCtx = useOptionalActiveEditor();
   const viewport = useMobileViewport();
   const { isCompactViewport } = viewport;
+  const draftKey = buildLocalDraftKey("question", userId, editingQuestion?.id);
   const subjectById = React.useMemo(
     () => new Map(subjects.map((s) => [s.id, s])),
     [subjects]
@@ -233,6 +338,14 @@ function QuestionFormDialogInner({
   const errorAlertRef = React.useRef<HTMLDivElement>(null);
   const [saving, setSaving] = React.useState(false);
   const [discardOpen, setDiscardOpen] = React.useState(false);
+  const [fieldDiscardSession, setFieldDiscardSession] =
+    React.useState<FieldEditSession<QuestionFieldKey> | null>(null);
+  const fieldSessionRef =
+    React.useRef<FieldEditSession<QuestionFieldKey> | null>(null);
+  const [recoverableDraft, setRecoverableDraft] =
+    React.useState<QuestionLocalDraftPayload | null>(() =>
+      readLocalDraft(draftKey, parseQuestionDraft)
+    );
 
   React.useEffect(() => {
     if (error) {
@@ -298,15 +411,162 @@ function QuestionFormDialogInner({
   const isDirty = currentSnapshot !== initialSnapshot;
   useBeforeUnloadWarning(open && isDirty);
 
-  const requestClose = () => {
-    if (saving) return;
+  // Debounced client-side localStorage draft autosave (zero backend writes)
+  React.useEffect(() => {
+    if (!open || !isDirty) return;
+    const timer = window.setTimeout(() => {
+      writeLocalDraft<QuestionLocalDraftPayload>(draftKey, {
+        topicId,
+        type,
+        useRichMode,
+        questionText,
+        explanation,
+        questionDoc,
+        explanationDoc,
+        tags,
+        mcChoices,
+        mcCorrectId,
+        idAnswersText,
+        idCaseSensitive,
+        tfCorrect,
+        mtfUnderlined,
+        mtfIsTrue,
+        mtfCorrectionsText,
+        mtfCaseSensitive,
+        enumOrdered,
+        enumCaseSensitive,
+        enumRows,
+        matchPrompts,
+        matchOptions,
+        matchPairs,
+        savedAt: Date.now(),
+      });
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [
+    open,
+    isDirty,
+    draftKey,
+    topicId,
+    type,
+    useRichMode,
+    questionText,
+    explanation,
+    questionDoc,
+    explanationDoc,
+    tags,
+    mcChoices,
+    mcCorrectId,
+    idAnswersText,
+    idCaseSensitive,
+    tfCorrect,
+    mtfUnderlined,
+    mtfIsTrue,
+    mtfCorrectionsText,
+    mtfCaseSensitive,
+    enumOrdered,
+    enumCaseSensitive,
+    enumRows,
+    matchPrompts,
+    matchOptions,
+    matchPairs,
+  ]);
+
+  const applyRecoveredDraft = () => {
+    if (!recoverableDraft) return;
+    if (
+      recoverableDraft.topicId &&
+      topics.some((t) => t.id === recoverableDraft.topicId)
+    ) {
+      setTopicId(recoverableDraft.topicId);
+    }
+    setType(recoverableDraft.type);
+    setUseRichMode(recoverableDraft.useRichMode);
+    setQuestionText(recoverableDraft.questionText);
+    setExplanation(recoverableDraft.explanation);
+    setQuestionDoc(cloneRichTextDoc(recoverableDraft.questionDoc));
+    setExplanationDoc(cloneRichTextDoc(recoverableDraft.explanationDoc));
+    setTags(recoverableDraft.tags);
+    setMcChoices(recoverableDraft.mcChoices);
+    setMcCorrectId(recoverableDraft.mcCorrectId);
+    setIdAnswersText(recoverableDraft.idAnswersText);
+    setIdCaseSensitive(recoverableDraft.idCaseSensitive);
+    setTfCorrect(recoverableDraft.tfCorrect);
+    setMtfUnderlined(recoverableDraft.mtfUnderlined);
+    setMtfIsTrue(recoverableDraft.mtfIsTrue);
+    setMtfCorrectionsText(recoverableDraft.mtfCorrectionsText);
+    setMtfCaseSensitive(recoverableDraft.mtfCaseSensitive);
+    setEnumOrdered(recoverableDraft.enumOrdered);
+    setEnumCaseSensitive(recoverableDraft.enumCaseSensitive);
+    setEnumRows(recoverableDraft.enumRows);
+    setMatchPrompts(recoverableDraft.matchPrompts);
+    setMatchOptions(recoverableDraft.matchOptions);
+    setMatchPairs(recoverableDraft.matchPairs);
+    setRecoverableDraft(null);
+    notifySuccess("Local question draft restored");
+  };
+
+  const dismissRecoveredDraft = () => {
+    clearLocalDraft(draftKey);
+    setRecoverableDraft(null);
+  };
+
+  const beginFieldSession = React.useCallback(
+    (
+      field: QuestionFieldKey,
+      label: string,
+      currentDoc: RichTextDoc,
+      preserveHint: string
+    ) => {
+      if (fieldSessionRef.current?.field === field) return;
+      fieldSessionRef.current = createFieldEditSession({
+        field,
+        label,
+        currentDoc,
+        preserveHint,
+      });
+    },
+    []
+  );
+
+  const commitFieldSession = React.useCallback(() => {
+    const activeTiptap = activeEditorCtx?.activeEditor?.editor;
+    fieldSessionRef.current = null;
+    setFieldDiscardSession(null);
+    activeEditorCtx?.setChromeModalOpen(false);
+    activeEditorCtx?.setOverflowSheetOpen(false);
+    activeTiptap?.commands.blur();
+    activeEditorCtx?.deactivateEditor(undefined, true);
+  }, [activeEditorCtx]);
+
+  const requestCancelFieldSession = React.useCallback((): "close" | "stay" => {
+    const session = fieldSessionRef.current;
+    if (!session) {
+      commitFieldSession();
+      return "close";
+    }
+    const liveDoc =
+      session.field === "question" ? questionDoc : explanationDoc;
+    if (hasFieldSessionChanges(session, liveDoc)) {
+      activeEditorCtx?.setChromeModalOpen(true);
+      setFieldDiscardSession(session);
+      return "stay";
+    }
+    commitFieldSession();
+    return "close";
+  }, [activeEditorCtx, commitFieldSession, questionDoc, explanationDoc]);
+
+  const requestClose = React.useCallback((): "close" | "stay" => {
+    if (saving) return "stay";
     if (isDirty) {
       setDiscardOpen(true);
-      return;
+      return "stay";
     }
+    fieldSessionRef.current = null;
     activeEditorCtx?.deactivateEditor(undefined, true);
     onOpenChange(false);
-  };
+    return "close";
+  }, [saving, isDirty, activeEditorCtx, onOpenChange]);
 
   const buildPayload = () => {
     const derivedQuestionText = useRichMode
@@ -433,6 +693,7 @@ function QuestionFormDialogInner({
         return;
       }
 
+      clearLocalDraft(draftKey);
       await invalidateCatalogCache(userId);
       await invalidateCachedTopicQuestions(userId, validated.data.topic_id);
       if (editingQuestion && editingQuestion.topic_id !== validated.data.topic_id) {
@@ -463,17 +724,38 @@ function QuestionFormDialogInner({
     isCompactViewport && useRichMode && activeEditorCtx?.activeEditor
   );
 
-  const exitCompactWriting = React.useCallback(() => {
-    const activeTiptap = activeEditorCtx?.activeEditor?.editor;
-    activeEditorCtx?.setOverflowSheetOpen(false);
-    activeTiptap?.commands.blur();
-    activeEditorCtx?.deactivateEditor(undefined, true);
-  }, [activeEditorCtx]);
+  // Layer 1: Device/browser Back while parent Question modal is open
+  useBackNavigationLayer(open, () => {
+    if (discardOpen) {
+      setDiscardOpen(false);
+      return "stay";
+    }
+    return requestClose();
+  });
+
+  // Layer 2: Device/browser Back while editing Question or Explanation field
+  useBackNavigationLayer(Boolean(open && isCompactWriting), () => {
+    if (fieldDiscardSession) {
+      setFieldDiscardSession(null);
+      activeEditorCtx?.setChromeModalOpen(false);
+      window.setTimeout(() => {
+        if (fieldSessionRef.current) {
+          activeEditorCtx?.activeEditor?.editor?.commands.focus();
+        }
+      }, 40);
+      return "stay";
+    }
+    return requestCancelFieldSession();
+  });
 
   const isEditingQuestion =
     isCompactWriting && activeEditorLabel === "Question";
   const isEditingExplanation =
     isCompactWriting && activeEditorLabel === "Explanation";
+
+  const fieldDiscardPrompt = fieldDiscardSession
+    ? buildFieldDiscardPrompt(fieldDiscardSession)
+    : null;
 
   const questionOptionsIndicator = React.useMemo(() => {
     const parts: string[] = [];
@@ -493,11 +775,19 @@ function QuestionFormDialogInner({
       <Dialog
         open={open}
         onOpenChange={(nextOpen) => {
-          if (!nextOpen) requestClose();
-          else onOpenChange(true);
+          if (!nextOpen) {
+            if (isCompactWriting) {
+              requestCancelFieldSession();
+            } else {
+              requestClose();
+            }
+          } else {
+            onOpenChange(true);
+          }
         }}
       >
         <DialogContent
+          hideCloseButton={isCompactWriting}
           style={computeAdaptiveEditorDialogStyle(viewport, isCompactWriting)}
           className={cn(
             isCompactWriting
@@ -516,7 +806,7 @@ function QuestionFormDialogInner({
             }
             if (isCompactWriting) {
               event.preventDefault();
-              exitCompactWriting();
+              requestCancelFieldSession();
             }
           }}
         >
@@ -524,10 +814,10 @@ function QuestionFormDialogInner({
           data-editor-chrome={isCompactWriting ? "true" : undefined}
           className={cn(
             isCompactWriting &&
-              "shrink-0 border-b border-border/60 px-4 py-3.5 pr-14"
+              "shrink-0 border-b border-border/60 px-4 py-3 pr-3"
           )}
         >
-          <div className="flex items-center justify-between gap-2.5">
+          <div className="flex items-center justify-between gap-2">
             <DialogTitle
               className={cn(isCompactWriting && "truncate text-base")}
             >
@@ -538,21 +828,36 @@ function QuestionFormDialogInner({
                   : "Add question"}
             </DialogTitle>
             {isCompactWriting ? (
-              <Button
-                type="button"
-                variant="soft"
-                size="sm"
-                onPointerDown={() => activeEditorCtx?.markChromeInteraction(400)}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  activeEditorCtx?.markChromeInteraction(400);
-                }}
-                onClick={exitCompactWriting}
-                className="shrink-0 h-8 rounded-full px-3 text-xs font-semibold"
-              >
-                <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                Done
-              </Button>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <Button
+                  type="button"
+                  variant="soft"
+                  size="sm"
+                  onPointerDown={() => activeEditorCtx?.markChromeInteraction(450)}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    activeEditorCtx?.markChromeInteraction(450);
+                  }}
+                  onClick={commitFieldSession}
+                  className="shrink-0 h-8 rounded-full px-3 text-xs font-semibold"
+                >
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  Done
+                </Button>
+                <button
+                  type="button"
+                  onPointerDown={() => activeEditorCtx?.markChromeInteraction(450)}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    activeEditorCtx?.markChromeInteraction(450);
+                  }}
+                  onClick={() => requestCancelFieldSession()}
+                  aria-label={`Cancel editing ${activeEditorLabel ?? "field"}`}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
             ) : null}
           </div>
           <DialogDescription className="sr-only">
@@ -568,6 +873,46 @@ function QuestionFormDialogInner({
               : "space-y-3.5"
           )}
         >
+          {recoverableDraft ? (
+            <div
+              className={cn(
+                "flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand/30 bg-brand-soft/40 px-3.5 py-2.5 text-xs",
+                isCompactWriting && "hidden"
+              )}
+            >
+              <span className="inline-flex items-center gap-2 text-foreground">
+                <History
+                  className="h-4 w-4 text-brand-text shrink-0"
+                  aria-hidden="true"
+                />
+                Unsaved local draft found from{" "}
+                {new Date(recoverableDraft.savedAt).toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+                .
+              </span>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  className="h-7 text-xs"
+                  onClick={applyRecoveredDraft}
+                >
+                  Restore draft
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 text-xs"
+                  onClick={dismissRecoveredDraft}
+                >
+                  Dismiss
+                </Button>
+              </div>
+            </div>
+          ) : null}
           {error ? (
             <div
               ref={errorAlertRef}
@@ -692,6 +1037,15 @@ function QuestionFormDialogInner({
                 enableTables={false}
                 enableFindReplace={false}
                 fillHeight={isEditingQuestion}
+                stayActiveOnBlur={isCompactViewport}
+                onFocusEditor={() =>
+                  beginFieldSession(
+                    "question",
+                    "Question",
+                    questionDoc,
+                    "Your answer choices, explanation, and other question details will be kept."
+                  )
+                }
                 activeStatusLabel={
                   isEditingQuestion ? "Editing Question" : undefined
                 }
@@ -1129,6 +1483,15 @@ function QuestionFormDialogInner({
                     enableTables={false}
                     enableFindReplace={false}
                     fillHeight={isEditingExplanation}
+                    stayActiveOnBlur={isCompactViewport}
+                    onFocusEditor={() =>
+                      beginFieldSession(
+                        "explanation",
+                        "Explanation",
+                        explanationDoc,
+                        "Your question prompt, answer choices, and tags will be kept."
+                      )
+                    }
                     activeStatusLabel={
                       isEditingExplanation ? "Editing Explanation" : undefined
                     }
@@ -1192,16 +1555,56 @@ function QuestionFormDialogInner({
       </DialogContent>
     </Dialog>
 
+      {/* Nested Field Discard Confirmation (strictly scoped to Question or Explanation — keeps rest of draft!) */}
+      <ConfirmDialog
+        open={Boolean(fieldDiscardSession)}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) {
+            setFieldDiscardSession(null);
+            activeEditorCtx?.setChromeModalOpen(false);
+            if (fieldSessionRef.current) {
+              window.setTimeout(() => {
+                if (fieldSessionRef.current) {
+                  activeEditorCtx?.activeEditor?.editor?.commands.focus();
+                }
+              }, 40);
+            }
+          }
+        }}
+        tone="destructive"
+        icon={DiscardIcon}
+        title={fieldDiscardPrompt?.title ?? "Discard field changes?"}
+        description={
+          fieldDiscardPrompt?.description ??
+          "Your other question fields will be kept."
+        }
+        cancelLabel={fieldDiscardPrompt?.cancelLabel ?? "Keep editing"}
+        confirmLabel={fieldDiscardPrompt?.confirmLabel ?? "Discard changes"}
+        onConfirm={() => {
+          if (fieldDiscardSession) {
+            const restored = cloneRichTextDoc(fieldDiscardSession.snapshot);
+            if (fieldDiscardSession.field === "question") {
+              setQuestionDoc(restored);
+            } else {
+              setExplanationDoc(restored);
+            }
+          }
+          commitFieldSession();
+        }}
+      />
+
       <ConfirmDialog
         open={discardOpen}
         onOpenChange={setDiscardOpen}
         tone="destructive"
         icon={DiscardIcon}
         title="Discard unsaved question?"
-        description="Your edits to this question have not been saved yet and will be lost if you close this dialog."
+        description="Your edits to this question have not been saved yet. Discarding will close the dialog and clear this local draft."
         cancelLabel="Keep editing"
-        confirmLabel="Discard changes"
+        confirmLabel="Discard question"
         onConfirm={() => {
+          clearLocalDraft(draftKey);
+          fieldSessionRef.current = null;
           activeEditorCtx?.deactivateEditor(undefined, true);
           onOpenChange(false);
         }}

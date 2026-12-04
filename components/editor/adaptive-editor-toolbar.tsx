@@ -20,6 +20,7 @@ import {
 import { useOptionalActiveEditor } from "@/components/editor/active-editor-context";
 import { EditorColorPicker } from "@/components/editor/editor-color-picker";
 import { FormattingOverflowMenu } from "@/components/editor/formatting-overflow-menu";
+import { useBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
 import {
   computeAdaptivePanelMaxHeight,
   computeMobileToolbarBottomOffset,
@@ -147,6 +148,12 @@ export function AdaptiveEditorToolbar({
     ctx?.markChromeInteraction(450);
     syncCursorAfterLayout(true);
   }, [ctx, syncCursorAfterLayout]);
+
+  // Device/browser Back closes More Formatting FIRST before touching the nested field editor
+  useBackNavigationLayer(Boolean(isCompactViewport && effectiveMoreOpen), () => {
+    closeMoreSheet();
+    return "close";
+  });
 
   // Safety net: ensure keyboard stays dismissed while More Formatting panel is open
   React.useEffect(() => {

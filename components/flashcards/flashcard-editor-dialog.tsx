@@ -4,10 +4,13 @@ import * as React from "react";
 import {
   ArrowLeftRight,
   Check,
+  CheckCircle2,
   Eye,
   EyeOff,
+  History,
   Image as ImageIcon,
   RotateCcw,
+  X,
 } from "lucide-react";
 import {
   DiscardIcon,
@@ -33,10 +36,22 @@ import {
   sanitizeRichTextDoc,
 } from "@/lib/rich-text/schema";
 import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
+import { useBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
 import {
   computeAdaptiveEditorDialogStyle,
   useMobileViewport,
 } from "@/hooks/use-mobile-viewport";
+import {
+  buildFieldDiscardPrompt,
+  buildLocalDraftKey,
+  clearLocalDraft,
+  cloneRichTextDoc,
+  createFieldEditSession,
+  hasFieldSessionChanges,
+  readLocalDraft,
+  writeLocalDraft,
+  type FieldEditSession,
+} from "@/lib/editor/draft-manager";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
 import { playSound } from "@/lib/audio/sound-engine";
 import { notifySuccess } from "@/lib/ui/toast";
@@ -113,6 +128,66 @@ interface FlashcardEditorDialogProps {
   onSaved: (cardId?: string) => void;
 }
 
+const FLASHCARD_TYPES: FlashcardOnlyType[] = [
+  "flashcard_basic",
+  "flashcard_cloze",
+  "flashcard_occlusion",
+];
+
+type FlashcardFieldKey = "front" | "back" | "cloze" | "notes";
+
+interface FlashcardLocalDraftPayload {
+  topicId: string;
+  cardType: FlashcardOnlyType;
+  frontDoc: RichTextDoc;
+  backDoc: RichTextDoc;
+  reversible: boolean;
+  notesDoc: RichTextDoc;
+  occlusionPrompt: string;
+  occlusionImageId: string;
+  occlusionMasks: ImageOcclusionMask[];
+  occlusionMode: "hide_all_guess_one" | "hide_all_reveal_all";
+  tags: string[];
+  savedAt: number;
+}
+
+function parseFlashcardDraft(raw: unknown): FlashcardLocalDraftPayload | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Partial<FlashcardLocalDraftPayload>;
+  const frontDoc = sanitizeRichTextDoc(obj.frontDoc);
+  const backDoc = sanitizeRichTextDoc(obj.backDoc);
+  const notesDoc = sanitizeRichTextDoc(obj.notesDoc);
+  if (!frontDoc || !backDoc || !notesDoc) return null;
+  const cardType: FlashcardOnlyType = FLASHCARD_TYPES.includes(
+    obj.cardType as FlashcardOnlyType
+  )
+    ? (obj.cardType as FlashcardOnlyType)
+    : "flashcard_basic";
+  return {
+    topicId: typeof obj.topicId === "string" ? obj.topicId : "",
+    cardType,
+    frontDoc,
+    backDoc,
+    reversible: Boolean(obj.reversible),
+    notesDoc,
+    occlusionPrompt:
+      typeof obj.occlusionPrompt === "string" ? obj.occlusionPrompt : "",
+    occlusionImageId:
+      typeof obj.occlusionImageId === "string" ? obj.occlusionImageId : "",
+    occlusionMasks: Array.isArray(obj.occlusionMasks)
+      ? obj.occlusionMasks
+      : [],
+    occlusionMode:
+      obj.occlusionMode === "hide_all_reveal_all"
+        ? "hide_all_reveal_all"
+        : "hide_all_guess_one",
+    tags: Array.isArray(obj.tags)
+      ? obj.tags.filter((t): t is string => typeof t === "string")
+      : [],
+    savedAt: typeof obj.savedAt === "number" ? obj.savedAt : Date.now(),
+  };
+}
+
 function FlashcardEditorDialogInner({
   open,
   onOpenChange,
@@ -127,6 +202,7 @@ function FlashcardEditorDialogInner({
   const activeEditorCtx = useOptionalActiveEditor();
   const viewport = useMobileViewport();
   const { isCompactViewport } = viewport;
+  const draftKey = buildLocalDraftKey("flashcard", userId, editingCard?.id);
 
   const subjectById = React.useMemo(
     () => new Map(subjects.map((s) => [s.id, s])),
@@ -228,6 +304,15 @@ function FlashcardEditorDialogInner({
   const [error, setError] = React.useState<string | null>(null);
   const errorAlertRef = React.useRef<HTMLDivElement>(null);
   const [discardOpen, setDiscardOpen] = React.useState(false);
+  const [fieldDiscardSession, setFieldDiscardSession] =
+    React.useState<FieldEditSession<FlashcardFieldKey> | null>(null);
+  const fieldSessionRef =
+    React.useRef<FieldEditSession<FlashcardFieldKey> | null>(null);
+
+  const [recoverableDraft, setRecoverableDraft] =
+    React.useState<FlashcardLocalDraftPayload | null>(() =>
+      initialDraft ? null : readLocalDraft(draftKey, parseFlashcardDraft)
+    );
 
   React.useEffect(() => {
     if (error) {
@@ -293,11 +378,79 @@ function FlashcardEditorDialogInner({
   const isDirty = currentSnapshot !== baselineSnapshot;
   useBeforeUnloadWarning(open && isDirty);
 
+  // Debounced client-side localStorage draft autosave (zero backend writes)
+  React.useEffect(() => {
+    if (!open || !isDirty) return;
+    const timer = window.setTimeout(() => {
+      writeLocalDraft<FlashcardLocalDraftPayload>(draftKey, {
+        topicId,
+        cardType,
+        frontDoc,
+        backDoc,
+        reversible,
+        notesDoc,
+        occlusionPrompt,
+        occlusionImageId,
+        occlusionMasks,
+        occlusionMode,
+        tags,
+        savedAt: Date.now(),
+      });
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [
+    open,
+    isDirty,
+    draftKey,
+    topicId,
+    cardType,
+    frontDoc,
+    backDoc,
+    reversible,
+    notesDoc,
+    occlusionPrompt,
+    occlusionImageId,
+    occlusionMasks,
+    occlusionMode,
+    tags,
+  ]);
+
+  const applyRecoveredDraft = () => {
+    if (!recoverableDraft) return;
+    if (
+      recoverableDraft.topicId &&
+      topics.some((t) => t.id === recoverableDraft.topicId)
+    ) {
+      setTopicId(recoverableDraft.topicId);
+    }
+    if (!editingCard) {
+      setCardType(recoverableDraft.cardType);
+    }
+    setFrontDoc(cloneRichTextDoc(recoverableDraft.frontDoc));
+    setBackDoc(cloneRichTextDoc(recoverableDraft.backDoc));
+    setReversible(recoverableDraft.reversible);
+    setNotesDoc(cloneRichTextDoc(recoverableDraft.notesDoc));
+    setOcclusionPrompt(recoverableDraft.occlusionPrompt);
+    setOcclusionImageId(recoverableDraft.occlusionImageId);
+    setOcclusionMasks(recoverableDraft.occlusionMasks);
+    setOcclusionMode(recoverableDraft.occlusionMode);
+    setTags(recoverableDraft.tags);
+    setRecoverableDraft(null);
+    notifySuccess("Local flashcard draft restored");
+  };
+
+  const dismissRecoveredDraft = () => {
+    clearLocalDraft(draftKey);
+    setRecoverableDraft(null);
+  };
+
   const clozeGroups = React.useMemo(
     () => extractClozeGroupsFromDoc(frontDoc),
     [frontDoc]
   );
 
+  const hasFrontContent = !isRichTextDocEmpty(frontDoc);
+  const hasBackContent = !isRichTextDocEmpty(backDoc);
   const hasNotesContent = !isRichTextDocEmpty(notesDoc);
   const optionalIndicator = React.useMemo(() => {
     const parts: string[] = [];
@@ -308,15 +461,84 @@ function FlashcardEditorDialogInner({
     return parts.length > 0 ? parts.join(" · ") : null;
   }, [hasNotesContent, tags.length]);
 
-  const requestClose = () => {
-    if (saving) return;
+  const beginFieldSession = React.useCallback(
+    (
+      field: FlashcardFieldKey,
+      label: string,
+      currentDoc: RichTextDoc,
+      preserveHint: string
+    ) => {
+      if (fieldSessionRef.current?.field === field) return;
+      fieldSessionRef.current = createFieldEditSession({
+        field,
+        label,
+        currentDoc,
+        preserveHint,
+      });
+    },
+    []
+  );
+
+  const getLiveDocForField = React.useCallback(
+    (field: FlashcardFieldKey): RichTextDoc => {
+      if (field === "front" || field === "cloze") return frontDoc;
+      if (field === "back") return backDoc;
+      return notesDoc;
+    },
+    [frontDoc, backDoc, notesDoc]
+  );
+
+  const restoreFieldSnapshot = React.useCallback(
+    (session: FieldEditSession<FlashcardFieldKey>) => {
+      const restored = cloneRichTextDoc(session.snapshot);
+      if (session.field === "front" || session.field === "cloze") {
+        setFrontDoc(restored);
+      } else if (session.field === "back") {
+        setBackDoc(restored);
+      } else {
+        setNotesDoc(restored);
+      }
+    },
+    []
+  );
+
+  const commitFieldSession = React.useCallback(() => {
+    const activeTiptap = activeEditorCtx?.activeEditor?.editor;
+    fieldSessionRef.current = null;
+    setFieldDiscardSession(null);
+    activeEditorCtx?.setChromeModalOpen(false);
+    activeEditorCtx?.setOverflowSheetOpen(false);
+    activeTiptap?.commands.blur();
+    activeEditorCtx?.deactivateEditor(undefined, true);
+  }, [activeEditorCtx]);
+
+  const requestCancelFieldSession = React.useCallback((): "close" | "stay" => {
+    const session = fieldSessionRef.current;
+    if (!session) {
+      commitFieldSession();
+      return "close";
+    }
+    const liveDoc = getLiveDocForField(session.field);
+    if (hasFieldSessionChanges(session, liveDoc)) {
+      activeEditorCtx?.setChromeModalOpen(true);
+      setFieldDiscardSession(session);
+      return "stay";
+    }
+    commitFieldSession();
+    return "close";
+  }, [activeEditorCtx, commitFieldSession, getLiveDocForField]);
+
+  const requestClose = React.useCallback((): "close" | "stay" => {
+    if (saving) return "stay";
     if (isDirty) {
       setDiscardOpen(true);
-      return;
+      return "stay";
     }
+    fieldSessionRef.current = null;
     activeEditorCtx?.deactivateEditor(undefined, true);
     onOpenChange(false);
-  };
+    return "close";
+  }, [saving, isDirty, activeEditorCtx, onOpenChange]);
 
   const insertSuggestedImage = (target: "front" | "back", imageId: string) => {
     const appendToDoc = (prev: RichTextDoc): RichTextDoc => ({
@@ -431,6 +653,7 @@ function FlashcardEditorDialogInner({
         return;
       }
 
+      clearLocalDraft(draftKey);
       await invalidateCatalogCache(userId);
       await invalidateCachedTopicQuestions(userId, validated.data.topic_id);
       if (editingCard && editingCard.topic_id !== validated.data.topic_id) {
@@ -465,12 +688,29 @@ function FlashcardEditorDialogInner({
         activeEditorLabel === "Extra study notes")
   );
 
-  const exitCompactWriting = React.useCallback(() => {
-    const activeTiptap = activeEditorCtx?.activeEditor?.editor;
-    activeEditorCtx?.setOverflowSheetOpen(false);
-    activeTiptap?.commands.blur();
-    activeEditorCtx?.deactivateEditor(undefined, true);
-  }, [activeEditorCtx]);
+  // Layer 1: Device/browser Back while parent Flashcard modal is open
+  useBackNavigationLayer(open, () => {
+    if (discardOpen) {
+      setDiscardOpen(false);
+      return "stay";
+    }
+    return requestClose();
+  });
+
+  // Layer 2: Device/browser Back while inside an individual compact field editor (Front/Back/Cloze/Notes)
+  useBackNavigationLayer(Boolean(open && isCompactWriting), () => {
+    if (fieldDiscardSession) {
+      setFieldDiscardSession(null);
+      activeEditorCtx?.setChromeModalOpen(false);
+      window.setTimeout(() => {
+        if (fieldSessionRef.current) {
+          activeEditorCtx?.activeEditor?.editor?.commands.focus();
+        }
+      }, 40);
+      return "stay";
+    }
+    return requestCancelFieldSession();
+  });
 
   const isEditingFront = isCompactWriting && activeEditorLabel === "Front";
   const isEditingBack = isCompactWriting && activeEditorLabel === "Back";
@@ -478,16 +718,28 @@ function FlashcardEditorDialogInner({
   const isEditingExtraNotes =
     isCompactWriting && activeEditorLabel === "Extra study notes";
 
+  const fieldDiscardPrompt = fieldDiscardSession
+    ? buildFieldDiscardPrompt(fieldDiscardSession)
+    : null;
+
   return (
     <>
       <Dialog
         open={open}
         onOpenChange={(next) => {
-          if (!next) requestClose();
-          else onOpenChange(true);
+          if (!next) {
+            if (isCompactWriting) {
+              requestCancelFieldSession();
+            } else {
+              requestClose();
+            }
+          } else {
+            onOpenChange(true);
+          }
         }}
       >
         <DialogContent
+          hideCloseButton={isCompactWriting}
           style={computeAdaptiveEditorDialogStyle(viewport, isCompactWriting)}
           className={cn(
             isCompactWriting
@@ -506,7 +758,7 @@ function FlashcardEditorDialogInner({
             }
             if (isCompactWriting) {
               event.preventDefault();
-              exitCompactWriting();
+              requestCancelFieldSession();
             }
           }}
         >
@@ -514,13 +766,13 @@ function FlashcardEditorDialogInner({
             data-editor-chrome={isCompactWriting ? "true" : undefined}
             className={cn(
               isCompactWriting &&
-                "shrink-0 border-b border-border/60 px-4 py-3.5 pr-14"
+                "shrink-0 border-b border-border/60 px-4 py-3 pr-3"
             )}
           >
-            <div className="flex items-center justify-between gap-2.5">
+            <div className="flex items-center justify-between gap-2">
               <DialogTitle
                 className={cn(
-                  "flex items-center gap-2",
+                  "flex items-center gap-2 min-w-0",
                   isCompactWriting && "truncate text-base"
                 )}
               >
@@ -537,21 +789,36 @@ function FlashcardEditorDialogInner({
                 </span>
               </DialogTitle>
               {isCompactWriting ? (
-                <Button
-                  type="button"
-                  variant="soft"
-                  size="sm"
-                  onPointerDown={() => activeEditorCtx?.markChromeInteraction(400)}
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    activeEditorCtx?.markChromeInteraction(400);
-                  }}
-                  onClick={exitCompactWriting}
-                  className="shrink-0 h-8 rounded-full px-3 text-xs font-semibold"
-                >
-                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                  Done
-                </Button>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="soft"
+                    size="sm"
+                    onPointerDown={() => activeEditorCtx?.markChromeInteraction(450)}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      activeEditorCtx?.markChromeInteraction(450);
+                    }}
+                    onClick={commitFieldSession}
+                    className="shrink-0 h-8 rounded-full px-3 text-xs font-semibold"
+                  >
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                    Done
+                  </Button>
+                  <button
+                    type="button"
+                    onPointerDown={() => activeEditorCtx?.markChromeInteraction(450)}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      activeEditorCtx?.markChromeInteraction(450);
+                    }}
+                    onClick={() => requestCancelFieldSession()}
+                    aria-label={`Cancel editing ${activeEditorLabel ?? "field"}`}
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
               ) : null}
             </div>
             <DialogDescription className="sr-only">
@@ -568,6 +835,46 @@ function FlashcardEditorDialogInner({
             )}
             noValidate
           >
+            {recoverableDraft ? (
+              <div
+                className={cn(
+                  "flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand/30 bg-brand-soft/40 px-3.5 py-2.5 text-xs",
+                  isCompactWriting && "hidden"
+                )}
+              >
+                <span className="inline-flex items-center gap-2 text-foreground">
+                  <History
+                    className="h-4 w-4 text-brand-text shrink-0"
+                    aria-hidden="true"
+                  />
+                  Unsaved local draft found from{" "}
+                  {new Date(recoverableDraft.savedAt).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                  .
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="h-7 text-xs"
+                    onClick={applyRecoveredDraft}
+                  >
+                    Restore draft
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 text-xs"
+                    onClick={dismissRecoveredDraft}
+                  >
+                    Dismiss
+                  </Button>
+                </div>
+              </div>
+            ) : null}
             {error ? (
               <div
                 ref={errorAlertRef}
@@ -587,6 +894,7 @@ function FlashcardEditorDialogInner({
               onValueChange={(v) => {
                 const nextTab = v as "edit" | "preview";
                 if (nextTab === "preview") {
+                  fieldSessionRef.current = null;
                   activeEditorCtx?.deactivateEditor(undefined, true);
                 }
                 setPreviewFlipped(false);
@@ -656,6 +964,7 @@ function FlashcardEditorDialogInner({
                         type="button"
                         disabled={saving || Boolean(editingCard)}
                         onClick={() => {
+                          fieldSessionRef.current = null;
                           activeEditorCtx?.deactivateEditor(undefined, true);
                           setCardType("flashcard_basic");
                         }}
@@ -676,6 +985,7 @@ function FlashcardEditorDialogInner({
                         type="button"
                         disabled={saving || Boolean(editingCard)}
                         onClick={() => {
+                          fieldSessionRef.current = null;
                           activeEditorCtx?.deactivateEditor(undefined, true);
                           setCardType("flashcard_cloze");
                         }}
@@ -696,6 +1006,7 @@ function FlashcardEditorDialogInner({
                         type="button"
                         disabled={saving || Boolean(editingCard)}
                         onClick={() => {
+                          fieldSessionRef.current = null;
                           activeEditorCtx?.deactivateEditor(undefined, true);
                           setCardType("flashcard_occlusion");
                         }}
@@ -743,7 +1054,18 @@ function FlashcardEditorDialogInner({
                             isCompactWriting && "hidden"
                           )}
                         >
-                          <Label>Front (Prompt)</Label>
+                          <div className="flex items-center gap-2">
+                            <Label>Front (Prompt)</Label>
+                            {isDirty && hasFrontContent ? (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-success-text">
+                                <CheckCircle2
+                                  className="h-3 w-3"
+                                  aria-hidden="true"
+                                />
+                                Retained in draft
+                              </span>
+                            ) : null}
+                          </div>
                           {initialDraft?.suggestedImageIds?.length ? (
                             <Button
                               type="button"
@@ -771,6 +1093,15 @@ function FlashcardEditorDialogInner({
                           enableTables={false}
                           enableFindReplace={false}
                           fillHeight={isEditingFront}
+                          stayActiveOnBlur={isCompactViewport}
+                          onFocusEditor={() =>
+                            beginFieldSession(
+                              "front",
+                              "Front",
+                              frontDoc,
+                              "Your Back content and other flashcard details will be kept."
+                            )
+                          }
                           activeStatusLabel={
                             isEditingFront ? "Editing Front (Prompt)" : undefined
                           }
@@ -799,7 +1130,18 @@ function FlashcardEditorDialogInner({
                             isCompactWriting && "hidden"
                           )}
                         >
-                          <Label>Back (Answer)</Label>
+                          <div className="flex items-center gap-2">
+                            <Label>Back (Answer)</Label>
+                            {isDirty && hasBackContent ? (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-success-text">
+                                <CheckCircle2
+                                  className="h-3 w-3"
+                                  aria-hidden="true"
+                                />
+                                Retained in draft
+                              </span>
+                            ) : null}
+                          </div>
                           {initialDraft?.suggestedImageIds?.length ? (
                             <Button
                               type="button"
@@ -827,6 +1169,15 @@ function FlashcardEditorDialogInner({
                           enableTables={false}
                           enableFindReplace={false}
                           fillHeight={isEditingBack}
+                          stayActiveOnBlur={isCompactViewport}
+                          onFocusEditor={() =>
+                            beginFieldSession(
+                              "back",
+                              "Back",
+                              backDoc,
+                              "Your Front content and other flashcard details will be kept."
+                            )
+                          }
                           activeStatusLabel={
                             isEditingBack ? "Editing Back (Answer)" : undefined
                           }
@@ -900,6 +1251,15 @@ function FlashcardEditorDialogInner({
                       enableTables={false}
                       enableFindReplace={false}
                       fillHeight={isEditingCloze}
+                      stayActiveOnBlur={isCompactViewport}
+                      onFocusEditor={() =>
+                        beginFieldSession(
+                          "cloze",
+                          "Cloze text",
+                          frontDoc,
+                          "Your topic, tags, and other flashcard details will be kept."
+                        )
+                      }
                       activeStatusLabel={
                         isEditingCloze
                           ? clozeGroups.length > 0
@@ -1017,6 +1377,15 @@ function FlashcardEditorDialogInner({
                         enableTables={false}
                         enableFindReplace={false}
                         fillHeight={isEditingExtraNotes}
+                        stayActiveOnBlur={isCompactViewport}
+                        onFocusEditor={() =>
+                          beginFieldSession(
+                            "notes",
+                            "Extra study notes",
+                            notesDoc,
+                            "Your card content and other flashcard details will be kept."
+                          )
+                        }
                         activeStatusLabel={
                           isEditingExtraNotes
                             ? "Editing Extra study notes"
@@ -1221,16 +1590,52 @@ function FlashcardEditorDialogInner({
         </DialogContent>
       </Dialog>
 
+      {/* Nested Field Discard Confirmation (strictly scoped to active field — preserves parent draft!) */}
+      <ConfirmDialog
+        open={Boolean(fieldDiscardSession)}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) {
+            setFieldDiscardSession(null);
+            activeEditorCtx?.setChromeModalOpen(false);
+            if (fieldSessionRef.current) {
+              window.setTimeout(() => {
+                if (fieldSessionRef.current) {
+                  activeEditorCtx?.activeEditor?.editor?.commands.focus();
+                }
+              }, 40);
+            }
+          }
+        }}
+        tone="destructive"
+        icon={DiscardIcon}
+        title={fieldDiscardPrompt?.title ?? "Discard field changes?"}
+        description={
+          fieldDiscardPrompt?.description ??
+          "Your other flashcard fields will be kept."
+        }
+        cancelLabel={fieldDiscardPrompt?.cancelLabel ?? "Keep editing"}
+        confirmLabel={fieldDiscardPrompt?.confirmLabel ?? "Discard changes"}
+        onConfirm={() => {
+          if (fieldDiscardSession) {
+            restoreFieldSnapshot(fieldDiscardSession);
+          }
+          commitFieldSession();
+        }}
+      />
+
+      {/* Parent Flashcard Discard Confirmation (shown ONLY when abandoning the entire flashcard draft) */}
       <ConfirmDialog
         open={discardOpen}
         onOpenChange={setDiscardOpen}
         tone="destructive"
         icon={DiscardIcon}
         title="Discard unsaved flashcard?"
-        description="Your flashcard changes have not been saved yet."
+        description="Your flashcard changes have not been saved yet. Discarding will close the editor and clear this local draft."
         cancelLabel="Keep editing"
-        confirmLabel="Discard"
+        confirmLabel="Discard flashcard"
         onConfirm={() => {
+          clearLocalDraft(draftKey);
+          fieldSessionRef.current = null;
           activeEditorCtx?.deactivateEditor(undefined, true);
           onOpenChange(false);
         }}

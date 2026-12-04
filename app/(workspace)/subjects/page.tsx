@@ -25,6 +25,7 @@ import { uploadStudyImage, isUploadAbortError } from "@/lib/images/storage";
 import { subjectInputSchema } from "@/lib/validation/schemas";
 import { hasDuplicateByKey } from "@/lib/validation/duplicates";
 import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
+import { useBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
 import { notifyError, notifySuccess } from "@/lib/ui/toast";
 import type { z } from "zod";
 import { Card, CardContent } from "@/components/ui/card";
@@ -169,15 +170,24 @@ function SubjectsContent() {
     setDialogOpen(true);
   };
 
-  const requestCloseForm = () => {
-    if (form.formState.isSubmitting) return;
+  const requestCloseForm = (): "close" | "stay" => {
+    if (form.formState.isSubmitting) return "stay";
     if (form.formState.isDirty || isCoverDirty) {
       setDiscardDialogOpen(true);
-      return;
+      return "stay";
     }
     resetCoverDraft(null);
     setDialogOpen(false);
+    return "close";
   };
+
+  useBackNavigationLayer(dialogOpen, () => {
+    if (discardDialogOpen) {
+      setDiscardDialogOpen(false);
+      return "stay";
+    }
+    return requestCloseForm();
+  });
 
   const onSubmit = async (values: SubjectFormInput) => {
     if (

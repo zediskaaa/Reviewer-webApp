@@ -31,6 +31,7 @@ import {
   SearchIcon,
 } from "@/components/icons/folion-icons";
 import { useLocalStudy } from "@/hooks/use-local-study";
+import { useBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
 import { loadReviewerContent } from "@/lib/cache/repository";
 import {
   recordRecentReviewer,
@@ -113,6 +114,10 @@ export default function ReviewerDetailPage() {
   const [focusMode, setFocusMode] = React.useState(false);
 
   useSuppressFloatingDock(focusMode);
+  useBackNavigationLayer(focusMode, () => {
+    setFocusMode(false);
+    return "close";
+  });
 
   const [editOpen, setEditOpen] = React.useState(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);

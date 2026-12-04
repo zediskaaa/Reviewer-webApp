@@ -44,6 +44,7 @@ import {
   formatBytes,
   getUserImageQuotaBytes,
 } from "@/lib/images/config";
+import { useBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
 import { notifyInfo, notifySuccess } from "@/lib/ui/toast";
 import { cn } from "@/lib/utils";
@@ -248,15 +249,29 @@ export function ImagePickerDialog({
     };
   }, [open]);
 
-  const handleDialogOpenChange = (next: boolean) => {
-    if (batchUploading) return;
-    if (!next) {
-      resetUploadForm();
-    } else {
-      setLibraryLoading(true);
+  const handleDialogOpenChange = React.useCallback(
+    (next: boolean) => {
+      if (batchUploading) return;
+      if (!next) {
+        resetUploadForm();
+      } else {
+        setLibraryLoading(true);
+      }
+      onOpenChange(next);
+    },
+    [batchUploading, resetUploadForm, onOpenChange]
+  );
+
+  // Device/browser Back closes ONLY this nested image picker without touching the parent editor
+  useBackNavigationLayer(open, () => {
+    if (pendingDelete) {
+      setPendingDelete(null);
+      return "stay";
     }
-    onOpenChange(next);
-  };
+    if (batchUploading) return "stay";
+    handleDialogOpenChange(false);
+    return "close";
+  });
 
   const emitSelectionsAndClose = React.useCallback(
     (selections: ImageSelection[]) => {

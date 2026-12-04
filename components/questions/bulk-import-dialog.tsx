@@ -14,6 +14,7 @@ import {
   invalidateCatalogCache,
 } from "@/lib/cache/indexed-db";
 import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
+import { useBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
 import { playSound } from "@/lib/audio/sound-engine";
 import { notifyError, notifySuccess } from "@/lib/ui/toast";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -93,14 +94,23 @@ export function BulkImportDialog({
   const hasUnsavedPayload = rawText.trim().length > 0;
   useBeforeUnloadWarning(open && hasUnsavedPayload);
 
-  const requestClose = () => {
-    if (importing) return;
+  const requestClose = (): "close" | "stay" => {
+    if (importing) return "stay";
     if (hasUnsavedPayload) {
       setDiscardOpen(true);
-      return;
+      return "stay";
     }
     onOpenChange(false);
+    return "close";
   };
+
+  useBackNavigationLayer(open, () => {
+    if (discardOpen) {
+      setDiscardOpen(false);
+      return "stay";
+    }
+    return requestClose();
+  });
 
   const handleValidate = () => {
     setParseError(null);

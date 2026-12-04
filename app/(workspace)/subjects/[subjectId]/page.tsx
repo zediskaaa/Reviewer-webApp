@@ -40,6 +40,7 @@ import {
 import { topicInputSchema } from "@/lib/validation/schemas";
 import { hasDuplicateByKey } from "@/lib/validation/duplicates";
 import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
+import { useBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
 import { notifyError, notifySuccess } from "@/lib/ui/toast";
 import type { z } from "zod";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -155,14 +156,23 @@ function SubjectDetailContent() {
     setTopicDialogOpen(true);
   };
 
-  const requestCloseTopicDialog = () => {
-    if (topicForm.formState.isSubmitting) return;
+  const requestCloseTopicDialog = (): "close" | "stay" => {
+    if (topicForm.formState.isSubmitting) return "stay";
     if (topicForm.formState.isDirty) {
       setDiscardDialogOpen(true);
-      return;
+      return "stay";
     }
     setTopicDialogOpen(false);
+    return "close";
   };
+
+  useBackNavigationLayer(topicDialogOpen, () => {
+    if (discardDialogOpen) {
+      setDiscardDialogOpen(false);
+      return "stay";
+    }
+    return requestCloseTopicDialog();
+  });
 
   const onSaveTopic = async (values: TopicFormInput) => {
     if (

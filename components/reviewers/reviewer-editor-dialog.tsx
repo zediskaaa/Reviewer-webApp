@@ -7,6 +7,7 @@ import {
   History,
   Maximize2,
   Minimize2,
+  X,
 } from "lucide-react";
 import { DiscardIcon } from "@/components/icons/folion-icons";
 import { createClient } from "@/lib/supabase/client";
@@ -26,10 +27,22 @@ import {
   sanitizeRichTextDoc,
 } from "@/lib/rich-text/schema";
 import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
+import { useBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
 import {
   computeAdaptiveEditorDialogStyle,
   useMobileViewport,
 } from "@/hooks/use-mobile-viewport";
+import {
+  buildFieldDiscardPrompt,
+  buildLocalDraftKey,
+  clearLocalDraft,
+  cloneRichTextDoc,
+  createFieldEditSession,
+  hasFieldSessionChanges,
+  readLocalDraft,
+  writeLocalDraft,
+  type FieldEditSession,
+} from "@/lib/editor/draft-manager";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
 import { playSound } from "@/lib/audio/sound-engine";
 import { notifySuccess } from "@/lib/ui/toast";
@@ -103,37 +116,20 @@ interface ReviewerEditorDialogProps {
   onSaved: (reviewerId?: string) => void;
 }
 
-const DRAFT_PREFIX = "folio:draft:reviewer:v2:";
-
-function readStoredDraft(key: string): ReviewerDraftPayload | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<ReviewerDraftPayload>;
-    const doc = sanitizeRichTextDoc(parsed.doc);
-    if (!doc) return null;
-    return {
-      topicId: typeof parsed.topicId === "string" ? parsed.topicId : "",
-      title: typeof parsed.title === "string" ? parsed.title : "",
-      doc,
-      tags: Array.isArray(parsed.tags)
-        ? parsed.tags.filter((t): t is string => typeof t === "string")
-        : [],
-      savedAt: typeof parsed.savedAt === "number" ? parsed.savedAt : Date.now(),
-    };
-  } catch {
-    return null;
-  }
-}
-
-function clearStoredDraft(key: string): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.removeItem(key);
-  } catch {
-    // Ignore restricted storage
-  }
+function parseReviewerDraft(raw: unknown): ReviewerDraftPayload | null {
+  if (!raw || typeof raw !== "object") return null;
+  const parsed = raw as Partial<ReviewerDraftPayload>;
+  const doc = sanitizeRichTextDoc(parsed.doc);
+  if (!doc) return null;
+  return {
+    topicId: typeof parsed.topicId === "string" ? parsed.topicId : "",
+    title: typeof parsed.title === "string" ? parsed.title : "",
+    doc,
+    tags: Array.isArray(parsed.tags)
+      ? parsed.tags.filter((t): t is string => typeof t === "string")
+      : [],
+    savedAt: typeof parsed.savedAt === "number" ? parsed.savedAt : Date.now(),
+  };
 }
 
 function ReviewerEditorDialogInner({
@@ -154,7 +150,7 @@ function ReviewerEditorDialogInner({
     [subjects]
   );
 
-  const draftKey = `${DRAFT_PREFIX}${userId}:${editingReviewer?.id ?? "new"}`;
+  const draftKey = buildLocalDraftKey("reviewer", userId, editingReviewer?.id);
   const initialTopicId =
     editingReviewer?.topic_id ?? defaultTopicId ?? topics[0]?.id ?? "";
 
@@ -183,7 +179,9 @@ function ReviewerEditorDialogInner({
   );
 
   const [recoverableDraft, setRecoverableDraft] =
-    React.useState<ReviewerDraftPayload | null>(() => readStoredDraft(draftKey));
+    React.useState<ReviewerDraftPayload | null>(() =>
+      readLocalDraft(draftKey, parseReviewerDraft)
+    );
   const [savedDraftHash, setSavedDraftHash] = React.useState<string | null>(null);
   const [focusMode, setFocusMode] = React.useState(false);
   const [activeTab, setActiveTab] = React.useState<"write" | "preview">("write");
@@ -199,6 +197,9 @@ function ReviewerEditorDialogInner({
   const [error, setError] = React.useState<string | null>(null);
   const errorAlertRef = React.useRef<HTMLDivElement>(null);
   const [discardOpen, setDiscardOpen] = React.useState(false);
+  const [fieldDiscardSession, setFieldDiscardSession] =
+    React.useState<FieldEditSession<"notes"> | null>(null);
+  const fieldSessionRef = React.useRef<FieldEditSession<"notes"> | null>(null);
 
   React.useEffect(() => {
     if (error) {
@@ -275,18 +276,15 @@ function ReviewerEditorDialogInner({
     if (!open || !isDirty || loadingRemote) return;
     const hashToSave = currentHash;
     const timer = window.setTimeout(() => {
-      try {
-        const payload: ReviewerDraftPayload = {
-          topicId,
-          title,
-          doc,
-          tags,
-          savedAt: Date.now(),
-        };
-        window.localStorage.setItem(draftKey, JSON.stringify(payload));
+      const payload: ReviewerDraftPayload = {
+        topicId,
+        title,
+        doc,
+        tags,
+        savedAt: Date.now(),
+      };
+      if (writeLocalDraft(draftKey, payload)) {
         setSavedDraftHash(hashToSave);
-      } catch {
-        // Ignore restricted storage
       }
     }, 800);
 
@@ -301,26 +299,63 @@ function ReviewerEditorDialogInner({
       setTopicId(recoverableDraft.topicId);
     }
     setTitle(recoverableDraft.title);
-    setDoc(recoverableDraft.doc);
+    setDoc(cloneRichTextDoc(recoverableDraft.doc));
     setTags(recoverableDraft.tags);
     setRecoverableDraft(null);
     notifySuccess("Local draft restored");
   };
 
   const dismissDraft = () => {
-    clearStoredDraft(draftKey);
+    clearLocalDraft(draftKey);
     setRecoverableDraft(null);
   };
 
-  const requestClose = () => {
-    if (saving) return;
+  const beginNotesSession = React.useCallback(() => {
+    if (fieldSessionRef.current?.field === "notes") return;
+    fieldSessionRef.current = createFieldEditSession({
+      field: "notes",
+      label: "Reviewer notes",
+      currentDoc: doc,
+      preserveHint: "Your topic, reviewer title, and tags will be kept.",
+    });
+  }, [doc]);
+
+  const commitNotesSession = React.useCallback(() => {
+    const activeTiptap = activeEditorCtx?.activeEditor?.editor;
+    fieldSessionRef.current = null;
+    setFieldDiscardSession(null);
+    activeEditorCtx?.setChromeModalOpen(false);
+    activeEditorCtx?.setOverflowSheetOpen(false);
+    activeTiptap?.commands.blur();
+    activeEditorCtx?.deactivateEditor(undefined, true);
+  }, [activeEditorCtx]);
+
+  const requestCancelNotesSession = React.useCallback((): "close" | "stay" => {
+    const session = fieldSessionRef.current;
+    if (!session) {
+      commitNotesSession();
+      return "close";
+    }
+    if (hasFieldSessionChanges(session, doc)) {
+      activeEditorCtx?.setChromeModalOpen(true);
+      setFieldDiscardSession(session);
+      return "stay";
+    }
+    commitNotesSession();
+    return "close";
+  }, [activeEditorCtx, commitNotesSession, doc]);
+
+  const requestClose = React.useCallback((): "close" | "stay" => {
+    if (saving) return "stay";
     if (isDirty) {
       setDiscardOpen(true);
-      return;
+      return "stay";
     }
+    fieldSessionRef.current = null;
     activeEditorCtx?.deactivateEditor(undefined, true);
     onOpenChange(false);
-  };
+    return "close";
+  }, [saving, isDirty, activeEditorCtx, onOpenChange]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -356,7 +391,7 @@ function ReviewerEditorDialogInner({
         return;
       }
 
-      clearStoredDraft(draftKey);
+      clearLocalDraft(draftKey);
       await invalidateCatalogCache(userId);
       if (editingReviewer) {
         await invalidateCachedReviewer(userId, editingReviewer.id);
@@ -388,12 +423,39 @@ function ReviewerEditorDialogInner({
       !loadingRemote
   );
 
-  const exitCompactWriting = React.useCallback(() => {
-    const activeTiptap = activeEditorCtx?.activeEditor?.editor;
-    activeEditorCtx?.setOverflowSheetOpen(false);
-    activeTiptap?.commands.blur();
-    activeEditorCtx?.deactivateEditor(undefined, true);
-  }, [activeEditorCtx]);
+  // Layer 1: Device/browser Back while parent Reviewer modal is open
+  useBackNavigationLayer(open, () => {
+    if (discardOpen) {
+      setDiscardOpen(false);
+      return "stay";
+    }
+    return requestClose();
+  });
+
+  // Layer 2a: Device/browser Back exits desktop Focus mode first without abandoning modal
+  useBackNavigationLayer(Boolean(open && focusMode && !isCompactWriting), () => {
+    setFocusMode(false);
+    return "close";
+  });
+
+  // Layer 2b: Device/browser Back inside compact Reviewer notes editor cancels ONLY the notes session
+  useBackNavigationLayer(Boolean(open && isCompactWriting), () => {
+    if (fieldDiscardSession) {
+      setFieldDiscardSession(null);
+      activeEditorCtx?.setChromeModalOpen(false);
+      window.setTimeout(() => {
+        if (fieldSessionRef.current) {
+          activeEditorCtx?.activeEditor?.editor?.commands.focus();
+        }
+      }, 40);
+      return "stay";
+    }
+    return requestCancelNotesSession();
+  });
+
+  const fieldDiscardPrompt = fieldDiscardSession
+    ? buildFieldDiscardPrompt(fieldDiscardSession)
+    : null;
 
   const tagIndicator =
     tags.length > 0
@@ -406,13 +468,18 @@ function ReviewerEditorDialogInner({
         open={open}
         onOpenChange={(nextOpen) => {
           if (!nextOpen) {
-            requestClose();
+            if (isCompactWriting) {
+              requestCancelNotesSession();
+            } else {
+              requestClose();
+            }
           } else {
             onOpenChange(true);
           }
         }}
       >
         <DialogContent
+          hideCloseButton={isCompactWriting}
           style={computeAdaptiveEditorDialogStyle(viewport, isCompactWriting)}
           className={cn(
             isCompactWriting
@@ -434,7 +501,12 @@ function ReviewerEditorDialogInner({
             }
             if (isCompactWriting) {
               event.preventDefault();
-              exitCompactWriting();
+              requestCancelNotesSession();
+              return;
+            }
+            if (focusMode) {
+              event.preventDefault();
+              setFocusMode(false);
             }
           }}
         >
@@ -442,12 +514,12 @@ function ReviewerEditorDialogInner({
             data-editor-chrome={isCompactWriting ? "true" : undefined}
             className={cn(
               isCompactWriting &&
-                "shrink-0 border-b border-border/60 px-4 py-3.5 pr-14"
+                "shrink-0 border-b border-border/60 px-4 py-3 pr-3"
             )}
           >
             <div
               className={cn(
-                "flex items-center justify-between gap-2.5",
+                "flex items-center justify-between gap-2",
                 !isCompactWriting && "pr-8"
               )}
             >
@@ -457,21 +529,36 @@ function ReviewerEditorDialogInner({
                 {editingReviewer ? "Edit reviewer notes" : "New reviewer"}
               </DialogTitle>
               {isCompactWriting ? (
-                <Button
-                  type="button"
-                  variant="soft"
-                  size="sm"
-                  onPointerDown={() => activeEditorCtx?.markChromeInteraction(400)}
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    activeEditorCtx?.markChromeInteraction(400);
-                  }}
-                  onClick={exitCompactWriting}
-                  className="shrink-0 h-8 rounded-full px-3 text-xs font-semibold"
-                >
-                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                  Done
-                </Button>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="soft"
+                    size="sm"
+                    onPointerDown={() => activeEditorCtx?.markChromeInteraction(450)}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      activeEditorCtx?.markChromeInteraction(450);
+                    }}
+                    onClick={commitNotesSession}
+                    className="shrink-0 h-8 rounded-full px-3 text-xs font-semibold"
+                  >
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                    Done
+                  </Button>
+                  <button
+                    type="button"
+                    onPointerDown={() => activeEditorCtx?.markChromeInteraction(450)}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      activeEditorCtx?.markChromeInteraction(450);
+                    }}
+                    onClick={() => requestCancelNotesSession()}
+                    aria-label="Cancel editing reviewer notes"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
               ) : (
                 <Button
                   type="button"
@@ -707,6 +794,8 @@ function ReviewerEditorDialogInner({
                     editorLabel="Reviewer notes"
                     toolbarMode="always"
                     fillHeight={isCompactWriting}
+                    stayActiveOnBlur={isCompactViewport}
+                    onFocusEditor={beginNotesSession}
                     activeStatusLabel={
                       isCompactWriting ? "Editing reviewer notes" : undefined
                     }
@@ -760,6 +849,39 @@ function ReviewerEditorDialogInner({
         </DialogContent>
       </Dialog>
 
+      {/* Nested Field Discard Confirmation (strictly scoped to Reviewer notes — keeps topic, title & tags!) */}
+      <ConfirmDialog
+        open={Boolean(fieldDiscardSession)}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) {
+            setFieldDiscardSession(null);
+            activeEditorCtx?.setChromeModalOpen(false);
+            if (fieldSessionRef.current) {
+              window.setTimeout(() => {
+                if (fieldSessionRef.current) {
+                  activeEditorCtx?.activeEditor?.editor?.commands.focus();
+                }
+              }, 40);
+            }
+          }
+        }}
+        tone="destructive"
+        icon={DiscardIcon}
+        title={fieldDiscardPrompt?.title ?? "Discard changes to Reviewer notes?"}
+        description={
+          fieldDiscardPrompt?.description ??
+          "Your topic, reviewer title, and tags will be kept."
+        }
+        cancelLabel={fieldDiscardPrompt?.cancelLabel ?? "Keep editing"}
+        confirmLabel={fieldDiscardPrompt?.confirmLabel ?? "Discard changes"}
+        onConfirm={() => {
+          if (fieldDiscardSession) {
+            setDoc(cloneRichTextDoc(fieldDiscardSession.snapshot));
+          }
+          commitNotesSession();
+        }}
+      />
+
       <ConfirmDialog
         open={discardOpen}
         onOpenChange={setDiscardOpen}
@@ -770,7 +892,8 @@ function ReviewerEditorDialogInner({
         cancelLabel="Keep editing"
         confirmLabel="Discard changes"
         onConfirm={() => {
-          clearStoredDraft(draftKey);
+          clearLocalDraft(draftKey);
+          fieldSessionRef.current = null;
           activeEditorCtx?.deactivateEditor(undefined, true);
           onOpenChange(false);
         }}
