@@ -1289,7 +1289,7 @@ function QuestionFormDialogInner({
 
                 <div className="space-y-2">
                   <Label>Statement is</Label>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <Button
                       variant={mtfIsTrue ? "brand" : "outline"}
                       size="sm"

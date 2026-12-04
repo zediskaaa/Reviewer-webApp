@@ -22,8 +22,8 @@ export default async function DeleteAccountPage() {
 
   return (
     <div className="min-h-dvh bg-background text-foreground">
-      <header className="folio-app-header folio-safe-x sticky top-0 z-20 border-b border-border/80 bg-background/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-5 py-3.5 sm:px-6">
+      <header className="folio-app-header sticky top-0 z-20 border-b border-border/80 bg-background/85 backdrop-blur-md">
+        <div className="folio-page-gutter-x mx-auto flex max-w-3xl items-center justify-between gap-4 py-3.5">
           <Link
             href={isAdmin ? "/admin" : isSignedIn ? "/" : "/login"}
             prefetch={false}
@@ -35,25 +35,28 @@ export default async function DeleteAccountPage() {
             </span>
           </Link>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <Link
               href={isAdmin ? "/admin" : isSignedIn ? "/settings" : "/login"}
               prefetch={false}
               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-medium text-foreground transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              {isAdmin
-                ? "Back to Admin Console"
-                : isSignedIn
-                  ? "Back to Settings"
-                  : "Back to Sign in"}
+              <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="min-[390px]:hidden">Back</span>
+              <span className="hidden min-[390px]:inline">
+                {isAdmin
+                  ? "Back to Admin Console"
+                  : isSignedIn
+                    ? "Back to Settings"
+                    : "Back to Sign in"}
+              </span>
             </Link>
             <ThemeToggleButton />
           </div>
         </div>
       </header>
 
-      <main className="folio-safe-x folio-safe-bottom mx-auto max-w-3xl space-y-8 px-5 py-10 sm:px-6 sm:py-14">
+      <main className="folio-page-gutter-x mx-auto max-w-3xl space-y-8 pt-10 pb-[calc(2.5rem+var(--folion-safe-bottom))] sm:pt-14 sm:pb-[calc(3.5rem+var(--folion-safe-bottom))]">
         <section className="space-y-3">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-text">
             Account &amp; Data Deletion · Folionz

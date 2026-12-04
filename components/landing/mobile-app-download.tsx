@@ -71,7 +71,7 @@ export function MobileAppDownloadSection({
       aria-labelledby="download-heading"
       className="scroll-mt-20 border-t border-[var(--landing-border)]"
     >
-      <div className="mx-auto max-w-[1180px] px-4 py-16 sm:px-10 sm:py-32">
+      <div className="mx-auto max-w-[1180px] px-4 min-[390px]:px-[18px] py-16 sm:px-6 lg:px-10 sm:py-32">
         <ScrollReveal variant="rise" className="max-w-[38rem]">
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--landing-accent-text)]">
             Study Anywhere

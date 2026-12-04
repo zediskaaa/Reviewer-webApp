@@ -288,9 +288,9 @@ export function EditorialLandingPage({
           ===================================================================== */}
       <header
         ref={headerRef}
-        className="folio-safe-top folio-safe-x sticky top-0 z-30 border-b border-[var(--landing-border)] bg-[var(--landing-canvas)]/88 backdrop-blur-md"
+        className="folio-safe-top sticky top-0 z-30 border-b border-[var(--landing-border)] bg-[var(--landing-canvas)]/88 backdrop-blur-md"
       >
-        <div className="mx-auto flex h-[60px] max-w-[1180px] items-center justify-between gap-2 px-4 sm:h-[68px] sm:gap-4 sm:px-6 lg:px-10">
+        <div className="mx-auto flex h-[60px] max-w-[1180px] items-center justify-between gap-2 px-4 min-[390px]:px-[18px] sm:h-[68px] sm:gap-4 sm:px-6 lg:px-10">
           <a
             href="#top"
             onClick={handleScrollTopClick}
@@ -372,7 +372,7 @@ export function EditorialLandingPage({
           aria-label="Mobile landing navigation"
           className="border-t border-[var(--landing-border)]/70 md:hidden"
         >
-          <div className="mx-auto flex max-w-[1180px] items-center justify-between gap-1 overflow-x-auto px-3 py-1.5 folio-no-scrollbar">
+          <div className="mx-auto flex max-w-[1180px] items-center justify-between gap-1 overflow-x-auto px-4 min-[390px]:px-[18px] py-1.5 sm:px-6 folio-no-scrollbar">
             {LANDING_NAV_SECTIONS.map((item) => {
               const isActive = activeSection === item.id;
               return (
@@ -402,7 +402,7 @@ export function EditorialLandingPage({
             =================================================================== */}
         <section
           aria-labelledby="hero-heading"
-          className="relative mx-auto flex max-w-[1180px] items-center px-4 py-10 sm:px-6 sm:py-16 lg:min-h-[calc(100svh-68px)] lg:px-10 lg:py-24"
+          className="relative mx-auto flex max-w-[1180px] items-center px-4 min-[390px]:px-[18px] py-10 sm:px-6 sm:py-16 lg:min-h-[calc(100svh-68px)] lg:px-10 lg:py-24"
         >
           <div className="grid w-full grid-cols-1 items-center gap-7 sm:gap-10 lg:grid-cols-12 lg:gap-8">
             {/* Left Side: Pure Expressive Editorial Typography */}
@@ -486,7 +486,7 @@ export function EditorialLandingPage({
           aria-labelledby="about-heading"
           className="scroll-mt-20 border-t border-[var(--landing-border)]"
         >
-          <div className="mx-auto max-w-[1180px] px-4 py-16 sm:px-10 sm:py-32">
+          <div className="mx-auto max-w-[1180px] px-4 min-[390px]:px-[18px] py-16 sm:px-6 lg:px-10 sm:py-32">
             <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
               <ScrollReveal variant="rise" className="lg:col-span-4">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--landing-subtle)]">
@@ -539,7 +539,7 @@ export function EditorialLandingPage({
           aria-labelledby="closing-cta-heading"
           className="border-t border-[var(--landing-border)]"
         >
-          <div className="mx-auto max-w-[1180px] px-4 py-16 sm:px-10 sm:py-32">
+          <div className="mx-auto max-w-[1180px] px-4 min-[390px]:px-[18px] py-16 sm:px-6 lg:px-10 sm:py-32">
             <ScrollReveal variant="scale">
               <div className="relative overflow-hidden rounded-[30px] border border-[var(--landing-border)] bg-[var(--landing-surface)] px-7 py-16 text-center shadow-[0_28px_72px_-40px_rgba(37,28,50,0.22)] dark:shadow-[0_32px_78px_-34px_rgba(0,0,0,0.72)] sm:px-14 sm:py-22">
                 <div
@@ -594,8 +594,8 @@ export function EditorialLandingPage({
       {/* =====================================================================
           COMPACT EDITORIAL FOOTER
           ===================================================================== */}
-      <footer className="folio-safe-bottom folio-safe-x border-t border-[var(--landing-border)]">
-        <div className="mx-auto flex max-w-[1180px] flex-col items-start justify-between gap-6 px-4 py-10 text-xs text-[var(--landing-subtle)] sm:px-10 md:flex-row md:items-center">
+      <footer className="border-t border-[var(--landing-border)] pb-[var(--folion-safe-bottom)]">
+        <div className="mx-auto flex max-w-[1180px] flex-col items-start justify-between gap-6 px-4 min-[390px]:px-[18px] py-10 text-xs text-[var(--landing-subtle)] sm:px-6 lg:px-10 md:flex-row md:items-center">
           <a
             href="#top"
             onClick={handleScrollTopClick}

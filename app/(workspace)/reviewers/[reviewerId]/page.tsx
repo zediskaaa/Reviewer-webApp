@@ -689,7 +689,7 @@ export default function ReviewerDetailPage() {
     <div
       className={cn(
         focusMode
-          ? "fixed inset-0 z-40 overflow-y-auto bg-background px-4 py-4 md:px-6 md:py-5 lg:px-8 lg:py-6"
+          ? "folio-page-gutter-x fixed inset-0 z-40 overflow-y-auto bg-background pt-[calc(1rem+var(--folion-safe-top))] pb-[calc(1.25rem+var(--folion-safe-bottom))] md:py-5 lg:py-6"
           : cn("mx-auto w-full max-w-[1160px]", PAGE_STACK_CLASS)
       )}
     >
@@ -717,7 +717,7 @@ export default function ReviewerDetailPage() {
                 onClick={() => setFocusMode(false)}
               >
                 <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Exit Focus (Esc)
+                Exit Focus<span className="hidden sm:inline"> (Esc)</span>
               </Button>
             </div>
           </div>

@@ -113,6 +113,26 @@
   --folion-space-desktop: 24px;
   --folion-space-section: 32px;
 
+  /* Safe-area & responsive horizontal page gutters */
+  --folion-safe-top: max(
+    env(safe-area-inset-top, 0px),
+    var(--safe-area-inset-top, 0px),
+    var(--folion-status-bar-inset-top, 0px)
+  );
+  --folion-safe-bottom: max(
+    env(safe-area-inset-bottom, 0px),
+    var(--safe-area-inset-bottom, 0px)
+  );
+  --folion-safe-left: max(
+    env(safe-area-inset-left, 0px),
+    var(--safe-area-inset-left, 0px)
+  );
+  --folion-safe-right: max(
+    env(safe-area-inset-right, 0px),
+    var(--safe-area-inset-right, 0px)
+  );
+  --folion-gutter-x: 16px;
+
   /* Memorize semantic tokens (Light Theme) */
   --memorize-mask-bg: rgba(112, 84, 232, 0.085);
   --memorize-mask-bg-hover: rgba(112, 84, 232, 0.145);
@@ -124,6 +144,24 @@
   --memorize-fl-revealed-ink: #6e52db;
   --memorize-fl-underline: rgba(112, 84, 232, 0.46);
   --memorize-drag-shadow: 0 18px 38px -12px rgba(91, 63, 214, 0.28), 0 4px 12px -4px rgba(17, 17, 24, 0.12);
+}
+
+@media (min-width: 390px) {
+  :root {
+    --folion-gutter-x: 18px;
+  }
+}
+
+@media (min-width: 640px) {
+  :root {
+    --folion-gutter-x: 24px;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --folion-gutter-x: 32px;
+  }
 }
 
 .dark {
@@ -1754,10 +1792,10 @@
   align-items: center;
   justify-content: center;
   padding:
-    calc(1.75rem + max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px), var(--folion-status-bar-inset-top, 0px)))
-    max(1rem, env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px))
-    calc(2rem + max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px)))
-    max(1rem, env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
+    calc(1.75rem + var(--folion-safe-top))
+    calc(var(--folion-gutter-x) + var(--folion-safe-right))
+    calc(2rem + var(--folion-safe-bottom))
+    calc(var(--folion-gutter-x) + var(--folion-safe-left));
 }
 
 .folio-auth-form-stage {
@@ -2518,31 +2556,42 @@ html[data-folion-pwa-splash="exiting"] .folio-app-launch-wordmark {
 
 /* ============================================================================
    Folionz Shared Safe-Area Layout Primitives (Android App + iOS/iPadOS/Android PWA)
+   Declared inside @layer base / @layer utilities so safe-area defaults NEVER
+   clobber explicit Tailwind padding utilities via CSS Cascade Level 5.
    ============================================================================ */
-.folio-safe-top {
-  padding-top: max(
-    env(safe-area-inset-top, 0px),
-    var(--safe-area-inset-top, 0px),
-    var(--folion-status-bar-inset-top, 0px)
-  );
+@layer base {
+  .folio-safe-top {
+    padding-top: max(
+      env(safe-area-inset-top, 0px),
+      var(--safe-area-inset-top, 0px),
+      var(--folion-status-bar-inset-top, 0px)
+    );
+  }
+
+  .folio-safe-bottom {
+    padding-bottom: max(
+      env(safe-area-inset-bottom, 0px),
+      var(--safe-area-inset-bottom, 0px)
+    );
+  }
+
+  .folio-safe-x {
+    padding-left: max(
+      env(safe-area-inset-left, 0px),
+      var(--safe-area-inset-left, 0px)
+    );
+    padding-right: max(
+      env(safe-area-inset-right, 0px),
+      var(--safe-area-inset-right, 0px)
+    );
+  }
 }
 
-.folio-safe-bottom {
-  padding-bottom: max(
-    env(safe-area-inset-bottom, 0px),
-    var(--safe-area-inset-bottom, 0px)
-  );
-}
-
-.folio-safe-x {
-  padding-left: max(
-    env(safe-area-inset-left, 0px),
-    var(--safe-area-inset-left, 0px)
-  );
-  padding-right: max(
-    env(safe-area-inset-right, 0px),
-    var(--safe-area-inset-right, 0px)
-  );
+@layer utilities {
+  .folio-page-gutter-x {
+    padding-left: calc(var(--folion-gutter-x) + var(--folion-safe-left));
+    padding-right: calc(var(--folion-gutter-x) + var(--folion-safe-right));
+  }
 }
 
 /* Shared sticky app header safe-area breathing room:

@@ -294,6 +294,29 @@ describe("Android Capacitor project hardening & Play Store compliance invariants
 
     const headerSrc = readRepoFile("components/layout/header.tsx");
     expect(headerSrc).toContain("folio-app-header");
+    expect(headerSrc).toContain("folio-page-gutter-x");
+
+    // Ensure safe-area primitives live inside @layer base and responsive gutters
+    // never collapse workspace/admin horizontal padding to 0px under Tailwind v4
+    expect(css).toContain("--folion-gutter-x: 16px;");
+    expect(css).toMatch(/@layer\s+base\s*\{[\s\S]*?\.folio-safe-x\s*\{/);
+    expect(css).toMatch(
+      /\.folio-page-gutter-x\s*\{\s*padding-left:\s*calc\(var\(--folion-gutter-x\)\s*\+\s*var\(--folion-safe-left\)\);/
+    );
+    expect(readRepoFile("components/layout/app-shell.tsx")).toContain(
+      "folio-page-gutter-x"
+    );
+    expect(readRepoFile("components/admin/admin-shell.tsx")).toContain(
+      "folio-page-gutter-x"
+    );
+
+    // Ensure Flashcards Previous / Show answer / Next bar never overflows mobile viewports
+    const flashcardStudioSrc = readRepoFile(
+      "components/flashcards/flashcard-studio.tsx"
+    );
+    expect(flashcardStudioSrc).toContain(
+      "grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
+    );
 
     const appGradle = readRepoFile("android/app/build.gradle");
     expect(appGradle).toContain("minifyEnabled true");

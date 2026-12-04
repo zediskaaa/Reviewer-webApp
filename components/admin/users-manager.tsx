@@ -395,18 +395,20 @@ export function UsersManager({
           </div>
 
           {totalPages > 1 ? (
-            <div className="flex items-center justify-between gap-3 pt-2">
+            <div className="flex items-center justify-between gap-2 pt-2 sm:gap-3">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 disabled={page <= 1 || isNavigating}
                 onClick={() => navigateWithParams(initialSearch, page - 1)}
+                className="min-w-0 px-3 sm:px-4"
               >
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                Previous
+                <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="min-[380px]:hidden">Prev</span>
+                <span className="hidden min-[380px]:inline">Previous</span>
               </Button>
-              <span className="text-xs font-medium text-muted-foreground tabular-nums">
+              <span className="shrink-0 text-xs font-medium text-muted-foreground tabular-nums">
                 Page {page} of {totalPages}
               </span>
               <Button
@@ -415,9 +417,10 @@ export function UsersManager({
                 size="sm"
                 disabled={page >= totalPages || isNavigating}
                 onClick={() => navigateWithParams(initialSearch, page + 1)}
+                className="min-w-0 px-3 sm:px-4"
               >
-                Next
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                <span>Next</span>
+                <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
               </Button>
             </div>
           ) : null}

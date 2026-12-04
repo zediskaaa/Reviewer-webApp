@@ -1862,7 +1862,7 @@ export function MemorizeStudio({
     <div
       className={cn(
         focusMode
-          ? "fixed inset-0 z-40 overflow-y-auto bg-background px-3.5 py-4 sm:px-6 sm:py-6"
+          ? "folio-page-gutter-x fixed inset-0 z-40 overflow-y-auto bg-background pt-[calc(1rem+var(--folion-safe-top))] pb-[calc(1.25rem+var(--folion-safe-bottom))] sm:py-6"
           : "mx-auto w-full max-w-3xl"
       )}
     >
@@ -2000,7 +2000,7 @@ export function MemorizeStudio({
           <div
             role="tablist"
             aria-label="Memorization mode"
-            className="grid grid-cols-4 gap-2"
+            className="grid grid-cols-2 gap-1.5 min-[480px]:grid-cols-4 min-[480px]:gap-2"
           >
             {CONCRETE_MODES.map((m) => {
               const Icon = m.icon;
@@ -2018,7 +2018,7 @@ export function MemorizeStudio({
                     }
                   }}
                   className={cn(
-                    "flex min-h-[42px] items-center justify-center gap-1.5 rounded-[13px] border px-2 text-xs font-medium transition-colors cursor-pointer",
+                    "flex min-h-[42px] min-w-0 items-center justify-center gap-1.5 rounded-[13px] border px-2.5 text-xs font-medium transition-colors cursor-pointer",
                     active
                       ? "border-brand bg-brand-soft/65 text-brand-text shadow-2xs"
                       : "border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground"
@@ -2423,7 +2423,7 @@ export function MemorizeStudio({
                   </div>
 
                   {isGuided ? (
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       {guidedAutoAdjust &&
                       normalizedGuidedStage === "progressive_75" &&
                       usedRevealAll ? (
@@ -2750,12 +2750,12 @@ export function MemorizeStudio({
                     <p className="text-center text-[11px] text-subtle-foreground">
                       Self-reported recall
                     </p>
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-2 gap-2 min-[460px]:grid-cols-3">
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="rounded-full"
+                        className="min-w-0 rounded-full px-3"
                         onClick={() =>
                           recordOutcomeAndAdvance(
                             {
@@ -2772,13 +2772,13 @@ export function MemorizeStudio({
                           )
                         }
                       >
-                        Missed
+                        <span className="truncate">Missed</span>
                       </Button>
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="rounded-full"
+                        className="min-w-0 rounded-full px-3"
                         onClick={() =>
                           recordOutcomeAndAdvance(
                             {
@@ -2795,12 +2795,12 @@ export function MemorizeStudio({
                           )
                         }
                       >
-                        Needed hints
+                        <span className="truncate">Needed hints</span>
                       </Button>
                       <Button
                         type="button"
                         size="sm"
-                        className="rounded-full"
+                        className="col-span-2 min-[460px]:col-span-1 min-w-0 rounded-full px-3"
                         disabled={usedRevealAll}
                         title={
                           usedRevealAll
@@ -2823,7 +2823,7 @@ export function MemorizeStudio({
                           )
                         }
                       >
-                        Recalled cleanly
+                        <span className="truncate">Recalled cleanly</span>
                       </Button>
                     </div>
                   </div>
@@ -3052,7 +3052,7 @@ export function MemorizeStudio({
                             Practice mistakes again
                           </Button>
 
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             {isGuided ? (
                               <Button
                                 type="button"
@@ -3978,7 +3978,7 @@ export function MemorizeStudio({
                             </div>
 
                             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                              <div className="flex items-center gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
                                 <Button
                                   type="button"
                                   variant="outline"

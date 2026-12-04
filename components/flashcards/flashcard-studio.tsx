@@ -1168,7 +1168,7 @@ export function FlashcardStudio() {
     <div
       className={cn(
         focusMode
-          ? "folio-focus-enter folio-safe-x fixed inset-0 z-40 overflow-y-auto bg-background px-4 pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] md:px-6 md:py-5 lg:px-8 lg:py-6"
+          ? "folio-focus-enter folio-page-gutter-x fixed inset-0 z-40 overflow-y-auto bg-background pt-[calc(1rem+var(--folion-safe-top))] pb-[calc(1.25rem+var(--folion-safe-bottom))] md:py-5 lg:py-6"
           : "mx-auto w-full max-w-[920px]"
       )}
     >
@@ -1352,14 +1352,14 @@ export function FlashcardStudio() {
             </div>
           </>
         ) : (
-          <div className="flex items-center justify-between border-b border-border pb-3">
-            <div>
+          <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
+            <div className="min-w-0">
               <p className="text-xs font-medium text-brand-text">Focus Mode</p>
-              <p className="text-sm font-semibold text-foreground">
+              <p className="truncate text-sm font-semibold text-foreground">
                 Flashcard Review
               </p>
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1.5">
               <SoundMuteToggle variant="ghost" size="iconSm" className="h-9 w-9" />
               <Button
                 variant="secondary"
@@ -1367,7 +1367,7 @@ export function FlashcardStudio() {
                 onClick={() => setFocusMode(false)}
               >
                 <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Exit Focus (Esc)
+                Exit Focus<span className="hidden sm:inline"> (Esc)</span>
               </Button>
             </div>
           </div>
@@ -1701,12 +1701,16 @@ export function FlashcardStudio() {
                       {revealed ? (
                         <>
                           <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
-                          Hide answer (Space)
+                          <span>
+                            Hide answer<span className="hidden sm:inline"> (Space)</span>
+                          </span>
                         </>
                       ) : (
                         <>
                           <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                          Reveal answer (Space)
+                          <span>
+                            Reveal answer<span className="hidden sm:inline"> (Space)</span>
+                          </span>
                         </>
                       )}
                     </button>
@@ -1769,28 +1773,34 @@ export function FlashcardStudio() {
                 </div>
               </div>
             ) : (
-              <div className="flex items-center justify-between gap-2">
+              <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:flex sm:items-center sm:justify-between">
                 <Button
                   variant="outline"
                   onClick={goPrev}
                   disabled={safeIndex === 0}
-                  className="min-h-[44px]"
+                  className="min-h-[44px] min-w-0 w-full sm:w-auto gap-1.5 px-3 sm:gap-2 sm:px-5 text-xs min-[380px]:text-sm"
                 >
-                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                  Previous
+                  <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate">
+                    <span className="min-[420px]:hidden">Prev</span>
+                    <span className="hidden min-[420px]:inline">Previous</span>
+                  </span>
                 </Button>
-                <Button onClick={toggleReveal} className="min-h-[44px] px-6">
-                  <Eye className="h-4 w-4" aria-hidden="true" />
-                  Show answer
+                <Button
+                  onClick={toggleReveal}
+                  className="min-h-[44px] min-w-0 gap-1.5 px-4 min-[380px]:px-5 sm:gap-2 sm:px-6 text-xs min-[380px]:text-sm"
+                >
+                  <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate">Show answer</span>
                 </Button>
                 <Button
                   variant="outline"
                   onClick={goNext}
                   disabled={safeIndex >= sessionQueue.length - 1}
-                  className="min-h-[44px]"
+                  className="min-h-[44px] min-w-0 w-full sm:w-auto gap-1.5 px-3 sm:gap-2 sm:px-5 text-xs min-[380px]:text-sm"
                 >
-                  Next
-                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  <span className="truncate">Next</span>
+                  <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                 </Button>
               </div>
             )}

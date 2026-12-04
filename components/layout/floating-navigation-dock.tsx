@@ -355,7 +355,7 @@ export function FloatingNavigationDock() {
         data-hidden={dockHidden ? "true" : "false"}
         aria-hidden={dockHidden || undefined}
         className={cn(
-          "pointer-events-none fixed inset-x-0 z-40 flex justify-center px-3 transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:hidden",
+          "pointer-events-none fixed inset-x-0 z-40 flex justify-center px-4 transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:hidden",
           "bottom-[max(14px,env(safe-area-inset-bottom),var(--safe-area-inset-bottom,0px))] sm:bottom-[max(18px,env(safe-area-inset-bottom),var(--safe-area-inset-bottom,0px))]",
           dockHidden
             ? "translate-y-[calc(100%+32px)] opacity-0"

@@ -44,7 +44,7 @@ export function NetworkStatusBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="border-b border-highlight/30 bg-highlight-soft px-4 py-2 text-xs font-medium text-highlight-text"
+      className="folio-page-gutter-x border-b border-highlight/30 bg-highlight-soft py-2 text-xs font-medium text-highlight-text"
     >
       <div className="mx-auto flex max-w-[1320px] items-center justify-center gap-2 text-center">
         <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

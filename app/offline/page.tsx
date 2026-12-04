@@ -22,7 +22,7 @@ export default function OfflinePage() {
   }, []);
 
   return (
-    <main className="folio-safe-top folio-safe-bottom folio-safe-x flex min-h-[100dvh] items-center justify-center bg-background px-5 py-10 text-foreground">
+    <main className="folio-page-gutter-x flex min-h-[100dvh] items-center justify-center bg-background pt-[calc(2.5rem+var(--folion-safe-top))] pb-[calc(2.5rem+var(--folion-safe-bottom))] text-foreground">
       <section
         aria-labelledby="offline-heading"
         className="w-full max-w-[380px] rounded-[24px] border border-border bg-card px-6 py-8 text-center shadow-sm"

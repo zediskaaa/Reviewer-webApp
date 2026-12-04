@@ -84,9 +84,9 @@ export function AppHeader() {
   return (
     <header
       data-folion-app-header="true"
-      className="folio-app-header folio-safe-x sticky top-0 z-30 border-b border-border bg-background/92 backdrop-blur-sm transition-colors duration-200"
+      className="folio-app-header sticky top-0 z-30 border-b border-border bg-background/92 backdrop-blur-sm transition-colors duration-200"
     >
-      <div className="relative flex h-16 flex-nowrap items-center gap-2 px-3.5 sm:gap-2.5 sm:px-6 lg:gap-3 lg:px-8">
+      <div className="folio-page-gutter-x mx-auto flex h-16 w-full max-w-[1320px] flex-nowrap items-center gap-2 sm:gap-2.5 lg:gap-3">
         {/* Left brand (mobile/tablet), standalone PWA detail back fallback, or route title (desktop) */}
         <div className="flex shrink-0 items-center gap-2">
           {pwaParentHref ? (

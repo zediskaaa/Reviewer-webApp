@@ -1376,7 +1376,7 @@ export function MemorizeConfigSheet({
                           }))
                         }
                         className={cn(
-                          "min-h-[40px] rounded-[12px] border px-2.5 text-xs font-medium transition-colors cursor-pointer",
+                          "min-h-[40px] min-w-0 rounded-[12px] border px-2 py-1.5 text-center text-xs font-medium leading-tight transition-colors cursor-pointer",
                           active
                             ? "border-brand bg-brand-soft text-brand-text"
                             : "border-border text-muted-foreground hover:text-foreground"
@@ -1411,7 +1411,7 @@ export function MemorizeConfigSheet({
                           }))
                         }
                         className={cn(
-                          "min-h-[40px] rounded-[12px] border px-2.5 text-xs font-medium transition-colors cursor-pointer",
+                          "min-h-[40px] min-w-0 rounded-[12px] border px-2 py-1.5 text-center text-xs font-medium leading-tight transition-colors cursor-pointer",
                           active
                             ? "border-brand bg-brand-soft text-brand-text"
                             : "border-border text-muted-foreground hover:text-foreground"

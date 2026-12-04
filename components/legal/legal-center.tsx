@@ -317,11 +317,11 @@ export function LegalCenterView({
         "flex flex-col overflow-hidden bg-card text-card-foreground",
         mode === "dialog"
           ? "h-full w-full"
-          : "h-[calc(100dvh-0px)] sm:h-[min(88dvh,860px)] w-full sm:rounded-[24px] sm:border sm:border-border sm:shadow-lg"
+          : "h-[calc(100dvh-1.75rem-var(--folion-safe-top)-var(--folion-safe-bottom))] w-full rounded-[22px] border border-border shadow-sm sm:h-[min(88dvh,860px)] sm:rounded-[24px] sm:shadow-lg"
       )}
     >
       {/* Top Header */}
-      <div className="shrink-0 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3 sm:px-6 sm:pt-5 sm:pb-3.5">
+      <div className="shrink-0 px-4 pt-4 pb-3 sm:px-6 sm:pt-5 sm:pb-3.5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             {mode === "page" && backHref ? (
