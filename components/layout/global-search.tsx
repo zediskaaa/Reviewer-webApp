@@ -13,7 +13,12 @@ import {
   type FolionIconComponent,
 } from "@/components/icons/folion-icons";
 import { useCatalog } from "@/components/providers/workspace-provider";
+import {
+  useAnimatedPresence,
+  useFloatingDismiss,
+} from "@/hooks/use-floating-dismiss";
 import { searchStudyContent } from "@/lib/cache/repository";
+import { MOTION_DURATIONS } from "@/lib/ui/motion";
 import type { CatalogSearchResult } from "@/types/database";
 import { cn } from "@/lib/utils";
 
@@ -73,18 +78,23 @@ export function GlobalSearch({ className }: { className?: string }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  React.useEffect(() => {
-    const onPointerDown = (e: MouseEvent) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(e.target as Node)
-      ) {
-        setOpen(false);
+  const showPopover = open && query.trim().length >= 2;
+
+  useFloatingDismiss({
+    open: showPopover,
+    refs: [containerRef],
+    onDismiss: (reason) => {
+      setOpen(false);
+      if (reason === "escape") {
+        inputRef.current?.blur();
       }
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    return () => document.removeEventListener("mousedown", onPointerDown);
-  }, []);
+    },
+  });
+
+  const popoverPresence = useAnimatedPresence(
+    showPopover,
+    MOTION_DURATIONS.dismissMs
+  );
 
   React.useEffect(() => {
     const trimmed = query.trim();
@@ -169,7 +179,6 @@ export function GlobalSearch({ className }: { className?: string }) {
     }
   };
 
-  const showPopover = open && query.trim().length >= 2;
   const placeholder = isWideViewport ? "Search your workspace..." : "Search...";
 
   return (
@@ -223,10 +232,11 @@ export function GlobalSearch({ className }: { className?: string }) {
         )}
       </div>
 
-      {showPopover ? (
+      {popoverPresence.mounted ? (
         <div
           id="global-search-results"
           role="listbox"
+          data-state={popoverPresence.state}
           className="folio-popover absolute left-0 right-0 top-[calc(100%+8px)] z-50 overflow-hidden rounded-[20px] border border-border bg-popover p-2 shadow-lg"
         >
           {searching ? (

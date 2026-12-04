@@ -37,6 +37,20 @@ import {
   type FloatingToolbarPositionResult,
   type RectLike,
 } from "@/lib/editor/contextual-selection";
+import {
+  useAnimatedPresence,
+  useFloatingDismiss,
+  useRetainedValue,
+} from "@/hooks/use-floating-dismiss";
+import {
+  buildSelectionKey,
+  clearSelectionDismissed,
+  createSelectionDismissGuard,
+  markSelectionDismissed,
+  shouldSuppressSelectionReopen,
+  type FloatingDismissReason,
+} from "@/lib/ui/floating-dismiss";
+import { MOTION_DURATIONS } from "@/lib/ui/motion";
 import type { ImageContextKind } from "@/lib/images/config";
 import { sanitizeRichTextDoc } from "@/lib/rich-text/schema";
 import { notifyInfo } from "@/lib/ui/toast";
@@ -216,14 +230,18 @@ export function FloatingSelectionToolbar({
     detectTouchPreference
   );
 
+  const portalRef = React.useRef<HTMLDivElement | null>(null);
+  const editorDomRef = React.useRef<HTMLElement | null>(null);
   const pillRef = React.useRef<HTMLDivElement | null>(null);
   const savedRangeRef = React.useRef<{ from: number; to: number } | null>(null);
+  const dismissGuardRef = React.useRef(createSelectionDismissGuard());
   const isMouseDraggingRef = React.useRef(false);
   const interactingUntilRef = React.useRef(0);
   const isTouchInteractionRef = React.useRef(isTouchMode);
   const expandedPanelRef = React.useRef<ExpandedPanel>(null);
   const moreColorSubRef = React.useRef<MoreColorSubPanel>(null);
   const rafRef = React.useRef<number | null>(null);
+  const blurTimerRef = React.useRef<number | null>(null);
   const copyTimerRef = React.useRef<number | null>(null);
 
   React.useEffect(() => {
@@ -234,21 +252,47 @@ export function FloatingSelectionToolbar({
   React.useEffect(() => {
     return () => {
       if (rafRef.current !== null) window.cancelAnimationFrame(rafRef.current);
+      if (blurTimerRef.current !== null) window.clearTimeout(blurTimerRef.current);
       if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
     };
   }, []);
 
   const markToolbarInteraction = React.useCallback(
-    (durationMs = 450) => {
+    (durationMs = 240) => {
       interactingUntilRef.current = Date.now() + durationMs;
       onBeforeInteract?.();
     },
     [onBeforeInteract]
   );
 
+  const dismissToolbar = React.useCallback(
+    (reason?: FloatingDismissReason) => {
+      interactingUntilRef.current = 0;
+      if (blurTimerRef.current !== null) {
+        window.clearTimeout(blurTimerRef.current);
+        blurTimerRef.current = null;
+      }
+
+      if (reason && reason !== "selection-cleared" && !editor.isDestroyed) {
+        const { from, to, empty } = editor.state.selection;
+        const key = empty ? null : buildSelectionKey(from, to);
+        markSelectionDismissed(dismissGuardRef.current, key);
+      } else {
+        clearSelectionDismissed(dismissGuardRef.current);
+      }
+
+      setExpandedPanel(null);
+      setMoreColorSub(null);
+      setLayout(null);
+    },
+    [editor]
+  );
+
   const computeAndCommitLayout = React.useCallback(() => {
     if (disabled || editor.isDestroyed) {
       setLayout(null);
+      setExpandedPanel(null);
+      setMoreColorSub(null);
       return;
     }
 
@@ -262,9 +306,21 @@ export function FloatingSelectionToolbar({
     if (
       selection instanceof NodeSelection ||
       selection.empty ||
-      selection.from === selection.to ||
-      (!editor.isFocused && !isInteracting)
+      selection.from === selection.to
     ) {
+      clearSelectionDismissed(dismissGuardRef.current);
+      setLayout(null);
+      setExpandedPanel(null);
+      setMoreColorSub(null);
+      return;
+    }
+
+    const selectionKey = buildSelectionKey(selection.from, selection.to);
+    if (shouldSuppressSelectionReopen(dismissGuardRef.current, selectionKey)) {
+      return;
+    }
+
+    if (!editor.isFocused && !isInteracting) {
       setLayout(null);
       setExpandedPanel(null);
       setMoreColorSub(null);
@@ -363,11 +419,41 @@ export function FloatingSelectionToolbar({
     scheduleUpdate();
   }, [disabled, expandedPanel, moreColorSub, scheduleUpdate]);
 
+  // Centralized outside-tap, outside-click, Escape, focus-change, conflict & route dismissal
+  const isToolbarOpen = Boolean(
+    !disabled && layout?.visible && !editor.isDestroyed
+  );
+
+  useFloatingDismiss({
+    open: isToolbarOpen,
+    refs: [portalRef, editorDomRef],
+    onDismiss: (reason) => {
+      if (reason === "escape") {
+        if (moreColorSubRef.current) {
+          setMoreColorSub(null);
+          return;
+        }
+        if (expandedPanelRef.current) {
+          setExpandedPanel(null);
+          setMoreColorSub(null);
+          return;
+        }
+      }
+      dismissToolbar(reason);
+    },
+  });
+
   // Subscribe to Tiptap selection, DOM selectionchange (mobile handles!), scroll, viewport & pointer type
   React.useEffect(() => {
     if (disabled || typeof window === "undefined") return;
 
-    const editorDom = editor.view?.dom;
+    let editorDom: HTMLElement | null = null;
+    try {
+      editorDom = editor.isDestroyed ? null : (editor.view?.dom ?? null);
+    } catch {
+      editorDom = null;
+    }
+    editorDomRef.current = editorDom;
     const scrollEl = scrollContainerRef?.current ?? containerRef.current;
 
     const handlePointerDownOnEditor = (event: PointerEvent) => {
@@ -376,25 +462,56 @@ export function FloatingSelectionToolbar({
         isTouchInteractionRef.current = coarse;
         setIsTouchMode(coarse);
       }
+      // Clear any toolbar-interaction grace lock so tapping elsewhere in the editor dismisses promptly
+      interactingUntilRef.current = 0;
+      clearSelectionDismissed(dismissGuardRef.current);
+
+      if (expandedPanelRef.current || moreColorSubRef.current) {
+        setExpandedPanel(null);
+        setMoreColorSub(null);
+      }
+
       if (event.pointerType === "mouse" && event.button === 0) {
         isMouseDraggingRef.current = true;
       }
     };
 
+    let touchCheckTimer: number | null = null;
     const handlePointerUpGlobal = () => {
       if (isMouseDraggingRef.current) {
         isMouseDraggingRef.current = false;
         scheduleUpdate();
+      } else if (isTouchInteractionRef.current) {
+        // Re-check collapsed tap selections on touch devices after pointer release
+        scheduleUpdate();
+        if (touchCheckTimer !== null) window.clearTimeout(touchCheckTimer);
+        touchCheckTimer = window.setTimeout(() => {
+          touchCheckTimer = null;
+          scheduleUpdate();
+        }, 40);
       }
     };
 
     const handleSelectionChange = () => {
+      if (editor.isDestroyed) return;
+      const domSel = window.getSelection();
+      if (
+        (!domSel || domSel.isCollapsed || domSel.rangeCount === 0) &&
+        Date.now() >= interactingUntilRef.current
+      ) {
+        dismissToolbar("selection-cleared");
+        return;
+      }
       if (!editor.isFocused && Date.now() >= interactingUntilRef.current) return;
       scheduleUpdate();
     };
 
     const handleBlur = () => {
-      window.setTimeout(() => {
+      if (blurTimerRef.current !== null) {
+        window.clearTimeout(blurTimerRef.current);
+      }
+      blurTimerRef.current = window.setTimeout(() => {
+        blurTimerRef.current = null;
         if (
           !editor.isFocused &&
           Date.now() >= interactingUntilRef.current
@@ -403,25 +520,7 @@ export function FloatingSelectionToolbar({
           setExpandedPanel(null);
           setMoreColorSub(null);
         }
-      }, 170);
-    };
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && expandedPanelRef.current) {
-        event.stopPropagation();
-        setExpandedPanel(null);
-        setMoreColorSub(null);
-      }
-    };
-
-    const handleOutsidePointerDown = (event: PointerEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (!target) return;
-      if (target.closest("[data-editor-chrome='true']")) return;
-      if (editorDom?.contains(target)) return;
-      setLayout(null);
-      setExpandedPanel(null);
-      setMoreColorSub(null);
+      }, 130);
     };
 
     editor.on("selectionUpdate", scheduleUpdate);
@@ -436,10 +535,6 @@ export function FloatingSelectionToolbar({
       passive: true,
     });
     document.addEventListener("selectionchange", handleSelectionChange);
-    document.addEventListener("keydown", handleKeyDown);
-    document.addEventListener("pointerdown", handleOutsidePointerDown, {
-      passive: true,
-    });
 
     const scrollTargets = Array.from(
       new Set([
@@ -471,8 +566,8 @@ export function FloatingSelectionToolbar({
       editorDom?.removeEventListener("pointerdown", handlePointerDownOnEditor);
       window.removeEventListener("pointerup", handlePointerUpGlobal);
       document.removeEventListener("selectionchange", handleSelectionChange);
-      document.removeEventListener("keydown", handleKeyDown);
-      document.removeEventListener("pointerdown", handleOutsidePointerDown);
+      if (touchCheckTimer !== null) window.clearTimeout(touchCheckTimer);
+      editorDomRef.current = null;
 
       for (const target of scrollTargets) {
         target.removeEventListener("scroll", scheduleUpdate);
@@ -483,32 +578,52 @@ export function FloatingSelectionToolbar({
       vv?.removeEventListener("resize", scheduleUpdate);
       vv?.removeEventListener("scroll", scheduleUpdate);
     };
-  }, [disabled, editor, containerRef, scrollContainerRef, scheduleUpdate]);
+  }, [disabled, editor, containerRef, scrollContainerRef, scheduleUpdate, dismissToolbar]);
 
   const effectiveLayout = disabled ? null : layout;
-  const effectiveExpandedPanel = disabled ? null : expandedPanel;
-  const effectiveMoreColorSub = disabled ? null : moreColorSub;
+  const presence = useAnimatedPresence(
+    Boolean(effectiveLayout && effectiveLayout.visible && !editor.isDestroyed),
+    MOTION_DURATIONS.dismissMs
+  );
+  const renderedLayout = useRetainedValue(effectiveLayout, presence.mounted);
+
+  const effectiveExpandedPanel =
+    disabled || presence.state === "closed" ? null : expandedPanel;
+  const effectiveMoreColorSub =
+    disabled || presence.state === "closed" ? null : moreColorSub;
+
+  const drawerPresence = useAnimatedPresence(
+    Boolean(effectiveExpandedPanel),
+    MOTION_DURATIONS.dismissMs
+  );
+  const renderedExpandedPanel = useRetainedValue(
+    effectiveExpandedPanel,
+    drawerPresence.mounted
+  );
 
   if (
     typeof document === "undefined" ||
-    !effectiveLayout ||
-    !effectiveLayout.visible ||
+    !presence.mounted ||
+    !renderedLayout ||
+    !renderedLayout.visible ||
     editor.isDestroyed
   ) {
     return null;
   }
 
-  // Safely resolve active selection range (falling back to snapshot if touch tap nudged DOM focus)
+  // Safely resolve active selection range (falling back to snapshot while exiting or if touch nudged focus)
   const docMaxPos = editor.state.doc.content.size;
   const currentSel = editor.state.selection;
-  const fallbackRange = effectiveLayout.selectionRange;
+  const fallbackRange = renderedLayout.selectionRange;
   const activeRange =
     !currentSel.empty && currentSel.from !== currentSel.to
       ? { from: currentSel.from, to: currentSel.to }
       : fallbackRange.from !== fallbackRange.to &&
           fallbackRange.to <= docMaxPos
         ? fallbackRange
-        : null;
+        : presence.state === "closed"
+          ? { from: 0, to: 0 }
+          : null;
 
   if (!activeRange) return null;
 
@@ -526,7 +641,7 @@ export function FloatingSelectionToolbar({
   const preserveAndRun = (
     apply: (chain: ReturnType<Editor["chain"]>) => void
   ) => {
-    markToolbarInteraction(500);
+    markToolbarInteraction(260);
     const range = {
       from: Math.max(0, Math.min(activeRange.from, editor.state.doc.content.size)),
       to: Math.max(0, Math.min(activeRange.to, editor.state.doc.content.size)),
@@ -542,7 +657,7 @@ export function FloatingSelectionToolbar({
   };
 
   const handleInstantCloze = () => {
-    markToolbarInteraction(550);
+    markToolbarInteraction(260);
     const result = applyInstantCloze(editor, activeRange);
     if (result.range) {
       savedRangeRef.current = result.range;
@@ -554,7 +669,7 @@ export function FloatingSelectionToolbar({
   };
 
   const handleUpdateClozeGroup = (group: number) => {
-    markToolbarInteraction(550);
+    markToolbarInteraction(260);
     updateClozeSelectionGroup(editor, group, activeRange, true);
     setExpandedPanel(null);
     onEnsureCursorVisible?.();
@@ -562,7 +677,7 @@ export function FloatingSelectionToolbar({
   };
 
   const handleRemoveCloze = () => {
-    markToolbarInteraction(550);
+    markToolbarInteraction(260);
     removeClozeFromSelection(editor, activeRange);
     setExpandedPanel(null);
     onEnsureCursorVisible?.();
@@ -682,13 +797,13 @@ export function FloatingSelectionToolbar({
     : "h-8 min-w-[34px] px-1.5";
   const iconSizeClass = isTouchMode ? "h-[18px] w-[18px]" : "h-4 w-4";
 
-  const pillWidth = effectiveLayout.toolbarWidth;
-  const currentViewportWidth = effectiveLayout.viewportWidth;
+  const pillWidth = renderedLayout.toolbarWidth;
+  const currentViewportWidth = renderedLayout.viewportWidth;
   const drawerWidth = Math.min(
-    effectiveExpandedPanel === "clozeGroup" ? 272 : 284,
+    renderedExpandedPanel === "clozeGroup" ? 272 : 284,
     Math.max(200, currentViewportWidth - 20)
   );
-  const pillCenterX = effectiveLayout.left + pillWidth / 2;
+  const pillCenterX = renderedLayout.left + pillWidth / 2;
   const clampedDrawerLeft = Math.max(
     10,
     Math.min(
@@ -697,14 +812,14 @@ export function FloatingSelectionToolbar({
     )
   );
   const drawerRelativeLeft = Math.round(
-    clampedDrawerLeft - effectiveLayout.left
+    clampedDrawerLeft - renderedLayout.left
   );
 
-  const openPanelAbovePill = effectiveLayout.placement === "above";
+  const openPanelAbovePill = renderedLayout.placement === "above";
 
   const preventFocusLoss = (event: React.MouseEvent | React.PointerEvent) => {
     event.preventDefault();
-    markToolbarInteraction(550);
+    markToolbarInteraction(260);
   };
 
   const renderMoreActionTile = (action: ContextualFormatActionId) => {
@@ -883,20 +998,32 @@ export function FloatingSelectionToolbar({
     }
   };
 
+  const drawerAnimClass =
+    drawerPresence.state === "closed"
+      ? openPanelAbovePill
+        ? "folio-selection-exit-above"
+        : "folio-selection-exit-below"
+      : openPanelAbovePill
+        ? "folio-selection-enter-above"
+        : "folio-selection-enter-below";
+
   const expandedDrawer =
-    effectiveExpandedPanel === "clozeGroup" && toolbarConfig.showCloze && clozeState ? (
+    drawerPresence.mounted &&
+    renderedExpandedPanel === "clozeGroup" &&
+    toolbarConfig.showCloze &&
+    clozeState ? (
       <div
         role="region"
         aria-label="Edit Cloze group"
+        data-state={drawerPresence.state}
         style={{
           left: `${drawerRelativeLeft}px`,
           width: `${drawerWidth}px`,
         }}
         className={cn(
           "folio-selection-pill absolute rounded-[18px] border border-border-strong/85 p-2.5 text-popover-foreground",
-          openPanelAbovePill
-            ? "bottom-full mb-2 folio-selection-enter-above"
-            : "top-full mt-2 folio-selection-enter-below"
+          openPanelAbovePill ? "bottom-full mb-2" : "top-full mt-2",
+          drawerAnimClass
         )}
       >
         <div className="mb-2 flex items-center justify-between gap-2">
@@ -968,19 +1095,19 @@ export function FloatingSelectionToolbar({
           ) : null}
         </div>
       </div>
-    ) : effectiveExpandedPanel === "more" ? (
+    ) : drawerPresence.mounted && renderedExpandedPanel === "more" ? (
       <div
         role="region"
         aria-label="More selection formatting options"
+        data-state={drawerPresence.state}
         style={{
           left: `${drawerRelativeLeft}px`,
           width: `${drawerWidth}px`,
         }}
         className={cn(
           "folio-selection-pill absolute rounded-[18px] border border-border-strong/85 p-2.5 text-popover-foreground",
-          openPanelAbovePill
-            ? "bottom-full mb-2 folio-selection-enter-above"
-            : "top-full mt-2 folio-selection-enter-below"
+          openPanelAbovePill ? "bottom-full mb-2" : "top-full mt-2",
+          drawerAnimClass
         )}
       >
         {/* Supported inline formatting actions (adapter-driven borderless duotone grid) */}
@@ -997,7 +1124,7 @@ export function FloatingSelectionToolbar({
               size="sm"
               focusEditorOnCommand={true}
               getSavedSelection={() => savedRangeRef.current}
-              onBeforeInteract={() => markToolbarInteraction(550)}
+              onBeforeInteract={() => markToolbarInteraction(260)}
               onAfterCommand={() => {
                 onEnsureCursorVisible?.();
                 scheduleUpdate();
@@ -1058,16 +1185,24 @@ export function FloatingSelectionToolbar({
       </div>
     ) : null;
 
+  const pillAnimClass =
+    presence.state === "closed"
+      ? renderedLayout.placement === "above"
+        ? "folio-selection-exit-above"
+        : "folio-selection-exit-below"
+      : renderedLayout.placement === "above"
+        ? "folio-selection-enter-above"
+        : "folio-selection-enter-below";
+
   const pillBar = (
     <div
       ref={pillRef}
       role="toolbar"
       aria-label="Selection formatting toolbar"
+      data-state={presence.state}
       className={cn(
         "folio-selection-pill relative flex items-center gap-0.5 rounded-full border border-border-strong/85 px-1.5 py-1 text-popover-foreground",
-        effectiveLayout.placement === "above"
-          ? "folio-selection-enter-above"
-          : "folio-selection-enter-below"
+        pillAnimClass
       )}
     >
       {/* CLOZE CONTEXT SLOT (Prioritized strictly on Cloze Flashcards) */}
@@ -1300,14 +1435,14 @@ export function FloatingSelectionToolbar({
       </button>
 
       {/* Subtle Pointer Caret */}
-      {effectiveLayout.caretLeftPx !== null &&
-      effectiveLayout.placement !== "top-docked" ? (
+      {renderedLayout.caretLeftPx !== null &&
+      renderedLayout.placement !== "top-docked" ? (
         <span
           aria-hidden="true"
-          style={{ left: `${effectiveLayout.caretLeftPx}px` }}
+          style={{ left: `${renderedLayout.caretLeftPx}px` }}
           className={cn(
             "pointer-events-none absolute -ml-1.5 h-3 w-3 rotate-45 border-border-strong/85 bg-popover/95",
-            effectiveLayout.placement === "above"
+            renderedLayout.placement === "above"
               ? "-bottom-[6px] border-b border-r"
               : "-top-[6px] border-l border-t"
           )}
@@ -1318,13 +1453,19 @@ export function FloatingSelectionToolbar({
 
   return createPortal(
     <div
+      ref={portalRef}
       data-editor-chrome="true"
+      data-floating-selection-toolbar="true"
+      data-state={presence.state}
       onClick={(e) => e.stopPropagation()}
       style={{
-        transform: `translate3d(${effectiveLayout.left}px, ${effectiveLayout.top}px, 0)`,
+        transform: `translate3d(${renderedLayout.left}px, ${renderedLayout.top}px, 0)`,
       }}
       className={cn(
-        "pointer-events-auto fixed left-0 top-0 z-[80] outline-none will-change-transform",
+        "fixed left-0 top-0 z-[80] outline-none will-change-transform",
+        presence.state === "closed"
+          ? "pointer-events-none"
+          : "pointer-events-auto",
         "transition-transform duration-150 ease-out motion-reduce:transition-none"
       )}
     >

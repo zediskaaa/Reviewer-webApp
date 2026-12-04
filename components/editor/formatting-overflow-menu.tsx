@@ -56,6 +56,8 @@ export interface FormattingOverflowMenuProps {
   presentation: "sheet" | "popover";
   /** Dynamic max-height cap in pixels for compact sheet presentation */
   maxHeightPx?: number;
+  /** Optional open/closed transition state for animated dismissal */
+  dataState?: "open" | "closed";
   getSavedSelection?: () => SavedEditorSelection | null;
   onClose: () => void;
   onHighlightColorPicked?: (color: string) => void;
@@ -123,6 +125,7 @@ export function FormattingOverflowMenu({
   includeUndo = false,
   presentation,
   maxHeightPx,
+  dataState,
   getSavedSelection,
   onClose,
   onHighlightColorPicked,
@@ -174,6 +177,7 @@ export function FormattingOverflowMenu({
   return (
     <div
       data-editor-chrome="true"
+      data-state={dataState}
       role="region"
       aria-label="More formatting options"
       style={

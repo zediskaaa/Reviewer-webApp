@@ -6,6 +6,7 @@ import type { SrsRating } from "@/types/storage";
  */
 export const MOTION_DURATIONS = {
   tapMs: 130,
+  dismissMs: 150,
   menuMs: 210,
   feedbackMs: 320,
   cardAdvanceDelayMs: 240,

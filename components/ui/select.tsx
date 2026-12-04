@@ -3,9 +3,35 @@
 import * as React from "react";
 import { Select as SelectPrimitive } from "radix-ui";
 import { Check, ChevronDown } from "lucide-react";
+import { notifyFloatingLayerOpened } from "@/lib/ui/floating-dismiss";
 import { cn } from "@/lib/utils";
 
-const Select = SelectPrimitive.Root;
+function Select({
+  open,
+  onOpenChange,
+  ...props
+}: React.ComponentPropsWithoutRef<typeof SelectPrimitive.Root>) {
+  const layerId = React.useId();
+
+  React.useEffect(() => {
+    if (open) {
+      notifyFloatingLayerOpened(layerId);
+    }
+  }, [open, layerId]);
+
+  return (
+    <SelectPrimitive.Root
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (nextOpen) {
+          notifyFloatingLayerOpened(layerId);
+        }
+        onOpenChange?.(nextOpen);
+      }}
+      {...props}
+    />
+  );
+}
 const SelectGroup = SelectPrimitive.Group;
 const SelectValue = SelectPrimitive.Value;
 

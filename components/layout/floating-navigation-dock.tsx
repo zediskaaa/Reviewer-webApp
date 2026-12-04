@@ -27,6 +27,7 @@ import {
 } from "@/components/providers/workspace-provider";
 import { LegalCenterDialog } from "@/components/legal/legal-center-dialog";
 import { IconTooltip } from "@/components/ui/tooltip";
+import { useFloatingDismiss } from "@/hooks/use-floating-dismiss";
 import { notifyError, notifyInfo } from "@/lib/ui/toast";
 import type { LegalDocId } from "@/lib/legal/policies";
 import { cn } from "@/lib/utils";
@@ -205,20 +206,14 @@ export function FloatingNavigationDock() {
     };
   }, []);
 
-  // Escape dismissal & focus management for the expandable More menu
-  React.useEffect(() => {
-    if (!moreOpen) return;
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        closeMore(true);
-      }
-    };
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [moreOpen, closeMore]);
+  // Centralized dismissal for the expandable More menu (outside pointer/tap, Escape, focus-outside, conflict, route change)
+  useFloatingDismiss({
+    open: moreOpen && !(suppressed || hasOpenModal || legalOpen || keyboardOpen),
+    refs: [menuPanelRef, moreButtonRef],
+    onDismiss: (reason) => {
+      closeMore(reason === "escape");
+    },
+  });
 
   const handleMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const panel = menuPanelRef.current;
@@ -300,12 +295,21 @@ export function FloatingNavigationDock() {
 
   return (
     <>
-      {/* Subtle tap-outside dismissal scrim for the More menu */}
+      {/* Subtle tap-outside dismissal scrim for the More menu (absorbs taps so background destructive actions aren't accidentally triggered) */}
       {menuVisible ? (
         <div
           aria-hidden="true"
-          onClick={() => closeMore(false)}
-          className="fixed inset-0 z-30 bg-black/15 dark:bg-black/30 transition-opacity duration-200 lg:hidden"
+          onPointerDown={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            closeMore(false);
+          }}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            closeMore(false);
+          }}
+          className="fixed inset-0 z-30 bg-black/15 dark:bg-black/30 transition-opacity duration-150 lg:hidden"
         />
       ) : null}
 
@@ -330,10 +334,10 @@ export function FloatingNavigationDock() {
             aria-hidden={!menuVisible}
             onKeyDown={handleMenuKeyDown}
             className={cn(
-              "folio-dock-menu absolute bottom-[calc(100%+12px)] right-0 w-[min(248px,calc(100vw-24px))] max-h-[min(68dvh,456px)] overflow-y-auto rounded-[20px] border border-border/90 dark:border-white/[0.09] p-1.5 shadow-[0_20px_48px_-12px_rgba(0,0,0,0.22)] dark:shadow-[0_24px_56px_-12px_rgba(0,0,0,0.68)] origin-bottom-right transition-[opacity,transform] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[opacity,transform]",
+              "folio-dock-menu absolute bottom-[calc(100%+12px)] right-0 w-[min(248px,calc(100vw-24px))] max-h-[min(68dvh,456px)] overflow-y-auto rounded-[20px] border border-border/90 dark:border-white/[0.09] p-1.5 shadow-[0_20px_48px_-12px_rgba(0,0,0,0.22)] dark:shadow-[0_24px_56px_-12px_rgba(0,0,0,0.68)] origin-bottom-right transition-[opacity,transform] will-change-[opacity,transform] motion-reduce:transition-none",
               menuVisible
-                ? "pointer-events-auto translate-y-0 scale-100 opacity-100"
-                : "pointer-events-none translate-y-2.5 scale-[0.95] opacity-0"
+                ? "pointer-events-auto duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] translate-y-0 scale-100 opacity-100"
+                : "pointer-events-none duration-150 ease-in translate-y-2 scale-[0.96] opacity-0"
             )}
           >
             {/* Primary Study Destinations */}

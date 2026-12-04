@@ -2,9 +2,35 @@
 
 import * as React from "react";
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
+import { notifyFloatingLayerOpened } from "@/lib/ui/floating-dismiss";
 import { cn } from "@/lib/utils";
 
-const DropdownMenu = DropdownMenuPrimitive.Root;
+function DropdownMenu({
+  open,
+  onOpenChange,
+  ...props
+}: React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Root>) {
+  const layerId = React.useId();
+
+  React.useEffect(() => {
+    if (open) {
+      notifyFloatingLayerOpened(layerId);
+    }
+  }, [open, layerId]);
+
+  return (
+    <DropdownMenuPrimitive.Root
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (nextOpen) {
+          notifyFloatingLayerOpened(layerId);
+        }
+        onOpenChange?.(nextOpen);
+      }}
+      {...props}
+    />
+  );
+}
 const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger;
 const DropdownMenuGroup = DropdownMenuPrimitive.Group;
 const DropdownMenuPortal = DropdownMenuPrimitive.Portal;

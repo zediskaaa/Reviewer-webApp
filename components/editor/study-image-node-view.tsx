@@ -16,6 +16,7 @@ import {
 import { useWorkspaceAuth } from "@/components/providers/workspace-provider";
 import { ImagePickerDialog } from "@/components/editor/image-picker-dialog";
 import { StudyImageLightbox } from "@/components/editor/study-image-lightbox";
+import { useFloatingDismiss } from "@/hooks/use-floating-dismiss";
 import { resolveStudyImageUrl, type ResolvedStudyImage } from "@/lib/images/storage";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,6 +42,14 @@ export function StudyImageNodeView({
   const [editingMeta, setEditingMeta] = React.useState(false);
   const [replaceOpen, setReplaceOpen] = React.useState(false);
   const [lightboxOpen, setLightboxOpen] = React.useState(false);
+  const figureRef = React.useRef<HTMLElement | null>(null);
+
+  useFloatingDismiss({
+    open: editingMeta,
+    refs: [figureRef],
+    ignoreSelectors: ['[role="dialog"]'],
+    onDismiss: () => setEditingMeta(false),
+  });
 
   const requestKey = `${userId}:${imageId}:${attempt}`;
   const [fetchState, setFetchState] = React.useState<{
@@ -82,6 +91,7 @@ export function StudyImageNodeView({
 
   return (
     <NodeViewWrapper
+      ref={figureRef}
       as="figure"
       contentEditable={false}
       className={cn(

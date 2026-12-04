@@ -22,12 +22,18 @@ import { EditorColorPicker } from "@/components/editor/editor-color-picker";
 import { FormattingOverflowMenu } from "@/components/editor/formatting-overflow-menu";
 import { useBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
 import {
+  useAnimatedPresence,
+  useFloatingDismiss,
+  useRetainedValue,
+} from "@/hooks/use-floating-dismiss";
+import {
   computeAdaptivePanelMaxHeight,
   computeMobileToolbarBottomOffset,
   shouldFocusEditorOnToolbarAction,
   shouldShowUndoInPrimaryToolbar,
   useMobileViewport,
 } from "@/hooks/use-mobile-viewport";
+import { MOTION_DURATIONS } from "@/lib/ui/motion";
 import { cn } from "@/lib/utils";
 
 /**
@@ -175,33 +181,33 @@ export function AdaptiveEditorToolbar({
     };
   }, [effectiveMoreOpen, activeTiptap, closeMoreSheet]);
 
-  // Auto-close More Formatting if focus moves to a non-editor input (e.g. Title / Tags)
-  React.useEffect(() => {
-    if (!effectiveMoreOpen || !activeTiptap || !ctx || !activeId) return;
-    const handleFocusIn = (event: FocusEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (!target) return;
-      if (target.closest("[data-editor-chrome='true']")) return;
-      // Ignore focus landing on the enclosing non-editable dialog container after keyboard dismissal
-      if (target.getAttribute("role") === "dialog") return;
-      if (activeTiptap.view?.dom?.contains(target)) {
-        closeMoreSheet();
-        return;
-      }
+  // Centralized dismissal for mobile/tablet More Formatting sheet:
+  // tapping anywhere outside the toolbar (including non-focusable dialog areas),
+  // pressing Escape, moving focus to another input, opening a conflicting menu, or navigating away.
+  useFloatingDismiss({
+    open: Boolean(isCompactViewport && effectiveMoreOpen),
+    refs: [toolbarContainerRef],
+    onDismiss: (reason) => {
       closeMoreSheet();
-      if (
-        target.tagName === "INPUT" ||
-        target.tagName === "TEXTAREA" ||
-        target.tagName === "SELECT"
-      ) {
-        ctx.deactivateEditor(activeId, true);
+      if (reason === "focus-outside" && typeof document !== "undefined") {
+        const target = document.activeElement as HTMLElement | null;
+        if (
+          target &&
+          activeId &&
+          (target.tagName === "INPUT" ||
+            target.tagName === "TEXTAREA" ||
+            target.tagName === "SELECT")
+        ) {
+          ctx?.deactivateEditor(activeId, true);
+        }
       }
-    };
-    document.addEventListener("focusin", handleFocusIn);
-    return () => {
-      document.removeEventListener("focusin", handleFocusIn);
-    };
-  }, [effectiveMoreOpen, activeTiptap, ctx, activeId, closeMoreSheet]);
+    },
+  });
+
+  const sheetPresence = useAnimatedPresence(
+    Boolean(isCompactViewport && effectiveMoreOpen),
+    MOTION_DURATIONS.dismissMs
+  );
 
   // Always release overflow sheet lock on unmount
   React.useEffect(() => {
@@ -454,7 +460,7 @@ export function AdaptiveEditorToolbar({
     </div>
   );
 
-  const overflowPanel = effectiveMoreOpen ? (
+  const overflowPanel = sheetPresence.mounted ? (
     <FormattingOverflowMenu
       editor={editor}
       enableCloze={activeEditor.enableCloze}
@@ -462,6 +468,7 @@ export function AdaptiveEditorToolbar({
       enableFindReplace={activeEditor.enableFindReplace}
       includeUndo={!showUndoInPrimary}
       presentation="sheet"
+      dataState={sheetPresence.state}
       maxHeightPx={panelMaxHeight}
       getSavedSelection={ctx.getSavedSelection}
       onClose={closeMoreSheet}
@@ -577,9 +584,31 @@ export function DesktopInlineToolbar({
     null | "highlight" | "textColor" | "more"
   >(null);
 
+  const popoverRef = React.useRef<HTMLDivElement | null>(null);
+  const highlightTriggerRef = React.useRef<HTMLButtonElement | null>(null);
+  const textColorTriggerRef = React.useRef<HTMLButtonElement | null>(null);
+  const moreTriggerRef = React.useRef<HTMLButtonElement | null>(null);
+
   const activeHighlight = String(editor.getAttributes("highlight")?.color ?? "");
   const highlightColor = activeHighlight || lastHighlightColor;
   const effectivePopover = visible ? popover : null;
+
+  useFloatingDismiss({
+    open: Boolean(effectivePopover),
+    refs: [popoverRef, highlightTriggerRef, textColorTriggerRef, moreTriggerRef],
+    onDismiss: () => {
+      setPopover(null);
+    },
+  });
+
+  const popoverPresence = useAnimatedPresence(
+    Boolean(effectivePopover),
+    MOTION_DURATIONS.dismissMs
+  );
+  const renderedPopover = useRetainedValue(
+    effectivePopover,
+    popoverPresence.mounted
+  );
 
   return (
     <div
@@ -725,7 +754,12 @@ export function DesktopInlineToolbar({
               />
             </button>
             <button
+              ref={highlightTriggerRef}
               type="button"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                onBeforeInteract?.();
+              }}
               onMouseDown={(e) => {
                 e.preventDefault();
                 onBeforeInteract?.();
@@ -748,7 +782,12 @@ export function DesktopInlineToolbar({
           </div>
 
           <button
+            ref={textColorTriggerRef}
             type="button"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              onBeforeInteract?.();
+            }}
             onMouseDown={(e) => {
               e.preventDefault();
               onBeforeInteract?.();
@@ -830,7 +869,12 @@ export function DesktopInlineToolbar({
 
         {/* More Formatting Popover Trigger */}
         <button
+          ref={moreTriggerRef}
           type="button"
+          onPointerDown={(e) => {
+            e.preventDefault();
+            onBeforeInteract?.();
+          }}
           onMouseDown={(e) => {
             e.preventDefault();
             onBeforeInteract?.();
@@ -850,9 +894,13 @@ export function DesktopInlineToolbar({
         </button>
       </div>
 
-      {/* Compact Desktop Popovers */}
-      {effectivePopover === "highlight" ? (
-        <div className="folio-popover absolute left-2 top-full z-30 mt-1.5 w-64 rounded-2xl border border-border-strong bg-popover p-3 shadow-lg">
+      {/* Compact Desktop Popovers (centralized outside-click, Escape & smooth fade/scale dismissal) */}
+      {popoverPresence.mounted && renderedPopover === "highlight" ? (
+        <div
+          ref={popoverRef}
+          data-state={popoverPresence.state}
+          className="folio-popover absolute left-2 top-full z-30 mt-1.5 w-64 rounded-2xl border border-border-strong bg-popover p-3 shadow-lg"
+        >
           <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
             Highlight colors
           </p>
@@ -869,8 +917,12 @@ export function DesktopInlineToolbar({
         </div>
       ) : null}
 
-      {effectivePopover === "textColor" ? (
-        <div className="folio-popover absolute left-10 top-full z-30 mt-1.5 w-64 rounded-2xl border border-border-strong bg-popover p-3 shadow-lg">
+      {popoverPresence.mounted && renderedPopover === "textColor" ? (
+        <div
+          ref={popoverRef}
+          data-state={popoverPresence.state}
+          className="folio-popover absolute left-10 top-full z-30 mt-1.5 w-64 rounded-2xl border border-border-strong bg-popover p-3 shadow-lg"
+        >
           <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
             Text color
           </p>
@@ -887,8 +939,12 @@ export function DesktopInlineToolbar({
         </div>
       ) : null}
 
-      {effectivePopover === "more" ? (
-        <div className="folio-popover absolute right-0 top-full z-30 mt-1.5">
+      {popoverPresence.mounted && renderedPopover === "more" ? (
+        <div
+          ref={popoverRef}
+          data-state={popoverPresence.state}
+          className="folio-popover absolute right-0 top-full z-30 mt-1.5"
+        >
           <FormattingOverflowMenu
             editor={editor}
             enableCloze={enableCloze}

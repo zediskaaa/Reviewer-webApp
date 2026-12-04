@@ -32,6 +32,18 @@ import {
 } from "@/components/icons/folion-icons";
 import { useLocalStudy } from "@/hooks/use-local-study";
 import { useBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
+import {
+  useAnimatedPresence,
+  useFloatingDismiss,
+  useRetainedValue,
+} from "@/hooks/use-floating-dismiss";
+import {
+  clearSelectionDismissed,
+  createSelectionDismissGuard,
+  markSelectionDismissed,
+  shouldSuppressSelectionReopen,
+} from "@/lib/ui/floating-dismiss";
+import { MOTION_DURATIONS } from "@/lib/ui/motion";
 import { loadReviewerContent } from "@/lib/cache/repository";
 import {
   recordRecentReviewer,
@@ -124,6 +136,10 @@ export default function ReviewerDetailPage() {
 
   // Convert Reviewer Notes -> Flashcard contextual selection state
   const articleRef = React.useRef<HTMLDivElement | null>(null);
+  const snippetPillRef = React.useRef<HTMLDivElement | null>(null);
+  const mobileTocRef = React.useRef<HTMLElement | null>(null);
+  const mobileTocButtonRef = React.useRef<HTMLButtonElement | null>(null);
+  const snippetDismissGuardRef = React.useRef(createSelectionDismissGuard());
   const [selectedSnippet, setSelectedSnippet] = React.useState<{
     text: string;
     top: number;
@@ -277,14 +293,19 @@ export default function ReviewerDetailPage() {
   // Contextual "Convert selection to flashcard" popover when selecting text inside reviewer
   const handleReaderSelection = React.useCallback(() => {
     const container = articleRef.current;
-    if (!container) return;
+    if (!container || editOpen || deleteOpen || flashcardDialogOpen) {
+      setSelectedSnippet(null);
+      return;
+    }
     const sel = window.getSelection();
     if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+      clearSelectionDismissed(snippetDismissGuardRef.current);
       setSelectedSnippet(null);
       return;
     }
     const text = sel.toString().trim();
     if (text.length < 3 || text.length > 1500) {
+      clearSelectionDismissed(snippetDismissGuardRef.current);
       setSelectedSnippet(null);
       return;
     }
@@ -294,8 +315,17 @@ export default function ReviewerDetailPage() {
       return;
     }
 
+    const snippetKey = `${range.startOffset}:${range.endOffset}:${text.slice(0, 48)}`;
+    if (shouldSuppressSelectionReopen(snippetDismissGuardRef.current, snippetKey)) {
+      return;
+    }
+
     const rangeRect = range.getBoundingClientRect();
     const containerRect = container.getBoundingClientRect();
+    if (rangeRect.width <= 0 && rangeRect.height <= 0) {
+      setSelectedSnippet(null);
+      return;
+    }
     const left = Math.max(
       110,
       Math.min(
@@ -305,7 +335,69 @@ export default function ReviewerDetailPage() {
     );
     const top = Math.max(8, rangeRect.top - containerRect.top - 48);
     setSelectedSnippet({ text, top, left });
-  }, []);
+  }, [editOpen, deleteOpen, flashcardDialogOpen]);
+
+  // Keep reader selection pill synced with native selection changes (mobile handles, keyboard clear)
+  React.useEffect(() => {
+    if (typeof document === "undefined") return;
+    let rafId: number | null = null;
+    const onSelectionChange = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        handleReaderSelection();
+      });
+    };
+    document.addEventListener("selectionchange", onSelectionChange);
+    return () => {
+      document.removeEventListener("selectionchange", onSelectionChange);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
+  }, [handleReaderSelection]);
+
+  const effectiveSelectedSnippet =
+    editOpen || deleteOpen || flashcardDialogOpen ? null : selectedSnippet;
+
+  useFloatingDismiss({
+    open: Boolean(effectiveSelectedSnippet),
+    refs: [snippetPillRef],
+    onDismiss: (reason) => {
+      if (reason !== "selection-cleared") {
+        const sel = typeof window !== "undefined" ? window.getSelection() : null;
+        if (sel && !sel.isCollapsed && sel.rangeCount > 0) {
+          const range = sel.getRangeAt(0);
+          const text = sel.toString().trim();
+          markSelectionDismissed(
+            snippetDismissGuardRef.current,
+            `${range.startOffset}:${range.endOffset}:${text.slice(0, 48)}`
+          );
+        }
+      } else {
+        clearSelectionDismissed(snippetDismissGuardRef.current);
+      }
+      setSelectedSnippet(null);
+    },
+  });
+
+  const snippetPresence = useAnimatedPresence(
+    Boolean(effectiveSelectedSnippet),
+    MOTION_DURATIONS.dismissMs
+  );
+  const renderedSnippet = useRetainedValue(
+    effectiveSelectedSnippet,
+    snippetPresence.mounted
+  );
+
+  useFloatingDismiss({
+    open: mobileTocOpen,
+    refs: [mobileTocRef, mobileTocButtonRef],
+    onDismiss: () => setMobileTocOpen(false),
+  });
+
+  const mobileTocPresence = useAnimatedPresence(
+    mobileTocOpen,
+    MOTION_DURATIONS.dismissMs
+  );
 
   const openNoteToFlashcard = (mode: "flashcard_basic" | "flashcard_cloze") => {
     if (!reviewer) return;
@@ -407,27 +499,36 @@ export default function ReviewerDetailPage() {
   const readerArticle = (
     <div
       ref={articleRef}
+      onPointerDown={() => clearSelectionDismissed(snippetDismissGuardRef.current)}
       onMouseUp={handleReaderSelection}
       onTouchEnd={handleReaderSelection}
       className="relative mx-auto max-w-[68ch]"
     >
       {/* Floating Note-to-Flashcard Contextual Pill */}
-      {selectedSnippet ? (
+      {snippetPresence.mounted && renderedSnippet ? (
         <div
+          ref={snippetPillRef}
           role="toolbar"
           aria-label="Convert selected notes to flashcard"
+          data-state={snippetPresence.state}
           style={{
-            top: selectedSnippet.top,
-            left: selectedSnippet.left,
+            top: renderedSnippet.top,
+            left: renderedSnippet.left,
             transform: "translateX(-50%)",
           }}
-          className="folio-popover absolute z-20 flex items-center gap-1 rounded-full border border-border-strong bg-popover px-2 py-1 shadow-md"
+          className={cn(
+            "folio-selection-pill absolute z-20 flex items-center gap-1 rounded-full border border-border-strong px-2 py-1 shadow-md",
+            snippetPresence.state === "closed"
+              ? "folio-selection-exit-above pointer-events-none"
+              : "folio-selection-enter-above"
+          )}
         >
           <Button
             type="button"
             size="sm"
             variant="ghost"
             className="h-7 rounded-full px-2.5 text-xs text-foreground hover:bg-brand-soft hover:text-brand-text"
+            onPointerDown={(e) => e.preventDefault()}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => openNoteToFlashcard("flashcard_basic")}
           >
@@ -440,6 +541,7 @@ export default function ReviewerDetailPage() {
             size="sm"
             variant="ghost"
             className="h-7 rounded-full px-2.5 text-xs text-foreground hover:bg-brand-soft hover:text-brand-text"
+            onPointerDown={(e) => e.preventDefault()}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => openNoteToFlashcard("flashcard_cloze")}
           >
@@ -739,6 +841,7 @@ export default function ReviewerDetailPage() {
 
                 {showToc ? (
                   <Button
+                    ref={mobileTocButtonRef}
                     variant="outline"
                     size="sm"
                     onClick={() => setMobileTocOpen((v) => !v)}
@@ -751,10 +854,12 @@ export default function ReviewerDetailPage() {
                 ) : null}
               </div>
 
-              {showToc && mobileTocOpen ? (
+              {showToc && mobileTocPresence.mounted ? (
                 <nav
+                  ref={mobileTocRef}
+                  data-state={mobileTocPresence.state}
                   aria-label="Table of contents"
-                  className="rounded-[16px] border border-border bg-surface-subtle p-4 xl:hidden"
+                  className="folio-popover rounded-[16px] border border-border bg-surface-subtle p-4 xl:hidden"
                 >
                   <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-subtle-foreground">
                     On this page

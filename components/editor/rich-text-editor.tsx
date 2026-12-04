@@ -22,6 +22,11 @@ import { StudyImageNodeView } from "@/components/editor/study-image-node-view";
 import { ImagePickerDialog } from "@/components/editor/image-picker-dialog";
 import { useMobileViewport } from "@/hooks/use-mobile-viewport";
 import {
+  useAnimatedPresence,
+  useFloatingDismiss,
+} from "@/hooks/use-floating-dismiss";
+import { MOTION_DURATIONS } from "@/lib/ui/motion";
+import {
   createFolioExtensions,
   type FindReplaceStorage,
 } from "@/lib/editor/extensions";
@@ -135,6 +140,8 @@ export function RichTextEditor({
 
   const wrapperRef = React.useRef<HTMLDivElement | null>(null);
   const scrollContainerRef = React.useRef<HTMLDivElement | null>(null);
+  const linkBarRef = React.useRef<HTMLDivElement | null>(null);
+  const clozeBarRef = React.useRef<HTMLDivElement | null>(null);
   const editorRef = React.useRef<Editor | null>(null);
   const cursorScrollRafRef = React.useRef<number | null>(null);
   const lastEmittedJsonRef = React.useRef<string>("");
@@ -275,6 +282,7 @@ export function RichTextEditor({
     const ed = editorRef.current;
     if (!ed) return;
     markChromeInteraction?.(500);
+    setClozeBarOpen(false);
     const prev = String(ed.getAttributes("link").href ?? "");
     setLinkUrl(prev);
     setLinkBarOpen(true);
@@ -284,6 +292,7 @@ export function RichTextEditor({
     const ed = editorRef.current;
     if (!ed) return;
     markChromeInteraction?.(500);
+    setLinkBarOpen(false);
     const { from, to } = ed.state.selection;
     const inspected = inspectClozeSelection(ed.state.doc, from, to);
     const current = ed.getAttributes("cloze");
@@ -632,6 +641,38 @@ export function RichTextEditor({
     editor?.storage as unknown as { findReplace?: FindReplaceStorage } | undefined
   )?.findReplace;
 
+  // Centralized dismissal for inline Link and Cloze contextual bars
+  useFloatingDismiss({
+    open: linkBarOpen,
+    refs: [linkBarRef],
+    onDismiss: (reason) => {
+      setLinkBarOpen(false);
+      if (reason === "escape") {
+        editor?.commands.focus();
+      }
+    },
+  });
+
+  useFloatingDismiss({
+    open: clozeBarOpen && enableCloze,
+    refs: [clozeBarRef],
+    onDismiss: (reason) => {
+      setClozeBarOpen(false);
+      if (reason === "escape") {
+        editor?.commands.focus();
+      }
+    },
+  });
+
+  const linkBarPresence = useAnimatedPresence(
+    linkBarOpen,
+    MOTION_DURATIONS.dismissMs
+  );
+  const clozeBarPresence = useAnimatedPresence(
+    clozeBarOpen && enableCloze,
+    MOTION_DURATIONS.dismissMs
+  );
+
   // On mobile, tablets, and iPads (when inside ActiveEditorProvider), hide per-editor toolbars
   // and delegate to the single shared docked AdaptiveEditorToolbar.
   const useSharedMobileBar = Boolean(isCompactViewport && activeCtx);
@@ -643,8 +684,18 @@ export function RichTextEditor({
   return (
     <div
       ref={wrapperRef}
-      onClick={() => {
-        if (editor && !activeBarOpenRef.current) {
+      onClick={(event) => {
+        const target = event.target as HTMLElement | null;
+        if (target?.closest("[data-editor-chrome='true']")) {
+          return;
+        }
+        if (
+          editor &&
+          !activeBarOpenRef.current &&
+          (!target ||
+            target === wrapperRef.current ||
+            Boolean(scrollContainerRef.current?.contains(target)))
+        ) {
           if (!editor.isFocused) {
             editor.commands.focus();
           }
@@ -699,11 +750,13 @@ export function RichTextEditor({
       ) : null}
 
       {/* Inline Hyperlink Bar */}
-      {linkBarOpen ? (
+      {linkBarPresence.mounted ? (
         <div
+          ref={linkBarRef}
           data-editor-chrome="true"
+          data-state={linkBarPresence.state}
           onClick={(e) => e.stopPropagation()}
-          className="flex flex-wrap items-center gap-2 border-b border-border bg-surface-subtle px-3 py-2"
+          className="folio-popover flex flex-wrap items-center gap-2 border-b border-border bg-surface-subtle px-3 py-2"
         >
           <Input
             value={linkUrl}
@@ -766,11 +819,13 @@ export function RichTextEditor({
       ) : null}
 
       {/* Inline Cloze Deletion Config Bar */}
-      {clozeBarOpen && enableCloze ? (
+      {clozeBarPresence.mounted && enableCloze ? (
         <div
+          ref={clozeBarRef}
           data-editor-chrome="true"
+          data-state={clozeBarPresence.state}
           onClick={(e) => e.stopPropagation()}
-          className="flex flex-wrap items-center gap-2 border-b border-border bg-brand-soft/30 px-3 py-2"
+          className="folio-popover flex flex-wrap items-center gap-2 border-b border-border bg-brand-soft/30 px-3 py-2"
         >
           <span className="text-xs font-medium text-foreground">Group:</span>
           <div className="flex items-center gap-1">
@@ -800,6 +855,11 @@ export function RichTextEditor({
               if (e.key === "Enter") {
                 e.preventDefault();
                 applyCloze();
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                setClozeBarOpen(false);
+                editor?.commands.focus();
               }
             }}
           />

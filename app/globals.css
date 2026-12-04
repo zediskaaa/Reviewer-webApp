@@ -93,6 +93,7 @@
 
   /* Centralized folionz motion scale */
   --motion-tap: 130ms;
+  --motion-dismiss: 150ms;
   --motion-menu: 210ms;
   --motion-feedback: 320ms;
   --motion-nav: 300ms;
@@ -431,11 +432,22 @@
 @keyframes folio-popover-in {
   from {
     opacity: 0;
-    transform: translateY(-3px) scale(0.985);
+    transform: translate3d(0, -4px, 0) scale(0.97);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes folio-popover-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -3px, 0) scale(0.965);
   }
 }
 
@@ -522,11 +534,12 @@
 }
 
 .folio-popover[data-state="open"] {
-  animation: folio-popover-in var(--motion-menu) var(--ease-standard) forwards;
+  animation: folio-popover-in 175ms var(--ease-standard) both;
 }
 
 .folio-popover[data-state="closed"] {
-  animation: folio-fade-out 120ms ease-in forwards;
+  animation: folio-popover-out var(--motion-dismiss) cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
 }
 
 .folio-sheet-overlay[data-state="open"] {
@@ -858,20 +871,37 @@
 @keyframes folio-editor-panel-in {
   from {
     opacity: 0;
-    transform: translate3d(0, 10px, 0);
+    transform: translate3d(0, 10px, 0) scale(0.985);
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes folio-editor-panel-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.98);
   }
 }
 
 .folio-editor-panel {
-  animation: folio-editor-panel-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: folio-editor-panel-in 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.folio-editor-panel[data-state="closed"] {
+  animation: folio-editor-panel-out var(--motion-dismiss) cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .folio-editor-panel {
+  .folio-editor-panel,
+  .folio-editor-panel[data-state="closed"] {
     animation: none !important;
   }
 }
@@ -932,17 +962,53 @@
   }
 }
 
+@keyframes folio-selection-exit-up {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0) scale(0.96);
+  }
+}
+
+@keyframes folio-selection-exit-down {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0) scale(0.96);
+  }
+}
+
 .folio-selection-enter-above {
-  animation: folio-selection-enter-up 175ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: folio-selection-enter-up 170ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .folio-selection-enter-below {
-  animation: folio-selection-enter-down 175ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: folio-selection-enter-down 170ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.folio-selection-exit-above {
+  animation: folio-selection-exit-up var(--motion-dismiss) cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+}
+
+.folio-selection-exit-below {
+  animation: folio-selection-exit-down var(--motion-dismiss) cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .folio-selection-enter-above,
-  .folio-selection-enter-below {
+  .folio-selection-enter-below,
+  .folio-selection-exit-above,
+  .folio-selection-exit-below,
+  .folio-popover[data-state="open"],
+  .folio-popover[data-state="closed"] {
     animation: none !important;
   }
 }
