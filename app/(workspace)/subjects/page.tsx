@@ -1,18 +1,12 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   AlertTriangle,
-  ArrowRight,
   BookOpen,
-  ClipboardCheck,
-  FileText,
-  HelpCircle,
-  Pencil,
   Plus,
   Search,
   Trash2,
@@ -28,21 +22,29 @@ import {
   updateSubjectAction,
 } from "@/features/study/actions";
 import { invalidateCatalogCache } from "@/lib/cache/indexed-db";
+import { uploadStudyImage, isUploadAbortError } from "@/lib/images/storage";
 import { subjectInputSchema } from "@/lib/validation/schemas";
 import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
 import { notifyError, notifySuccess } from "@/lib/ui/toast";
 import type { z } from "zod";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SubjectGridSkeleton } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { IconTooltip } from "@/components/ui/tooltip";
+import {
+  SubjectCard,
+  type SubjectCardItem,
+} from "@/components/subjects/subject-card";
+import {
+  SubjectCoverField,
+  createInitialCoverDraft,
+  type SubjectCoverDraft,
+} from "@/components/subjects/subject-cover-field";
 import {
   CARD_GRID_GAP_CLASS,
   PAGE_STACK_CLASS,
@@ -60,12 +62,6 @@ import {
 } from "@/components/ui/dialog";
 
 type SubjectFormInput = z.input<typeof subjectInputSchema>;
-
-interface SubjectSummary {
-  id: string;
-  name: string;
-  description: string | null;
-}
 
 const ACCENT_TINTS = [
   "bg-brand-soft text-brand-text",
@@ -90,56 +86,143 @@ function SubjectsContent() {
   const [filter, setFilter] = React.useState("");
   const [dialogOpen, setDialogOpen] = React.useState(autoNew);
   const [discardDialogOpen, setDiscardDialogOpen] = React.useState(false);
-  const [editingSubject, setEditingSubject] = React.useState<SubjectSummary | null>(
-    null
-  );
-  const [deleteTarget, setDeleteTarget] = React.useState<SubjectSummary | null>(
-    null
-  );
+  const [editingSubject, setEditingSubject] =
+    React.useState<SubjectCardItem | null>(null);
+  const [deleteTarget, setDeleteTarget] =
+    React.useState<SubjectCardItem | null>(null);
   const [submitError, setSubmitError] = React.useState<string | null>(null);
+  const [coverDraft, setCoverDraft] = React.useState<SubjectCoverDraft>(() =>
+    createInitialCoverDraft(null)
+  );
+  const [uploadProgress, setUploadProgress] = React.useState<number | null>(
+    null
+  );
+  const uploadAbortRef = React.useRef<AbortController | null>(null);
+  const previewUrlRef = React.useRef<string | null>(null);
+
+  React.useEffect(() => {
+    previewUrlRef.current = coverDraft.pendingPreviewUrl;
+  }, [coverDraft.pendingPreviewUrl]);
+
+  React.useEffect(() => {
+    return () => {
+      uploadAbortRef.current?.abort();
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+      }
+    };
+  }, []);
+
+  const resetCoverDraft = React.useCallback(
+    (subject?: SubjectCardItem | null) => {
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+        previewUrlRef.current = null;
+      }
+      setUploadProgress(null);
+      setCoverDraft(createInitialCoverDraft(subject));
+    },
+    []
+  );
 
   const form = useForm<SubjectFormInput>({
     resolver: zodResolver(subjectInputSchema),
     defaultValues: { name: "", description: "" },
   });
 
-  const isFormDirty = dialogOpen && form.formState.isDirty;
+  const watchedName = useWatch({ control: form.control, name: "name" });
+  const watchedDescription = useWatch({
+    control: form.control,
+    name: "description",
+  });
+
+  const isCoverDirty = React.useMemo(() => {
+    const initialImageId = editingSubject?.cover_image_id ?? null;
+    const initialX = editingSubject?.cover_position_x ?? 50;
+    const initialY = editingSubject?.cover_position_y ?? 50;
+    return (
+      coverDraft.pendingCompressed !== null ||
+      coverDraft.existingImageId !== initialImageId ||
+      coverDraft.positionX !== initialX ||
+      coverDraft.positionY !== initialY
+    );
+  }, [coverDraft, editingSubject]);
+
+  const isFormDirty = dialogOpen && (form.formState.isDirty || isCoverDirty);
   useBeforeUnloadWarning(isFormDirty);
 
   const openCreate = React.useCallback(() => {
     setEditingSubject(null);
     setSubmitError(null);
     form.reset({ name: "", description: "" });
+    resetCoverDraft(null);
     setDialogOpen(true);
-  }, [form]);
+  }, [form, resetCoverDraft]);
 
   useContextualHeaderAction("New Subject", openCreate);
 
-  const openEdit = (subject: SubjectSummary) => {
+  const openEdit = (subject: SubjectCardItem) => {
     setEditingSubject(subject);
     setSubmitError(null);
     form.reset({
       name: subject.name,
       description: subject.description ?? "",
     });
+    resetCoverDraft(subject);
     setDialogOpen(true);
   };
 
   const requestCloseForm = () => {
     if (form.formState.isSubmitting) return;
-    if (form.formState.isDirty) {
+    if (form.formState.isDirty || isCoverDirty) {
       setDiscardDialogOpen(true);
       return;
     }
+    resetCoverDraft(null);
     setDialogOpen(false);
   };
 
   const onSubmit = async (values: SubjectFormInput) => {
     setSubmitError(null);
     try {
+      let finalCoverImageId = coverDraft.existingImageId;
+
+      if (coverDraft.pendingCompressed) {
+        const controller = new AbortController();
+        uploadAbortRef.current = controller;
+        setUploadProgress(10);
+        try {
+          const uploaded = await uploadStudyImage(
+            userId,
+            coverDraft.pendingCompressed.blob,
+            {
+              precompressed: coverDraft.pendingCompressed,
+              originalFilename: coverDraft.pendingFilename ?? undefined,
+              altText: values.name?.trim()
+                ? `${values.name.trim().slice(0, 260)} cover`
+                : "Subject cover",
+              onProgress: (pct) => setUploadProgress(pct),
+              signal: controller.signal,
+            }
+          );
+          finalCoverImageId = uploaded.imageId;
+        } finally {
+          uploadAbortRef.current = null;
+          setUploadProgress(null);
+        }
+      }
+
+      const payload: SubjectFormInput = {
+        name: values.name,
+        description: values.description,
+        cover_image_id: finalCoverImageId,
+        cover_position_x: finalCoverImageId ? coverDraft.positionX : 50,
+        cover_position_y: finalCoverImageId ? coverDraft.positionY : 50,
+      };
+
       const res = editingSubject
-        ? await updateSubjectAction(editingSubject.id, values)
-        : await createSubjectAction(values);
+        ? await updateSubjectAction(editingSubject.id, payload)
+        : await createSubjectAction(payload);
 
       if (!res.ok) {
         setSubmitError(res.error);
@@ -157,10 +240,16 @@ function SubjectsContent() {
           ? "Your changes have been saved."
           : "You can now add topics, notes, and questions.",
       });
-      form.reset(values);
+      form.reset({ name: values.name, description: values.description });
+      resetCoverDraft(null);
       setDialogOpen(false);
     } catch (err) {
-      setSubmitError("Connection interrupted. Check your network and try again.");
+      if (isUploadAbortError(err)) return;
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : "Connection interrupted. Check your network and try again.";
+      setSubmitError(message);
       notifyError("Unable to save subject", err);
     }
   };
@@ -278,152 +367,19 @@ function SubjectsContent() {
         />
       ) : (
         <div className={cn("grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3", CARD_GRID_GAP_CLASS)}>
-          {filteredSubjects.map((subject, idx) => {
-            const topics = topicsBySubject.get(subject.id) ?? [];
-            const reviewerCount = reviewerCountBySubject.get(subject.id) ?? 0;
-            const questionCount = questionCountBySubject.get(subject.id) ?? 0;
-            const tint = ACCENT_TINTS[idx % ACCENT_TINTS.length]!;
-
-            return (
-              <Card
-                key={subject.id}
-                className="group relative flex flex-col justify-between cursor-pointer transition-colors duration-150 hover:border-border-strong hover:bg-surface-subtle/35 has-[a.card-stretch-link:focus-visible]:ring-2 has-[a.card-stretch-link:focus-visible]:ring-ring"
-              >
-                <CardHeader className="pb-3">
-                  <div className="mb-3 flex items-center justify-between gap-2">
-                    <span
-                      className={`flex h-10 w-10 items-center justify-center rounded-2xl ${tint}`}
-                    >
-                      <BookOpen className="h-5 w-5" aria-hidden="true" />
-                    </span>
-
-                    <div className="flex items-center gap-1">
-                      <Badge variant="default" className="mr-1 tabular-nums">
-                        {topics.length} {topics.length === 1 ? "topic" : "topics"}
-                      </Badge>
-                      <IconTooltip label="Edit subject">
-                        <Button
-                          variant="ghost"
-                          size="iconSm"
-                          className="relative z-10"
-                          aria-label={`Edit ${subject.name}`}
-                          onClick={() => openEdit(subject)}
-                        >
-                          <Pencil
-                            className="h-3.5 w-3.5 text-muted-foreground"
-                            aria-hidden="true"
-                          />
-                        </Button>
-                      </IconTooltip>
-                      <IconTooltip label="Delete subject">
-                        <Button
-                          variant="ghost"
-                          size="iconSm"
-                          className="relative z-10"
-                          aria-label={`Delete ${subject.name}`}
-                          onClick={() => setDeleteTarget(subject)}
-                        >
-                          <Trash2
-                            className="h-3.5 w-3.5 text-destructive-text"
-                            aria-hidden="true"
-                          />
-                        </Button>
-                      </IconTooltip>
-                    </div>
-                  </div>
-
-                  <CardTitle className="text-lg font-semibold leading-snug">
-                    <Link
-                      href={`/subjects/${subject.id}`}
-                      prefetch={false}
-                      className="card-stretch-link line-clamp-2 group-hover:text-brand-text transition-colors focus-visible:outline-none after:absolute after:inset-0 after:z-0 after:rounded-[22px] after:content-['']"
-                    >
-                      {subject.name}
-                    </Link>
-                  </CardTitle>
-                  {subject.description ? (
-                    <p className="mt-1 line-clamp-2 text-sm text-muted-foreground leading-relaxed">
-                      {subject.description}
-                    </p>
-                  ) : null}
-                </CardHeader>
-
-                <CardContent className="space-y-4">
-                  {topics.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5">
-                      {topics.slice(0, 3).map((topic) => (
-                        <Link
-                          key={topic.id}
-                          href={`/subjects/${subject.id}?topic=${topic.id}`}
-                          prefetch={false}
-                          className="relative z-10 max-w-[180px] truncate rounded-full border border-border bg-surface-subtle px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground"
-                        >
-                          {topic.name}
-                        </Link>
-                      ))}
-                      {topics.length > 3 ? (
-                        <span className="rounded-full px-2 py-1 text-xs text-subtle-foreground">
-                          +{topics.length - 3} more
-                        </span>
-                      ) : null}
-                    </div>
-                  ) : null}
-
-                  <div className="flex items-center justify-between border-t border-border pt-4">
-                    <div className="flex items-center gap-3.5 text-xs text-muted-foreground tabular-nums">
-                      <span className="inline-flex items-center gap-1">
-                        <FileText
-                          className="h-3.5 w-3.5 text-subtle-foreground"
-                          aria-hidden="true"
-                        />
-                        {reviewerCount} {reviewerCount === 1 ? "note" : "notes"}
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <HelpCircle
-                          className="h-3.5 w-3.5 text-subtle-foreground"
-                          aria-hidden="true"
-                        />
-                        {questionCount}{" "}
-                        {questionCount === 1 ? "question" : "questions"}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-1.5">
-                      {questionCount > 0 ? (
-                        <Button
-                          asChild
-                          variant="soft"
-                          size="sm"
-                          className="relative z-10 h-8 px-3"
-                        >
-                          <Link
-                            href={`/quiz?subject=${subject.id}`}
-                            prefetch={false}
-                          >
-                            <ClipboardCheck
-                              className="h-3.5 w-3.5"
-                              aria-hidden="true"
-                            />
-                            Quiz
-                          </Link>
-                        </Button>
-                      ) : null}
-                      <span
-                        aria-hidden="true"
-                        className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors group-hover:border-border-strong group-hover:bg-surface-subtle"
-                      >
-                        Open
-                        <ArrowRight
-                          className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
-                          aria-hidden="true"
-                        />
-                      </span>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
+          {filteredSubjects.map((subject, idx) => (
+            <SubjectCard
+              key={subject.id}
+              userId={userId}
+              subject={subject}
+              topics={topicsBySubject.get(subject.id) ?? []}
+              reviewerCount={reviewerCountBySubject.get(subject.id) ?? 0}
+              questionCount={questionCountBySubject.get(subject.id) ?? 0}
+              accentTintClass={ACCENT_TINTS[idx % ACCENT_TINTS.length]!}
+              onEdit={() => openEdit(subject)}
+              onDelete={() => setDeleteTarget(subject)}
+            />
+          ))}
         </div>
       )}
 
@@ -439,6 +395,7 @@ function SubjectsContent() {
         }}
       >
         <DialogContent
+          className="max-h-[92dvh] overflow-y-auto"
           onEscapeKeyDown={(event) => {
             if (form.formState.isSubmitting) {
               event.preventDefault();
@@ -455,7 +412,9 @@ function SubjectsContent() {
           </DialogHeader>
 
           <form
-            onSubmit={form.handleSubmit(onSubmit)}
+            onSubmit={(event) => {
+              void form.handleSubmit(onSubmit)(event);
+            }}
             className="space-y-3.5"
             noValidate
           >
@@ -494,7 +453,7 @@ function SubjectsContent() {
               <Label htmlFor="subj-desc">Description (optional)</Label>
               <Textarea
                 id="subj-desc"
-                rows={3}
+                rows={2}
                 placeholder="Scope or exam syllabus summary..."
                 aria-invalid={Boolean(form.formState.errors.description)}
                 disabled={form.formState.isSubmitting}
@@ -507,6 +466,16 @@ function SubjectsContent() {
               ) : null}
             </div>
 
+            <SubjectCoverField
+              userId={userId}
+              draft={coverDraft}
+              onChange={setCoverDraft}
+              previewTitle={watchedName ?? ""}
+              previewSubtitle={watchedDescription ?? ""}
+              disabled={form.formState.isSubmitting}
+              uploadProgress={uploadProgress}
+            />
+
             <DialogFooter>
               <Button
                 variant="outline"
@@ -518,7 +487,13 @@ function SubjectsContent() {
               <Button
                 type="submit"
                 loading={form.formState.isSubmitting}
-                loadingText={editingSubject ? "Saving..." : "Creating..."}
+                loadingText={
+                  uploadProgress !== null
+                    ? "Uploading..."
+                    : editingSubject
+                      ? "Saving..."
+                      : "Creating..."
+                }
                 className="min-w-[132px]"
               >
                 {editingSubject ? "Save changes" : "Create subject"}
@@ -540,6 +515,7 @@ function SubjectsContent() {
         confirmLabel="Discard changes"
         onConfirm={() => {
           form.reset();
+          resetCoverDraft(null);
           setSubmitError(null);
           setDialogOpen(false);
         }}

@@ -11,6 +11,7 @@ import {
   questionInputSchema,
   registerSchema,
   resetPasswordSchema,
+  subjectInputSchema,
 } from "@/lib/validation/schemas";
 import {
   validateBulkCsvImport,
@@ -226,5 +227,51 @@ describe("User-safe error message sanitization (getFriendlyErrorMessage)", () =>
     expect(
       getFriendlyErrorMessage("Please enter a subject name.")
     ).toBe("Please enter a subject name.");
+  });
+});
+
+describe("Subject cover image validation (subjectInputSchema)", () => {
+  it("defaults cover fields when omitted and accepts valid UUIDs with clamped focal coordinates", () => {
+    const basic = subjectInputSchema.safeParse({
+      name: "ITSP4B",
+      description: "Networking",
+    });
+    expect(basic.success).toBe(true);
+    if (basic.success) {
+      expect(basic.data.cover_image_id).toBeNull();
+      expect(basic.data.cover_position_x).toBe(50);
+      expect(basic.data.cover_position_y).toBe(50);
+    }
+
+    const withCover = subjectInputSchema.safeParse({
+      name: "ITSP4B",
+      description: "Networking",
+      cover_image_id: "55555555-5555-4555-8555-555555555101",
+      cover_position_x: 140.4,
+      cover_position_y: -12.8,
+    });
+    expect(withCover.success).toBe(true);
+    if (withCover.success) {
+      expect(withCover.data.cover_image_id).toBe(
+        "55555555-5555-4555-8555-555555555101"
+      );
+      expect(withCover.data.cover_position_x).toBe(100);
+      expect(withCover.data.cover_position_y).toBe(0);
+    }
+
+    const cleared = subjectInputSchema.safeParse({
+      name: "ITSP4B",
+      cover_image_id: "",
+    });
+    expect(cleared.success).toBe(true);
+    if (cleared.success) {
+      expect(cleared.data.cover_image_id).toBeNull();
+    }
+
+    const invalidUuid = subjectInputSchema.safeParse({
+      name: "ITSP4B",
+      cover_image_id: "not-a-uuid",
+    });
+    expect(invalidUuid.success).toBe(false);
   });
 });

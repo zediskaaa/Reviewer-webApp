@@ -37,6 +37,40 @@ function formatZodError(
 // SUBJECTS (Owner-Scoped)
 // ============================================================================
 
+function isMissingCoverColumnError(error: {
+  code?: string;
+  message?: string;
+} | null): boolean {
+  if (!error) return false;
+  if (error.code === "42703" || error.code === "PGRST204") return true;
+  const msg = (error.message ?? "").toLowerCase();
+  return (
+    msg.includes("cover_image_id") ||
+    msg.includes("cover_position_x") ||
+    msg.includes("cover_position_y")
+  );
+}
+
+async function assertOwnedReadyCoverImage(
+  supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
+  userId: string,
+  coverImageId: string
+): Promise<string | null> {
+  const { data: asset, error } = await supabase
+    .from("media_assets")
+    .select("id")
+    .eq("id", coverImageId)
+    .eq("user_id", userId)
+    .eq("asset_kind", "image")
+    .eq("status", "ready")
+    .maybeSingle();
+
+  if (error || !asset) {
+    return "Selected cover image is unavailable. Please upload it again.";
+  }
+  return null;
+}
+
 export async function createSubjectAction(
   input: unknown
 ): Promise<ActionResult<{ id: string }>> {
@@ -48,6 +82,15 @@ export async function createSubjectAction(
     }
 
     const supabase = await createServerSupabaseClient();
+    if (parsed.data.cover_image_id) {
+      const coverErr = await assertOwnedReadyCoverImage(
+        supabase,
+        userId,
+        parsed.data.cover_image_id
+      );
+      if (coverErr) return { ok: false, error: coverErr };
+    }
+
     const { data, error } = await supabase
       .from("subjects")
       .insert({ ...parsed.data, user_id: userId })
@@ -55,6 +98,28 @@ export async function createSubjectAction(
       .single();
 
     if (error) {
+      if (isMissingCoverColumnError(error)) {
+        if (parsed.data.cover_image_id) {
+          return {
+            ok: false,
+            error:
+              "Subject cover images require running migration 20261204000005_subject_cover_images.sql in Supabase first.",
+          };
+        }
+        const fallback = await supabase
+          .from("subjects")
+          .insert({
+            name: parsed.data.name,
+            description: parsed.data.description,
+            user_id: userId,
+          })
+          .select("id")
+          .single();
+        if (!fallback.error && fallback.data) {
+          revalidatePath("/subjects");
+          return { ok: true, data: { id: fallback.data.id } };
+        }
+      }
       return {
         ok: false,
         error: getFriendlyErrorMessage(error.message, "Failed to create subject."),
@@ -85,6 +150,15 @@ export async function updateSubjectAction(
     }
 
     const supabase = await createServerSupabaseClient();
+    if (parsed.data.cover_image_id) {
+      const coverErr = await assertOwnedReadyCoverImage(
+        supabase,
+        userId,
+        parsed.data.cover_image_id
+      );
+      if (coverErr) return { ok: false, error: coverErr };
+    }
+
     const { error } = await supabase
       .from("subjects")
       .update(parsed.data)
@@ -92,12 +166,35 @@ export async function updateSubjectAction(
       .eq("user_id", userId);
 
     if (error) {
+      if (isMissingCoverColumnError(error)) {
+        if (parsed.data.cover_image_id) {
+          return {
+            ok: false,
+            error:
+              "Subject cover images require running migration 20261204000005_subject_cover_images.sql in Supabase first.",
+          };
+        }
+        const fallback = await supabase
+          .from("subjects")
+          .update({
+            name: parsed.data.name,
+            description: parsed.data.description,
+          })
+          .eq("id", validId.data)
+          .eq("user_id", userId);
+        if (!fallback.error) {
+          revalidatePath("/subjects");
+          revalidatePath(`/subjects/${validId.data}`);
+          return { ok: true, data: undefined };
+        }
+      }
       return {
         ok: false,
         error: getFriendlyErrorMessage(error.message, "Failed to update subject."),
       };
     }
     revalidatePath("/subjects");
+    revalidatePath(`/subjects/${validId.data}`);
     return { ok: true, data: undefined };
   } catch (err) {
     return {

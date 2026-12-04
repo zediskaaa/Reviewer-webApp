@@ -122,6 +122,12 @@ export const resetPasswordSchema = z
 // USER STUDY CONTENT SCHEMAS
 // ============================================================================
 
+const coverPositionSchema = z
+  .number()
+  .finite("Cover position must be a valid number")
+  .transform((v) => Math.round(Math.min(100, Math.max(0, v))))
+  .pipe(z.number().int().min(0).max(100));
+
 export const subjectInputSchema = z.object({
   name: trimmedString(1, 160, "Subject name"),
   description: z
@@ -133,6 +139,12 @@ export const subjectInputSchema = z.object({
       const cleaned = v?.trim() ?? "";
       return cleaned.length > 0 ? cleaned : null;
     }),
+  cover_image_id: z
+    .union([uuidSchema, z.literal(""), z.null()])
+    .optional()
+    .transform((v) => (v && v.length > 0 ? v : null)),
+  cover_position_x: coverPositionSchema.optional().default(50),
+  cover_position_y: coverPositionSchema.optional().default(50),
 });
 
 export const topicInputSchema = z.object({

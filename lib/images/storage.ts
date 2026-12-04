@@ -1,6 +1,9 @@
 "use client";
 
-import { compressStudyImage } from "@/lib/images/compress";
+import {
+  compressStudyImage,
+  type CompressedImageResult,
+} from "@/lib/images/compress";
 import {
   deleteCachedImageBlob,
   ensureImageCacheScopeForUser,
@@ -83,6 +86,10 @@ export interface UploadStudyImageOptions {
   altText?: string;
   onProgress?: (percent: number) => void;
   signal?: AbortSignal;
+  /** Skip redundant canvas re-compression when caller already ran compressStudyImage for preview */
+  precompressed?: CompressedImageResult;
+  /** Optional filename override when uploading a precompressed blob */
+  originalFilename?: string;
 }
 
 function putBlobToPresignedUrl(params: {
@@ -207,7 +214,14 @@ export async function uploadStudyImage(
   file: File | Blob,
   options: UploadStudyImageOptions = {}
 ): Promise<UploadedStudyImage> {
-  const { highDetail = false, altText, onProgress, signal } = options;
+  const {
+    highDetail = false,
+    altText,
+    onProgress,
+    signal,
+    precompressed,
+    originalFilename: filenameOverride,
+  } = options;
 
   if (signal?.aborted) {
     throw createAbortError();
@@ -216,14 +230,16 @@ export async function uploadStudyImage(
   await ensureImageCacheScopeForUser(userId);
   onProgress?.(5);
 
-  const compressed = await compressStudyImage(file, { highDetail });
+  const compressed =
+    precompressed ?? (await compressStudyImage(file, { highDetail }));
   if (signal?.aborted) {
     throw createAbortError();
   }
   onProgress?.(15);
 
   const originalFilename =
-    file instanceof File && file.name ? file.name.slice(0, 255) : undefined;
+    filenameOverride?.trim().slice(0, 255) ||
+    (file instanceof File && file.name ? file.name.slice(0, 255) : undefined);
 
   const initResponse = await fetch("/api/assets/upload-url", {
     method: "POST",

@@ -51,6 +51,98 @@ async function fetchCatalogVersionFromNetwork(): Promise<CatalogVersionInfo | nu
   return data[0] as CatalogVersionInfo;
 }
 
+const SUBJECT_CATALOG_COLUMNS =
+  "id, name, description, cover_image_id, cover_position_x, cover_position_y, created_at, updated_at";
+const SUBJECT_CATALOG_LEGACY_COLUMNS =
+  "id, name, description, created_at, updated_at";
+
+interface RawCatalogSubjectRow {
+  id: string;
+  name: string;
+  description: string | null;
+  cover_image_id?: string | null;
+  cover_position_x?: number | null;
+  cover_position_y?: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+function clampCoverAxis(value: unknown): number {
+  const num = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(num)) return 50;
+  return Math.round(Math.min(100, Math.max(0, num)));
+}
+
+function normalizeCatalogSubject(
+  raw: RawCatalogSubjectRow
+): CatalogSnapshot["subjects"][number] {
+  return {
+    id: raw.id,
+    name: raw.name,
+    description: raw.description ?? null,
+    cover_image_id:
+      typeof raw.cover_image_id === "string" && raw.cover_image_id.length > 0
+        ? raw.cover_image_id
+        : null,
+    cover_position_x: clampCoverAxis(raw.cover_position_x ?? 50),
+    cover_position_y: clampCoverAxis(raw.cover_position_y ?? 50),
+    created_at: raw.created_at,
+    updated_at: raw.updated_at,
+  };
+}
+
+function normalizeCatalogSnapshot(snapshot: CatalogSnapshot): CatalogSnapshot {
+  return {
+    ...snapshot,
+    subjects: snapshot.subjects.map((subject) =>
+      normalizeCatalogSubject(subject)
+    ),
+  };
+}
+
+function isMissingSubjectCoverColumnError(error: {
+  code?: string;
+  message?: string;
+} | null): boolean {
+  if (!error) return false;
+  if (error.code === "42703" || error.code === "PGRST204") return true;
+  const msg = (error.message ?? "").toLowerCase();
+  return (
+    msg.includes("cover_image_id") ||
+    msg.includes("cover_position_x") ||
+    msg.includes("cover_position_y")
+  );
+}
+
+async function fetchSubjectsForCatalog(
+  supabase: ReturnType<typeof createClient>,
+  userId: string
+): Promise<CatalogSnapshot["subjects"]> {
+  const withCovers = await supabase
+    .from("subjects")
+    .select(SUBJECT_CATALOG_COLUMNS)
+    .eq("user_id", userId)
+    .order("name", { ascending: true });
+
+  if (!withCovers.error) {
+    const rows = (withCovers.data ?? []) as unknown as RawCatalogSubjectRow[];
+    return rows.map((row) => normalizeCatalogSubject(row));
+  }
+
+  if (isMissingSubjectCoverColumnError(withCovers.error)) {
+    const legacy = await supabase
+      .from("subjects")
+      .select(SUBJECT_CATALOG_LEGACY_COLUMNS)
+      .eq("user_id", userId)
+      .order("name", { ascending: true });
+    if (legacy.error) throw new Error(legacy.error.message);
+    const rows = (legacy.data ?? []) as unknown as RawCatalogSubjectRow[];
+    return rows.map((row) => normalizeCatalogSubject(row));
+  }
+
+  throw new Error(withCovers.error.message);
+}
+
 async function fetchFullCatalogFromNetwork(
   userId: string,
   knownVersion?: CatalogVersionInfo | null
@@ -58,13 +150,9 @@ async function fetchFullCatalogFromNetwork(
   const supabase = createClient();
 
   // Select compact user-owned metadata only — NEVER reviewer `content` or question payloads
-  const [subjectsRes, topicsRes, reviewersRes, statsRes, versionInfo] =
+  const [subjects, topicsRes, reviewersRes, statsRes, versionInfo] =
     await Promise.all([
-      supabase
-        .from("subjects")
-        .select("id, name, description, created_at, updated_at")
-        .eq("user_id", userId)
-        .order("name", { ascending: true }),
+      fetchSubjectsForCatalog(supabase, userId),
       supabase
         .from("topics")
         .select("id, subject_id, name, description, created_at, updated_at")
@@ -81,11 +169,9 @@ async function fetchFullCatalogFromNetwork(
         : fetchCatalogVersionFromNetwork(),
     ]);
 
-  if (subjectsRes.error) throw new Error(subjectsRes.error.message);
   if (topicsRes.error) throw new Error(topicsRes.error.message);
   if (reviewersRes.error) throw new Error(reviewersRes.error.message);
 
-  const subjects = subjectsRes.data ?? [];
   const topics = topicsRes.data ?? [];
   const rawReviewers = (reviewersRes.data ?? []) as Array<{
     id: string;
@@ -154,14 +240,26 @@ export async function loadCatalog(
 
   const run = async (): Promise<CatalogLoadResult> => {
     const ttlMs = options?.ttlMs ?? DEFAULT_CACHE_TTL_MS;
-    const cached = await getCachedCatalog(userId);
+    const rawCached = await getCachedCatalog(userId);
+    const hasCoverFields = Boolean(
+      rawCached &&
+        rawCached.subjects.every(
+          (s) => "cover_image_id" in (s as unknown as Record<string, unknown>)
+        )
+    );
+    const cached = rawCached ? normalizeCatalogSnapshot(rawCached) : null;
 
-    if (cached && !options?.forceRefresh && isCacheFresh(cached.cachedAt, ttlMs)) {
+    if (
+      cached &&
+      hasCoverFields &&
+      !options?.forceRefresh &&
+      isCacheFresh(cached.cachedAt, ttlMs)
+    ) {
       return { snapshot: cached, source: "cache" };
     }
 
     try {
-      if (cached) {
+      if (cached && hasCoverFields) {
         const versionInfo = await fetchCatalogVersionFromNetwork();
         if (versionInfo && versionInfo.catalog_version === cached.version) {
           await touchCachedCatalogTimestamp(userId);

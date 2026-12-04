@@ -57,7 +57,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { formatRelativeDate } from "@/lib/utils";
+import { formatRelativeDate, cn } from "@/lib/utils";
+import { useResolvedStudyImage } from "@/hooks/use-resolved-study-image";
+import { SUBJECT_COVER_GRADIENT } from "@/components/subjects/subject-cover-field";
 import {
   PAGE_STACK_CLASS,
   PRIMARY_ACTION_BUTTON_CLASS,
@@ -120,6 +122,10 @@ function SubjectDetailContent() {
   useBeforeUnloadWarning(topicDialogOpen && topicForm.formState.isDirty);
 
   const subject = subjectById.get(params.subjectId);
+  const resolvedCover = useResolvedStudyImage(userId, subject?.cover_image_id);
+  const [loadedCoverUrl, setLoadedCoverUrl] = React.useState<string | null>(
+    null
+  );
   const topics = React.useMemo(
     () => topicsBySubject.get(params.subjectId) ?? [],
     [topicsBySubject, params.subjectId]
@@ -244,6 +250,9 @@ function SubjectDetailContent() {
 
   const totalQuestions = questionCountBySubject.get(subject.id) ?? 0;
   const totalReviewers = reviewerCountBySubject.get(subject.id) ?? 0;
+  const coverUrl = resolvedCover?.url ?? null;
+  const hasCover = Boolean(subject.cover_image_id && coverUrl);
+  const isCoverReady = Boolean(coverUrl && loadedCoverUrl === coverUrl);
   const deleteNoteCount = deleteTarget
     ? (reviewersByTopic.get(deleteTarget.id)?.length ?? 0)
     : 0;
@@ -270,26 +279,86 @@ function SubjectDetailContent() {
       </nav>
 
       {/* Subject Hero Card */}
-      <Card>
+      <Card
+        className={cn(
+          "relative isolate overflow-hidden",
+          hasCover && "border-black/10 dark:border-white/12 bg-[#121218]"
+        )}
+      >
+        {hasCover && coverUrl ? (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={coverUrl}
+              alt=""
+              decoding="async"
+              onLoad={() => setLoadedCoverUrl(coverUrl)}
+              style={{
+                objectPosition: `${subject.cover_position_x}% ${subject.cover_position_y}%`,
+              }}
+              className={cn(
+                "h-full w-full object-cover transition-opacity duration-300 ease-out",
+                isCoverReady ? "opacity-100" : "opacity-0"
+              )}
+            />
+            <div
+              style={{ background: SUBJECT_COVER_GRADIENT }}
+              className="absolute inset-0"
+            />
+          </div>
+        ) : null}
         <CardContent className="flex flex-col gap-4 p-5 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2 max-w-2xl min-w-0">
-            <h1 className="text-2xl sm:text-[30px] font-semibold leading-tight tracking-tight text-foreground break-words">
+            <h1
+              className={cn(
+                "text-2xl sm:text-[30px] font-semibold leading-tight tracking-tight break-words",
+                hasCover
+                  ? "text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.4)]"
+                  : "text-foreground"
+              )}
+            >
               {subject.name}
             </h1>
             {subject.description ? (
-              <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
+              <p
+                className={cn(
+                  "text-sm sm:text-base leading-relaxed",
+                  hasCover ? "text-white/80" : "text-muted-foreground"
+                )}
+              >
                 {subject.description}
               </p>
             ) : null}
             <div className="flex flex-wrap items-center gap-2 pt-1 tabular-nums">
-              <Badge variant="default">
+              <Badge
+                variant="default"
+                className={cn(
+                  hasCover &&
+                    "border border-white/15 bg-black/45 text-white/95 backdrop-blur-md"
+                )}
+              >
                 {topics.length} {topics.length === 1 ? "topic" : "topics"}
               </Badge>
-              <Badge variant="default">
+              <Badge
+                variant="default"
+                className={cn(
+                  hasCover &&
+                    "border border-white/15 bg-black/45 text-white/95 backdrop-blur-md"
+                )}
+              >
                 {totalReviewers}{" "}
                 {totalReviewers === 1 ? "reviewer" : "reviewers"}
               </Badge>
-              <Badge variant="brand">
+              <Badge
+                variant="brand"
+                className={cn(
+                  hasCover &&
+                    "border border-white/15 bg-brand/80 text-white backdrop-blur-md"
+                )}
+              >
                 {totalQuestions}{" "}
                 {totalQuestions === 1 ? "question" : "questions"}
               </Badge>
@@ -297,19 +366,42 @@ function SubjectDetailContent() {
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center shrink-0">
-            <Button onClick={openCreateTopic} className={PRIMARY_ACTION_BUTTON_CLASS}>
+            <Button
+              onClick={openCreateTopic}
+              className={cn(
+                PRIMARY_ACTION_BUTTON_CLASS,
+                hasCover &&
+                  "bg-white text-neutral-950 hover:bg-white/90"
+              )}
+            >
               <Plus className="h-4 w-4" aria-hidden="true" />
               New topic
             </Button>
             {totalQuestions > 0 ? (
               <>
-                <Button asChild variant="outline" className="h-11 w-full sm:h-10 sm:w-auto">
+                <Button
+                  asChild
+                  variant="outline"
+                  className={cn(
+                    "h-11 w-full sm:h-10 sm:w-auto",
+                    hasCover &&
+                      "border-white/20 bg-black/45 text-white backdrop-blur-md hover:border-white/35 hover:bg-black/65 hover:text-white"
+                  )}
+                >
                   <Link href={`/quiz?subject=${subject.id}`} prefetch={false}>
                     <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
                     Practice quiz
                   </Link>
                 </Button>
-                <Button asChild variant="outline" className="h-11 w-full sm:h-10 sm:w-auto">
+                <Button
+                  asChild
+                  variant="outline"
+                  className={cn(
+                    "h-11 w-full sm:h-10 sm:w-auto",
+                    hasCover &&
+                      "border-white/20 bg-black/45 text-white backdrop-blur-md hover:border-white/35 hover:bg-black/65 hover:text-white"
+                  )}
+                >
                   <Link
                     href={`/flashcards?subject=${subject.id}`}
                     prefetch={false}

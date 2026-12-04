@@ -120,6 +120,9 @@ export interface SubjectRow {
   user_id: string;
   name: string;
   description: string | null;
+  cover_image_id: string | null;
+  cover_position_x: number;
+  cover_position_y: number;
   created_at: string;
   updated_at: string;
 }
@@ -355,7 +358,17 @@ export interface CatalogSnapshot {
   userId: string;
   version: string;
   cachedAt: number;
-  subjects: Pick<SubjectRow, "id" | "name" | "description" | "created_at" | "updated_at">[];
+  subjects: Pick<
+    SubjectRow,
+    | "id"
+    | "name"
+    | "description"
+    | "cover_image_id"
+    | "cover_position_x"
+    | "cover_position_y"
+    | "created_at"
+    | "updated_at"
+  >[];
   topics: Pick<TopicRow, "id" | "subject_id" | "name" | "description" | "created_at" | "updated_at">[];
   reviewers: Pick<ReviewerSummaryRow, "id" | "topic_id" | "title" | "tags" | "created_at" | "updated_at">[];
   questionStats: TopicQuestionStat[];
