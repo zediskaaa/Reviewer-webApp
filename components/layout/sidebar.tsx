@@ -115,8 +115,8 @@ export function SidebarNavigation({
               onClick={onNavigate}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "group relative flex items-center gap-3 rounded-[14px] px-3 py-2.5 text-sm font-medium transition-[color,background-color] duration-150 min-h-[44px]",
-                collapsed && "justify-center px-0",
+                "group relative flex items-center rounded-[14px] py-2.5 text-sm font-medium transition-[color,background-color,padding,gap] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] min-h-[44px]",
+                collapsed ? "gap-0 px-[7.5px]" : "gap-3 px-3",
                 active
                   ? "bg-brand-soft text-brand-text"
                   : "text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
@@ -137,11 +137,18 @@ export function SidebarNavigation({
                 )}
                 aria-hidden="true"
               />
-              {!collapsed ? (
-                <span className="truncate">{item.label}</span>
-              ) : (
-                <span className="sr-only">{item.label}</span>
-              )}
+              <span
+                className={cn(
+                  "overflow-hidden whitespace-nowrap transition-[max-width,opacity,transform] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                  collapsed
+                    ? "max-w-0 -translate-x-1 opacity-0"
+                    : "max-w-[168px] translate-x-0 opacity-100"
+                )}
+                aria-hidden={collapsed || undefined}
+              >
+                {item.label}
+              </span>
+              {collapsed ? <span className="sr-only">{item.label}</span> : null}
             </Link>
           );
 
@@ -173,14 +180,23 @@ export function SidebarNavigation({
             href="/"
             prefetch={false}
             onClick={onNavigate}
-            className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl"
+            className={cn(
+              "flex items-center rounded-xl transition-[gap] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              collapsed ? "gap-0" : "gap-2.5"
+            )}
           >
             <BrandMark size="md" />
-            {!collapsed ? (
-              <span className="text-[20px] font-bold tracking-[-0.03em] text-foreground">
-                folion<span className="text-brand">.</span>
-              </span>
-            ) : null}
+            <span
+              className={cn(
+                "overflow-hidden whitespace-nowrap text-[20px] font-bold tracking-[-0.03em] text-foreground transition-[max-width,opacity,transform] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                collapsed
+                  ? "max-w-0 -translate-x-1 opacity-0"
+                  : "max-w-[120px] translate-x-0 opacity-100"
+              )}
+              aria-hidden={collapsed || undefined}
+            >
+              folion<span className="text-brand">.</span>
+            </span>
           </Link>
 
           {showCollapseButton && !collapsed && onToggleCollapse ? (
@@ -224,19 +240,26 @@ export function SidebarNavigation({
               prefetch={false}
               onClick={onNavigate}
               className={cn(
-                "group flex items-center gap-3 rounded-[14px] px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-surface-subtle hover:text-foreground transition-colors duration-150 min-h-[44px]",
-                collapsed && "justify-center px-0"
+                "group flex items-center rounded-[14px] py-2.5 text-sm font-medium text-muted-foreground hover:bg-surface-subtle hover:text-foreground transition-[color,background-color,padding,gap] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] min-h-[44px]",
+                collapsed ? "gap-0 px-2" : "gap-3 px-3"
               )}
             >
               <Shield
                 className="h-[18px] w-[18px] shrink-0 text-subtle-foreground group-hover:text-foreground"
                 aria-hidden="true"
               />
-              {!collapsed ? (
-                <span>Admin</span>
-              ) : (
-                <span className="sr-only">Admin</span>
-              )}
+              <span
+                className={cn(
+                  "overflow-hidden whitespace-nowrap transition-[max-width,opacity,transform] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                  collapsed
+                    ? "max-w-0 -translate-x-1 opacity-0"
+                    : "max-w-[168px] translate-x-0 opacity-100"
+                )}
+                aria-hidden={collapsed || undefined}
+              >
+                Admin
+              </span>
+              {collapsed ? <span className="sr-only">Admin</span> : null}
             </Link>
           </IconTooltip>
         ) : null}
@@ -248,8 +271,8 @@ export function SidebarNavigation({
             onClick={onNavigate}
             aria-current={settingsActive ? "page" : undefined}
             className={cn(
-              "group relative flex items-center gap-3 rounded-[14px] px-3 py-2.5 text-sm font-medium transition-colors duration-150 min-h-[44px]",
-              collapsed && "justify-center px-0",
+              "group relative flex items-center rounded-[14px] py-2.5 text-sm font-medium transition-[color,background-color,padding,gap] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] min-h-[44px]",
+              collapsed ? "gap-0 px-2" : "gap-3 px-3",
               settingsActive
                 ? "bg-brand-soft text-brand-text"
                 : "text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
@@ -270,11 +293,18 @@ export function SidebarNavigation({
               )}
               aria-hidden="true"
             />
-            {!collapsed ? (
-              <span>Settings</span>
-            ) : (
-              <span className="sr-only">Settings</span>
-            )}
+            <span
+              className={cn(
+                "overflow-hidden whitespace-nowrap transition-[max-width,opacity,transform] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                collapsed
+                  ? "max-w-0 -translate-x-1 opacity-0"
+                  : "max-w-[168px] translate-x-0 opacity-100"
+              )}
+              aria-hidden={collapsed || undefined}
+            >
+              Settings
+            </span>
+            {collapsed ? <span className="sr-only">Settings</span> : null}
           </Link>
         </IconTooltip>
 
@@ -289,8 +319,8 @@ export function SidebarNavigation({
             aria-busy={signingOut || undefined}
             onClick={() => void handleLogout()}
             className={cn(
-              "group flex w-full items-center gap-3 rounded-[14px] px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-destructive-soft hover:text-destructive-text transition-colors duration-150 min-h-[44px] cursor-pointer disabled:opacity-60",
-              collapsed && "justify-center px-0"
+              "group flex w-full items-center rounded-[14px] py-2.5 text-sm font-medium text-muted-foreground hover:bg-destructive-soft hover:text-destructive-text transition-[color,background-color,padding,gap] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] min-h-[44px] cursor-pointer disabled:opacity-60",
+              collapsed ? "gap-0 px-2" : "gap-3 px-3"
             )}
           >
             {signingOut ? (
@@ -304,13 +334,22 @@ export function SidebarNavigation({
                 aria-hidden="true"
               />
             )}
-            {!collapsed ? (
-              <span>{signingOut ? "Signing out..." : "Logout"}</span>
-            ) : (
+            <span
+              className={cn(
+                "overflow-hidden whitespace-nowrap transition-[max-width,opacity,transform] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                collapsed
+                  ? "max-w-0 -translate-x-1 opacity-0"
+                  : "max-w-[168px] translate-x-0 opacity-100"
+              )}
+              aria-hidden={collapsed || undefined}
+            >
+              {signingOut ? "Signing out..." : "Logout"}
+            </span>
+            {collapsed ? (
               <span className="sr-only">
                 {signingOut ? "Signing out..." : "Logout"}
               </span>
-            )}
+            ) : null}
           </button>
         </IconTooltip>
       </div>

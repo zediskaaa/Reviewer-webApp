@@ -16,7 +16,10 @@ const SheetOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Overlay
     ref={ref}
-    className={cn("folio-overlay fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]", className)}
+    className={cn(
+      "folio-sheet-overlay fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]",
+      className
+    )}
     {...props}
   />
 ));
@@ -36,15 +39,17 @@ const SheetContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed inset-y-0 z-50 flex w-[280px] max-w-[85vw] flex-col bg-card text-card-foreground border-border shadow-lg transition-transform duration-200",
-        side === "left" ? "left-0 border-r rounded-r-[24px]" : "right-0 border-l rounded-l-[24px]",
+        "fixed inset-y-0 z-50 flex w-[280px] max-w-[85vw] flex-col bg-card text-card-foreground border-border shadow-xl will-change-transform",
+        side === "left"
+          ? "folio-sheet-left left-0 border-r rounded-r-[24px]"
+          : "folio-sheet-right right-0 border-l rounded-l-[24px]",
         className
       )}
       {...props}
     >
       {children}
       <DialogPrimitive.Close
-        className="absolute right-4 top-4 inline-flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+        className="absolute right-4 top-4 inline-flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground transition-[color,background-color,transform] duration-150 hover:bg-surface-subtle hover:text-foreground active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
         aria-label="Close navigation"
       >
         <X className="h-4 w-4" aria-hidden="true" />

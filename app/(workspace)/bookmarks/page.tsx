@@ -242,11 +242,19 @@ export default function BookmarksPage() {
                   <Card
                     key={entry.reviewerId}
                     className={cn(
-                      "group relative transition-colors duration-150 hover:border-border-strong",
+                      "group relative isolate overflow-hidden transition-colors duration-150 hover:border-border-strong",
                       reviewer &&
                         "cursor-pointer hover:bg-surface-subtle/35 has-[a.card-stretch-link:focus-visible]:ring-2 has-[a.card-stretch-link:focus-visible]:ring-ring"
                     )}
                   >
+                    {reviewer ? (
+                      <Link
+                        href={`/reviewers/${entry.reviewerId}`}
+                        prefetch={false}
+                        aria-label={`Open ${reviewer.title}`}
+                        className="card-stretch-link absolute inset-0 z-[2] rounded-[22px] focus-visible:outline-none"
+                      />
+                    ) : null}
                     <CardContent className="flex h-full flex-col justify-between gap-4 p-5">
                       <div className="space-y-2 min-w-0">
                         <div className="flex items-start justify-between gap-2">
@@ -282,13 +290,9 @@ export default function BookmarksPage() {
                         </div>
 
                         {reviewer ? (
-                          <Link
-                            href={`/reviewers/${entry.reviewerId}`}
-                            prefetch={false}
-                            className="card-stretch-link block text-base font-medium text-foreground group-hover:text-brand-text transition-colors break-words focus-visible:outline-none after:absolute after:inset-0 after:z-0 after:rounded-[22px] after:content-['']"
-                          >
+                          <p className="text-base font-medium text-foreground group-hover:text-brand-text transition-colors break-words">
                             {reviewer.title}
-                          </Link>
+                          </p>
                         ) : (
                           <p className="text-base font-medium text-foreground break-words">
                             Reviewer removed

@@ -39,6 +39,7 @@ import {
   invalidateCatalogCache,
 } from "@/lib/cache/indexed-db";
 import { topicInputSchema } from "@/lib/validation/schemas";
+import { hasDuplicateByKey } from "@/lib/validation/duplicates";
 import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
 import { notifyError, notifySuccess } from "@/lib/ui/toast";
 import type { z } from "zod";
@@ -169,6 +170,19 @@ function SubjectDetailContent() {
 
   const onSaveTopic = async (values: TopicFormInput) => {
     setSubmitError(null);
+    if (
+      hasDuplicateByKey(
+        values.name,
+        topics,
+        (t) => t.name,
+        editingTopic?.id
+      )
+    ) {
+      const msg = `A topic named "${values.name.trim()}" already exists in this subject.`;
+      topicForm.setError("name", { type: "manual", message: msg });
+      setSubmitError(msg);
+      return;
+    }
     try {
       const payload = { ...values, subject_id: params.subjectId };
       const res = editingTopic

@@ -1,4 +1,29 @@
 import { questionInputSchema, type QuestionInput } from "@/lib/validation/schemas";
+import { buildQuestionDuplicateSignature } from "@/lib/validation/duplicates";
+
+function flagInBatchDuplicateRows(
+  rows: BulkImportRowResult[]
+): BulkImportRowResult[] {
+  const seen = new Map<string, number>();
+  return rows.map((row) => {
+    if (!row.valid || !row.data) return row;
+    const sig = `${row.data.topic_id}::${buildQuestionDuplicateSignature(row.data)}`;
+    const firstRowIndex = seen.get(sig);
+    if (firstRowIndex !== undefined) {
+      return {
+        ...row,
+        valid: false,
+        data: undefined,
+        errors: [
+          ...row.errors,
+          `Duplicate of row #${firstRowIndex} in this import.`,
+        ],
+      };
+    }
+    seen.set(sig, row.index);
+    return row;
+  });
+}
 
 export interface BulkImportRowResult {
   index: number;
@@ -131,7 +156,7 @@ export function validateBulkJsonImport(
     };
   });
 
-  return { rows };
+  return { rows: flagInBatchDuplicateRows(rows) };
 }
 
 /**
@@ -222,5 +247,5 @@ export function validateBulkCsvImport(
     }
   }
 
-  return { rows };
+  return { rows: flagInBatchDuplicateRows(rows) };
 }

@@ -22,6 +22,7 @@ import {
 import { invalidateCatalogCache } from "@/lib/cache/indexed-db";
 import { uploadStudyImage, isUploadAbortError } from "@/lib/images/storage";
 import { subjectInputSchema } from "@/lib/validation/schemas";
+import { hasDuplicateByKey } from "@/lib/validation/duplicates";
 import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
 import { notifyError, notifySuccess } from "@/lib/ui/toast";
 import type { z } from "zod";
@@ -182,6 +183,19 @@ function SubjectsContent() {
 
   const onSubmit = async (values: SubjectFormInput) => {
     setSubmitError(null);
+    if (
+      hasDuplicateByKey(
+        values.name,
+        catalog?.subjects ?? [],
+        (s) => s.name,
+        editingSubject?.id
+      )
+    ) {
+      const msg = `A subject named "${values.name.trim()}" already exists.`;
+      form.setError("name", { type: "manual", message: msg });
+      setSubmitError(msg);
+      return;
+    }
     try {
       let finalCoverImageId = coverDraft.existingImageId;
 
@@ -370,7 +384,7 @@ function SubjectsContent() {
               key={subject.id}
               userId={userId}
               subject={subject}
-              topics={topicsBySubject.get(subject.id) ?? []}
+              topicCount={topicsBySubject.get(subject.id)?.length ?? 0}
               reviewerCount={reviewerCountBySubject.get(subject.id) ?? 0}
               questionCount={questionCountBySubject.get(subject.id) ?? 0}
               accentTintClass={ACCENT_TINTS[idx % ACCENT_TINTS.length]!}

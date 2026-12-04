@@ -14,6 +14,17 @@ import {
   topicInputSchema,
   uuidSchema,
 } from "@/lib/validation/schemas";
+import {
+  buildFlashcardDuplicateSignature,
+  buildQuestionDuplicateSignature,
+  buildUniqueCopyQuestionText,
+  findDuplicateChoiceText,
+  hasDuplicateByKey,
+} from "@/lib/validation/duplicates";
+import {
+  QUESTION_TYPE_LABELS,
+  type FlashcardOnlyType,
+} from "@/types/database";
 
 const bulkDeleteIdsSchema = z
   .array(uuidSchema)
@@ -82,6 +93,24 @@ export async function createSubjectAction(
     }
 
     const supabase = await createServerSupabaseClient();
+    const { data: existingSubjects } = await supabase
+      .from("subjects")
+      .select("id, name")
+      .eq("user_id", userId);
+
+    if (
+      hasDuplicateByKey(
+        parsed.data.name,
+        existingSubjects ?? [],
+        (s) => s.name
+      )
+    ) {
+      return {
+        ok: false,
+        error: `A subject named "${parsed.data.name}" already exists.`,
+      };
+    }
+
     if (parsed.data.cover_image_id) {
       const coverErr = await assertOwnedReadyCoverImage(
         supabase,
@@ -150,6 +179,25 @@ export async function updateSubjectAction(
     }
 
     const supabase = await createServerSupabaseClient();
+    const { data: existingSubjects } = await supabase
+      .from("subjects")
+      .select("id, name")
+      .eq("user_id", userId);
+
+    if (
+      hasDuplicateByKey(
+        parsed.data.name,
+        existingSubjects ?? [],
+        (s) => s.name,
+        validId.data
+      )
+    ) {
+      return {
+        ok: false,
+        error: `A subject named "${parsed.data.name}" already exists.`,
+      };
+    }
+
     if (parsed.data.cover_image_id) {
       const coverErr = await assertOwnedReadyCoverImage(
         supabase,
@@ -248,6 +296,21 @@ export async function createTopicAction(
     }
 
     const supabase = await createServerSupabaseClient();
+    const { data: existingTopics } = await supabase
+      .from("topics")
+      .select("id, name")
+      .eq("user_id", userId)
+      .eq("subject_id", parsed.data.subject_id);
+
+    if (
+      hasDuplicateByKey(parsed.data.name, existingTopics ?? [], (t) => t.name)
+    ) {
+      return {
+        ok: false,
+        error: `A topic named "${parsed.data.name}" already exists in this subject.`,
+      };
+    }
+
     const { data, error } = await supabase
       .from("topics")
       .insert({ ...parsed.data, user_id: userId })
@@ -285,6 +348,26 @@ export async function updateTopicAction(
     }
 
     const supabase = await createServerSupabaseClient();
+    const { data: existingTopics } = await supabase
+      .from("topics")
+      .select("id, name")
+      .eq("user_id", userId)
+      .eq("subject_id", parsed.data.subject_id);
+
+    if (
+      hasDuplicateByKey(
+        parsed.data.name,
+        existingTopics ?? [],
+        (t) => t.name,
+        validId.data
+      )
+    ) {
+      return {
+        ok: false,
+        error: `A topic named "${parsed.data.name}" already exists in this subject.`,
+      };
+    }
+
     const { error } = await supabase
       .from("topics")
       .update({
@@ -355,6 +438,25 @@ export async function createReviewerAction(
     }
 
     const supabase = await createServerSupabaseClient();
+    const { data: existingReviewers } = await supabase
+      .from("reviewers")
+      .select("id, title")
+      .eq("user_id", userId)
+      .eq("topic_id", parsed.data.topic_id);
+
+    if (
+      hasDuplicateByKey(
+        parsed.data.title,
+        existingReviewers ?? [],
+        (r) => r.title
+      )
+    ) {
+      return {
+        ok: false,
+        error: `A reviewer titled "${parsed.data.title}" already exists in this topic.`,
+      };
+    }
+
     const { data, error } = await supabase
       .from("reviewers")
       .insert({ ...parsed.data, user_id: userId })
@@ -392,6 +494,26 @@ export async function updateReviewerAction(
     }
 
     const supabase = await createServerSupabaseClient();
+    const { data: existingReviewers } = await supabase
+      .from("reviewers")
+      .select("id, title")
+      .eq("user_id", userId)
+      .eq("topic_id", parsed.data.topic_id);
+
+    if (
+      hasDuplicateByKey(
+        parsed.data.title,
+        existingReviewers ?? [],
+        (r) => r.title,
+        validId.data
+      )
+    ) {
+      return {
+        ok: false,
+        error: `A reviewer titled "${parsed.data.title}" already exists in this topic.`,
+      };
+    }
+
     const { error } = await supabase
       .from("reviewers")
       .update(parsed.data)
@@ -458,6 +580,16 @@ export async function createQuestionAction(
       return { ok: false, error: formatZodError(parsed.error.issues) };
     }
 
+    if (parsed.data.type === "multiple_choice") {
+      const dupChoice = findDuplicateChoiceText(parsed.data.choices);
+      if (dupChoice) {
+        return {
+          ok: false,
+          error: `Duplicate multiple-choice option: "${dupChoice}". Each option must be unique.`,
+        };
+      }
+    }
+
     const row = {
       user_id: userId,
       topic_id: parsed.data.topic_id,
@@ -472,6 +604,25 @@ export async function createQuestionAction(
     };
 
     const supabase = await createServerSupabaseClient();
+    const { data: existingQuestions } = await supabase
+      .from("questions")
+      .select("id, type, question")
+      .eq("user_id", userId)
+      .eq("topic_id", parsed.data.topic_id)
+      .eq("type", parsed.data.type);
+
+    const targetSig = buildQuestionDuplicateSignature(parsed.data);
+    if (
+      (existingQuestions ?? []).some(
+        (q) => buildQuestionDuplicateSignature(q) === targetSig
+      )
+    ) {
+      return {
+        ok: false,
+        error: `A ${QUESTION_TYPE_LABELS[parsed.data.type]} question with this exact prompt already exists in this topic.`,
+      };
+    }
+
     const { data, error } = await supabase
       .from("questions")
       .insert(row)
@@ -507,6 +658,16 @@ export async function updateQuestionAction(
       return { ok: false, error: formatZodError(parsed.error.issues) };
     }
 
+    if (parsed.data.type === "multiple_choice") {
+      const dupChoice = findDuplicateChoiceText(parsed.data.choices);
+      if (dupChoice) {
+        return {
+          ok: false,
+          error: `Duplicate multiple-choice option: "${dupChoice}". Each option must be unique.`,
+        };
+      }
+    }
+
     const row = {
       topic_id: parsed.data.topic_id,
       type: parsed.data.type,
@@ -520,6 +681,27 @@ export async function updateQuestionAction(
     };
 
     const supabase = await createServerSupabaseClient();
+    const { data: existingQuestions } = await supabase
+      .from("questions")
+      .select("id, type, question")
+      .eq("user_id", userId)
+      .eq("topic_id", parsed.data.topic_id)
+      .eq("type", parsed.data.type);
+
+    const targetSig = buildQuestionDuplicateSignature(parsed.data);
+    if (
+      (existingQuestions ?? []).some(
+        (q) =>
+          q.id !== validId.data &&
+          buildQuestionDuplicateSignature(q) === targetSig
+      )
+    ) {
+      return {
+        ok: false,
+        error: `A ${QUESTION_TYPE_LABELS[parsed.data.type]} question with this exact prompt already exists in this topic.`,
+      };
+    }
+
     const { error } = await supabase
       .from("questions")
       .update(row)
@@ -563,7 +745,18 @@ export async function duplicateQuestionAction(
       return { ok: false, error: "Question not found." };
     }
 
-    const copyText = `${source.question} (Copy)`.slice(0, 2000);
+    const { data: siblingQuestions } = await supabase
+      .from("questions")
+      .select("question")
+      .eq("user_id", userId)
+      .eq("topic_id", source.topic_id)
+      .eq("type", source.type);
+
+    const copyText = buildUniqueCopyQuestionText(
+      source.question,
+      (siblingQuestions ?? []).map((q) => q.question),
+      2000
+    );
     const { data: inserted, error: insertError } = await supabase
       .from("questions")
       .insert({
@@ -680,6 +873,47 @@ export async function bulkImportQuestionsAction(
       return { ok: false, error: formatZodError(parsed.error.issues) };
     }
 
+    const batchSeen = new Set<string>();
+    for (const item of parsed.data) {
+      const key = `${item.topic_id}::${buildQuestionDuplicateSignature(item)}`;
+      if (batchSeen.has(key)) {
+        return {
+          ok: false,
+          error: `Duplicate question found in import batch: "${item.question.slice(0, 80)}". Remove duplicate entries before importing.`,
+        };
+      }
+      batchSeen.add(key);
+    }
+
+    const topicIds = Array.from(new Set(parsed.data.map((i) => i.topic_id)));
+    const supabase = await createServerSupabaseClient();
+    const { data: existingRows } = await supabase
+      .from("questions")
+      .select("topic_id, type, question")
+      .eq("user_id", userId)
+      .in("topic_id", topicIds);
+
+    const existingSignatures = new Set(
+      (existingRows ?? []).map(
+        (r) => `${r.topic_id}::${buildQuestionDuplicateSignature(r)}`
+      )
+    );
+    const existingDuplicates = parsed.data.filter((item) =>
+      existingSignatures.has(
+        `${item.topic_id}::${buildQuestionDuplicateSignature(item)}`
+      )
+    );
+    if (existingDuplicates.length > 0) {
+      const first = existingDuplicates[0]!;
+      return {
+        ok: false,
+        error:
+          existingDuplicates.length === 1
+            ? `This question already exists in the topic: "${first.question.slice(0, 80)}".`
+            : `${existingDuplicates.length} questions in this import already exist in the topic (e.g., "${first.question.slice(0, 64)}"). Remove duplicates before importing.`,
+      };
+    }
+
     const rows = parsed.data.map((item) => ({
       user_id: userId,
       topic_id: item.topic_id,
@@ -693,7 +927,6 @@ export async function bulkImportQuestionsAction(
       tags: item.tags,
     }));
 
-    const supabase = await createServerSupabaseClient();
     const { data, error } = await supabase
       .from("questions")
       .insert(rows)
@@ -745,6 +978,36 @@ export async function createFlashcardAction(
     };
 
     const supabase = await createServerSupabaseClient();
+    const { data: existingCards } = await supabase
+      .from("questions")
+      .select("id, type, question, question_json, answer")
+      .eq("user_id", userId)
+      .eq("topic_id", parsed.data.topic_id)
+      .eq("type", parsed.data.type);
+
+    const cardSig = buildFlashcardDuplicateSignature({
+      type: parsed.data.type,
+      question: parsed.data.question,
+      question_json: parsed.data.question_json,
+      answer: parsed.data.answer,
+    });
+    if (
+      (existingCards ?? []).some(
+        (c) =>
+          buildFlashcardDuplicateSignature({
+            type: c.type as FlashcardOnlyType,
+            question: c.question,
+            question_json: c.question_json,
+            answer: c.answer,
+          }) === cardSig
+      )
+    ) {
+      return {
+        ok: false,
+        error: "A duplicate flashcard already exists in this topic.",
+      };
+    }
+
     const { data, error } = await supabase
       .from("questions")
       .insert(row)
@@ -794,6 +1057,37 @@ export async function updateFlashcardAction(
     };
 
     const supabase = await createServerSupabaseClient();
+    const { data: existingCards } = await supabase
+      .from("questions")
+      .select("id, type, question, question_json, answer")
+      .eq("user_id", userId)
+      .eq("topic_id", parsed.data.topic_id)
+      .eq("type", parsed.data.type);
+
+    const cardSig = buildFlashcardDuplicateSignature({
+      type: parsed.data.type,
+      question: parsed.data.question,
+      question_json: parsed.data.question_json,
+      answer: parsed.data.answer,
+    });
+    if (
+      (existingCards ?? []).some(
+        (c) =>
+          c.id !== validId.data &&
+          buildFlashcardDuplicateSignature({
+            type: c.type as FlashcardOnlyType,
+            question: c.question,
+            question_json: c.question_json,
+            answer: c.answer,
+          }) === cardSig
+      )
+    ) {
+      return {
+        ok: false,
+        error: "A duplicate flashcard already exists in this topic.",
+      };
+    }
+
     const { error } = await supabase
       .from("questions")
       .update(row)

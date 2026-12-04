@@ -43,11 +43,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Desktop sidebar */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-40 hidden lg:block p-3 transition-[width] duration-200 ease-out",
+          "fixed inset-y-0 left-0 z-40 hidden lg:block p-3 transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
           collapsed ? "w-[88px]" : "w-[264px]"
         )}
       >
-        <div className="h-full rounded-[24px] border border-border bg-card">
+        <div className="h-full overflow-hidden rounded-[24px] border border-border bg-card">
           <SidebarNavigation
             collapsed={collapsed}
             onToggleCollapse={handleToggleCollapse}
@@ -73,7 +73,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main content region */}
       <div
         className={cn(
-          "flex min-h-screen flex-col transition-[padding-left] duration-200 ease-out",
+          "flex min-h-screen flex-col transition-[padding-left] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
           collapsed ? "lg:pl-[88px]" : "lg:pl-[264px]"
         )}
       >

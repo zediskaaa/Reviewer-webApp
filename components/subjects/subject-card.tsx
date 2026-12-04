@@ -29,7 +29,7 @@ export interface SubjectCardItem {
 interface SubjectCardProps {
   userId: string;
   subject: SubjectCardItem;
-  topics: Array<{ id: string; name: string }>;
+  topicCount: number;
   reviewerCount: number;
   questionCount: number;
   accentTintClass: string;
@@ -40,7 +40,7 @@ interface SubjectCardProps {
 export function SubjectCard({
   userId,
   subject,
-  topics,
+  topicCount,
   reviewerCount,
   questionCount,
   accentTintClass,
@@ -63,6 +63,14 @@ export function SubjectCard({
           : "hover:border-border-strong hover:bg-surface-subtle/35"
       )}
     >
+      {/* Full-card clickable overlay link — direct child of Card so filter/overflow never clips it */}
+      <Link
+        href={`/subjects/${subject.id}`}
+        prefetch={false}
+        aria-label={`Open ${subject.name}`}
+        className="card-stretch-link absolute inset-0 z-[2] rounded-[22px] focus-visible:outline-none"
+      />
+
       {/* Full-bleed background cover image + refined bottom-darkening gradient */}
       {hasCover && coverUrl ? (
         <div
@@ -112,7 +120,7 @@ export function SubjectCard({
                   "border border-white/15 bg-black/55 text-white/95 backdrop-blur-md"
               )}
             >
-              {topics.length} {topics.length === 1 ? "topic" : "topics"}
+              {topicCount} {topicCount === 1 ? "topic" : "topics"}
             </Badge>
             <IconTooltip label="Edit subject">
               <Button
@@ -159,22 +167,13 @@ export function SubjectCard({
 
         <CardTitle
           className={cn(
-            "text-lg font-semibold leading-snug",
-            hasCover && "text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.65)]"
+            "line-clamp-2 text-lg font-semibold leading-snug transition-colors",
+            hasCover
+              ? "text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.65)] group-hover:text-white/90"
+              : "group-hover:text-brand-text"
           )}
         >
-          <Link
-            href={`/subjects/${subject.id}`}
-            prefetch={false}
-            className={cn(
-              "card-stretch-link line-clamp-2 transition-colors focus-visible:outline-none after:absolute after:inset-0 after:z-0 after:rounded-[22px] after:content-['']",
-              hasCover
-                ? "text-white group-hover:text-white/90"
-                : "group-hover:text-brand-text"
-            )}
-          >
-            {subject.name}
-          </Link>
+          {subject.name}
         </CardTitle>
         {subject.description ? (
           <p
@@ -190,37 +189,7 @@ export function SubjectCard({
         ) : null}
       </CardHeader>
 
-      <CardContent className="space-y-4">
-        {topics.length > 0 ? (
-          <div className="flex flex-wrap gap-1.5">
-            {topics.slice(0, 3).map((topic) => (
-              <Link
-                key={topic.id}
-                href={`/subjects/${subject.id}?topic=${topic.id}`}
-                prefetch={false}
-                className={cn(
-                  "relative z-10 max-w-[180px] truncate rounded-full border px-2.5 py-1 text-xs transition-colors",
-                  hasCover
-                    ? "border-white/15 bg-black/55 text-white/95 backdrop-blur-md hover:border-white/30 hover:bg-black/70 hover:text-white"
-                    : "border-border bg-surface-subtle text-muted-foreground hover:border-border-strong hover:text-foreground"
-                )}
-              >
-                {topic.name}
-              </Link>
-            ))}
-            {topics.length > 3 ? (
-              <span
-                className={cn(
-                  "rounded-full px-2 py-1 text-xs",
-                  hasCover ? "text-white/75" : "text-subtle-foreground"
-                )}
-              >
-                +{topics.length - 3} more
-              </span>
-            ) : null}
-          </div>
-        ) : null}
-
+      <CardContent className="pt-2">
         <div
           className={cn(
             "flex items-center justify-between border-t pt-4",

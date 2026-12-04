@@ -313,8 +313,14 @@ export default function ReviewersPage() {
             return (
               <Card
                 key={reviewer.id}
-                className="group relative cursor-pointer transition-colors duration-150 hover:border-border-strong hover:bg-surface-subtle/35 has-[a.card-stretch-link:focus-visible]:ring-2 has-[a.card-stretch-link:focus-visible]:ring-ring"
+                className="group relative isolate overflow-hidden cursor-pointer transition-colors duration-150 hover:border-border-strong hover:bg-surface-subtle/35 has-[a.card-stretch-link:focus-visible]:ring-2 has-[a.card-stretch-link:focus-visible]:ring-ring"
               >
+                <Link
+                  href={`/reviewers/${reviewer.id}`}
+                  prefetch={false}
+                  aria-label={`Open ${reviewer.title}`}
+                  className="card-stretch-link absolute inset-0 z-[2] rounded-[22px] focus-visible:outline-none"
+                />
                 <CardContent className="flex h-full flex-col justify-between gap-4 p-5 sm:p-6">
                   <div className="space-y-2.5 min-w-0">
                     <div className="flex items-start justify-between gap-2">
@@ -404,15 +410,9 @@ export default function ReviewersPage() {
                       </div>
                     </div>
 
-                    <Link
-                      href={`/reviewers/${reviewer.id}`}
-                      prefetch={false}
-                      className="card-stretch-link block focus-visible:outline-none after:absolute after:inset-0 after:z-0 after:rounded-[22px] after:content-['']"
-                    >
-                      <h2 className="line-clamp-2 text-lg font-medium leading-snug text-foreground group-hover:text-brand-text transition-colors break-words">
-                        {reviewer.title}
-                      </h2>
-                    </Link>
+                    <h2 className="line-clamp-2 text-lg font-medium leading-snug text-foreground group-hover:text-brand-text transition-colors break-words">
+                      {reviewer.title}
+                    </h2>
 
                     {reviewer.tags && reviewer.tags.length > 0 ? (
                       <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
