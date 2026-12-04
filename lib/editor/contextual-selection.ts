@@ -1,5 +1,6 @@
 import type { Editor } from "@tiptap/react";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
+import type { ImageContextKind } from "@/lib/images/config";
 import {
   extractClozeGroupsFromDoc,
   sanitizeRichTextDoc,
@@ -7,6 +8,147 @@ import {
 import type { RichTextDoc } from "@/types/database";
 
 export const MAX_CLOZE_GROUP = 20;
+
+export type ContextualEditorProfile =
+  | "cloze"
+  | "reviewer"
+  | "flashcard"
+  | "question";
+
+export type ContextualFormatActionId =
+  | "bold"
+  | "italic"
+  | "underline"
+  | "highlight"
+  | "textColor"
+  | "strike"
+  | "subscript"
+  | "superscript"
+  | "code"
+  | "link"
+  | "clear";
+
+export interface ContextualToolbarConfig {
+  profile: ContextualEditorProfile;
+  showCloze: boolean;
+  /** Actions rendered directly on the floating horizontal pill */
+  primaryActions: ContextualFormatActionId[];
+  /** Actions rendered inside the expandable More menu */
+  moreActions: ContextualFormatActionId[];
+}
+
+const ACTION_REQUIRED_MARK: Record<ContextualFormatActionId, string | null> = {
+  bold: "bold",
+  italic: "italic",
+  underline: "underline",
+  highlight: "highlight",
+  textColor: "textStyle",
+  strike: "strike",
+  subscript: "subscript",
+  superscript: "superscript",
+  code: "code",
+  link: "link",
+  clear: null,
+};
+
+/**
+ * Centralized editor-capability adapter that maps each Folion editing context
+ * (Reviewer notes, Basic/Cloze/Occlusion flashcards, Quiz questions & explanations)
+ * to the exact set of supported floating toolbar actions.
+ * Filters strictly against active ProseMirror schema marks so unsupported actions
+ * are never rendered.
+ */
+export function resolveContextualToolbarConfig(options: {
+  context: ImageContextKind;
+  enableCloze?: boolean;
+  supportedMarks?: ReadonlySet<string> | null;
+}): ContextualToolbarConfig {
+  const { context, enableCloze = false, supportedMarks = null } = options;
+
+  const isSupported = (action: ContextualFormatActionId): boolean => {
+    const mark = ACTION_REQUIRED_MARK[action];
+    if (!mark || !supportedMarks) return true;
+    return supportedMarks.has(mark);
+  };
+
+  const canUseCloze =
+    Boolean(enableCloze) &&
+    (!supportedMarks || supportedMarks.has("cloze"));
+
+  if (canUseCloze) {
+    return {
+      profile: "cloze",
+      showCloze: true,
+      primaryActions: (
+        ["bold", "italic", "underline"] as ContextualFormatActionId[]
+      ).filter(isSupported),
+      moreActions: (
+        [
+          "strike",
+          "highlight",
+          "textColor",
+          "subscript",
+          "superscript",
+          "code",
+          "link",
+          "clear",
+        ] as ContextualFormatActionId[]
+      ).filter(isSupported),
+    };
+  }
+
+  if (context === "reviewer") {
+    return {
+      profile: "reviewer",
+      showCloze: false,
+      primaryActions: (
+        [
+          "bold",
+          "italic",
+          "underline",
+          "highlight",
+          "link",
+        ] as ContextualFormatActionId[]
+      ).filter(isSupported),
+      moreActions: (
+        [
+          "strike",
+          "highlight",
+          "textColor",
+          "subscript",
+          "superscript",
+          "code",
+          "clear",
+        ] as ContextualFormatActionId[]
+      ).filter(isSupported),
+    };
+  }
+
+  const profile: ContextualEditorProfile =
+    context === "flashcard_front" || context === "flashcard_back"
+      ? "flashcard"
+      : "question";
+
+  return {
+    profile,
+    showCloze: false,
+    primaryActions: (
+      ["bold", "italic", "underline", "highlight"] as ContextualFormatActionId[]
+    ).filter(isSupported),
+    moreActions: (
+      [
+        "strike",
+        "highlight",
+        "textColor",
+        "subscript",
+        "superscript",
+        "code",
+        "link",
+        "clear",
+      ] as ContextualFormatActionId[]
+    ).filter(isSupported),
+  };
+}
 
 export interface ClozeSelectionState {
   /** True when the selection contains at least one non-whitespace character */

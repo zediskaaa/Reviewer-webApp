@@ -31,16 +31,20 @@ import {
   computeNextClozeGroup,
   inspectClozeSelection,
   removeClozeFromSelection,
+  resolveContextualToolbarConfig,
   updateClozeSelectionGroup,
+  type ContextualFormatActionId,
   type FloatingToolbarPositionResult,
   type RectLike,
 } from "@/lib/editor/contextual-selection";
+import type { ImageContextKind } from "@/lib/images/config";
 import { sanitizeRichTextDoc } from "@/lib/rich-text/schema";
 import { notifyInfo } from "@/lib/ui/toast";
 import { cn } from "@/lib/utils";
 
 export interface FloatingSelectionToolbarProps {
   editor: Editor;
+  context?: ImageContextKind;
   containerRef: React.RefObject<HTMLDivElement | null>;
   scrollContainerRef?: React.RefObject<HTMLDivElement | null>;
   disabled?: boolean;
@@ -135,8 +139,59 @@ function detectTouchPreference(): boolean {
   }
 }
 
+/**
+ * Collects every scrollable ancestor container (including Radix DialogContent in desktop
+ * and Focus mode modals) so the floating toolbar repositions smoothly on ANY scroll
+ * and clips accurately to the true visible scroll viewport.
+ */
+function getScrollableAncestors(start: HTMLElement | null): HTMLElement[] {
+  if (!start || typeof window === "undefined") return [];
+  const results: HTMLElement[] = [];
+  let node: HTMLElement | null = start;
+  while (node && node !== document.body && node !== document.documentElement) {
+    const style = window.getComputedStyle(node);
+    const overflowY = style.overflowY;
+    const isScrollable =
+      overflowY === "auto" ||
+      overflowY === "scroll" ||
+      overflowY === "overlay" ||
+      node.getAttribute("role") === "dialog";
+    if (isScrollable) {
+      results.push(node);
+    }
+    node = node.parentElement;
+  }
+  return results;
+}
+
+function computeVisibleClipRect(
+  anchorEl: HTMLElement,
+  ancestors: HTMLElement[],
+  viewportWidth: number,
+  viewportHeight: number,
+  viewportOffsetTop: number
+): RectLike {
+  let top = viewportOffsetTop;
+  let bottom = viewportOffsetTop + viewportHeight;
+  let left = 0;
+  let right = viewportWidth;
+
+  const elements = [anchorEl, ...ancestors];
+  for (const el of elements) {
+    const rect = el.getBoundingClientRect();
+    if (rect.height <= 0 || rect.width <= 0) continue;
+    top = Math.max(top, rect.top);
+    bottom = Math.min(bottom, rect.bottom);
+    left = Math.max(left, rect.left);
+    right = Math.min(right, rect.right);
+  }
+
+  return { top, bottom, left, right };
+}
+
 export function FloatingSelectionToolbar({
   editor,
+  context = "reviewer",
   containerRef,
   scrollContainerRef,
   disabled = false,
@@ -225,14 +280,23 @@ export function FloatingSelectionToolbar({
       return;
     }
 
-    const scrollRect = scrollEl.getBoundingClientRect();
     const vv = window.visualViewport;
     const viewportWidth = vv?.width ?? window.innerWidth;
     const viewportHeight = vv?.height ?? window.innerHeight;
     const viewportOffsetTop = vv?.offsetTop ?? 0;
 
+    const scrollableAncestors = getScrollableAncestors(scrollEl);
+    const clipRect = computeVisibleClipRect(
+      scrollEl,
+      scrollableAncestors,
+      viewportWidth,
+      viewportHeight,
+      viewportOffsetTop
+    );
+
     const measuredWidth =
-      pillRef.current?.offsetWidth || (enableCloze ? 264 : 236);
+      pillRef.current?.offsetWidth ||
+      (enableCloze ? 264 : context === "reviewer" ? 268 : 236);
     const measuredHeight =
       pillRef.current?.offsetHeight || (isTouchInteractionRef.current ? 46 : 40);
 
@@ -247,12 +311,7 @@ export function FloatingSelectionToolbar({
 
     const next = computeFloatingToolbarPosition({
       selectionRect,
-      scrollContainerRect: {
-        top: scrollRect.top,
-        bottom: scrollRect.bottom,
-        left: scrollRect.left,
-        right: scrollRect.right,
-      },
+      scrollContainerRect: clipRect,
       viewportWidth,
       viewportHeight,
       viewportOffsetTop,
@@ -287,7 +346,7 @@ export function FloatingSelectionToolbar({
       }
       return snapshot;
     });
-  }, [disabled, editor, containerRef, scrollContainerRef, enableCloze]);
+  }, [disabled, editor, containerRef, scrollContainerRef, enableCloze, context]);
 
   const scheduleUpdate = React.useCallback(() => {
     if (typeof window === "undefined") return;
@@ -382,7 +441,16 @@ export function FloatingSelectionToolbar({
       passive: true,
     });
 
-    scrollEl?.addEventListener("scroll", scheduleUpdate, { passive: true });
+    const scrollTargets = Array.from(
+      new Set([
+        ...(scrollEl ? [scrollEl] : []),
+        ...getScrollableAncestors(scrollEl),
+      ])
+    );
+
+    for (const target of scrollTargets) {
+      target.addEventListener("scroll", scheduleUpdate, { passive: true });
+    }
     window.addEventListener("scroll", scheduleUpdate, { passive: true });
     window.addEventListener("resize", scheduleUpdate, { passive: true });
     window.addEventListener("orientationchange", scheduleUpdate, {
@@ -406,7 +474,9 @@ export function FloatingSelectionToolbar({
       document.removeEventListener("keydown", handleKeyDown);
       document.removeEventListener("pointerdown", handleOutsidePointerDown);
 
-      scrollEl?.removeEventListener("scroll", scheduleUpdate);
+      for (const target of scrollTargets) {
+        target.removeEventListener("scroll", scheduleUpdate);
+      }
       window.removeEventListener("scroll", scheduleUpdate);
       window.removeEventListener("resize", scheduleUpdate);
       window.removeEventListener("orientationchange", scheduleUpdate);
@@ -442,7 +512,14 @@ export function FloatingSelectionToolbar({
 
   if (!activeRange) return null;
 
-  const clozeState = enableCloze
+  const supportedMarks = new Set(Object.keys(editor.schema.marks));
+  const toolbarConfig = resolveContextualToolbarConfig({
+    context,
+    enableCloze,
+    supportedMarks,
+  });
+
+  const clozeState = toolbarConfig.showCloze
     ? inspectClozeSelection(editor.state.doc, activeRange.from, activeRange.to)
     : null;
 
@@ -630,8 +707,184 @@ export function FloatingSelectionToolbar({
     markToolbarInteraction(550);
   };
 
+  const renderMoreActionTile = (action: ContextualFormatActionId) => {
+    switch (action) {
+      case "strike":
+        return (
+          <button
+            key={action}
+            type="button"
+            onPointerDown={preventFocusLoss}
+            onMouseDown={preventFocusLoss}
+            onClick={() => preserveAndRun((c) => c.toggleStrike().run())}
+            aria-pressed={editor.isActive("strike")}
+            className={cn(
+              "flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10.5px] font-medium transition-all duration-150 active:scale-95 cursor-pointer",
+              editor.isActive("strike")
+                ? "bg-brand-soft/90 text-brand-text"
+                : "text-foreground/90 hover:bg-foreground/[0.06]"
+            )}
+          >
+            <FormatStrikeIcon className="h-4 w-4" />
+            <span className="leading-none">Strike</span>
+          </button>
+        );
+      case "highlight":
+        return (
+          <button
+            key={action}
+            type="button"
+            onPointerDown={preventFocusLoss}
+            onMouseDown={preventFocusLoss}
+            onClick={() =>
+              setMoreColorSub((prev) =>
+                prev === "highlight" ? null : "highlight"
+              )
+            }
+            aria-expanded={effectiveMoreColorSub === "highlight"}
+            aria-pressed={editor.isActive("highlight")}
+            className={cn(
+              "flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10.5px] font-medium transition-all duration-150 active:scale-95 cursor-pointer",
+              editor.isActive("highlight") ||
+                effectiveMoreColorSub === "highlight"
+                ? "bg-brand-soft/90 text-brand-text"
+                : "text-foreground/90 hover:bg-foreground/[0.06]"
+            )}
+          >
+            <FormatHighlightIcon className="h-4 w-4" />
+            <span className="leading-none">Highlight</span>
+          </button>
+        );
+      case "textColor":
+        return (
+          <button
+            key={action}
+            type="button"
+            onPointerDown={preventFocusLoss}
+            onMouseDown={preventFocusLoss}
+            onClick={() =>
+              setMoreColorSub((prev) => (prev === "text" ? null : "text"))
+            }
+            aria-expanded={effectiveMoreColorSub === "text"}
+            aria-pressed={Boolean(editor.getAttributes("textStyle")?.color)}
+            className={cn(
+              "flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10.5px] font-medium transition-all duration-150 active:scale-95 cursor-pointer",
+              Boolean(editor.getAttributes("textStyle")?.color) ||
+                effectiveMoreColorSub === "text"
+                ? "bg-brand-soft/90 text-brand-text"
+                : "text-foreground/90 hover:bg-foreground/[0.06]"
+            )}
+          >
+            <FormatTextColorIcon className="h-4 w-4" />
+            <span className="leading-none">Color</span>
+          </button>
+        );
+      case "subscript":
+        return (
+          <button
+            key={action}
+            type="button"
+            onPointerDown={preventFocusLoss}
+            onMouseDown={preventFocusLoss}
+            onClick={() => preserveAndRun((c) => c.toggleSubscript().run())}
+            aria-pressed={editor.isActive("subscript")}
+            className={cn(
+              "flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10.5px] font-medium transition-all duration-150 active:scale-95 cursor-pointer",
+              editor.isActive("subscript")
+                ? "bg-brand-soft/90 text-brand-text"
+                : "text-foreground/90 hover:bg-foreground/[0.06]"
+            )}
+          >
+            <FormatSubscriptIcon className="h-4 w-4" />
+            <span className="leading-none">Sub</span>
+          </button>
+        );
+      case "superscript":
+        return (
+          <button
+            key={action}
+            type="button"
+            onPointerDown={preventFocusLoss}
+            onMouseDown={preventFocusLoss}
+            onClick={() => preserveAndRun((c) => c.toggleSuperscript().run())}
+            aria-pressed={editor.isActive("superscript")}
+            className={cn(
+              "flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10.5px] font-medium transition-all duration-150 active:scale-95 cursor-pointer",
+              editor.isActive("superscript")
+                ? "bg-brand-soft/90 text-brand-text"
+                : "text-foreground/90 hover:bg-foreground/[0.06]"
+            )}
+          >
+            <FormatSuperscriptIcon className="h-4 w-4" />
+            <span className="leading-none">Super</span>
+          </button>
+        );
+      case "code":
+        return (
+          <button
+            key={action}
+            type="button"
+            onPointerDown={preventFocusLoss}
+            onMouseDown={preventFocusLoss}
+            onClick={() => preserveAndRun((c) => c.toggleCode().run())}
+            aria-pressed={editor.isActive("code")}
+            className={cn(
+              "flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10.5px] font-medium transition-all duration-150 active:scale-95 cursor-pointer",
+              editor.isActive("code")
+                ? "bg-brand-soft/90 text-brand-text"
+                : "text-foreground/90 hover:bg-foreground/[0.06]"
+            )}
+          >
+            <FormatCodeIcon className="h-4 w-4" />
+            <span className="leading-none">Code</span>
+          </button>
+        );
+      case "link":
+        return (
+          <button
+            key={action}
+            type="button"
+            onPointerDown={preventFocusLoss}
+            onMouseDown={preventFocusLoss}
+            onClick={() => {
+              markToolbarInteraction(600);
+              setExpandedPanel(null);
+              setMoreColorSub(null);
+              onOpenLinkBar();
+            }}
+            aria-pressed={editor.isActive("link")}
+            className={cn(
+              "flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10.5px] font-medium transition-all duration-150 active:scale-95 cursor-pointer",
+              editor.isActive("link")
+                ? "bg-brand-soft/90 text-brand-text"
+                : "text-foreground/90 hover:bg-foreground/[0.06]"
+            )}
+          >
+            <FormatLinkIcon className="h-4 w-4" />
+            <span className="leading-none">Link</span>
+          </button>
+        );
+      case "clear":
+        return (
+          <button
+            key={action}
+            type="button"
+            onPointerDown={preventFocusLoss}
+            onMouseDown={preventFocusLoss}
+            onClick={() => preserveAndRun((c) => c.unsetAllMarks().run())}
+            className="flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10.5px] font-medium text-foreground/90 hover:bg-foreground/[0.06] transition-all duration-150 active:scale-95 cursor-pointer"
+          >
+            <FormatClearIcon className="h-4 w-4" />
+            <span className="leading-none">Clear</span>
+          </button>
+        );
+      default:
+        return null;
+    }
+  };
+
   const expandedDrawer =
-    effectiveExpandedPanel === "clozeGroup" && enableCloze && clozeState ? (
+    effectiveExpandedPanel === "clozeGroup" && toolbarConfig.showCloze && clozeState ? (
       <div
         role="region"
         aria-label="Edit Cloze group"
@@ -730,152 +983,9 @@ export function FloatingSelectionToolbar({
             : "top-full mt-2 folio-selection-enter-below"
         )}
       >
-        {/* Supported inline formatting actions (borderless duotone 4x2 grid) */}
+        {/* Supported inline formatting actions (adapter-driven borderless duotone grid) */}
         <div className="grid grid-cols-4 gap-1">
-          <button
-            type="button"
-            onPointerDown={preventFocusLoss}
-            onMouseDown={preventFocusLoss}
-            onClick={() => preserveAndRun((c) => c.toggleStrike().run())}
-            aria-pressed={editor.isActive("strike")}
-            className={cn(
-              "flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10.5px] font-medium transition-all duration-150 active:scale-95 cursor-pointer",
-              editor.isActive("strike")
-                ? "bg-brand-soft/90 text-brand-text"
-                : "text-foreground/90 hover:bg-foreground/[0.06]"
-            )}
-          >
-            <FormatStrikeIcon className="h-4 w-4" />
-            <span className="leading-none">Strike</span>
-          </button>
-
-          <button
-            type="button"
-            onPointerDown={preventFocusLoss}
-            onMouseDown={preventFocusLoss}
-            onClick={() =>
-              setMoreColorSub((prev) =>
-                prev === "highlight" ? null : "highlight"
-              )
-            }
-            aria-expanded={effectiveMoreColorSub === "highlight"}
-            aria-pressed={editor.isActive("highlight")}
-            className={cn(
-              "flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10.5px] font-medium transition-all duration-150 active:scale-95 cursor-pointer",
-              editor.isActive("highlight") ||
-                effectiveMoreColorSub === "highlight"
-                ? "bg-brand-soft/90 text-brand-text"
-                : "text-foreground/90 hover:bg-foreground/[0.06]"
-            )}
-          >
-            <FormatHighlightIcon className="h-4 w-4" />
-            <span className="leading-none">Highlight</span>
-          </button>
-
-          <button
-            type="button"
-            onPointerDown={preventFocusLoss}
-            onMouseDown={preventFocusLoss}
-            onClick={() =>
-              setMoreColorSub((prev) => (prev === "text" ? null : "text"))
-            }
-            aria-expanded={effectiveMoreColorSub === "text"}
-            aria-pressed={Boolean(editor.getAttributes("textStyle")?.color)}
-            className={cn(
-              "flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10.5px] font-medium transition-all duration-150 active:scale-95 cursor-pointer",
-              Boolean(editor.getAttributes("textStyle")?.color) ||
-                effectiveMoreColorSub === "text"
-                ? "bg-brand-soft/90 text-brand-text"
-                : "text-foreground/90 hover:bg-foreground/[0.06]"
-            )}
-          >
-            <FormatTextColorIcon className="h-4 w-4" />
-            <span className="leading-none">Color</span>
-          </button>
-
-          <button
-            type="button"
-            onPointerDown={preventFocusLoss}
-            onMouseDown={preventFocusLoss}
-            onClick={() => preserveAndRun((c) => c.toggleSubscript().run())}
-            aria-pressed={editor.isActive("subscript")}
-            className={cn(
-              "flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10.5px] font-medium transition-all duration-150 active:scale-95 cursor-pointer",
-              editor.isActive("subscript")
-                ? "bg-brand-soft/90 text-brand-text"
-                : "text-foreground/90 hover:bg-foreground/[0.06]"
-            )}
-          >
-            <FormatSubscriptIcon className="h-4 w-4" />
-            <span className="leading-none">Sub</span>
-          </button>
-
-          <button
-            type="button"
-            onPointerDown={preventFocusLoss}
-            onMouseDown={preventFocusLoss}
-            onClick={() => preserveAndRun((c) => c.toggleSuperscript().run())}
-            aria-pressed={editor.isActive("superscript")}
-            className={cn(
-              "flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10.5px] font-medium transition-all duration-150 active:scale-95 cursor-pointer",
-              editor.isActive("superscript")
-                ? "bg-brand-soft/90 text-brand-text"
-                : "text-foreground/90 hover:bg-foreground/[0.06]"
-            )}
-          >
-            <FormatSuperscriptIcon className="h-4 w-4" />
-            <span className="leading-none">Super</span>
-          </button>
-
-          <button
-            type="button"
-            onPointerDown={preventFocusLoss}
-            onMouseDown={preventFocusLoss}
-            onClick={() => preserveAndRun((c) => c.toggleCode().run())}
-            aria-pressed={editor.isActive("code")}
-            className={cn(
-              "flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10.5px] font-medium transition-all duration-150 active:scale-95 cursor-pointer",
-              editor.isActive("code")
-                ? "bg-brand-soft/90 text-brand-text"
-                : "text-foreground/90 hover:bg-foreground/[0.06]"
-            )}
-          >
-            <FormatCodeIcon className="h-4 w-4" />
-            <span className="leading-none">Code</span>
-          </button>
-
-          <button
-            type="button"
-            onPointerDown={preventFocusLoss}
-            onMouseDown={preventFocusLoss}
-            onClick={() => {
-              markToolbarInteraction(600);
-              setExpandedPanel(null);
-              setMoreColorSub(null);
-              onOpenLinkBar();
-            }}
-            aria-pressed={editor.isActive("link")}
-            className={cn(
-              "flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10.5px] font-medium transition-all duration-150 active:scale-95 cursor-pointer",
-              editor.isActive("link")
-                ? "bg-brand-soft/90 text-brand-text"
-                : "text-foreground/90 hover:bg-foreground/[0.06]"
-            )}
-          >
-            <FormatLinkIcon className="h-4 w-4" />
-            <span className="leading-none">Link</span>
-          </button>
-
-          <button
-            type="button"
-            onPointerDown={preventFocusLoss}
-            onMouseDown={preventFocusLoss}
-            onClick={() => preserveAndRun((c) => c.unsetAllMarks().run())}
-            className="flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10.5px] font-medium text-foreground/90 hover:bg-foreground/[0.06] transition-all duration-150 active:scale-95 cursor-pointer"
-          >
-            <FormatClearIcon className="h-4 w-4" />
-            <span className="leading-none">Clear</span>
-          </button>
+          {toolbarConfig.moreActions.map(renderMoreActionTile)}
         </div>
 
         {/* Inline Highlight / Text Color Swatch Strip */}
@@ -960,8 +1070,8 @@ export function FloatingSelectionToolbar({
           : "folio-selection-enter-below"
       )}
     >
-      {/* CLOZE CONTEXT SLOT (Prioritized on Cloze Flashcards) */}
-      {enableCloze && clozeState ? (
+      {/* CLOZE CONTEXT SLOT (Prioritized strictly on Cloze Flashcards) */}
+      {toolbarConfig.showCloze && clozeState ? (
         <>
           {clozeState.hasAnyCloze ? (
             <div className="flex items-center gap-0.5">
@@ -1093,43 +1203,73 @@ export function FloatingSelectionToolbar({
         <FormatUnderlineIcon className={iconSizeClass} />
       </button>
 
-      {/* QUICK HIGHLIGHT ON NON-CLOZE EDITORS (Reviewer notes, Basic cards, Questions) */}
-      {!enableCloze ? (
+      {/* QUICK HIGHLIGHT & LINK ON NON-CLOZE EDITORS (Adapted per profile) */}
+      {!toolbarConfig.showCloze &&
+      (toolbarConfig.primaryActions.includes("highlight") ||
+        toolbarConfig.primaryActions.includes("link")) ? (
         <>
           <span
             className="mx-0.5 h-4 w-px shrink-0 bg-border/80"
             aria-hidden="true"
           />
 
-          <button
-            type="button"
-            onPointerDown={preventFocusLoss}
-            onMouseDown={preventFocusLoss}
-            onClick={() =>
-              preserveAndRun((c) =>
-                c.toggleHighlight({ color: lastHighlightColor }).run()
-              )
-            }
-            aria-label="Toggle highlight"
-            title="Highlight"
-            aria-pressed={editor.isActive("highlight")}
-            className={cn(
-              "relative inline-flex items-center justify-center rounded-full transition-all duration-150 active:scale-95 cursor-pointer",
-              buttonSizeClass,
-              editor.isActive("highlight")
-                ? "bg-brand-soft/90 text-brand-text"
-                : "text-foreground/90 hover:bg-foreground/[0.06]"
-            )}
-          >
-            <FormatHighlightIcon className={iconSizeClass} />
-            <span
-              aria-hidden="true"
-              className="absolute bottom-1 h-[3px] w-3.5 rounded-full border border-black/15"
-              style={{
-                backgroundColor: activeHighlightColor || lastHighlightColor,
+          {toolbarConfig.primaryActions.includes("highlight") ? (
+            <button
+              type="button"
+              onPointerDown={preventFocusLoss}
+              onMouseDown={preventFocusLoss}
+              onClick={() =>
+                preserveAndRun((c) =>
+                  c.toggleHighlight({ color: lastHighlightColor }).run()
+                )
+              }
+              aria-label="Toggle highlight"
+              title="Highlight"
+              aria-pressed={editor.isActive("highlight")}
+              className={cn(
+                "relative inline-flex items-center justify-center rounded-full transition-all duration-150 active:scale-95 cursor-pointer",
+                buttonSizeClass,
+                editor.isActive("highlight")
+                  ? "bg-brand-soft/90 text-brand-text"
+                  : "text-foreground/90 hover:bg-foreground/[0.06]"
+              )}
+            >
+              <FormatHighlightIcon className={iconSizeClass} />
+              <span
+                aria-hidden="true"
+                className="absolute bottom-1 h-[3px] w-3.5 rounded-full border border-black/15"
+                style={{
+                  backgroundColor: activeHighlightColor || lastHighlightColor,
+                }}
+              />
+            </button>
+          ) : null}
+
+          {toolbarConfig.primaryActions.includes("link") ? (
+            <button
+              type="button"
+              onPointerDown={preventFocusLoss}
+              onMouseDown={preventFocusLoss}
+              onClick={() => {
+                markToolbarInteraction(600);
+                setExpandedPanel(null);
+                setMoreColorSub(null);
+                onOpenLinkBar();
               }}
-            />
-          </button>
+              aria-label="Add or edit link"
+              title="Link"
+              aria-pressed={editor.isActive("link")}
+              className={cn(
+                "inline-flex items-center justify-center rounded-full transition-all duration-150 active:scale-95 cursor-pointer",
+                buttonSizeClass,
+                editor.isActive("link")
+                  ? "bg-brand-soft/90 text-brand-text"
+                  : "text-foreground/90 hover:bg-foreground/[0.06]"
+              )}
+            >
+              <FormatLinkIcon className={iconSizeClass} />
+            </button>
+          ) : null}
         </>
       ) : null}
 

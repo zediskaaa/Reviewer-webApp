@@ -461,7 +461,8 @@ function FlashcardEditorDialogInner({
     isCompactViewport &&
       activeEditorCtx?.activeEditor &&
       activeTab === "edit" &&
-      cardType !== "flashcard_occlusion"
+      (cardType !== "flashcard_occlusion" ||
+        activeEditorLabel === "Extra study notes")
   );
 
   const exitCompactWriting = React.useCallback(() => {
@@ -949,7 +950,7 @@ function FlashcardEditorDialogInner({
 
                 {/* IMAGE OCCLUSION */}
                 {cardType === "flashcard_occlusion" ? (
-                  <div className="space-y-3">
+                  <div className={cn("space-y-3", isCompactWriting && "hidden")}>
                     <div className="space-y-1.5">
                       <Label htmlFor="occ-prompt">Prompt / Title</Label>
                       <Input
@@ -1213,7 +1214,8 @@ function FlashcardEditorDialogInner({
           </form>
 
           {/* Single Shared Docked Mobile / Tablet / iPad Toolbar */}
-          {activeTab === "edit" && cardType !== "flashcard_occlusion" ? (
+          {activeTab === "edit" &&
+          (cardType !== "flashcard_occlusion" || isEditingExtraNotes) ? (
             <AdaptiveEditorToolbar mode="docked" />
           ) : null}
         </DialogContent>

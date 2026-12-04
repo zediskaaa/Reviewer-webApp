@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { getSchema } from "@tiptap/core";
 import { createFolioExtensions } from "@/lib/editor/extensions";
 import {
@@ -6,9 +6,21 @@ import {
   computeFloatingToolbarPosition,
   computeNextClozeGroup,
   inspectClozeSelection,
+  resolveContextualToolbarConfig,
   trimSelectionWhitespace,
 } from "@/lib/editor/contextual-selection";
-import { extractClozeGroupsFromDoc } from "@/lib/rich-text/schema";
+import {
+  HIGHLIGHT_PRESETS,
+  TEXT_COLOR_PRESETS,
+  extractClozeGroupsFromDoc,
+  extractPlainTextFromDoc,
+  sanitizeRichTextDoc,
+} from "@/lib/rich-text/schema";
+import {
+  flashcardInputSchema,
+  questionInputSchema,
+  reviewerInputSchema,
+} from "@/lib/validation/schemas";
 import type { RichTextDoc } from "@/types/database";
 
 const clozeSchema = getSchema(
@@ -313,5 +325,232 @@ describe("contextual floating toolbar positioning & mobile native-menu compatibi
       isTouch: false,
     });
     expect(scrolledBelow.visible).toBe(false);
+  });
+});
+
+describe("centralized editor-specific contextual toolbar adapters", () => {
+  const fullMarks = new Set([
+    "bold",
+    "italic",
+    "underline",
+    "strike",
+    "highlight",
+    "textStyle",
+    "subscript",
+    "superscript",
+    "code",
+    "link",
+    "cloze",
+  ]);
+
+  it("configures Reviewer notes with Bold, Italic, Underline, Highlight, Link and zero Cloze", () => {
+    const cfg = resolveContextualToolbarConfig({
+      context: "reviewer",
+      enableCloze: false,
+      supportedMarks: fullMarks,
+    });
+    expect(cfg.profile).toBe("reviewer");
+    expect(cfg.showCloze).toBe(false);
+    expect(cfg.primaryActions).toEqual([
+      "bold",
+      "italic",
+      "underline",
+      "highlight",
+      "link",
+    ]);
+    expect(cfg.moreActions).toContain("strike");
+    expect(cfg.moreActions).toContain("textColor");
+    expect(cfg.moreActions).toContain("subscript");
+    expect(cfg.moreActions).toContain("superscript");
+    expect(cfg.moreActions).toContain("clear");
+  });
+
+  it("prioritizes Cloze on Cloze flashcards while hiding Cloze on Basic flashcards and Questions", () => {
+    const clozeCfg = resolveContextualToolbarConfig({
+      context: "flashcard_front",
+      enableCloze: true,
+      supportedMarks: fullMarks,
+    });
+    expect(clozeCfg.profile).toBe("cloze");
+    expect(clozeCfg.showCloze).toBe(true);
+    expect(clozeCfg.primaryActions).toEqual(["bold", "italic", "underline"]);
+    expect(clozeCfg.moreActions).toContain("link");
+    expect(clozeCfg.moreActions).toContain("highlight");
+
+    const basicCfg = resolveContextualToolbarConfig({
+      context: "flashcard_back",
+      enableCloze: false,
+      supportedMarks: fullMarks,
+    });
+    expect(basicCfg.profile).toBe("flashcard");
+    expect(basicCfg.showCloze).toBe(false);
+    expect(basicCfg.primaryActions).toEqual([
+      "bold",
+      "italic",
+      "underline",
+      "highlight",
+    ]);
+
+    const questionCfg = resolveContextualToolbarConfig({
+      context: "quiz_question",
+      enableCloze: false,
+      supportedMarks: fullMarks,
+    });
+    expect(questionCfg.profile).toBe("question");
+    expect(questionCfg.showCloze).toBe(false);
+
+    const explanationCfg = resolveContextualToolbarConfig({
+      context: "explanation",
+      enableCloze: false,
+      supportedMarks: fullMarks,
+    });
+    expect(explanationCfg.profile).toBe("question");
+    expect(explanationCfg.showCloze).toBe(false);
+  });
+
+  it("filters out any action whose underlying ProseMirror mark is unsupported", () => {
+    const minimalMarks = new Set(["bold", "italic"]);
+    const cfg = resolveContextualToolbarConfig({
+      context: "reviewer",
+      enableCloze: true,
+      supportedMarks: minimalMarks,
+    });
+    expect(cfg.showCloze).toBe(false);
+    expect(cfg.primaryActions).toEqual(["bold", "italic"]);
+    expect(cfg.moreActions).toEqual(["clear"]);
+  });
+
+  it("retains every contextual toolbar mark across save/reopen validation with zero network egress", () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    try {
+      const topicId = "11111111-2222-4333-8444-555555555555";
+      const purpleText = TEXT_COLOR_PRESETS.find((p) => p.id === "purple")!.color!;
+      const formattedDoc: RichTextDoc = {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [
+              {
+                type: "text",
+                text: "TCP",
+                marks: [
+                  { type: "bold" },
+                  { type: "italic" },
+                  { type: "underline" },
+                  { type: "highlight", attrs: { color: HIGHLIGHT_PRESETS.yellow.color } },
+                  { type: "textStyle", attrs: { color: purpleText } },
+                ],
+              },
+              { type: "text", text: " " },
+              {
+                type: "text",
+                text: "deprecated",
+                marks: [{ type: "strike" }, { type: "code" }],
+              },
+              { type: "text", text: " H" },
+              { type: "text", text: "2", marks: [{ type: "subscript" }] },
+              { type: "text", text: "O x" },
+              { type: "text", text: "2", marks: [{ type: "superscript" }] },
+              { type: "text", text: " " },
+              {
+                type: "text",
+                text: "RFC",
+                marks: [{ type: "link", attrs: { href: "https://example.com" } }],
+              },
+            ],
+          },
+        ],
+      };
+
+      const sanitized = sanitizeRichTextDoc(formattedDoc);
+      expect(sanitized).not.toBeNull();
+
+      // 1. Reviewer notes save & reopen round-trip
+      const reviewerRes = reviewerInputSchema.safeParse({
+        topic_id: topicId,
+        title: "Networking Fundamentals",
+        content: extractPlainTextFromDoc(sanitized),
+        content_json: sanitized,
+        tags: [],
+      });
+      expect(reviewerRes.success).toBe(true);
+      if (reviewerRes.success) {
+        const savedMarks =
+          reviewerRes.data.content_json?.content?.[0]?.content?.[0]?.marks?.map(
+            (m) => m.type
+          ) ?? [];
+        expect(savedMarks).toEqual([
+          "bold",
+          "italic",
+          "underline",
+          "highlight",
+          "textStyle",
+        ]);
+      }
+
+      // 2. Practice Quiz question + explanation save & reopen round-trip
+      const questionRes = questionInputSchema.safeParse({
+        topic_id: topicId,
+        type: "true_or_false",
+        question: extractPlainTextFromDoc(sanitized),
+        question_json: sanitized,
+        choices: null,
+        answer: { correct: true },
+        explanation: extractPlainTextFromDoc(sanitized),
+        explanation_json: sanitized,
+        tags: [],
+      });
+      expect(questionRes.success).toBe(true);
+
+      // 3. Cloze flashcard save & reopen round-trip (with combined formatting + cloze)
+      const clozeDoc: RichTextDoc = {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [
+              { type: "text", text: "The " },
+              {
+                type: "text",
+                text: "mitochondria",
+                marks: [
+                  { type: "bold" },
+                  { type: "cloze", attrs: { group: 1, hint: "organelle" } },
+                ],
+              },
+              { type: "text", text: " generates " },
+              {
+                type: "text",
+                text: "ATP",
+                marks: [{ type: "cloze", attrs: { group: 2, hint: null } }],
+              },
+              { type: "text", text: "." },
+            ],
+          },
+        ],
+      };
+      const clozeGroups = extractClozeGroupsFromDoc(clozeDoc);
+      expect(clozeGroups.map((g) => g.group)).toEqual([1, 2]);
+      expect(computeNextClozeGroup(clozeDoc)).toBe(3);
+
+      const flashcardRes = flashcardInputSchema.safeParse({
+        topic_id: topicId,
+        type: "flashcard_cloze",
+        question: extractPlainTextFromDoc(clozeDoc),
+        question_json: clozeDoc,
+        choices: null,
+        answer: { groups: clozeGroups },
+        explanation: extractPlainTextFromDoc(sanitized),
+        explanation_json: sanitized,
+        tags: [],
+      });
+      expect(flashcardRes.success).toBe(true);
+
+      // Confirm ZERO network requests were invoked across all client-side operations
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 });

@@ -125,9 +125,7 @@ function QuestionFormDialogInner({
   const [explanation, setExplanation] = React.useState(
     editingQuestion?.explanation ?? ""
   );
-  const [useRichMode, setUseRichMode] = React.useState<boolean>(() =>
-    Boolean(editingQuestion?.question_json || editingQuestion?.explanation_json)
-  );
+  const [useRichMode, setUseRichMode] = React.useState<boolean>(true);
   const [questionDoc, setQuestionDoc] = React.useState<RichTextDoc>(() =>
     editingQuestion?.question_json
       ? sanitizeRichTextDoc(editingQuestion.question_json) ?? EMPTY_RICH_TEXT_DOC

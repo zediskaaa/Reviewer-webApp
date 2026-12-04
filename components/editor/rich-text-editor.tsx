@@ -940,6 +940,7 @@ export function RichTextEditor({
       {editor ? (
         <FloatingSelectionToolbar
           editor={editor}
+          context={context}
           containerRef={wrapperRef}
           scrollContainerRef={scrollContainerRef}
           disabled={Boolean(

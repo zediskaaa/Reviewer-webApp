@@ -39,10 +39,11 @@ export function EditorColorPicker({
     size === "sm" ? "h-6 w-6" : size === "compact" ? "h-7 w-7" : "h-8 w-8";
 
   const runChain = () => {
-    const chain = focusEditorOnCommand
-      ? editor.chain().focus()
-      : editor.chain();
-    if (!focusEditorOnCommand && editor.state.selection.empty) {
+    let rangeToKeep: SavedEditorSelection | null = null;
+    const { from, to, empty } = editor.state.selection;
+    if (!empty && from !== to) {
+      rangeToKeep = { from, to };
+    } else {
       const saved = getSavedSelection?.();
       const maxPos = editor.state.doc.content.size;
       if (
@@ -51,10 +52,31 @@ export function EditorColorPicker({
         saved.from >= 0 &&
         saved.to <= maxPos
       ) {
-        return chain.setTextSelection(saved);
+        rangeToKeep = saved;
       }
     }
-    return chain;
+
+    const chain = focusEditorOnCommand
+      ? editor.chain().focus()
+      : editor.chain();
+    if (rangeToKeep && empty) {
+      chain.setTextSelection(rangeToKeep);
+    }
+    return { chain, rangeToKeep };
+  };
+
+  const applyWithSelectionPreserved = (
+    apply: (chain: ReturnType<Editor["chain"]>) => void
+  ) => {
+    const { chain, rangeToKeep } = runChain();
+    apply(chain);
+    if (
+      rangeToKeep &&
+      rangeToKeep.to <= editor.state.doc.content.size &&
+      rangeToKeep.from < rangeToKeep.to
+    ) {
+      editor.commands.setTextSelection(rangeToKeep);
+    }
   };
 
   if (mode === "highlight") {
@@ -82,16 +104,19 @@ export function EditorColorPicker({
             <button
               key={id}
               type="button"
-              onPointerDown={() => onBeforeInteract?.()}
+              onPointerDown={(e) => {
+                e.preventDefault();
+                onBeforeInteract?.();
+              }}
               onMouseDown={(e) => {
                 e.preventDefault();
                 onBeforeInteract?.();
               }}
               onClick={() => {
                 onBeforeInteract?.();
-                runChain()
-                  .toggleHighlight({ color: preset.color })
-                  .run();
+                applyWithSelectionPreserved((c) =>
+                  c.toggleHighlight({ color: preset.color }).run()
+                );
                 onApplied?.(preset.color);
                 onAfterCommand?.();
               }}
@@ -110,14 +135,17 @@ export function EditorColorPicker({
 
         <button
           type="button"
-          onPointerDown={() => onBeforeInteract?.()}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            onBeforeInteract?.();
+          }}
           onMouseDown={(e) => {
             e.preventDefault();
             onBeforeInteract?.();
           }}
           onClick={() => {
             onBeforeInteract?.();
-            runChain().unsetHighlight().run();
+            applyWithSelectionPreserved((c) => c.unsetHighlight().run());
             onApplied?.(null);
             onAfterCommand?.();
           }}
@@ -157,14 +185,17 @@ export function EditorColorPicker({
           <button
             key={preset.id}
             type="button"
-            onPointerDown={() => onBeforeInteract?.()}
+            onPointerDown={(e) => {
+              e.preventDefault();
+              onBeforeInteract?.();
+            }}
             onMouseDown={(e) => {
               e.preventDefault();
               onBeforeInteract?.();
             }}
             onClick={() => {
               onBeforeInteract?.();
-              runChain().setColor(preset.color).run();
+              applyWithSelectionPreserved((c) => c.setColor(preset.color).run());
               onApplied?.(preset.color);
               onAfterCommand?.();
             }}
@@ -183,14 +214,17 @@ export function EditorColorPicker({
 
       <button
         type="button"
-        onPointerDown={() => onBeforeInteract?.()}
+        onPointerDown={(e) => {
+          e.preventDefault();
+          onBeforeInteract?.();
+        }}
         onMouseDown={(e) => {
           e.preventDefault();
           onBeforeInteract?.();
         }}
         onClick={() => {
           onBeforeInteract?.();
-          runChain().unsetColor().run();
+          applyWithSelectionPreserved((c) => c.unsetColor().run());
           onApplied?.(null);
           onAfterCommand?.();
         }}
