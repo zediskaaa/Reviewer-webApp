@@ -961,7 +961,7 @@ function FlashcardEditorDialogInner({
                 className={cn(
                   isCompactWriting
                     ? "mt-0 flex min-h-0 flex-1 flex-col px-3 pt-2.5 pb-2"
-                    : "mt-4 space-y-4"
+                    : "mt-1.5 space-y-3.5"
                 )}
               >
                 {/* Topic + Card Format Row */}
@@ -980,7 +980,7 @@ function FlashcardEditorDialogInner({
                       onValueChange={setTopicId}
                       disabled={saving}
                     >
-                      <SelectTrigger id="fc-topic">
+                      <SelectTrigger id="fc-topic" className="h-12 rounded-xl">
                         <SelectValue placeholder="Select topic" />
                       </SelectTrigger>
                       <SelectContent>
@@ -998,7 +998,7 @@ function FlashcardEditorDialogInner({
 
                   <div className="space-y-1.5">
                     <Label>Card format</Label>
-                    <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-border bg-surface-subtle p-1">
+                    <div className="grid h-12 grid-cols-3 gap-1.5 rounded-xl border border-border bg-surface-subtle p-1">
                       <button
                         type="button"
                         disabled={saving || Boolean(editingCard)}
@@ -1008,7 +1008,7 @@ function FlashcardEditorDialogInner({
                           setCardType("flashcard_basic");
                         }}
                         className={cn(
-                          "flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors cursor-pointer",
+                          "flex h-full items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-colors cursor-pointer",
                           cardType === "flashcard_basic"
                             ? "bg-card text-foreground shadow-xs"
                             : "text-muted-foreground hover:text-foreground"
@@ -1029,7 +1029,7 @@ function FlashcardEditorDialogInner({
                           setCardType("flashcard_cloze");
                         }}
                         className={cn(
-                          "flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors cursor-pointer",
+                          "flex h-full items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-colors cursor-pointer",
                           cardType === "flashcard_cloze"
                             ? "bg-card text-foreground shadow-xs"
                             : "text-muted-foreground hover:text-foreground"
@@ -1050,7 +1050,7 @@ function FlashcardEditorDialogInner({
                           setCardType("flashcard_occlusion");
                         }}
                         className={cn(
-                          "flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors cursor-pointer",
+                          "flex h-full items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-colors cursor-pointer",
                           cardType === "flashcard_occlusion"
                             ? "bg-card text-foreground shadow-xs"
                             : "text-muted-foreground hover:text-foreground"
@@ -1463,7 +1463,7 @@ function FlashcardEditorDialogInner({
               </TabsContent>
 
               {/* Full-Width Responsive Live Preview */}
-              <TabsContent value="preview" className="mt-4">
+              <TabsContent value="preview" className="mt-2">
                 <div className="rounded-3xl border border-border bg-surface-subtle/60 p-4 sm:p-6 min-h-[260px] flex flex-col justify-between gap-5">
                   {cardType === "flashcard_basic" ? (
                     <>

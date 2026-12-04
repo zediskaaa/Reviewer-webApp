@@ -30,7 +30,6 @@ import {
 } from "@/components/icons/folion-icons";
 import {
   useCatalog,
-  useContextualHeaderAction,
   useSuppressFloatingDock,
 } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
@@ -364,11 +363,6 @@ export function FlashcardStudio() {
     setEditingCard(null);
     setEditorOpen(true);
   };
-
-  useContextualHeaderAction(
-    catalog && catalog.topics.length > 0 ? "New flashcard" : null,
-    openCreateFlashcard
-  );
 
   const fetchScopeKey = `${userId}|${targetTopicIds.join(",")}|${reloadNonce}`;
 
@@ -1011,14 +1005,15 @@ export function FlashcardStudio() {
                 ) : null
               }
               actions={
-                <Button
-                  onClick={openCreateFlashcard}
-                  disabled={!catalog || catalog.topics.length === 0}
-                  className={PRIMARY_ACTION_BUTTON_CLASS}
-                >
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                  Create flashcard
-                </Button>
+                catalog && catalog.topics.length > 0 && allUnits.length > 0 ? (
+                  <Button
+                    onClick={openCreateFlashcard}
+                    className={PRIMARY_ACTION_BUTTON_CLASS}
+                  >
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    Create flashcard
+                  </Button>
+                ) : undefined
               }
             />
 

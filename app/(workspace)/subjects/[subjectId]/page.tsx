@@ -24,10 +24,7 @@ import {
   SearchIcon,
   SubjectsIcon,
 } from "@/components/icons/folion-icons";
-import {
-  useCatalog,
-  useContextualHeaderAction,
-} from "@/components/providers/workspace-provider";
+import { useCatalog } from "@/components/providers/workspace-provider";
 import {
   createTopicAction,
   deleteTopicAction,
@@ -143,8 +140,6 @@ function SubjectDetailContent() {
     });
     setTopicDialogOpen(true);
   }, [params.subjectId, topicForm]);
-
-  useContextualHeaderAction(subject ? "New Topic" : null, openCreateTopic);
 
   const openEditTopic = (topic: TopicSummary) => {
     setEditingTopic(topic);
@@ -371,54 +366,56 @@ function SubjectDetailContent() {
             </div>
           </div>
 
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center shrink-0">
-            <Button
-              onClick={openCreateTopic}
-              className={cn(
-                PRIMARY_ACTION_BUTTON_CLASS,
-                hasCover &&
-                  "bg-white text-neutral-950 hover:bg-white/90"
-              )}
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              New topic
-            </Button>
-            {totalQuestions > 0 ? (
-              <>
-                <Button
-                  asChild
-                  variant="outline"
-                  className={cn(
-                    "h-11 w-full sm:h-10 sm:w-auto",
-                    hasCover &&
-                      "border-white/20 bg-black/45 text-white backdrop-blur-md hover:border-white/35 hover:bg-black/65 hover:text-white"
-                  )}
-                >
-                  <Link href={`/quiz?subject=${subject.id}`} prefetch={false}>
-                    <PracticeQuizIcon className="h-4 w-4" aria-hidden="true" />
-                    Practice quiz
-                  </Link>
-                </Button>
-                <Button
-                  asChild
-                  variant="outline"
-                  className={cn(
-                    "h-11 w-full sm:h-10 sm:w-auto",
-                    hasCover &&
-                      "border-white/20 bg-black/45 text-white backdrop-blur-md hover:border-white/35 hover:bg-black/65 hover:text-white"
-                  )}
-                >
-                  <Link
-                    href={`/flashcards?subject=${subject.id}`}
-                    prefetch={false}
+          {topics.length > 0 ? (
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center shrink-0">
+              <Button
+                onClick={openCreateTopic}
+                className={cn(
+                  PRIMARY_ACTION_BUTTON_CLASS,
+                  hasCover &&
+                    "bg-white text-neutral-950 hover:bg-white/90"
+                )}
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                New topic
+              </Button>
+              {totalQuestions > 0 ? (
+                <>
+                  <Button
+                    asChild
+                    variant="outline"
+                    className={cn(
+                      "h-11 w-full sm:h-10 sm:w-auto",
+                      hasCover &&
+                        "border-white/20 bg-black/45 text-white backdrop-blur-md hover:border-white/35 hover:bg-black/65 hover:text-white"
+                    )}
                   >
-                    <FlashcardsIcon className="h-4 w-4" aria-hidden="true" />
-                    Flashcards
-                  </Link>
-                </Button>
-              </>
-            ) : null}
-          </div>
+                    <Link href={`/quiz?subject=${subject.id}`} prefetch={false}>
+                      <PracticeQuizIcon className="h-4 w-4" aria-hidden="true" />
+                      Practice quiz
+                    </Link>
+                  </Button>
+                  <Button
+                    asChild
+                    variant="outline"
+                    className={cn(
+                      "h-11 w-full sm:h-10 sm:w-auto",
+                      hasCover &&
+                        "border-white/20 bg-black/45 text-white backdrop-blur-md hover:border-white/35 hover:bg-black/65 hover:text-white"
+                    )}
+                  >
+                    <Link
+                      href={`/flashcards?subject=${subject.id}`}
+                      prefetch={false}
+                    >
+                      <FlashcardsIcon className="h-4 w-4" aria-hidden="true" />
+                      Flashcards
+                    </Link>
+                  </Button>
+                </>
+              ) : null}
+            </div>
+          ) : null}
         </CardContent>
       </Card>
 
@@ -470,7 +467,7 @@ function SubjectDetailContent() {
             ) : (
               <Button onClick={openCreateTopic}>
                 <Plus className="h-4 w-4" aria-hidden="true" />
-                New Topic
+                New topic
               </Button>
             )
           }

@@ -20,10 +20,7 @@ import {
   SearchIcon,
   UploadIcon,
 } from "@/components/icons/folion-icons";
-import {
-  useCatalog,
-  useContextualHeaderAction,
-} from "@/components/providers/workspace-provider";
+import { useCatalog } from "@/components/providers/workspace-provider";
 import { loadQuestionsForTopics } from "@/lib/cache/repository";
 import { formatCorrectAnswer } from "@/lib/quiz/checker";
 import {
@@ -121,8 +118,6 @@ export default function TopicQuestionBankPage() {
     setEditingQuestion(null);
     setFormOpen(true);
   }, []);
-
-  useContextualHeaderAction(topic ? "Add Question" : null, openAdd);
 
   const reloadQuestions = React.useCallback(
     async (forceRefresh = true) => {
@@ -330,52 +325,50 @@ export default function TopicQuestionBankPage() {
             </h1>
           </div>
 
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center shrink-0">
-            <Button onClick={openAdd} className={PRIMARY_ACTION_BUTTON_CLASS}>
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Add question
-            </Button>
+          {questions.length > 0 ? (
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center shrink-0">
+              <Button onClick={openAdd} className={PRIMARY_ACTION_BUTTON_CLASS}>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Add question
+              </Button>
 
-            <Button
-              variant="outline"
-              onClick={() => setBulkOpen(true)}
-              className="h-11 w-full sm:h-10 sm:w-auto"
-            >
-              <UploadIcon className="h-4 w-4" aria-hidden="true" />
-              Bulk import
-            </Button>
+              <Button
+                variant="outline"
+                onClick={() => setBulkOpen(true)}
+                className="h-11 w-full sm:h-10 sm:w-auto"
+              >
+                <UploadIcon className="h-4 w-4" aria-hidden="true" />
+                Bulk import
+              </Button>
 
-            {questions.length > 0 ? (
-              <>
-                <Button
-                  asChild
-                  variant="soft"
-                  className="h-11 w-full sm:h-10 sm:w-auto"
+              <Button
+                asChild
+                variant="soft"
+                className="h-11 w-full sm:h-10 sm:w-auto"
+              >
+                <Link
+                  href={`/quiz?subject=${subject.id}&topic=${topic.id}`}
+                  prefetch={false}
                 >
-                  <Link
-                    href={`/quiz?subject=${subject.id}&topic=${topic.id}`}
-                    prefetch={false}
-                  >
-                    <PracticeQuizIcon className="h-4 w-4" aria-hidden="true" />
-                    Practice quiz
-                  </Link>
-                </Button>
-                <Button
-                  asChild
-                  variant="outline"
-                  className="h-11 w-full sm:h-10 sm:w-auto"
+                  <PracticeQuizIcon className="h-4 w-4" aria-hidden="true" />
+                  Practice quiz
+                </Link>
+              </Button>
+              <Button
+                asChild
+                variant="outline"
+                className="h-11 w-full sm:h-10 sm:w-auto"
+              >
+                <Link
+                  href={`/flashcards?subject=${subject.id}&topic=${topic.id}`}
+                  prefetch={false}
                 >
-                  <Link
-                    href={`/flashcards?subject=${subject.id}&topic=${topic.id}`}
-                    prefetch={false}
-                  >
-                    <FlashcardsIcon className="h-4 w-4" aria-hidden="true" />
-                    Flashcards
-                  </Link>
-                </Button>
-              </>
-            ) : null}
-          </div>
+                  <FlashcardsIcon className="h-4 w-4" aria-hidden="true" />
+                  Flashcards
+                </Link>
+              </Button>
+            </div>
+          ) : null}
         </CardContent>
       </Card>
 
@@ -512,11 +505,11 @@ export default function TopicQuestionBankPage() {
               <div className="flex flex-wrap justify-center gap-2">
                 <Button onClick={openAdd}>
                   <Plus className="h-4 w-4" aria-hidden="true" />
-                  Add Question
+                  Add question
                 </Button>
                 <Button variant="outline" onClick={() => setBulkOpen(true)}>
                   <UploadIcon className="h-4 w-4" aria-hidden="true" />
-                  Bulk Import
+                  Bulk import
                 </Button>
               </div>
             )

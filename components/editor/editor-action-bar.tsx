@@ -190,7 +190,7 @@ export function EditorActionBar({
       className={cn(
         sticky && "sticky top-0 z-20",
         bleedInDialog && "-mx-4 px-4 sm:-mx-5 sm:px-5",
-        "py-2 transition-[background-color,border-color,box-shadow] duration-150 ease-out border-b",
+        "py-1.5 transition-[background-color,border-color,box-shadow] duration-150 ease-out border-b",
         stuckActive
           ? "bg-card/95 backdrop-blur-md border-border/80 shadow-[0_8px_20px_-14px_rgba(0,0,0,0.22)] dark:shadow-[0_10px_24px_-14px_rgba(0,0,0,0.65)]"
           : "bg-transparent border-transparent",

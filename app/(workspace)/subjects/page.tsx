@@ -11,10 +11,7 @@ import {
   SearchIcon,
   SubjectsIcon,
 } from "@/components/icons/folion-icons";
-import {
-  useCatalog,
-  useContextualHeaderAction,
-} from "@/components/providers/workspace-provider";
+import { useCatalog } from "@/components/providers/workspace-provider";
 import {
   createSubjectAction,
   deleteSubjectAction,
@@ -157,8 +154,6 @@ function SubjectsContent() {
     resetCoverDraft(null);
     setDialogOpen(true);
   }, [form, resetCoverDraft]);
-
-  useContextualHeaderAction("New Subject", openCreate);
 
   const openEdit = (subject: SubjectCardItem) => {
     setEditingSubject(subject);
@@ -315,10 +310,12 @@ function SubjectsContent() {
       <PageHeader
         title="Subjects"
         actions={
-          <Button onClick={openCreate} className={PRIMARY_ACTION_BUTTON_CLASS}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            New subject
-          </Button>
+          (catalog?.subjects.length ?? 0) > 0 ? (
+            <Button onClick={openCreate} className={PRIMARY_ACTION_BUTTON_CLASS}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              New subject
+            </Button>
+          ) : undefined
         }
       />
 
@@ -375,7 +372,7 @@ function SubjectsContent() {
             ) : (
               <Button onClick={openCreate}>
                 <Plus className="h-4 w-4" aria-hidden="true" />
-                New Subject
+                New subject
               </Button>
             )
           }

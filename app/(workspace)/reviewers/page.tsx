@@ -16,10 +16,7 @@ import {
   ReviewersIcon,
   SearchIcon,
 } from "@/components/icons/folion-icons";
-import {
-  useCatalog,
-  useContextualHeaderAction,
-} from "@/components/providers/workspace-provider";
+import { useCatalog } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
 import { toggleReviewerBookmark } from "@/lib/storage/local-store";
 import { deleteReviewerAction } from "@/features/study/actions";
@@ -91,8 +88,6 @@ export default function ReviewersPage() {
     setEditingReviewer(null);
     setEditorOpen(true);
   }, [hasTopics]);
-
-  useContextualHeaderAction("New Reviewer", openCreate);
 
   const bookmarkedIds = React.useMemo(
     () => new Set(study.bookmarkedReviewers.map((b) => b.reviewerId)),
@@ -174,10 +169,12 @@ export default function ReviewersPage() {
       <PageHeader
         title="Reviewers"
         actions={
-          <Button onClick={openCreate} className={PRIMARY_ACTION_BUTTON_CLASS}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            New reviewer
-          </Button>
+          (catalog?.reviewers.length ?? 0) > 0 && hasTopics ? (
+            <Button onClick={openCreate} className={PRIMARY_ACTION_BUTTON_CLASS}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              New reviewer
+            </Button>
+          ) : undefined
         }
       />
 
@@ -291,7 +288,7 @@ export default function ReviewersPage() {
             ) : hasTopics ? (
               <Button onClick={openCreate}>
                 <Plus className="h-4 w-4" aria-hidden="true" />
-                New Reviewer
+                New reviewer
               </Button>
             ) : (
               <Button asChild>
