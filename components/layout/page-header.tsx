@@ -23,6 +23,8 @@ interface PageHeaderProps {
   description?: React.ReactNode;
   eyebrow?: React.ReactNode;
   meta?: React.ReactNode;
+  /** Compact borderless utility control aligned to the top-right of the heading row on mobile and inline with actions on desktop */
+  headerAction?: React.ReactNode;
   actions?: React.ReactNode;
   className?: string;
 }
@@ -32,6 +34,7 @@ export function PageHeader({
   description,
   eyebrow,
   meta,
+  headerAction,
   actions,
   className,
 }: PageHeaderProps) {
@@ -44,11 +47,20 @@ export function PageHeader({
     >
       <div className="min-w-0 flex-1 space-y-1">
         {eyebrow ? <div className="mb-1">{eyebrow}</div> : null}
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl sm:text-[28px] font-semibold tracking-[-0.025em] leading-tight text-foreground break-words">
-            {title}
-          </h1>
-          {meta ? <div className="flex flex-wrap items-center gap-2">{meta}</div> : null}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <h1 className="text-2xl sm:text-[28px] font-semibold tracking-[-0.025em] leading-tight text-foreground break-words">
+              {title}
+            </h1>
+            {meta ? (
+              <div className="flex flex-wrap items-center gap-2">{meta}</div>
+            ) : null}
+          </div>
+          {headerAction ? (
+            <div className="flex items-center shrink-0 sm:hidden">
+              {headerAction}
+            </div>
+          ) : null}
         </div>
         {description ? (
           <p className="text-sm text-muted-foreground leading-relaxed">
@@ -57,8 +69,18 @@ export function PageHeader({
         ) : null}
       </div>
 
-      {actions ? (
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:shrink-0">
+      {headerAction || actions ? (
+        <div
+          className={cn(
+            "flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:shrink-0",
+            !actions && "hidden sm:flex"
+          )}
+        >
+          {headerAction ? (
+            <div className="hidden sm:flex sm:items-center shrink-0">
+              {headerAction}
+            </div>
+          ) : null}
           {actions}
         </div>
       ) : null}

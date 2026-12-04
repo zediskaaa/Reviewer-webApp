@@ -59,15 +59,30 @@ export function SoundMuteToggle({
         aria-label={label}
         aria-pressed={isMuted}
         className={cn(
-          isMuted ? "text-subtle-foreground" : "text-muted-foreground hover:text-foreground",
+          "relative rounded-full transition-[color,background-color,transform] duration-150 active:scale-95",
+          isMuted
+            ? "text-subtle-foreground hover:bg-surface-subtle hover:text-muted-foreground"
+            : "text-brand-text hover:bg-brand-soft/75 hover:text-brand-text",
           className
         )}
       >
-        {isMuted ? (
-          <VolumeX className="h-4 w-4" aria-hidden="true" />
-        ) : (
-          <Volume2 className="h-4 w-4" aria-hidden="true" />
-        )}
+        <span
+          className="relative inline-flex h-[18px] w-[18px] items-center justify-center"
+          aria-hidden="true"
+        >
+          <Volume2
+            className={cn(
+              "absolute h-[18px] w-[18px] transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+              isMuted ? "scale-75 opacity-0" : "scale-100 opacity-100"
+            )}
+          />
+          <VolumeX
+            className={cn(
+              "absolute h-[18px] w-[18px] transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+              isMuted ? "scale-100 opacity-100" : "scale-75 opacity-0"
+            )}
+          />
+        </span>
         {showLabel ? <span>{isMuted ? "Muted" : "Sound"}</span> : null}
       </Button>
     </IconTooltip>

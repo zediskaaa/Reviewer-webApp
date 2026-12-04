@@ -999,10 +999,17 @@ export function FlashcardStudio() {
               title="Flashcards"
               meta={
                 queueCounts.all > 0 ? (
-                  <Badge variant="brand" className="px-3 py-1 tabular-nums">
+                  <Badge variant="brand" className="px-2.5 py-0.5 text-[11px] sm:px-3 sm:py-1 sm:text-xs tabular-nums">
                     {queueCounts.mastered} mastered · {queueCounts.due} due
                   </Badge>
                 ) : null
+              }
+              headerAction={
+                <SoundMuteToggle
+                  variant="ghost"
+                  size="iconSm"
+                  className="h-10 w-10 sm:h-9 sm:w-9 shrink-0"
+                />
               }
               actions={
                 catalog && catalog.topics.length > 0 && allUnits.length > 0 ? (
@@ -1019,14 +1026,14 @@ export function FlashcardStudio() {
 
             {/* Scope, Queue & Study Mode Controls */}
             <Card>
-              <CardContent className="space-y-3 p-4 sm:px-5 sm:py-4">
-                <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2">
+              <CardContent className="space-y-2.5 p-3.5 sm:px-5 sm:py-4">
+                <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:gap-2">
                   <div
                     className={cn(
-                      "grid grid-cols-2 gap-2 sm:flex sm:flex-1 sm:items-center",
+                      "grid grid-cols-2 gap-2 lg:flex lg:flex-1 lg:items-center",
                       availableTags.length > 0
-                        ? "sm:min-w-[396px]"
-                        : "sm:min-w-[272px]"
+                        ? "lg:min-w-[360px]"
+                        : "lg:min-w-[260px]"
                     )}
                   >
                     <Select
@@ -1040,7 +1047,7 @@ export function FlashcardStudio() {
                       }}
                     >
                       <SelectTrigger
-                        className="h-11 sm:h-9 w-full min-w-0 overflow-hidden sm:flex-1 rounded-full px-3.5 py-0 text-[13px] sm:text-xs font-medium"
+                        className="h-10 sm:h-9 w-full min-w-0 overflow-hidden lg:flex-1 rounded-full px-3.5 py-0 text-xs sm:text-[13px] font-medium"
                         aria-label="Select subject"
                       >
                         <SelectValue placeholder="All subjects" />
@@ -1065,7 +1072,7 @@ export function FlashcardStudio() {
                       }}
                     >
                       <SelectTrigger
-                        className="h-11 sm:h-9 w-full min-w-0 overflow-hidden sm:flex-1 rounded-full px-3.5 py-0 text-[13px] sm:text-xs font-medium"
+                        className="h-10 sm:h-9 w-full min-w-0 overflow-hidden lg:flex-1 rounded-full px-3.5 py-0 text-xs sm:text-[13px] font-medium"
                         aria-label="Select topic"
                       >
                         <SelectValue placeholder="All topics" />
@@ -1090,7 +1097,7 @@ export function FlashcardStudio() {
                         }}
                       >
                         <SelectTrigger
-                          className="col-span-2 sm:col-span-1 h-11 sm:h-9 w-full min-w-0 overflow-hidden sm:flex-1 rounded-full px-3.5 py-0 text-[13px] sm:text-xs font-medium"
+                          className="col-span-2 lg:col-span-1 h-10 sm:h-9 w-full min-w-0 overflow-hidden lg:flex-1 rounded-full px-3.5 py-0 text-xs sm:text-[13px] font-medium"
                           aria-label="Filter by tag"
                         >
                           <SelectValue placeholder="All tags" />
@@ -1107,77 +1114,90 @@ export function FlashcardStudio() {
                     ) : null}
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 sm:justify-end shrink-0">
-                    <div className="grid grid-cols-4 flex-1 gap-1.5 sm:flex sm:flex-none sm:items-center sm:gap-2">
-                      <Button
-                        variant={learnUntilMastered ? "soft" : "outline"}
-                        size="sm"
-                        className="h-9 gap-1 px-2 sm:gap-1.5 sm:px-3 text-xs justify-center"
-                        onClick={() => setLearnUntilMastered((v) => !v)}
-                        title="Re-queue cards rated Again or Hard until answered Good or Easy"
-                      >
-                        <Flame className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        <span className="truncate">
-                          <span className="hidden sm:inline">Learn mode</span>
-                          <span className="sm:hidden">Learn</span>
-                        </span>
-                      </Button>
+                  {/* Balanced 4-control study mode strip (single horizontal row on all viewports) */}
+                  <div
+                    role="group"
+                    aria-label="Study mode controls"
+                    className="grid grid-cols-4 gap-1.5 lg:flex lg:flex-none lg:items-center lg:gap-1.5 shrink-0"
+                  >
+                    <Button
+                      variant={learnUntilMastered ? "soft" : "outline"}
+                      size="sm"
+                      aria-label="Learn mode"
+                      aria-pressed={learnUntilMastered}
+                      className="h-10 sm:h-9 w-full lg:w-auto gap-1 px-1.5 sm:gap-1.5 sm:px-3 text-xs justify-center"
+                      onClick={() => setLearnUntilMastered((v) => !v)}
+                      title="Re-queue cards rated Again or Hard until answered Good or Easy"
+                    >
+                      <Flame className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span className="hidden min-[340px]:inline truncate">
+                        <span className="hidden xl:inline">Learn mode</span>
+                        <span className="xl:hidden">Learn</span>
+                      </span>
+                    </Button>
 
-                      <Button
-                        variant={reverseDirection ? "soft" : "outline"}
-                        size="sm"
-                        className="h-9 gap-1 px-2 sm:gap-1.5 sm:px-3 text-xs justify-center"
-                        onClick={() => {
-                          cancelPendingAdvance();
-                          setReverseDirection((v) => !v);
-                          setRevealed(false);
-                          setCardTransition((prev) => ({
-                            nonce: prev.nonce + 1,
-                            direction: "reverse",
-                          }));
-                        }}
-                        title="Study cards Back to Front"
-                      >
-                        <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        <span className="truncate">Reverse</span>
-                      </Button>
+                    <Button
+                      variant={reverseDirection ? "soft" : "outline"}
+                      size="sm"
+                      aria-label="Reverse card sides"
+                      aria-pressed={reverseDirection}
+                      className="h-10 sm:h-9 w-full lg:w-auto gap-1 px-1.5 sm:gap-1.5 sm:px-3 text-xs justify-center"
+                      onClick={() => {
+                        cancelPendingAdvance();
+                        setReverseDirection((v) => !v);
+                        setRevealed(false);
+                        setCardTransition((prev) => ({
+                          nonce: prev.nonce + 1,
+                          direction: "reverse",
+                        }));
+                      }}
+                      title="Study cards Back to Front"
+                    >
+                      <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span className="hidden min-[340px]:inline truncate">
+                        Reverse
+                      </span>
+                    </Button>
 
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-9 gap-1 px-2 sm:gap-1.5 sm:px-3 text-xs justify-center"
-                        onClick={() => {
-                          rebuildQueue(queueFilter, tagFilteredUnits, true);
-                          notifySuccess("Deck shuffled");
-                        }}
-                        disabled={sessionQueue.length < 2}
-                      >
-                        <Shuffle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        <span className="truncate">Shuffle</span>
-                      </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-label="Shuffle deck"
+                      className="h-10 sm:h-9 w-full lg:w-auto gap-1 px-1.5 sm:gap-1.5 sm:px-3 text-xs justify-center"
+                      onClick={() => {
+                        rebuildQueue(queueFilter, tagFilteredUnits, true);
+                        notifySuccess("Deck shuffled");
+                      }}
+                      disabled={sessionQueue.length < 2}
+                    >
+                      <Shuffle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span className="hidden min-[340px]:inline truncate">
+                        Shuffle
+                      </span>
+                    </Button>
 
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-9 gap-1 px-2 sm:gap-1.5 sm:px-3 text-xs justify-center"
-                        onClick={() => setFocusMode(true)}
-                        title="Focus Mode (F)"
-                      >
-                        <Maximize2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        <span className="truncate">Focus</span>
-                      </Button>
-                    </div>
-
-                    <SoundMuteToggle
-                      variant="ghost"
-                      size="iconSm"
-                      className="h-9 w-9 shrink-0 rounded-full text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
-                    />
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-label="Enter focus mode"
+                      className="h-10 sm:h-9 w-full lg:w-auto gap-1 px-1.5 sm:gap-1.5 sm:px-3 text-xs justify-center"
+                      onClick={() => setFocusMode(true)}
+                      title="Focus Mode (F)"
+                    >
+                      <Maximize2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span className="hidden min-[340px]:inline truncate">
+                        Focus
+                      </span>
+                    </Button>
                   </div>
                 </div>
 
-                {/* Queue Pills: Due / New / Difficult / All */}
-                <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+                {/* Queue Pills: All cards / Due now / New / Difficult (always one horizontal row) */}
+                <div
+                  role="group"
+                  aria-label="Card queue filters"
+                  className="flex flex-nowrap items-center gap-1.5 overflow-x-auto folio-no-scrollbar border-t border-border/80 pt-2.5 sm:gap-2"
+                >
                   {(
                     [
                       { id: "all", label: "All cards", count: queueCounts.all },
@@ -1193,6 +1213,7 @@ export function FlashcardStudio() {
                     <button
                       key={q.id}
                       type="button"
+                      aria-pressed={queueFilter === q.id}
                       onClick={() => {
                         setQueueFilter(q.id);
                         setQueueNow(Date.now());
@@ -1200,7 +1221,7 @@ export function FlashcardStudio() {
                         resetSessionCursor();
                       }}
                       className={cn(
-                        "inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer",
+                        "inline-flex min-h-[36px] flex-1 sm:flex-none shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 min-[390px]:px-2.5 sm:px-3.5 py-1.5 text-[11px] min-[390px]:text-xs font-medium transition-[color,background-color,transform] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer",
                         queueFilter === q.id
                           ? "bg-primary text-primary-foreground"
                           : "bg-surface-subtle text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -1222,8 +1243,8 @@ export function FlashcardStudio() {
                 Flashcard Review
               </p>
             </div>
-            <div className="flex items-center gap-2">
-              <SoundMuteToggle variant="outline" size="iconSm" className="h-9 w-9" />
+            <div className="flex items-center gap-1.5">
+              <SoundMuteToggle variant="ghost" size="iconSm" className="h-9 w-9" />
               <Button
                 variant="secondary"
                 size="sm"

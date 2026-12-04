@@ -124,43 +124,68 @@ export function QuizResults({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="rounded-[18px] border border-success/25 bg-success-soft p-4">
-              <p className="text-xs font-medium text-success-text">Correct answers</p>
-              <p className="mt-1.5 text-2xl font-semibold tabular-nums text-foreground">
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
+            <div className="rounded-[16px] sm:rounded-[18px] border border-success/25 bg-success-soft p-3 sm:p-4">
+              <p className="text-[11px] sm:text-xs font-medium text-success-text truncate">
+                <span className="hidden sm:inline">Correct answers</span>
+                <span className="sm:hidden">Correct</span>
+              </p>
+              <p className="mt-1 sm:mt-1.5 text-xl sm:text-2xl font-semibold tabular-nums text-foreground">
                 {summary.correctCount}
               </p>
             </div>
-            <div className="rounded-[18px] border border-destructive/25 bg-destructive-soft p-4">
-              <p className="text-xs font-medium text-destructive-text">Incorrect answers</p>
-              <p className="mt-1.5 text-2xl font-semibold tabular-nums text-foreground">
+            <div className="rounded-[16px] sm:rounded-[18px] border border-destructive/25 bg-destructive-soft p-3 sm:p-4">
+              <p className="text-[11px] sm:text-xs font-medium text-destructive-text truncate">
+                <span className="hidden sm:inline">Incorrect answers</span>
+                <span className="sm:hidden">Incorrect</span>
+              </p>
+              <p className="mt-1 sm:mt-1.5 text-xl sm:text-2xl font-semibold tabular-nums text-foreground">
                 {summary.incorrectCount}
               </p>
             </div>
-            <div className="rounded-[18px] border border-border bg-surface-subtle p-4">
-              <p className="text-xs font-medium text-muted-foreground">Unanswered</p>
-              <p className="mt-1.5 text-2xl font-semibold tabular-nums text-foreground">
+            <div className="rounded-[16px] sm:rounded-[18px] border border-border bg-surface-subtle p-3 sm:p-4">
+              <p className="text-[11px] sm:text-xs font-medium text-muted-foreground truncate">
+                Unanswered
+              </p>
+              <p className="mt-1 sm:mt-1.5 text-xl sm:text-2xl font-semibold tabular-nums text-foreground">
                 {summary.unansweredCount}
               </p>
             </div>
           </div>
 
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center pt-1">
-            <Button onClick={onRetakeAll} className="h-11 w-full sm:h-10 sm:w-auto">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center pt-1">
+            <Button onClick={onRetakeAll} className="h-10 w-full sm:w-auto">
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
               Retake quiz
             </Button>
 
             {hasIncorrect ? (
-              <Button variant="brand" onClick={onRetakeIncorrect} className="h-11 w-full sm:h-10 sm:w-auto">
-                Retake incorrect ({summary.incorrectQuestionIds.length})
-              </Button>
-            ) : null}
+              <div className="grid grid-cols-2 gap-2 sm:contents">
+                <Button
+                  variant="brand"
+                  onClick={onRetakeIncorrect}
+                  className="h-10 w-full sm:w-auto px-3 sm:px-4 text-xs sm:text-sm"
+                >
+                  <span className="truncate">
+                    Retake missed ({summary.incorrectQuestionIds.length})
+                  </span>
+                </Button>
 
-            <Button variant="outline" onClick={onNewQuiz} className="h-11 w-full sm:h-10 sm:w-auto">
-              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-              New quiz setup
-            </Button>
+                <Button
+                  variant="outline"
+                  onClick={onNewQuiz}
+                  className="h-10 w-full sm:w-auto px-3 sm:px-4 text-xs sm:text-sm"
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">New setup</span>
+                </Button>
+              </div>
+            ) : (
+              <Button variant="outline" onClick={onNewQuiz} className="h-10 w-full sm:w-auto">
+                <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                New quiz setup
+              </Button>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -173,13 +198,18 @@ export function QuizResults({
         <Tabs
           value={filter}
           onValueChange={(v) => setFilter(v as "all" | "incorrect" | "correct")}
+          className="w-full sm:w-auto"
         >
-          <TabsList>
-            <TabsTrigger value="all">All ({report.questions.length})</TabsTrigger>
-            <TabsTrigger value="incorrect">
+          <TabsList className="flex w-full flex-nowrap overflow-x-auto folio-no-scrollbar sm:w-auto">
+            <TabsTrigger value="all" className="flex-1 sm:flex-none whitespace-nowrap">
+              All ({report.questions.length})
+            </TabsTrigger>
+            <TabsTrigger value="incorrect" className="flex-1 sm:flex-none whitespace-nowrap">
               Missed ({summary.incorrectCount + summary.unansweredCount})
             </TabsTrigger>
-            <TabsTrigger value="correct">Correct ({summary.correctCount})</TabsTrigger>
+            <TabsTrigger value="correct" className="flex-1 sm:flex-none whitespace-nowrap">
+              Correct ({summary.correctCount})
+            </TabsTrigger>
           </TabsList>
         </Tabs>
       </div>
