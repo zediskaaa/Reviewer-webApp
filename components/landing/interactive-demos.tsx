@@ -5,10 +5,12 @@ import {
   Bookmark,
   CheckCircle2,
   Eye,
+  EyeOff,
+  Hash,
   Lightbulb,
   Maximize2,
   RotateCcw,
-  Sparkles,
+  RotateCw,
   XCircle,
 } from "lucide-react";
 import {
@@ -17,15 +19,22 @@ import {
   ReviewersIcon,
   type FolionIconComponent,
 } from "@/components/icons/folion-icons";
+import { RichTextViewer } from "@/components/editor/rich-text-viewer";
+import { QuestionInput } from "@/components/quiz/question-input";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { ScrollReveal } from "@/components/landing/scroll-reveal";
-import { useTheme } from "@/components/providers/theme-provider";
+import { checkQuestionAnswer } from "@/lib/quiz/checker";
 import {
+  buildDemoInteractiveReviewerDoc,
   DEMO_CLOZE_CARD,
   DEMO_FLASHCARDS,
-  DEMO_QUIZ_QUESTIONS,
+  DEMO_REAL_QUIZ_RECORDS,
   DEMO_REVIEWER_HIGHLIGHT_SWATCHES,
   DEMO_SM2_RATINGS,
 } from "@/lib/landing/demo-data";
+import { QUESTION_TYPE_LABELS } from "@/types/database";
+import type { QuizUserAnswer } from "@/types/quiz";
 import { cn } from "@/lib/utils";
 
 type DemoTabId = "flashcard" | "cloze" | "reviewer" | "quiz";
@@ -41,7 +50,7 @@ const DEMO_TABS: readonly DemoTabConfig[] = [
   {
     id: "flashcard",
     label: "Flashcard Flip",
-    caption: "3D active recall",
+    caption: "SM-2 active recall",
     icon: FlashcardsIcon,
   },
   {
@@ -53,106 +62,113 @@ const DEMO_TABS: readonly DemoTabConfig[] = [
   {
     id: "reviewer",
     label: "Reviewer Note",
-    caption: "Focus & highlight",
+    caption: "Focus & highlights",
     icon: ReviewersIcon,
   },
   {
     id: "quiz",
     label: "Practice Quiz",
-    caption: "Instant verification",
+    caption: "Real answer checker",
     icon: PracticeQuizIcon,
   },
 ] as const;
 
 /**
- * 100% client-side interactive demonstrations powered exclusively by locally
- * bundled sample data (`lib/landing/demo-data.ts`). Makes zero network requests
- * and clearly labels all content as sample study data.
+ * 100% client-side interactive demonstrations powered directly by Folion's real
+ * reusable components (`RichTextViewer`, `QuestionInput`, `checkQuestionAnswer`,
+ * `Badge`, `Button`) and locally bundled sample data (`lib/landing/demo-data.ts`).
+ * Triggers zero database queries and zero network requests.
  */
 export function InteractiveLandingDemos() {
-  const { resolvedTheme } = useTheme();
   const [activeTab, setActiveTab] = React.useState<DemoTabId>("flashcard");
 
   // 1. Flashcard Flip state
   const [cardIndex, setCardIndex] = React.useState(0);
   const [isFlipped, setIsFlipped] = React.useState(false);
-  const [showCardHint, setShowCardHint] = React.useState(false);
   const [reviewedCount, setReviewedCount] = React.useState(0);
   const [cardTransitionKey, setCardTransitionKey] = React.useState(0);
 
-  // 2. Cloze Deletion state
-  const [revealedBlanks, setRevealedBlanks] = React.useState<
-    Record<string, boolean>
-  >({});
+  // 2. Cloze Deletion state (matches real FlashcardStudio & FlashcardEditorDialog)
+  const [activeClozeGroup, setActiveClozeGroup] = React.useState<number>(1);
+  const [clozeRevealed, setClozeRevealed] = React.useState(false);
   const [showClozeHint, setShowClozeHint] = React.useState(false);
 
-  // 3. Reviewer Reading state
+  // 3. Reviewer Reading state (uses real RichTextViewer & HIGHLIGHT_PRESETS)
   const [focusMode, setFocusMode] = React.useState(false);
   const [bookmarkedNote, setBookmarkedNote] = React.useState(false);
-  const [swatchId, setSwatchId] = React.useState<string>("lavender");
+  const [swatchId, setSwatchId] = React.useState<string>("purple");
   const [showDraftCard, setShowDraftCard] = React.useState(false);
 
-  // 4. Practice Quiz state
+  // 4. Practice Quiz state (uses real QuestionInput + checkQuestionAnswer)
   const [quizIndex, setQuizIndex] = React.useState(0);
-  const [selectedOption, setSelectedOption] = React.useState<number | null>(null);
-  const [quizScore, setQuizScore] = React.useState(0);
+  const [quizAnswers, setQuizAnswers] = React.useState<
+    Record<string, QuizUserAnswer>
+  >({});
+  const [checkedQuestionIds, setCheckedQuestionIds] = React.useState<
+    Record<string, boolean>
+  >({});
   const [quizFinished, setQuizFinished] = React.useState(false);
 
   const currentCard = DEMO_FLASHCARDS[cardIndex] ?? DEMO_FLASHCARDS[0];
-  const currentQuiz = DEMO_QUIZ_QUESTIONS[quizIndex] ?? DEMO_QUIZ_QUESTIONS[0];
+  const currentQuizRecord =
+    DEMO_REAL_QUIZ_RECORDS[quizIndex] ?? DEMO_REAL_QUIZ_RECORDS[0]!;
   const activeSwatch =
     DEMO_REVIEWER_HIGHLIGHT_SWATCHES.find((s) => s.id === swatchId) ??
-    DEMO_REVIEWER_HIGHLIGHT_SWATCHES[0];
+    DEMO_REVIEWER_HIGHLIGHT_SWATCHES[0]!;
+
+  const interactiveReviewerDoc = React.useMemo(
+    () => buildDemoInteractiveReviewerDoc(activeSwatch.color),
+    [activeSwatch.color]
+  );
 
   const handleRateFlashcard = () => {
     setReviewedCount((count) => count + 1);
     setIsFlipped(false);
-    setShowCardHint(false);
     setCardIndex((prev) => (prev + 1) % DEMO_FLASHCARDS.length);
     setCardTransitionKey((key) => key + 1);
   };
 
-  const toggleClozeBlank = (id: string) => {
-    setRevealedBlanks((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
+  const currentQuizAnswer = quizAnswers[currentQuizRecord.id];
+  const currentQuizChecked = Boolean(checkedQuestionIds[currentQuizRecord.id]);
+  const currentQuizFeedback = currentQuizChecked
+    ? checkQuestionAnswer(currentQuizRecord, currentQuizAnswer)
+    : null;
 
-  const allClozeRevealed = DEMO_CLOZE_CARD.segments.every((seg) =>
-    seg.type === "blank" ? Boolean(revealedBlanks[seg.blank.id]) : true
+  const answeredQuizCount = Object.keys(quizAnswers).length;
+  const quizCorrectScore = DEMO_REAL_QUIZ_RECORDS.reduce((acc, record) => {
+    const ans = quizAnswers[record.id];
+    if (!ans) return acc;
+    return acc + (checkQuestionAnswer(record, ans).isCorrect ? 1 : 0);
+  }, 0);
+  const quizProgressPct = Math.round(
+    ((quizIndex + 1) / DEMO_REAL_QUIZ_RECORDS.length) * 100
   );
 
-  const handleToggleAllCloze = () => {
-    if (allClozeRevealed) {
-      setRevealedBlanks({});
-    } else {
-      const next: Record<string, boolean> = {};
-      for (const seg of DEMO_CLOZE_CARD.segments) {
-        if (seg.type === "blank") next[seg.blank.id] = true;
-      }
-      setRevealedBlanks(next);
-    }
+  const handleSelectAnswer = (next: QuizUserAnswer) => {
+    if (currentQuizChecked) return;
+    setQuizAnswers((prev) => ({ ...prev, [currentQuizRecord.id]: next }));
   };
 
-  const handleSelectQuizOption = (optionIndex: number) => {
-    if (selectedOption !== null) return;
-    setSelectedOption(optionIndex);
-    if (optionIndex === currentQuiz.correctIndex) {
-      setQuizScore((score) => score + 1);
-    }
+  const handleCheckPracticeAnswer = () => {
+    if (!currentQuizAnswer) return;
+    setCheckedQuestionIds((prev) => ({
+      ...prev,
+      [currentQuizRecord.id]: true,
+    }));
   };
 
   const handleNextQuizQuestion = () => {
-    if (quizIndex + 1 >= DEMO_QUIZ_QUESTIONS.length) {
+    if (quizIndex + 1 >= DEMO_REAL_QUIZ_RECORDS.length) {
       setQuizFinished(true);
     } else {
       setQuizIndex((prev) => prev + 1);
-      setSelectedOption(null);
     }
   };
 
   const handleRestartQuiz = () => {
     setQuizIndex(0);
-    setSelectedOption(null);
-    setQuizScore(0);
+    setQuizAnswers({});
+    setCheckedQuestionIds({});
     setQuizFinished(false);
   };
 
@@ -185,9 +201,9 @@ export function InteractiveLandingDemos() {
             </div>
 
             <p className="max-w-[38ch] text-[15px] leading-[1.7] text-[var(--landing-muted)]">
-              Try a flashcard flip, reveal Cloze blanks, highlight inside a sample
-              reviewer, or check a practice question—running entirely in your browser
-              with sample content.
+              Try Folion&apos;s actual study components—flip flashcards, reveal
+              Cloze groups, switch semantic highlights, or check a practice
+              question right in your browser.
             </p>
           </div>
         </ScrollReveal>
@@ -213,7 +229,7 @@ export function InteractiveLandingDemos() {
                     aria-controls={`demo-panel-${tab.id}`}
                     onClick={() => setActiveTab(tab.id)}
                     className={cn(
-                      "group relative flex min-h-[60px] items-center gap-3 px-4 py-3.5 text-left transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-6",
+                      "group relative flex min-h-[60px] items-center gap-3 px-4 py-3.5 text-left transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring cursor-pointer sm:px-6",
                       active
                         ? "bg-[var(--landing-surface)] text-[var(--landing-ink)]"
                         : "text-[var(--landing-muted)] hover:text-[var(--landing-ink)]"
@@ -249,23 +265,23 @@ export function InteractiveLandingDemos() {
             {/* Demo Canvas Body */}
             <div className="p-6 sm:p-9 lg:p-11">
               {/* =============================================================
-                  TAB 1 — 3D FLASHCARD FLIP
+                  TAB 1 — AUTHENTIC FLASHCARD STUDIO FLIP & SM-2 RATINGS
                   ============================================================= */}
               {activeTab === "flashcard" ? (
                 <div
                   id="demo-panel-flashcard"
                   role="tabpanel"
                   aria-labelledby="demo-tab-flashcard"
-                  className="folio-stage-enter mx-auto max-w-[660px]"
+                  className="folio-stage-enter mx-auto max-w-[680px]"
                 >
-                  <div className="mb-5 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--landing-subtle)]">
-                    <span>
-                      Sample deck · Card {cardIndex + 1} of {DEMO_FLASHCARDS.length}
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <span className="tabular-nums">
+                      Card {cardIndex + 1} of {DEMO_FLASHCARDS.length} · Sample deck
                     </span>
                     <span className="tabular-nums">
                       {reviewedCount > 0
                         ? `${reviewedCount} rated in this preview`
-                        : "Click card to flip"}
+                        : "Tap card to reveal answer"}
                     </span>
                   </div>
 
@@ -281,181 +297,229 @@ export function InteractiveLandingDemos() {
                           ? "Show flashcard question side"
                           : "Flip flashcard to reveal answer"
                       }
-                      className="block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-[var(--landing-surface)] rounded-[22px]"
+                      className="block w-full rounded-[22px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-[var(--landing-surface)] cursor-pointer"
                     >
                       <div
                         data-flipped={isFlipped ? "true" : "false"}
-                        className="folio-flip-inner min-h-[250px] sm:min-h-[270px]"
+                        className="folio-flip-inner min-h-[270px] sm:min-h-[290px]"
                       >
-                        {/* Front Face */}
-                        <div className="folio-flip-face folio-flip-face-front flex flex-col justify-between rounded-[22px] border border-[var(--landing-border-strong)] bg-[var(--landing-surface-subtle)] p-6 sm:p-8">
-                          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--landing-accent-text)]">
-                            <span>{currentCard.topic}</span>
-                            <span className="rounded-full bg-[var(--landing-accent-soft)] px-2.5 py-0.5 normal-case tracking-normal">
-                              {currentCard.dueLabel}
-                            </span>
+                        {/* Front Face (matches FlashcardStudio Card) */}
+                        <div className="folio-flip-face folio-flip-face-front flex flex-col justify-between rounded-[22px] border border-border bg-card p-5 sm:p-7">
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Badge variant="brand">Basic</Badge>
+                              <Badge variant="outline">{currentCard.subject}</Badge>
+                              <Badge
+                                variant={
+                                  currentCard.mastery === "Mastered"
+                                    ? "success"
+                                    : currentCard.mastery === "Learning"
+                                      ? "highlight"
+                                      : "default"
+                                }
+                              >
+                                {currentCard.mastery}
+                              </Badge>
+                              {currentCard.tags.map((tag) => (
+                                <Badge
+                                  key={tag}
+                                  variant="default"
+                                  className="gap-0.5 font-normal"
+                                >
+                                  <Hash className="h-2.5 w-2.5 opacity-60" aria-hidden="true" />
+                                  {tag}
+                                </Badge>
+                              ))}
+                            </div>
                           </div>
 
-                          <p className="font-landing-display my-6 text-lg font-bold leading-snug tracking-[-0.02em] text-[var(--landing-ink)] sm:text-[1.45rem]">
-                            {currentCard.front}
-                          </p>
+                          <div className="my-6 text-center">
+                            <RichTextViewer
+                              doc={currentCard.frontDoc}
+                              interactiveImages={false}
+                              className="text-lg font-medium text-foreground sm:text-xl"
+                            />
+                          </div>
 
-                          <div className="flex items-center justify-between text-xs text-[var(--landing-subtle)]">
-                            <span>Question · Sample preview</span>
-                            <span className="font-medium text-[var(--landing-accent-text)]">
-                              Tap to reveal answer →
+                          <div className="flex justify-center">
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-subtle px-4 py-1.5 text-xs font-medium text-muted-foreground">
+                              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                              Reveal answer
                             </span>
                           </div>
                         </div>
 
                         {/* Back Face */}
-                        <div className="folio-flip-face folio-flip-face-back flex flex-col justify-between rounded-[22px] border border-[var(--landing-accent)]/45 bg-[var(--landing-surface-raised)] p-6 shadow-[0_18px_40px_-28px_rgba(139,100,199,0.45)] sm:p-8">
-                          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--landing-accent-text)]">
-                            <span>Answer</span>
-                            <span>{currentCard.topic}</span>
+                        <div className="folio-flip-face folio-flip-face-back flex flex-col justify-between rounded-[22px] border border-brand/45 bg-card p-5 sm:p-7">
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3.5">
+                            <div className="flex items-center gap-1.5">
+                              <Badge variant="success">Answer</Badge>
+                              <Badge variant="outline">{currentCard.topic}</Badge>
+                            </div>
+                            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                              <RotateCw className="h-3 w-3" aria-hidden="true" />
+                              Tap to flip back
+                            </span>
                           </div>
 
-                          <p className="my-6 text-[15px] leading-[1.72] text-[var(--landing-ink)] sm:text-base">
-                            {currentCard.back}
-                          </p>
+                          <div className="my-5 space-y-3 text-center">
+                            <RichTextViewer
+                              doc={currentCard.backDoc}
+                              interactiveImages={false}
+                              className="text-[15px] text-foreground sm:text-base"
+                            />
+                            <div className="rounded-xl border border-border bg-surface-subtle px-3.5 py-2.5 text-left text-xs text-muted-foreground">
+                              <span className="font-semibold text-foreground">
+                                Extra study notes:
+                              </span>{" "}
+                              {currentCard.notes}
+                            </div>
+                          </div>
 
-                          <div className="flex items-center justify-between text-xs text-[var(--landing-subtle)]">
-                            <span>Rate recall below to advance</span>
-                            <span>Tap to flip back</span>
+                          <div className="text-center text-xs text-muted-foreground">
+                            How well did you recall this card?
                           </div>
                         </div>
                       </div>
                     </button>
                   </div>
 
-                  {/* Card Actions & SM-2 Rating Controls */}
-                  <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <button
-                      type="button"
-                      onClick={() => setShowCardHint((prev) => !prev)}
-                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 self-start rounded-full border border-[var(--landing-border)] px-3.5 text-xs font-medium text-[var(--landing-muted)] transition-colors hover:border-[var(--landing-border-strong)] hover:text-[var(--landing-ink)]"
-                    >
-                      <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{showCardHint ? "Hide hint" : "Show hint"}</span>
-                    </button>
-
+                  {/* Authentic SM-2 Rating Controls */}
+                  <div className="mt-5">
                     {isFlipped ? (
-                      <div className="folio-panel-reveal grid grid-cols-4 gap-2">
+                      <div className="folio-panel-reveal grid grid-cols-2 gap-2 sm:grid-cols-4">
                         {DEMO_SM2_RATINGS.map((rating) => (
                           <button
                             key={rating.id}
                             type="button"
                             onClick={handleRateFlashcard}
-                            className="flex min-h-[44px] flex-col items-center justify-center rounded-xl border border-[var(--landing-border-strong)] bg-[var(--landing-surface-subtle)] px-3 py-1.5 text-center transition-all duration-150 hover:border-[var(--landing-accent)] hover:bg-[var(--landing-accent-soft)] active:scale-[0.97]"
+                            className={cn(
+                              "flex min-h-[54px] flex-col items-center justify-center rounded-2xl border px-3 py-2 transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                              rating.tone === "destructive" &&
+                                "border-destructive/30 bg-destructive-soft/70 text-destructive-text hover:bg-destructive-soft",
+                              rating.tone === "highlight" &&
+                                "border-highlight/40 bg-highlight-soft/70 text-highlight-text hover:bg-highlight-soft",
+                              rating.tone === "brand" &&
+                                "border-brand/40 bg-brand-soft/80 text-brand-text hover:bg-brand-soft",
+                              rating.tone === "success" &&
+                                "border-success/40 bg-success-soft/80 text-success-text hover:bg-success-soft"
+                            )}
                           >
-                            <span className="text-xs font-semibold text-[var(--landing-ink)]">
-                              {rating.label}
+                            <span className="text-sm font-semibold">
+                              {rating.shortcut} · {rating.label}
                             </span>
-                            <span className="text-[10.5px] text-[var(--landing-subtle)] tabular-nums">
+                            <span className="text-[11px] opacity-80 tabular-nums">
                               {rating.interval}
                             </span>
                           </button>
                         ))}
                       </div>
                     ) : (
-                      <button
-                        type="button"
-                        onClick={() => setIsFlipped(true)}
-                        className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-[var(--landing-cta-bg)] px-5 text-xs font-semibold text-[var(--landing-cta-fg)] transition-all duration-150 hover:bg-[var(--landing-cta-hover)] active:scale-[0.98]"
-                      >
-                        Reveal answer
-                      </button>
+                      <div className="flex justify-end">
+                        <Button
+                          type="button"
+                          onClick={() => setIsFlipped(true)}
+                          className="min-h-[44px]"
+                        >
+                          <Eye className="h-4 w-4" aria-hidden="true" />
+                          Reveal answer
+                        </Button>
+                      </div>
                     )}
                   </div>
-
-                  {showCardHint ? (
-                    <p className="folio-panel-reveal mt-3 rounded-xl border border-[var(--landing-border)] bg-[var(--landing-surface-subtle)] px-4 py-2.5 text-xs text-[var(--landing-muted)]">
-                      <span className="font-semibold text-[var(--landing-ink)]">
-                        Hint:
-                      </span>{" "}
-                      {currentCard.hint}
-                    </p>
-                  ) : null}
                 </div>
               ) : null}
 
               {/* =============================================================
-                  TAB 2 — CLOZE DELETION REVEAL
+                  TAB 2 — REAL RichTextViewer CLOZE DELETION RECALL
                   ============================================================= */}
               {activeTab === "cloze" ? (
                 <div
                   id="demo-panel-cloze"
                   role="tabpanel"
                   aria-labelledby="demo-tab-cloze"
-                  className="folio-stage-enter mx-auto max-w-[660px]"
+                  className="folio-stage-enter mx-auto max-w-[680px]"
                 >
-                  <div className="mb-5 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--landing-subtle)]">
-                    <span>{DEMO_CLOZE_CARD.topic}</span>
-                    <span>Click any masked token to reveal</span>
-                  </div>
-
-                  <div className="rounded-[22px] border border-[var(--landing-border-strong)] bg-[var(--landing-surface-subtle)] p-6 sm:p-9">
-                    <p className="text-base leading-[2] text-[var(--landing-ink)] sm:text-[1.18rem]">
-                      {DEMO_CLOZE_CARD.segments.map((segment, idx) => {
-                        if (segment.type === "text") {
-                          return <React.Fragment key={idx}>{segment.value}</React.Fragment>;
-                        }
-                        const open = Boolean(revealedBlanks[segment.blank.id]);
-                        return (
-                          <button
-                            key={segment.blank.id}
+                  <div className="rounded-[22px] border border-border bg-card p-5 sm:p-7">
+                    {/* Authentic Cloze Group Switcher (matches FlashcardEditorDialog Preview) */}
+                    <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant="brand">Cloze</Badge>
+                        <Badge variant="outline">{DEMO_CLOZE_CARD.subject}</Badge>
+                        <span className="ml-1 text-xs text-muted-foreground">
+                          Test group:
+                        </span>
+                        {DEMO_CLOZE_CARD.groups.map((g) => (
+                          <Button
+                            key={g.group}
                             type="button"
-                            onClick={() => toggleClozeBlank(segment.blank.id)}
-                            aria-pressed={open}
-                            className={cn(
-                              "mx-1 inline-flex items-baseline gap-1 rounded-lg border px-2.5 py-0.5 align-baseline font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                              open
-                                ? "folio-cloze-revealed border-[var(--landing-accent)]/50 bg-[var(--landing-surface)] text-[var(--landing-accent-text)]"
-                                : "border-dashed border-[var(--landing-accent)] bg-[var(--landing-accent-soft)] text-[var(--landing-accent-text)] hover:brightness-95"
-                            )}
+                            size="sm"
+                            variant={
+                              activeClozeGroup === g.group ? "default" : "outline"
+                            }
+                            className="h-7 px-2.5 text-xs"
+                            onClick={() => {
+                              setActiveClozeGroup(g.group);
+                              setClozeRevealed(false);
+                            }}
                           >
-                            <span className="text-[10px] font-bold uppercase opacity-75">
-                              {segment.blank.group}
-                            </span>
-                            <span>{open ? segment.blank.answer : "[ ··· ]"}</span>
-                          </button>
-                        );
-                      })}
-                    </p>
+                            {g.label}
+                          </Button>
+                        ))}
+                      </div>
+
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setClozeRevealed((prev) => !prev)}
+                      >
+                        {clozeRevealed ? (
+                          <>
+                            <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                            Hide answer
+                          </>
+                        ) : (
+                          <>
+                            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                            Reveal blank
+                          </>
+                        )}
+                      </Button>
+                    </div>
+
+                    {/* REAL Folion RichTextViewer rendering interactive Cloze marks */}
+                    <div className="py-4">
+                      <RichTextViewer
+                        doc={DEMO_CLOZE_CARD.doc}
+                        clozeMode={clozeRevealed ? "revealed" : "hidden"}
+                        activeClozeGroup={activeClozeGroup}
+                        onRevealCloze={() => setClozeRevealed(true)}
+                        interactiveImages={false}
+                        className="text-base leading-[1.9] text-foreground sm:text-lg"
+                      />
+                    </div>
                   </div>
 
-                  <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-                    <button
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                    <Button
                       type="button"
+                      variant="outline"
+                      size="sm"
                       onClick={() => setShowClozeHint((prev) => !prev)}
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[var(--landing-border)] px-3.5 text-xs font-medium text-[var(--landing-muted)] transition-colors hover:border-[var(--landing-border-strong)] hover:text-[var(--landing-ink)]"
                     >
                       <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{showClozeHint ? "Hide hint" : "Show hint"}</span>
-                    </button>
+                      {showClozeHint ? "Hide hint" : "Show hint"}
+                    </Button>
 
-                    <button
-                      type="button"
-                      onClick={handleToggleAllCloze}
-                      className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[var(--landing-cta-bg)] px-5 text-xs font-semibold text-[var(--landing-cta-fg)] transition-all hover:bg-[var(--landing-cta-hover)] active:scale-[0.98]"
-                    >
-                      {allClozeRevealed ? (
-                        <>
-                          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Reset blanks</span>
-                        </>
-                      ) : (
-                        <>
-                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Reveal all blanks</span>
-                        </>
-                      )}
-                    </button>
+                    <span className="text-xs text-muted-foreground">
+                      Tap the highlighted blank inline or switch between c1 &amp; c2
+                    </span>
                   </div>
 
                   {showClozeHint ? (
-                    <p className="folio-panel-reveal mt-3 rounded-xl border border-[var(--landing-border)] bg-[var(--landing-surface-subtle)] px-4 py-2.5 text-xs text-[var(--landing-muted)]">
-                      <span className="font-semibold text-[var(--landing-ink)]">
+                    <p className="folio-panel-reveal mt-3 rounded-xl border border-border bg-card px-4 py-2.5 text-xs text-muted-foreground">
+                      <span className="font-semibold text-foreground">
                         Hint:
                       </span>{" "}
                       {DEMO_CLOZE_CARD.hint}
@@ -465,7 +529,7 @@ export function InteractiveLandingDemos() {
               ) : null}
 
               {/* =============================================================
-                  TAB 3 — INTERACTIVE SAMPLE REVIEWER NOTE
+                  TAB 3 — REAL RichTextViewer REVIEWER & 6 SEMANTIC HIGHLIGHTS
                   ============================================================= */}
               {activeTab === "reviewer" ? (
                 <div
@@ -477,31 +541,23 @@ export function InteractiveLandingDemos() {
                   {/* Sample Reviewer Controls */}
                   <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-2">
-                      <button
+                      <Button
                         type="button"
+                        size="sm"
+                        variant={focusMode ? "soft" : "outline"}
                         onClick={() => setFocusMode((prev) => !prev)}
                         aria-pressed={focusMode}
-                        className={cn(
-                          "inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition-colors",
-                          focusMode
-                            ? "border-[var(--landing-accent)] bg-[var(--landing-accent-soft)] text-[var(--landing-accent-text)]"
-                            : "border-[var(--landing-border)] text-[var(--landing-muted)] hover:text-[var(--landing-ink)]"
-                        )}
                       >
                         <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{focusMode ? "Focus active" : "Focus mode"}</span>
-                      </button>
+                        {focusMode ? "Focus active" : "Focus mode"}
+                      </Button>
 
-                      <button
+                      <Button
                         type="button"
+                        size="sm"
+                        variant={bookmarkedNote ? "soft" : "outline"}
                         onClick={() => setBookmarkedNote((prev) => !prev)}
                         aria-pressed={bookmarkedNote}
-                        className={cn(
-                          "inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition-colors",
-                          bookmarkedNote
-                            ? "border-[var(--landing-accent)] bg-[var(--landing-accent-soft)] text-[var(--landing-accent-text)]"
-                            : "border-[var(--landing-border)] text-[var(--landing-muted)] hover:text-[var(--landing-ink)]"
-                        )}
                       >
                         <Bookmark
                           className={cn(
@@ -510,32 +566,28 @@ export function InteractiveLandingDemos() {
                           )}
                           aria-hidden="true"
                         />
-                        <span>{bookmarkedNote ? "Bookmarked" : "Bookmark"}</span>
-                      </button>
+                        {bookmarkedNote ? "Bookmarked" : "Bookmark"}
+                      </Button>
 
-                      <button
+                      <Button
                         type="button"
+                        size="sm"
+                        variant={showDraftCard ? "soft" : "outline"}
                         onClick={() => setShowDraftCard((prev) => !prev)}
                         aria-pressed={showDraftCard}
-                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[var(--landing-border)] px-3.5 text-xs font-medium text-[var(--landing-muted)] transition-colors hover:border-[var(--landing-border-strong)] hover:text-[var(--landing-ink)]"
                       >
-                        <Sparkles
-                          className="h-3.5 w-3.5 text-[var(--landing-accent-text)]"
-                          aria-hidden="true"
-                        />
-                        <span>
-                          {showDraftCard ? "Hide card preview" : "Note → Flashcard"}
-                        </span>
-                      </button>
+                        <FlashcardsIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                        {showDraftCard ? "Hide card draft" : "Create flashcard"}
+                      </Button>
                     </div>
 
-                    {/* Highlight Color Swatches */}
+                    {/* REAL 6 Highlight Color Presets from lib/rich-text/schema.ts */}
                     <div
                       role="group"
-                      aria-label="Highlight tint"
+                      aria-label="Highlight color preset"
                       className="flex items-center gap-1.5"
                     >
-                      <span className="mr-1 text-[11px] text-[var(--landing-subtle)]">
+                      <span className="mr-1 text-[11px] text-muted-foreground">
                         Highlight:
                       </span>
                       {DEMO_REVIEWER_HIGHLIGHT_SWATCHES.map((swatch) => (
@@ -545,59 +597,47 @@ export function InteractiveLandingDemos() {
                           onClick={() => setSwatchId(swatch.id)}
                           aria-label={`Apply ${swatch.label} highlight`}
                           aria-pressed={swatch.id === swatchId}
-                          style={{ backgroundColor: swatch.bg }}
+                          title={swatch.label}
                           className={cn(
-                            "h-6 w-6 rounded-full border transition-transform hover:scale-105",
-                            swatch.id === swatchId
-                              ? "border-[var(--landing-ink)] ring-2 ring-[var(--landing-accent)]/40"
-                              : "border-[var(--landing-border-strong)]"
+                            "h-6 w-6 rounded-full border transition-transform hover:scale-110 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            swatch.swatchClass,
+                            swatch.id === swatchId &&
+                              "ring-2 ring-brand ring-offset-2 ring-offset-[var(--landing-surface)]"
                           )}
                         />
                       ))}
                     </div>
                   </div>
 
-                  {/* Interactive Reviewer Surface */}
+                  {/* Interactive Reviewer Surface rendered by REAL RichTextViewer */}
                   <div
                     className={cn(
-                      "mx-auto rounded-[22px] border border-[var(--landing-border-strong)] bg-[var(--landing-surface-subtle)] p-6 transition-all duration-300 sm:p-8",
-                      focusMode ? "max-w-[540px] shadow-[0_18px_42px_-26px_rgba(139,100,199,0.4)]" : "max-w-full"
+                      "mx-auto rounded-[22px] border border-border bg-card p-6 transition-all duration-300 sm:p-8",
+                      focusMode
+                        ? "max-w-[540px] border-brand/40 shadow-md"
+                        : "max-w-full"
                     )}
                   >
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--landing-subtle)]">
-                      Sample Reviewer · Cognitive Science
-                    </p>
-                    <h4 className="font-landing-display mt-2 text-lg font-bold tracking-[-0.02em] text-[var(--landing-ink)]">
-                      Active Retrieval & Memory Consolidation
-                    </h4>
-                    <p className="mt-3 text-sm leading-[1.82] text-[var(--landing-muted)]">
-                      Re-reading highlighted notes feels productive because recognition
-                      creates fluency. True retention accelerates when you close the
-                      note and reconstruct the concept from memory.{" "}
-                      <mark
-                        style={{
-                          backgroundColor:
-                            resolvedTheme === "dark"
-                              ? activeSwatch.darkBg
-                              : activeSwatch.bg,
-                        }}
-                        className="rounded-md px-1.5 py-0.5 text-[var(--landing-ink)]"
-                      >
-                        Testing yourself shortly before forgetting doubles long-term
-                        recall durability compared to massed restudy.
-                      </mark>
-                    </p>
+                    <div className="mb-3 flex flex-wrap items-center gap-1.5">
+                      <Badge variant="brand">Cognitive Science</Badge>
+                      <Badge variant="default">Memory Consolidation</Badge>
+                    </div>
+
+                    <RichTextViewer
+                      doc={interactiveReviewerDoc}
+                      interactiveImages={false}
+                    />
 
                     {showDraftCard ? (
-                      <div className="folio-panel-reveal mt-5 rounded-2xl border border-[var(--landing-accent)]/35 bg-[var(--landing-surface)] p-4">
-                        <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--landing-accent-text)]">
-                          <span>Captured Flashcard Draft · Local preview</span>
+                      <div className="folio-panel-reveal mt-5 rounded-2xl border border-brand/35 bg-surface-subtle p-4">
+                        <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-text">
+                          <span>Note → Flashcard Draft</span>
                           <span>Basic card</span>
                         </div>
-                        <p className="mt-2 text-xs font-semibold text-[var(--landing-ink)]">
+                        <p className="mt-2 text-xs font-semibold text-foreground">
                           Front: Why does spaced self-testing outperform massed restudy?
                         </p>
-                        <p className="mt-1 text-xs leading-relaxed text-[var(--landing-muted)]">
+                        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                           Back: Testing yourself shortly before forgetting doubles
                           long-term recall durability compared to passive rereading.
                         </p>
@@ -608,115 +648,157 @@ export function InteractiveLandingDemos() {
               ) : null}
 
               {/* =============================================================
-                  TAB 4 — PRACTICE QUIZ DEMO
+                  TAB 4 — REAL QuestionInput + checkQuestionAnswer PRACTICE QUIZ
                   ============================================================= */}
               {activeTab === "quiz" ? (
                 <div
                   id="demo-panel-quiz"
                   role="tabpanel"
                   aria-labelledby="demo-tab-quiz"
-                  className="folio-stage-enter mx-auto max-w-[660px]"
+                  className="folio-stage-enter mx-auto max-w-[680px]"
                 >
                   {quizFinished ? (
-                    <div className="rounded-[22px] border border-[var(--landing-border-strong)] bg-[var(--landing-surface-subtle)] p-8 text-center">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--landing-accent-text)]">
-                        Sample Quiz Complete
+                    <div className="rounded-[22px] border border-border bg-card p-8 text-center">
+                      <Badge variant="brand">Practice Mode · Sample Complete</Badge>
+                      <p className="font-landing-display mt-3 text-3xl font-extrabold tracking-[-0.03em] text-foreground tabular-nums">
+                        {quizCorrectScore} / {DEMO_REAL_QUIZ_RECORDS.length} correct
                       </p>
-                      <p className="font-landing-display mt-3 text-3xl font-extrabold tracking-[-0.03em] text-[var(--landing-ink)] tabular-nums">
-                        {quizScore} / {DEMO_QUIZ_QUESTIONS.length} correct
-                      </p>
-                      <p className="mx-auto mt-2 max-w-[40ch] text-sm text-[var(--landing-muted)]">
+                      <p className="mx-auto mt-2 max-w-[40ch] text-sm text-muted-foreground">
                         Inside your workspace, any missed question is automatically
                         queued in Mistakes for targeted retry.
                       </p>
-                      <button
+                      <Button
                         type="button"
                         onClick={handleRestartQuiz}
-                        className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--landing-cta-bg)] px-5 text-xs font-semibold text-[var(--landing-cta-fg)] transition-colors hover:bg-[var(--landing-cta-hover)]"
+                        className="mt-6 min-h-[44px]"
                       >
-                        <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Try sample quiz again</span>
-                      </button>
+                        <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                        Try sample quiz again
+                      </Button>
                     </div>
                   ) : (
-                    <>
-                      <div className="mb-4 flex items-center justify-between text-xs text-[var(--landing-subtle)] tabular-nums">
-                        <span>
-                          Question {quizIndex + 1} of {DEMO_QUIZ_QUESTIONS.length} ·{" "}
-                          {currentQuiz.format}
-                        </span>
-                        <span>{currentQuiz.topic}</span>
+                    <div className="space-y-4">
+                      {/* Authentic Quiz Bar Progress Strip (matches redesigned QuizPlayer) */}
+                      <div className="rounded-[20px] border border-border bg-card px-5 py-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            <span className="inline-flex items-center rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold leading-none text-brand-text">
+                              Practice Mode
+                            </span>
+                            <span className="text-sm font-semibold text-foreground tabular-nums">
+                              Question {quizIndex + 1} of {DEMO_REAL_QUIZ_RECORDS.length}
+                            </span>
+                          </div>
+                          <span className="text-xs text-muted-foreground tabular-nums">
+                            <strong className="font-semibold text-foreground">
+                              {answeredQuizCount}
+                            </strong>{" "}
+                            / {DEMO_REAL_QUIZ_RECORDS.length} answered
+                          </span>
+                        </div>
+                        <div
+                          role="progressbar"
+                          aria-label="Sample quiz progress"
+                          aria-valuemin={0}
+                          aria-valuemax={DEMO_REAL_QUIZ_RECORDS.length}
+                          aria-valuenow={quizIndex + 1}
+                          className="mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-subtle"
+                        >
+                          <div
+                            className="h-full rounded-full bg-brand transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                            style={{ width: `${quizProgressPct}%` }}
+                          />
+                        </div>
                       </div>
 
-                      <div className="rounded-[22px] border border-[var(--landing-border-strong)] bg-[var(--landing-surface-subtle)] p-6 sm:p-7">
-                        <p className="font-landing-display text-base font-bold leading-snug tracking-[-0.015em] text-[var(--landing-ink)] sm:text-lg">
-                          {currentQuiz.prompt}
-                        </p>
-
-                        <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                          {currentQuiz.options.map((option, idx) => {
-                            const isSelected = selectedOption === idx;
-                            const isCorrect = idx === currentQuiz.correctIndex;
-                            const hasAnswered = selectedOption !== null;
-
-                            return (
-                              <button
-                                key={option}
-                                type="button"
-                                disabled={hasAnswered}
-                                onClick={() => handleSelectQuizOption(idx)}
-                                className={cn(
-                                  "flex min-h-[48px] items-center justify-between gap-2 rounded-xl border px-4 py-3 text-left text-sm font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                                  !hasAnswered &&
-                                    "border-[var(--landing-border-strong)] bg-[var(--landing-surface)] text-[var(--landing-ink)] hover:border-[var(--landing-accent)]",
-                                  hasAnswered &&
-                                    isCorrect &&
-                                    "folio-feedback-success border-emerald-500/60 bg-emerald-500/12 text-emerald-800 dark:text-emerald-300",
-                                  hasAnswered &&
-                                    isSelected &&
-                                    !isCorrect &&
-                                    "folio-feedback-shake border-red-500/60 bg-red-500/10 text-red-700 dark:text-red-300",
-                                  hasAnswered &&
-                                    !isSelected &&
-                                    !isCorrect &&
-                                    "border-[var(--landing-border)] bg-[var(--landing-surface)]/60 text-[var(--landing-subtle)] opacity-70"
-                                )}
-                              >
-                                <span>{option}</span>
-                                {hasAnswered && isCorrect ? (
-                                  <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                                ) : null}
-                                {hasAnswered && isSelected && !isCorrect ? (
-                                  <XCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                                ) : null}
-                              </button>
-                            );
-                          })}
+                      {/* Authentic Active Question Card powered by REAL QuestionInput */}
+                      <div className="rounded-[22px] border border-border bg-card p-5 sm:p-7">
+                        <div className="mb-3 flex flex-wrap items-center gap-1.5">
+                          <Badge variant="brand">
+                            {QUESTION_TYPE_LABELS[currentQuizRecord.type]}
+                          </Badge>
+                          {currentQuizRecord.tags?.map((tag) => (
+                            <Badge key={tag} variant="outline">
+                              #{tag}
+                            </Badge>
+                          ))}
                         </div>
 
-                        {selectedOption !== null ? (
-                          <div className="folio-panel-reveal mt-5 flex flex-col gap-4 border-t border-[var(--landing-border)] pt-4 sm:flex-row sm:items-center sm:justify-between">
-                            <p className="text-xs leading-relaxed text-[var(--landing-muted)]">
-                              <span className="font-semibold text-[var(--landing-ink)]">
-                                {selectedOption === currentQuiz.correctIndex
-                                  ? "Correct. "
-                                  : "Not quite. "}
-                              </span>
-                              {currentQuiz.explanation}
-                            </p>
-                            <button
-                              type="button"
-                              onClick={handleNextQuizQuestion}
-                              className="inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-full bg-[var(--landing-cta-bg)] px-4 text-xs font-semibold text-[var(--landing-cta-fg)] transition-colors hover:bg-[var(--landing-cta-hover)]"
-                            >
-                              {quizIndex + 1 >= DEMO_QUIZ_QUESTIONS.length
-                                ? "View summary"
-                                : "Next question →"}
-                            </button>
+                        <p className="mb-5 text-base font-medium leading-relaxed text-foreground sm:text-lg">
+                          {currentQuizRecord.question}
+                        </p>
+
+                        <QuestionInput
+                          question={currentQuizRecord}
+                          value={currentQuizAnswer}
+                          onChange={handleSelectAnswer}
+                          disabled={currentQuizChecked}
+                          feedback={currentQuizFeedback}
+                        />
+
+                        {currentQuizFeedback ? (
+                          <div
+                            className={cn(
+                              "folio-panel-reveal mt-5 rounded-2xl border p-4 text-xs leading-relaxed",
+                              currentQuizFeedback.isCorrect
+                                ? "border-success/40 bg-success-soft/60 text-foreground"
+                                : "border-destructive/40 bg-destructive-soft/60 text-foreground"
+                            )}
+                          >
+                            <div className="flex items-center gap-2 font-semibold">
+                              {currentQuizFeedback.isCorrect ? (
+                                <>
+                                  <CheckCircle2
+                                    className="h-4 w-4 text-success-text"
+                                    aria-hidden="true"
+                                  />
+                                  <span className="text-success-text">Correct</span>
+                                </>
+                              ) : (
+                                <>
+                                  <XCircle
+                                    className="h-4 w-4 text-destructive-text"
+                                    aria-hidden="true"
+                                  />
+                                  <span className="text-destructive-text">
+                                    Not quite
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                            {currentQuizRecord.explanation ? (
+                              <p className="mt-1.5 text-muted-foreground">
+                                {currentQuizRecord.explanation}
+                              </p>
+                            ) : null}
                           </div>
                         ) : null}
+
+                        <div className="mt-5 flex items-center justify-end gap-2.5 border-t border-border pt-4">
+                          {!currentQuizChecked ? (
+                            <Button
+                              type="button"
+                              variant="brand"
+                              disabled={!currentQuizAnswer}
+                              onClick={handleCheckPracticeAnswer}
+                              className="min-h-[42px]"
+                            >
+                              Check answer
+                            </Button>
+                          ) : (
+                            <Button
+                              type="button"
+                              onClick={handleNextQuizQuestion}
+                              className="min-h-[42px]"
+                            >
+                              {quizIndex + 1 >= DEMO_REAL_QUIZ_RECORDS.length
+                                ? "Finish & view summary"
+                                : "Next question"}
+                            </Button>
+                          )}
+                        </div>
                       </div>
-                    </>
+                    </div>
                   )}
                 </div>
               ) : null}

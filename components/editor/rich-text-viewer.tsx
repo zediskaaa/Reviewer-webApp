@@ -7,7 +7,7 @@ import {
   Info,
   Lightbulb,
 } from "lucide-react";
-import { useWorkspaceAuth } from "@/components/providers/workspace-provider";
+import { useOptionalWorkspaceAuth } from "@/components/providers/workspace-provider";
 import { StudyImageFigure } from "@/components/editor/study-image-figure";
 import {
   isSafeUrl,
@@ -67,8 +67,8 @@ export function RichTextViewer({
   interactiveImages = true,
   className,
 }: RichTextViewerProps) {
-  const auth = useWorkspaceAuth();
-  const userId = explicitUserId ?? auth.userId;
+  const auth = useOptionalWorkspaceAuth();
+  const userId = explicitUserId ?? auth?.userId ?? "";
 
   const safeDoc = React.useMemo(() => sanitizeRichTextDoc(doc), [doc]);
 

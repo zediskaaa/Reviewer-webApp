@@ -1,12 +1,28 @@
 import { prefersReducedMotion } from "@/lib/ui/motion";
 
-const HEADER_OFFSET_PX = 76;
+const DEFAULT_HEADER_OFFSET_PX = 76;
+
+const SCROLL_INTERRUPT_KEYS = new Set([
+  "ArrowUp",
+  "ArrowDown",
+  "PageUp",
+  "PageDown",
+  "Home",
+  "End",
+  " ",
+]);
+
+export interface SmoothScrollCallbacks {
+  onComplete?: () => void;
+  onInterrupt?: () => void;
+}
 
 let activeScrollRafId: number | null = null;
 let cleanupInterruptListeners: (() => void) | null = null;
+let activeInterruptCallback: (() => void) | null = null;
 
 /**
- * Refined cubic-quintic ease-in-out curve for calm, Apple-like editorial scrolling.
+ * Refined cubic ease-in-out curve for calm, natural editorial scrolling.
  */
 export function easeEditorialScroll(t: number): number {
   const clamped = Math.max(0, Math.min(1, t));
@@ -32,12 +48,15 @@ export function computeSmoothScrollDuration(distancePx: number): number {
 export function computeSectionScrollTarget(
   elementTopInViewport: number,
   currentScrollY: number,
-  headerOffsetPx: number = HEADER_OFFSET_PX
+  headerOffsetPx: number = DEFAULT_HEADER_OFFSET_PX
 ): number {
-  return Math.max(0, Math.round(currentScrollY + elementTopInViewport - headerOffsetPx));
+  return Math.max(
+    0,
+    Math.round(currentScrollY + elementTopInViewport - headerOffsetPx)
+  );
 }
 
-export function cancelActiveSmoothScroll(): void {
+export function cancelActiveSmoothScroll(notifyInterrupt = false): void {
   if (typeof window !== "undefined" && activeScrollRafId !== null) {
     window.cancelAnimationFrame(activeScrollRafId);
     activeScrollRafId = null;
@@ -46,17 +65,25 @@ export function cancelActiveSmoothScroll(): void {
     cleanupInterruptListeners();
     cleanupInterruptListeners = null;
   }
+  const cb = activeInterruptCallback;
+  activeInterruptCallback = null;
+  if (notifyInterrupt && cb) {
+    cb();
+  }
 }
 
 /**
  * Animates vertical window scroll smoothly to `targetY` using `requestAnimationFrame`.
- * Automatically yields immediately if the user scrolls manually with wheel, touch, or keys,
- * and falls back to instant scrolling under `prefers-reduced-motion: reduce`.
+ * Automatically yields immediately if the user scrolls manually with wheel, touch,
+ * or scroll keys, and falls back to instant scrolling under `prefers-reduced-motion: reduce`.
  */
-export function smoothScrollToY(targetY: number): void {
+export function smoothScrollToY(
+  targetY: number,
+  callbacks?: SmoothScrollCallbacks
+): void {
   if (typeof window === "undefined") return;
 
-  cancelActiveSmoothScroll();
+  cancelActiveSmoothScroll(false);
 
   const maxScroll = Math.max(
     0,
@@ -67,29 +94,38 @@ export function smoothScrollToY(targetY: number): void {
   const delta = destination - startY;
 
   if (Math.abs(delta) < 2) {
+    callbacks?.onComplete?.();
     return;
   }
 
   if (prefersReducedMotion()) {
     window.scrollTo({ top: destination, behavior: "auto" });
+    callbacks?.onComplete?.();
     return;
   }
 
   const duration = computeSmoothScrollDuration(delta);
   const startTime = performance.now();
+  activeInterruptCallback = callbacks?.onInterrupt ?? null;
 
-  const onUserInterrupt = () => {
-    cancelActiveSmoothScroll();
+  const onPointerOrWheelInterrupt = () => {
+    cancelActiveSmoothScroll(true);
   };
 
-  window.addEventListener("wheel", onUserInterrupt, { passive: true });
-  window.addEventListener("touchstart", onUserInterrupt, { passive: true });
-  window.addEventListener("keydown", onUserInterrupt, { passive: true });
+  const onKeyInterrupt = (event: KeyboardEvent) => {
+    if (SCROLL_INTERRUPT_KEYS.has(event.key)) {
+      cancelActiveSmoothScroll(true);
+    }
+  };
+
+  window.addEventListener("wheel", onPointerOrWheelInterrupt, { passive: true });
+  window.addEventListener("touchmove", onPointerOrWheelInterrupt, { passive: true });
+  window.addEventListener("keydown", onKeyInterrupt, { passive: true });
 
   cleanupInterruptListeners = () => {
-    window.removeEventListener("wheel", onUserInterrupt);
-    window.removeEventListener("touchstart", onUserInterrupt);
-    window.removeEventListener("keydown", onUserInterrupt);
+    window.removeEventListener("wheel", onPointerOrWheelInterrupt);
+    window.removeEventListener("touchmove", onPointerOrWheelInterrupt);
+    window.removeEventListener("keydown", onKeyInterrupt);
   };
 
   const step = (now: number) => {
@@ -98,18 +134,19 @@ export function smoothScrollToY(targetY: number): void {
     const eased = easeEditorialScroll(progress);
     const nextY = startY + delta * eased;
 
-    // Temporarily bypass CSS scroll-behavior during rAF stepping so browsers
-    // do not double-smooth frame updates.
+    // Bypass CSS scroll-behavior during rAF stepping so browsers never double-smooth.
     window.scrollTo({ top: nextY, behavior: "auto" });
 
     if (progress < 1) {
       activeScrollRafId = window.requestAnimationFrame(step);
     } else {
       activeScrollRafId = null;
+      activeInterruptCallback = null;
       if (cleanupInterruptListeners) {
         cleanupInterruptListeners();
         cleanupInterruptListeners = null;
       }
+      callbacks?.onComplete?.();
     }
   };
 
@@ -117,12 +154,13 @@ export function smoothScrollToY(targetY: number): void {
 }
 
 /**
- * Smoothly scrolls to a landing page section by DOM id and syncs the URL hash
- * without creating redundant history entries.
+ * Smoothly scrolls to a landing page section by DOM id, automatically measuring
+ * any sticky `<header>` height if `headerOffsetPx` is omitted, and syncs the URL hash.
  */
 export function smoothScrollToSection(
   sectionId: string,
-  headerOffsetPx: number = HEADER_OFFSET_PX
+  headerOffsetPx?: number,
+  callbacks?: SmoothScrollCallbacks
 ): boolean {
   if (typeof window === "undefined" || typeof document === "undefined") {
     return false;
@@ -131,15 +169,20 @@ export function smoothScrollToSection(
   const element = document.getElementById(cleanId);
   if (!element) return false;
 
+  const resolvedOffset =
+    headerOffsetPx ??
+    (document.querySelector("header")?.getBoundingClientRect().height ||
+      DEFAULT_HEADER_OFFSET_PX);
+
   const rect = element.getBoundingClientRect();
   const currentScrollY = window.scrollY || window.pageYOffset || 0;
   const targetY = computeSectionScrollTarget(
     rect.top,
     currentScrollY,
-    headerOffsetPx
+    resolvedOffset
   );
 
-  smoothScrollToY(targetY);
+  smoothScrollToY(targetY, callbacks);
 
   try {
     window.history.replaceState(null, "", `#${cleanId}`);
@@ -153,9 +196,9 @@ export function smoothScrollToSection(
 /**
  * Smoothly scrolls back to the top of the landing page and clears any section hash.
  */
-export function smoothScrollToTop(): void {
+export function smoothScrollToTop(callbacks?: SmoothScrollCallbacks): void {
   if (typeof window === "undefined") return;
-  smoothScrollToY(0);
+  smoothScrollToY(0, callbacks);
 
   if (window.location.hash) {
     try {

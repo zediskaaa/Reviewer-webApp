@@ -311,6 +311,10 @@ export function useWorkspaceAuth(): WorkspaceAuthContextValue {
   return ctx;
 }
 
+export function useOptionalWorkspaceAuth(): WorkspaceAuthContextValue | null {
+  return React.useContext(WorkspaceAuthContext);
+}
+
 export function useCatalog(): CatalogContextValue {
   const ctx = React.useContext(CatalogContext);
   if (!ctx) {

@@ -1,44 +1,97 @@
 "use client";
 
 import * as React from "react";
-import { Check, Eye, EyeOff, Maximize2, Search, Sparkles, Timer } from "lucide-react";
+import {
+  ArrowRight,
+  Bookmark,
+  Check,
+  Eye,
+  EyeOff,
+  Hash,
+  ListTree,
+  Maximize2,
+  MoreHorizontal,
+  SlidersHorizontal,
+} from "lucide-react";
 import {
   BookmarksIcon,
   FlashcardsIcon,
+  FOLION_ICON_TONES,
   MistakesIcon,
   PracticeQuizIcon,
   QuestionsIcon,
   ReviewersIcon,
+  SettingsIcon,
   SubjectsIcon,
 } from "@/components/icons/folion-icons";
+import { RichTextViewer } from "@/components/editor/rich-text-viewer";
+import { QuestionCountSelector } from "@/components/quiz/question-count-selector";
+import { QuestionSelectionSelector } from "@/components/quiz/question-selection-selector";
 import { SUBJECT_COVER_GRADIENT } from "@/components/subjects/subject-cover-field";
+import { Badge } from "@/components/ui/badge";
 import { ScrollReveal } from "@/components/landing/scroll-reveal";
 import {
   DEMO_OCCLUSION_MASKS,
+  DEMO_REVIEWER_DOC,
+  DEMO_ROTATION_COVERAGE,
   DEMO_SM2_RATINGS,
   DEMO_SUBJECT_PRESETS,
+  DEMO_WORKSPACE_STATS,
 } from "@/lib/landing/demo-data";
+import type { QuizSelectionMode } from "@/types/quiz";
 import { cn } from "@/lib/utils";
+
+const MAX_TOPIC_PREVIEW_PILLS = 3;
+
+const FLASHCARD_QUEUE_PREVIEW = [
+  { id: "all", label: "All", count: 24 },
+  { id: "due", label: "Due", count: 8 },
+  { id: "new", label: "New", count: 12 },
+  { id: "difficult", label: "Difficult", count: 4 },
+] as const;
 
 /**
  * Four alternating, asymmetrically composed editorial feature spreads showcasing
- * verified folionz functionality using real interface patterns and zero stock
- * imagery or backend requests.
+ * verified folionz functionality by reusing authentic UI components (`RichTextViewer`,
+ * `QuestionSelectionSelector`, `QuestionCountSelector`, `Badge`, and exact `SubjectCard`
+ * / `WorkspaceStatsBar` / `FlashcardStudio` / `ImageOcclusionViewer` primitives)
+ * with 100% local sample data and zero backend requests.
  */
 export function EditorialFeatureShowcases() {
   const [selectedPresetIndex, setSelectedPresetIndex] = React.useState(0);
+  const [queueFilter, setQueueFilter] =
+    React.useState<(typeof FLASHCARD_QUEUE_PREVIEW)[number]["id"]>("all");
   const [revealedOcclusionIds, setRevealedOcclusionIds] = React.useState<
     Record<string, boolean>
   >({ "occ-1": true });
-  const [quizPreviewMode, setQuizPreviewMode] = React.useState<"practice" | "exam">(
-    "practice"
-  );
+  const [quizConfigTab, setQuizConfigTab] = React.useState<
+    "rotation" | "count"
+  >("rotation");
+  const [rotationMode, setRotationMode] =
+    React.useState<QuizSelectionMode>("unseen_first");
+  const [questionCount, setQuestionCount] = React.useState<number>(30);
 
   const activeSubject =
     DEMO_SUBJECT_PRESETS[selectedPresetIndex] ?? DEMO_SUBJECT_PRESETS[0];
 
   const toggleOcclusion = (id: string) => {
     setRevealedOcclusionIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const allMasksRevealed = DEMO_OCCLUSION_MASKS.every((m) =>
+    Boolean(revealedOcclusionIds[m.id])
+  );
+
+  const toggleAllOcclusion = () => {
+    if (allMasksRevealed) {
+      setRevealedOcclusionIds({});
+    } else {
+      const next: Record<string, boolean> = {};
+      for (const mask of DEMO_OCCLUSION_MASKS) {
+        next[mask.id] = true;
+      }
+      setRevealedOcclusionIds(next);
+    }
   };
 
   return (
@@ -74,7 +127,7 @@ export function EditorialFeatureShowcases() {
 
         <div className="mt-20 space-y-28 sm:mt-24 sm:space-y-36">
           {/* =================================================================
-              01 — ORGANIZE: Subjects, Topics & Customizable Covers (5 : 7)
+              01 — ORGANIZE: Authentic SubjectCard & Overview Stats (5 : 7)
               ================================================================= */}
           <article
             id="showcase-organize"
@@ -95,43 +148,43 @@ export function EditorialFeatureShowcases() {
               </h3>
 
               <p className="mt-4 text-[15px] leading-[1.74] text-[var(--landing-muted)]">
-                Group complex curricula into subjects and focused topics. Personalize
-                any subject card with custom cover artwork and drag-to-reposition
-                framing—paired automatically with a readability scrim so counts and
-                titles stay effortlessly legible.
+                Structure your courses into subjects and topics with quick topic
+                previews, note and question counts, and one-tap quiz launches.
+                Personalize any subject card with custom cover framing paired with
+                Folion&apos;s readability scrim.
               </p>
 
               <dl className="mt-7 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-[var(--landing-border)] pt-6 text-xs">
                 <div>
                   <dt className="font-semibold text-[var(--landing-ink)]">
-                    Subject hierarchy
+                    Overview at a glance
                   </dt>
                   <dd className="mt-1 leading-relaxed text-[var(--landing-muted)]">
-                    Subjects, topics, notes, and question banks linked cleanly.
+                    Track total subjects, reviewers, and questions with offline cache sync.
                   </dd>
                 </div>
                 <div>
                   <dt className="font-semibold text-[var(--landing-ink)]">
-                    Focal-point covers
+                    Progressive topic pills
                   </dt>
                   <dd className="mt-1 leading-relaxed text-[var(--landing-muted)]">
-                    Upload compressed covers and dial in exact crop framing.
+                    Compact cards show up to three topics with a clean +more counter.
                   </dd>
                 </div>
               </dl>
             </ScrollReveal>
 
             <ScrollReveal variant="scale" delayMs={90} className="lg:col-span-7">
-              <div className="rounded-[26px] border border-[var(--landing-border)] bg-[var(--landing-surface)] p-5 shadow-[0_24px_60px_-34px_rgba(37,28,50,0.22)] dark:shadow-[0_28px_68px_-32px_rgba(0,0,0,0.7)] sm:p-7">
-                {/* Interactive Cover Preset Switcher */}
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-4 rounded-[26px] border border-[var(--landing-border)] bg-[var(--landing-surface)] p-5 shadow-[0_24px_60px_-34px_rgba(37,28,50,0.22)] dark:shadow-[0_28px_68px_-32px_rgba(0,0,0,0.7)] sm:p-6">
+                {/* Preset Switcher */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--landing-subtle)]">
-                    Sample subject cover · Interactive
+                    Subject card · Sample data
                   </span>
                   <div
                     role="group"
-                    aria-label="Preview subject cover presets"
-                    className="inline-flex items-center gap-1 rounded-full border border-[var(--landing-border)] bg-[var(--landing-surface-subtle)] p-1"
+                    aria-label="Preview sample subjects"
+                    className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-subtle p-1"
                   >
                     {DEMO_SUBJECT_PRESETS.map((preset, index) => {
                       const active = index === selectedPresetIndex;
@@ -142,121 +195,193 @@ export function EditorialFeatureShowcases() {
                           onClick={() => setSelectedPresetIndex(index)}
                           aria-pressed={active}
                           className={cn(
-                            "rounded-full px-3 py-1 text-[11px] font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            "rounded-full px-3 py-1 text-[11px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer",
                             active
-                              ? "bg-[var(--landing-cta-bg)] text-[var(--landing-cta-fg)]"
-                              : "text-[var(--landing-muted)] hover:text-[var(--landing-ink)]"
+                              ? "bg-primary text-primary-foreground"
+                              : "text-muted-foreground hover:text-foreground"
                           )}
                         >
-                          {preset.code}
+                          {preset.label}
                         </button>
                       );
                     })}
                   </div>
                 </div>
 
-                {/* Authentic folionz Full-Bleed Subject Card Preview */}
-                <div className="relative overflow-hidden rounded-[22px] border border-black/10 dark:border-white/12">
+                {/* Authentic Folion SubjectCard Layout (matching components/subjects/subject-card.tsx) */}
+                <div className="relative isolate flex flex-col justify-between overflow-hidden rounded-[22px] border border-black/10 bg-[#121218] dark:border-white/12">
                   <div
                     aria-hidden="true"
                     style={{ background: activeSubject.artworkGradient }}
-                    className="absolute inset-0 transition-all duration-500"
+                    className="pointer-events-none absolute inset-0 -z-10 transition-all duration-500"
                   />
-                  {/* Architectural tonal curve overlay */}
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 600 260"
-                    className="pointer-events-none absolute inset-0 h-full w-full opacity-35"
-                    preserveAspectRatio="none"
-                  >
-                    <circle
-                      cx="470"
-                      cy="62"
-                      r="118"
-                      fill="none"
-                      stroke="rgba(255,255,255,0.22)"
-                      strokeWidth="1"
-                    />
-                    <circle
-                      cx="470"
-                      cy="62"
-                      r="168"
-                      fill="none"
-                      stroke="rgba(198,172,238,0.18)"
-                      strokeWidth="1"
-                      strokeDasharray="4 6"
-                    />
-                  </svg>
                   <div
                     aria-hidden="true"
                     style={{ background: SUBJECT_COVER_GRADIENT }}
-                    className="absolute inset-0"
+                    className="pointer-events-none absolute inset-0 -z-10"
                   />
 
-                  <div className="relative z-10 p-5 text-white sm:p-6">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="inline-flex items-center gap-2.5">
-                        <SubjectsIcon className="h-6 w-6 text-white/95" />
-                        <span className="rounded-full bg-white/14 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-white backdrop-blur-xs">
-                          {activeSubject.code}
+                  <div className="p-5 pb-3 sm:p-6 sm:pb-3">
+                    <div className="mb-3 flex items-center justify-between gap-2">
+                      <SubjectsIcon
+                        className="h-7 w-7 shrink-0 text-white/95 drop-shadow-[0_1px_5px_rgba(0,0,0,0.45)]"
+                        aria-hidden="true"
+                      />
+                      <div className="flex items-center gap-1">
+                        <Badge
+                          variant="default"
+                          className="mr-0.5 border border-white/15 bg-black/55 text-white/95 backdrop-blur-md tabular-nums"
+                        >
+                          {activeSubject.topics} topics
+                        </Badge>
+                        <span
+                          aria-hidden="true"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-full text-white/85"
+                        >
+                          <MoreHorizontal className="h-4 w-4" />
                         </span>
                       </div>
-                      <span className="rounded-full border border-white/15 bg-black/28 px-2.5 py-1 text-[11px] text-white/80 tabular-nums">
-                        {activeSubject.focalLabel}
-                      </span>
                     </div>
 
-                    <h4 className="font-landing-display mt-5 text-xl font-bold tracking-[-0.02em] text-white sm:text-[1.35rem]">
+                    <h4 className="line-clamp-2 text-lg font-semibold leading-snug text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.65)]">
                       {activeSubject.title}
                     </h4>
-                    <p className="mt-1.5 max-w-[46ch] text-xs leading-relaxed text-white/78 sm:text-[13px]">
+                    <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-white/85 drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
                       {activeSubject.description}
                     </p>
 
-                    <div className="mt-5 flex flex-wrap items-center gap-4 border-t border-white/14 pt-4 text-xs text-white/85 tabular-nums">
-                      <span className="inline-flex items-center gap-1.5">
-                        <SubjectsIcon className="h-3.5 w-3.5 text-[#C6ACEE]" />
-                        {activeSubject.topics} topics
-                      </span>
-                      <span className="inline-flex items-center gap-1.5">
-                        <ReviewersIcon className="h-3.5 w-3.5 text-[#C6ACEE]" />
-                        {activeSubject.reviewers} notes
-                      </span>
-                      <span className="inline-flex items-center gap-1.5">
-                        <QuestionsIcon className="h-3.5 w-3.5 text-[#C6ACEE]" />
-                        {activeSubject.questions} questions
-                      </span>
+                    {/* Authentic 3-topic preview pills + "+N more" */}
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                      {activeSubject.topicPreviewNames
+                        .slice(0, MAX_TOPIC_PREVIEW_PILLS)
+                        .map((name) => (
+                          <span
+                            key={name}
+                            className="max-w-[160px] truncate rounded-full border border-white/15 bg-black/45 px-2.5 py-0.5 text-[11px] font-medium text-white/90 backdrop-blur-xs"
+                          >
+                            {name}
+                          </span>
+                        ))}
+                      {activeSubject.topicPreviewNames.length >
+                      MAX_TOPIC_PREVIEW_PILLS ? (
+                        <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-medium text-white/90 tabular-nums">
+                          +
+                          {activeSubject.topicPreviewNames.length -
+                            MAX_TOPIC_PREVIEW_PILLS}{" "}
+                          more
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className="px-5 pb-5 pt-2 sm:px-6 sm:pb-6">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/15 pt-4">
+                      <div className="flex items-center gap-3.5 text-xs text-white/85 tabular-nums">
+                        <span className="inline-flex items-center gap-1">
+                          <ReviewersIcon
+                            className="h-3.5 w-3.5 text-white/70"
+                            aria-hidden="true"
+                          />
+                          {activeSubject.reviewers} notes
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <QuestionsIcon
+                            className="h-3.5 w-3.5 text-white/70"
+                            aria-hidden="true"
+                          />
+                          {activeSubject.questions} questions
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          aria-hidden="true"
+                          className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/15 bg-brand/85 px-3 text-xs font-medium text-white backdrop-blur-sm"
+                        >
+                          <PracticeQuizIcon className="h-3.5 w-3.5" />
+                          Quiz
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/25 bg-black/55 px-3 text-xs font-medium text-white backdrop-blur-md"
+                        >
+                          Open
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </div>
 
-                {/* Linked Topics Ledger */}
-                <ul className="mt-4 divide-y divide-[var(--landing-border)]">
-                  {activeSubject.topicList.map((topic) => (
-                    <li
-                      key={topic.index}
-                      className="flex items-center justify-between gap-3 py-3 text-xs sm:text-[13px]"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="font-editorial text-sm italic text-[var(--landing-accent-text)] tabular-nums">
-                          {topic.index}
-                        </span>
-                        <span className="truncate font-medium text-[var(--landing-ink)]">
-                          {topic.name}
-                        </span>
-                      </div>
-                      <span className="shrink-0 text-[11.5px] text-[var(--landing-subtle)] tabular-nums">
-                        {topic.count}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                {/* Authentic Overview WorkspaceStatsBar Preview (matching components/dashboard/workspace-stats-bar.tsx) */}
+                <div
+                  aria-label="Sample overview workspace statistics"
+                  className="overflow-hidden rounded-[20px] border border-border bg-card"
+                >
+                  <div className="grid grid-cols-3">
+                    {(
+                      [
+                        {
+                          label: "Subjects",
+                          count: DEMO_WORKSPACE_STATS.subjects,
+                          meta: `${DEMO_WORKSPACE_STATS.topics} topics`,
+                          icon: SubjectsIcon,
+                          tone: FOLION_ICON_TONES.subjects,
+                        },
+                        {
+                          label: "Reviewers",
+                          count: DEMO_WORKSPACE_STATS.reviewers,
+                          meta: null,
+                          icon: ReviewersIcon,
+                          tone: FOLION_ICON_TONES.reviewers,
+                        },
+                        {
+                          label: "Questions",
+                          count: DEMO_WORKSPACE_STATS.questions,
+                          meta: null,
+                          icon: QuestionsIcon,
+                          tone: FOLION_ICON_TONES.questions,
+                        },
+                      ] as const
+                    ).map((stat, idx) => {
+                      const Icon = stat.icon;
+                      return (
+                        <div
+                          key={stat.label}
+                          className={cn(
+                            "relative flex min-w-0 items-center justify-between gap-2 px-3.5 py-3.5 sm:px-5 sm:py-4",
+                            idx > 0 &&
+                              "before:pointer-events-none before:absolute before:left-0 before:top-1/2 before:h-9 before:w-px before:-translate-y-1/2 before:bg-border/90"
+                          )}
+                        >
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-medium text-muted-foreground">
+                              {stat.label}
+                            </p>
+                            <p className="mt-1 text-2xl font-semibold leading-none tracking-[-0.03em] text-foreground tabular-nums">
+                              {stat.count}
+                            </p>
+                            {stat.meta ? (
+                              <p className="mt-1 hidden text-[11px] text-subtle-foreground tabular-nums sm:block">
+                                {stat.meta}
+                              </p>
+                            ) : null}
+                          </div>
+                          <Icon
+                            className={cn("h-5 w-5 shrink-0 sm:h-6 sm:w-6", stat.tone)}
+                            aria-hidden="true"
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
             </ScrollReveal>
           </article>
 
           {/* =================================================================
-              02 — REVIEW: Rich-Text Reviewer Notes & Focus Mode (7 : 5)
+              02 — REVIEW: Real RichTextViewer & Note-to-Flashcard Capture (7 : 5)
               ================================================================= */}
           <article
             id="showcase-review"
@@ -267,86 +392,68 @@ export function EditorialFeatureShowcases() {
               delayMs={80}
               className="order-2 lg:order-1 lg:col-span-7"
             >
-              <div className="rounded-[26px] border border-[var(--landing-border)] bg-[var(--landing-surface)] p-5 shadow-[0_24px_60px_-34px_rgba(37,28,50,0.22)] dark:shadow-[0_28px_68px_-32px_rgba(0,0,0,0.7)] sm:p-7">
-                {/* Authentic Reviewer Action Bar Preview */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--landing-border)] pb-4">
-                  <div className="flex items-center gap-2 text-xs font-medium text-[var(--landing-ink)]">
-                    <ReviewersIcon className="h-4 w-4 text-[var(--landing-accent-text)]" />
-                    <span>Transport Layer Reliability</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 text-[11px] text-[var(--landing-muted)]">
-                    <span className="inline-flex items-center gap-1 rounded-full border border-[var(--landing-border)] bg-[var(--landing-surface-subtle)] px-2.5 py-1">
-                      <Maximize2 className="h-3 w-3" aria-hidden="true" />
-                      Focus
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded-full border border-[var(--landing-border)] bg-[var(--landing-surface-subtle)] px-2.5 py-1">
-                      <Search className="h-3 w-3" aria-hidden="true" />
-                      Contents (3)
-                    </span>
-                  </div>
-                </div>
+              <div className="rounded-[26px] border border-[var(--landing-border)] bg-[var(--landing-surface)] p-5 shadow-[0_24px_60px_-34px_rgba(37,28,50,0.22)] dark:shadow-[0_28px_68px_-32px_rgba(0,0,0,0.7)] sm:p-6">
+                {/* Authentic Reviewer Reader Header Card (matching app/(workspace)/reviewers/[reviewerId]/page.tsx) */}
+                <div className="rounded-[20px] border border-border bg-card p-4 sm:p-5">
+                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant="brand">Computer Networks</Badge>
+                        <Badge variant="default">Transport Layer</Badge>
+                        <Badge variant="default" className="gap-1 font-normal">
+                          <Hash className="h-2.5 w-2.5 opacity-60" aria-hidden="true" />
+                          tcp
+                        </Badge>
+                      </div>
+                      <h4 className="text-lg font-semibold tracking-tight text-foreground sm:text-xl">
+                        Transport Layer Reliability
+                      </h4>
+                      <p className="text-xs text-subtle-foreground">
+                        Updated 12m ago
+                      </p>
+                    </div>
 
-                {/* Manuscript Excerpt with Contextual Selection Pill */}
-                <div className="relative mt-5 space-y-4">
-                  <div className="flex items-center justify-between">
-                    <p className="font-landing-display text-base font-bold tracking-[-0.02em] text-[var(--landing-ink)]">
-                      1. Connection Handshake & Flow Control
-                    </p>
-                    <span className="text-[11px] text-[var(--landing-subtle)]">
-                      Saved locally
-                    </span>
+                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface-subtle px-3 font-medium text-foreground">
+                        <Maximize2 className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                        Focus
+                      </span>
+                      <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface-subtle px-3 font-medium text-foreground">
+                        <ListTree className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                        Contents
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-brand-soft text-brand-text"
+                      >
+                        <Bookmark className="h-3.5 w-3.5 fill-current" />
+                      </span>
+                    </div>
                   </div>
 
-                  {/* Floating Contextual Selection Toolbar Preview */}
+                  {/* Authentic Note-to-Flashcard Contextual Pill (matching reviewers/[reviewerId]/page.tsx lines 575-607) */}
                   <div className="relative pt-11">
                     <div
                       aria-hidden="true"
-                      className="folio-selection-pill absolute top-0 left-3 inline-flex items-center gap-1 rounded-full border border-[var(--landing-border-strong)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--landing-ink)]"
+                      className="folio-selection-pill absolute top-2 left-2 inline-flex items-center gap-1 rounded-full border border-border-strong px-2 py-1 shadow-md"
                     >
-                      <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#C6ACEE]/65 text-[9px] font-bold text-[#251C32]">
-                        H
+                      <span className="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-foreground">
+                        <FlashcardsIcon className="h-3.5 w-3.5 text-brand-text" />
+                        Create flashcard
                       </span>
-                      <span className="px-1.5">Highlight</span>
-                      <span className="h-3 w-px bg-[var(--landing-border-strong)]" />
-                      <span className="px-1.5 text-[var(--landing-accent-text)]">
-                        Cloze
-                      </span>
-                      <span className="h-3 w-px bg-[var(--landing-border-strong)]" />
-                      <span className="inline-flex items-center gap-1 px-1.5">
-                        <Sparkles className="h-3 w-3 text-[var(--landing-accent)]" />
-                        New card
+                      <span className="h-3.5 w-px bg-border" />
+                      <span className="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-foreground">
+                        <EyeOff className="h-3.5 w-3.5 text-brand-text" />
+                        Create Cloze
                       </span>
                     </div>
 
-                    <p className="text-[13.5px] leading-[1.78] text-[var(--landing-muted)] sm:text-sm">
-                      Before transmitting stream payloads, TCP establishes state using
-                      a{" "}
-                      <span className="rounded-md bg-[#C6ACEE]/45 px-1.5 py-0.5 font-medium text-[var(--landing-ink)] dark:bg-[#C6ACEE]/28 dark:text-[#F5F2FA]">
-                        three-way handshake (SYN → SYN-ACK → ACK)
-                      </span>{" "}
-                      and regulates sender pacing through a{" "}
-                      <span
-                        className="folio-cloze-mark"
-                        data-cloze-group="1"
-                      >
-                        sliding receive window
-                      </span>{" "}
-                      advertised in every segment header.
-                    </p>
-                  </div>
-
-                  {/* Authentic Folion Callout Block */}
-                  <div
-                    data-callout-tone="note"
-                    className="folio-callout text-xs leading-relaxed text-[var(--landing-ink)] sm:text-[13px]"
-                  >
-                    <p className="font-semibold text-[var(--landing-accent-text)]">
-                      Key distinction
-                    </p>
-                    <p className="mt-1 text-[var(--landing-muted)]">
-                      Flow control protects the receiver&apos;s buffer; congestion
-                      control protects intermediate network links.
-                    </p>
+                    {/* REAL Folion RichTextViewer rendering a verified RichTextDoc */}
+                    <RichTextViewer
+                      doc={DEMO_REVIEWER_DOC}
+                      interactiveImages={false}
+                      className="text-[14px]"
+                    />
                   </div>
                 </div>
               </div>
@@ -370,31 +477,31 @@ export function EditorialFeatureShowcases() {
               </h3>
 
               <p className="mt-4 text-[15px] leading-[1.74] text-[var(--landing-muted)]">
-                Author structured reviewers with headings, tables, checklists,
-                callouts, and diagrams. Select any sentence to highlight in semantic
-                tones, mark Cloze blanks inline, or turn a passage directly into a
-                flashcard without losing your place.
+                Author structured notes with headings, 6 semantic highlight colors,
+                tables, checklists, callout blocks, and inline images. While reading,
+                highlight any passage to capture it straight into a Basic or Cloze
+                flashcard without leaving the page.
               </p>
 
               <ul className="mt-6 space-y-2.5 border-t border-[var(--landing-border)] pt-6 text-xs text-[var(--landing-muted)] sm:text-[13px]">
                 <li className="flex items-center gap-2.5">
                   <Check className="h-3.5 w-3.5 shrink-0 text-[var(--landing-accent-text)]" aria-hidden="true" />
-                  <span>Focus Mode, instant in-note search, and automatic Contents outline</span>
+                  <span>Focus Mode, in-note Find &amp; Replace, and searchable Contents sheet</span>
                 </li>
                 <li className="flex items-center gap-2.5">
                   <Check className="h-3.5 w-3.5 shrink-0 text-[var(--landing-accent-text)]" aria-hidden="true" />
-                  <span>Local draft recovery so edits stay safe while writing</span>
+                  <span>Local draft recovery so unsaved edits remain protected</span>
                 </li>
                 <li className="flex items-center gap-2.5">
                   <Check className="h-3.5 w-3.5 shrink-0 text-[var(--landing-accent-text)]" aria-hidden="true" />
-                  <span>Selection-aware floating toolbar that dismisses cleanly on tap</span>
+                  <span>Selection-aware formatting toolbar across desktop, tablet, and mobile</span>
                 </li>
               </ul>
             </ScrollReveal>
           </article>
 
           {/* =================================================================
-              03 — REMEMBER: Basic, Cloze & Image Occlusion + SM-2 (5 : 7)
+              03 — REMEMBER: Flashcards Studio, Image Occlusion Canvas & SM-2 (5 : 7)
               ================================================================= */}
           <article
             id="showcase-remember"
@@ -415,118 +522,312 @@ export function EditorialFeatureShowcases() {
               </h3>
 
               <p className="mt-4 text-[15px] leading-[1.74] text-[var(--landing-muted)]">
-                Match the card format to the material: classic front/back prompts,
-                multi-group Cloze deletions for precision recall, and interactive
-                diagram masking for anatomy, circuits, or network stacks—all guided
-                by calibrated SM-2 spaced repetition.
+                Match the card format to what you&apos;re studying: reversible
+                Front/Back cards, multi-group Cloze deletions (c1–c5+), and
+                interactive Image Occlusion masks drawn directly over diagrams—all
+                scheduled by SM-2 spaced repetition.
               </p>
 
-              {/* Format pills */}
               <div className="mt-6 flex flex-wrap gap-2">
-                {["Basic Q&A", "Cloze c1/c2", "Image Occlusion", "SM-2 Queue", "Learn & Reverse"].map(
-                  (chip) => (
-                    <span
-                      key={chip}
-                      className="rounded-full border border-[var(--landing-border)] bg-[var(--landing-surface)] px-3 py-1 text-xs font-medium text-[var(--landing-ink)]"
-                    >
-                      {chip}
-                    </span>
-                  )
-                )}
+                {[
+                  "Basic & Reversible",
+                  "Cloze c1 / c2",
+                  "Image Occlusion",
+                  "SM-2 Queue",
+                  "Learn & Shuffle",
+                ].map((chip) => (
+                  <span
+                    key={chip}
+                    className="rounded-full border border-[var(--landing-border)] bg-[var(--landing-surface)] px-3 py-1 text-xs font-medium text-[var(--landing-ink)]"
+                  >
+                    {chip}
+                  </span>
+                ))}
               </div>
             </ScrollReveal>
 
             <ScrollReveal variant="scale" delayMs={90} className="lg:col-span-7">
-              <div className="rounded-[26px] border border-[var(--landing-border)] bg-[var(--landing-surface)] p-5 shadow-[0_24px_60px_-34px_rgba(37,28,50,0.22)] dark:shadow-[0_28px_68px_-32px_rgba(0,0,0,0.7)] sm:p-7">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[var(--landing-border)]">
-                  <div className="inline-flex items-center gap-2 text-xs font-medium text-[var(--landing-ink)]">
-                    <FlashcardsIcon className="h-4 w-4 text-[var(--landing-accent-text)]" />
-                    <span>Image Occlusion · Tap masks to inspect</span>
+              <div className="space-y-4 rounded-[26px] border border-[var(--landing-border)] bg-[var(--landing-surface)] p-5 shadow-[0_24px_60px_-34px_rgba(37,28,50,0.22)] dark:shadow-[0_28px_68px_-32px_rgba(0,0,0,0.7)] sm:p-6">
+                {/* Authentic FlashcardStudio Compact Controls & 4-Pill Queue */}
+                <div className="space-y-2.5">
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="flex min-h-[42px] items-center justify-between gap-2 rounded-[14px] border border-border bg-card px-3 py-2 text-xs">
+                      <span className="inline-flex items-center gap-2 font-medium text-foreground">
+                        <SlidersHorizontal
+                          className="h-3.5 w-3.5 text-brand-text"
+                          aria-hidden="true"
+                        />
+                        Filters
+                      </span>
+                      <span className="text-muted-foreground">All</span>
+                    </div>
+                    <div className="flex min-h-[42px] items-center justify-between gap-2 rounded-[14px] border border-border bg-card px-3 py-2 text-xs">
+                      <span className="inline-flex items-center gap-2 font-medium text-foreground">
+                        <SettingsIcon
+                          className="h-3.5 w-3.5 text-brand-text"
+                          aria-hidden="true"
+                        />
+                        Study options
+                      </span>
+                      <span className="font-medium text-brand-text">SM-2</span>
+                    </div>
                   </div>
-                  <span className="text-[11px] font-medium text-[var(--landing-subtle)]">
-                    TCP/IP Architecture Diagram
-                  </span>
+
+                  <div
+                    role="group"
+                    aria-label="Sample flashcard queue filters"
+                    className="flex flex-nowrap items-center gap-1.5 overflow-x-auto folio-no-scrollbar"
+                  >
+                    {FLASHCARD_QUEUE_PREVIEW.map((q) => (
+                      <button
+                        key={q.id}
+                        type="button"
+                        aria-pressed={queueFilter === q.id}
+                        onClick={() => setQueueFilter(q.id)}
+                        className={cn(
+                          "inline-flex min-h-[34px] flex-1 sm:flex-none shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          queueFilter === q.id
+                            ? "bg-primary text-primary-foreground"
+                            : "border border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground"
+                        )}
+                      >
+                        <span>{q.label}</span>
+                        <span className="tabular-nums opacity-75">{q.count}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
-                {/* Interactive Architectural Diagram with Clickable Occlusion Masks */}
-                <div className="mt-5 rounded-[20px] border border-[var(--landing-border)] bg-[var(--landing-surface-subtle)] p-4 sm:p-5">
-                  <div className="space-y-2.5">
-                    {/* Visible anchor layer */}
-                    <div className="flex items-center justify-between rounded-xl border border-[var(--landing-border)] bg-[var(--landing-surface)] px-4 py-3">
-                      <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--landing-subtle)]">
-                          Layer 5 · Anchor
-                        </p>
-                        <p className="mt-0.5 text-sm font-semibold text-[var(--landing-ink)]">
-                          Application (HTTP, DNS, TLS)
-                        </p>
-                      </div>
-                      <span className="text-[11px] text-[var(--landing-muted)]">
-                        Context
-                      </span>
+                {/* Authentic Image Occlusion Stage (matching components/flashcards/image-occlusion-viewer.tsx) */}
+                <div className="rounded-[20px] border border-border bg-card p-4">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <Badge variant="brand">Image Occlusion</Badge>
+                      <Badge variant="outline">Computer Networks</Badge>
                     </div>
+                    <button
+                      type="button"
+                      onClick={toggleAllOcclusion}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-subtle px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {allMasksRevealed ? (
+                        <>
+                          <EyeOff className="h-3 w-3" aria-hidden="true" />
+                          Hide masks
+                        </>
+                      ) : (
+                        <>
+                          <Eye className="h-3 w-3" aria-hidden="true" />
+                          Reveal all
+                        </>
+                      )}
+                    </button>
+                  </div>
 
-                    {/* Interactive Occlusion Mask Plates */}
+                  {/* Interactive Vector Diagram with Pinned Occlusion Mask Rectangles */}
+                  <div className="relative mx-auto aspect-[16/10] w-full overflow-hidden rounded-2xl border border-border bg-surface-subtle select-none">
+                    {/* Crisp local diagram layer (zero external images) */}
+                    <svg
+                      viewBox="0 0 640 400"
+                      className="h-full w-full"
+                      role="img"
+                      aria-label="TCP/IP four-layer architecture diagram with interactive occlusion masks"
+                    >
+                      {/* Subtle schematic grid lines */}
+                      <defs>
+                        <pattern
+                          id="folio-diagram-grid"
+                          width="32"
+                          height="32"
+                          patternUnits="userSpaceOnUse"
+                        >
+                          <path
+                            d="M 32 0 L 0 0 0 32"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeOpacity="0.06"
+                            strokeWidth="1"
+                          />
+                        </pattern>
+                      </defs>
+                      <rect
+                        width="640"
+                        height="400"
+                        fill="url(#folio-diagram-grid)"
+                        className="text-foreground"
+                      />
+
+                      {/* Left column: Layer numbers */}
+                      {[
+                        { y: 24, num: "Layer 4", sub: "Host Process" },
+                        { y: 112, num: "Layer 3", sub: "End-to-End" },
+                        { y: 204, num: "Layer 2", sub: "Packet Hop" },
+                        { y: 296, num: "Layer 1", sub: "Physical Frame" },
+                      ].map((row) => (
+                        <g key={row.num}>
+                          <rect
+                            x="32"
+                            y={row.y}
+                            width="160"
+                            height="64"
+                            rx="12"
+                            className="fill-card stroke-border"
+                            strokeWidth="1.5"
+                          />
+                          <text
+                            x="50"
+                            y={row.y + 28}
+                            className="fill-foreground text-[14px] font-semibold"
+                            style={{ fontFamily: "inherit" }}
+                          >
+                            {row.num}
+                          </text>
+                          <text
+                            x="50"
+                            y={row.y + 48}
+                            className="fill-muted-foreground text-[11px]"
+                            style={{ fontFamily: "inherit" }}
+                          >
+                            {row.sub}
+                          </text>
+                          <line
+                            x1="192"
+                            y1={row.y + 32}
+                            x2="218"
+                            y2={row.y + 32}
+                            className="stroke-border-strong"
+                            strokeWidth="1.5"
+                            strokeDasharray="3 3"
+                          />
+                        </g>
+                      ))}
+
+                      {/* Top Anchor Box (always visible) */}
+                      <rect
+                        x="218"
+                        y="24"
+                        width="370"
+                        height="64"
+                        rx="12"
+                        className="fill-card stroke-border"
+                        strokeWidth="1.5"
+                      />
+                      <text
+                        x="238"
+                        y="52"
+                        className="fill-foreground text-[15px] font-semibold"
+                        style={{ fontFamily: "inherit" }}
+                      >
+                        Application (HTTP, DNS, TLS)
+                      </text>
+                      <text
+                        x="238"
+                        y="72"
+                        className="fill-muted-foreground text-[12px]"
+                        style={{ fontFamily: "inherit" }}
+                      >
+                        User-facing protocols &amp; payloads
+                      </text>
+
+                      {/* Underneath labels revealed when occlusion masks open */}
+                      {DEMO_OCCLUSION_MASKS.map((mask) => {
+                        const rectY = Math.round(mask.y * 400);
+                        return (
+                          <g key={mask.id}>
+                            <rect
+                              x="218"
+                              y={rectY}
+                              width="370"
+                              height="64"
+                              rx="12"
+                              className="fill-card stroke-border"
+                              strokeWidth="1.5"
+                            />
+                            <text
+                              x="238"
+                              y={rectY + 28}
+                              className="fill-foreground text-[15px] font-semibold"
+                              style={{ fontFamily: "inherit" }}
+                            >
+                              {mask.label}
+                            </text>
+                            <text
+                              x="238"
+                              y={rectY + 48}
+                              className="fill-muted-foreground text-[12px]"
+                              style={{ fontFamily: "inherit" }}
+                            >
+                              {mask.detail}
+                            </text>
+                          </g>
+                        );
+                      })}
+                    </svg>
+
+                    {/* Clickable Occlusion Mask Boxes positioned exactly like ImageOcclusionViewer */}
                     {DEMO_OCCLUSION_MASKS.map((mask) => {
-                      const isOpen = Boolean(revealedOcclusionIds[mask.id]);
+                      const isRevealed = Boolean(revealedOcclusionIds[mask.id]);
                       return (
                         <button
                           key={mask.id}
                           type="button"
                           onClick={() => toggleOcclusion(mask.id)}
-                          aria-pressed={isOpen}
+                          aria-pressed={isRevealed}
+                          aria-label={
+                            isRevealed
+                              ? `Hide mask ${mask.index}: ${mask.label}`
+                              : `Reveal mask ${mask.index}`
+                          }
+                          style={{
+                            left: `${mask.x * 100}%`,
+                            top: `${mask.y * 100}%`,
+                            width: `${mask.width * 100}%`,
+                            height: `${mask.height * 100}%`,
+                          }}
                           className={cn(
-                            "group flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                            isOpen
-                              ? "border-[var(--landing-accent)]/40 bg-[var(--landing-surface)]"
-                              : "border-dashed border-[var(--landing-accent)]/60 bg-[var(--landing-accent-soft)] hover:border-[var(--landing-accent)]"
+                            "absolute flex items-center justify-center rounded-[10px] border-2 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer",
+                            isRevealed
+                              ? "border-success/55 bg-success-soft/20 hover:bg-success-soft/30"
+                              : "border-white/85 bg-brand/92 text-white shadow-sm hover:bg-brand"
                           )}
                         >
-                          <div className="min-w-0">
-                            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--landing-accent-text)]">
-                              {mask.slot} · {isOpen ? "Revealed" : "Occluded mask"}
-                            </p>
-                            {isOpen ? (
-                              <div className="folio-cloze-revealed mt-0.5">
-                                <p className="text-sm font-semibold text-[var(--landing-ink)]">
-                                  {mask.label}
-                                </p>
-                                <p className="text-xs text-[var(--landing-muted)]">
-                                  {mask.detail}
-                                </p>
-                              </div>
-                            ) : (
-                              <p className="mt-1 text-xs font-medium text-[var(--landing-accent-text)]">
-                                Click to unmask label
-                              </p>
-                            )}
-                          </div>
-                          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--landing-surface)]/80 text-[var(--landing-accent-text)]">
-                            {isOpen ? (
-                              <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-                            ) : (
-                              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                            )}
-                          </span>
+                          {!isRevealed ? (
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-tight text-white">
+                              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/20 text-[11px] font-bold">
+                                {mask.index}
+                              </span>
+                              <span>Tap to reveal</span>
+                            </span>
+                          ) : null}
                         </button>
                       );
                     })}
                   </div>
                 </div>
 
-                {/* Calibrated SM-2 Rating Strip */}
-                <div className="mt-4 grid grid-cols-4 gap-2">
+                {/* Authentic Color-Coded SM-2 Rating Strip (matching FlashcardStudio lines 1660-1701) */}
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {DEMO_SM2_RATINGS.map((rating) => (
                     <div
                       key={rating.id}
-                      className="rounded-xl border border-[var(--landing-border)] bg-[var(--landing-surface-subtle)] px-2.5 py-2 text-center"
+                      className={cn(
+                        "flex min-h-[50px] flex-col items-center justify-center rounded-2xl border px-2.5 py-1.5 text-center",
+                        rating.tone === "destructive" &&
+                          "border-destructive/30 bg-destructive-soft/70 text-destructive-text",
+                        rating.tone === "highlight" &&
+                          "border-highlight/40 bg-highlight-soft/70 text-highlight-text",
+                        rating.tone === "brand" &&
+                          "border-brand/40 bg-brand-soft/80 text-brand-text",
+                        rating.tone === "success" &&
+                          "border-success/40 bg-success-soft/80 text-success-text"
+                      )}
                     >
-                      <p className="text-xs font-semibold text-[var(--landing-ink)]">
-                        {rating.label}
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-[var(--landing-subtle)] tabular-nums">
+                      <span className="text-xs font-semibold">
+                        {rating.shortcut} · {rating.label}
+                      </span>
+                      <span className="text-[10.5px] opacity-80 tabular-nums">
                         {rating.interval}
-                      </p>
+                      </span>
                     </div>
                   ))}
                 </div>
@@ -535,7 +836,7 @@ export function EditorialFeatureShowcases() {
           </article>
 
           {/* =================================================================
-              04 — PRACTICE: Practice Quiz, Exam Modes, Mistakes & Bookmarks (7 : 5)
+              04 — PRACTICE: Real QuestionSelectionSelector & QuestionCountSelector (7 : 5)
               ================================================================= */}
           <article
             id="showcase-practice"
@@ -546,118 +847,102 @@ export function EditorialFeatureShowcases() {
               delayMs={80}
               className="order-2 lg:order-1 lg:col-span-7"
             >
-              <div className="rounded-[26px] border border-[var(--landing-border)] bg-[var(--landing-surface)] p-5 shadow-[0_24px_60px_-34px_rgba(37,28,50,0.22)] dark:shadow-[0_28px_68px_-32px_rgba(0,0,0,0.7)] sm:p-7">
-                {/* Mode Toggle: Practice vs Exam */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--landing-border)] pb-4">
-                  <div className="inline-flex items-center gap-2 text-xs font-medium text-[var(--landing-ink)]">
-                    <PracticeQuizIcon className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                    <span>Assessment Studio</span>
+              <div className="space-y-4 rounded-[26px] border border-[var(--landing-border)] bg-[var(--landing-surface)] p-5 shadow-[0_24px_60px_-34px_rgba(37,28,50,0.22)] dark:shadow-[0_28px_68px_-32px_rgba(0,0,0,0.7)] sm:p-6">
+                {/* Switch between REAL Smart Question Rotation & REAL Question Count controls */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="inline-flex items-center gap-2 text-xs font-medium text-foreground">
+                    <PracticeQuizIcon
+                      className="h-4 w-4 text-emerald-600 dark:text-emerald-400"
+                      aria-hidden="true"
+                    />
+                    <span>Quiz Configuration · Live components</span>
                   </div>
                   <div
                     role="group"
-                    aria-label="Preview quiz mode"
-                    className="inline-flex rounded-full border border-[var(--landing-border)] bg-[var(--landing-surface-subtle)] p-1"
+                    aria-label="Preview quiz configuration component"
+                    className="inline-flex rounded-full border border-border bg-surface-subtle p-1"
                   >
                     <button
                       type="button"
-                      onClick={() => setQuizPreviewMode("practice")}
-                      aria-pressed={quizPreviewMode === "practice"}
+                      onClick={() => setQuizConfigTab("rotation")}
+                      aria-pressed={quizConfigTab === "rotation"}
                       className={cn(
-                        "rounded-full px-3 py-1 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        quizPreviewMode === "practice"
-                          ? "bg-[var(--landing-cta-bg)] text-[var(--landing-cta-fg)]"
-                          : "text-[var(--landing-muted)] hover:text-[var(--landing-ink)]"
+                        "rounded-full px-3 py-1 text-[11px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        quizConfigTab === "rotation"
+                          ? "bg-primary text-primary-foreground"
+                          : "text-muted-foreground hover:text-foreground"
                       )}
                     >
-                      Practice mode
+                      Smart rotation
                     </button>
                     <button
                       type="button"
-                      onClick={() => setQuizPreviewMode("exam")}
-                      aria-pressed={quizPreviewMode === "exam"}
+                      onClick={() => setQuizConfigTab("count")}
+                      aria-pressed={quizConfigTab === "count"}
                       className={cn(
-                        "rounded-full px-3 py-1 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        quizPreviewMode === "exam"
-                          ? "bg-[var(--landing-cta-bg)] text-[var(--landing-cta-fg)]"
-                          : "text-[var(--landing-muted)] hover:text-[var(--landing-ink)]"
+                        "rounded-full px-3 py-1 text-[11px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        quizConfigTab === "count"
+                          ? "bg-primary text-primary-foreground"
+                          : "text-muted-foreground hover:text-foreground"
                       )}
                     >
-                      Exam mode
+                      Question count
                     </button>
                   </div>
                 </div>
 
-                {/* Mode-aware Assessment Preview */}
-                <div className="mt-5 rounded-[18px] border border-[var(--landing-border)] bg-[var(--landing-surface-subtle)] p-4">
-                  <div className="flex items-center justify-between text-[11px] text-[var(--landing-subtle)]">
-                    <span className="font-semibold uppercase tracking-[0.14em] text-[var(--landing-accent-text)]">
-                      {quizPreviewMode === "practice"
-                        ? "Immediate feedback · Explanation shown"
-                        : "Timed assessment · Results on submit"}
-                    </span>
-                    <span className="inline-flex items-center gap-1 tabular-nums">
-                      <Timer className="h-3 w-3" aria-hidden="true" />
-                      {quizPreviewMode === "practice" ? "Untimed" : "18:40 left"}
-                    </span>
-                  </div>
+                {/* REAL Folion Quiz Configuration Components (Zero DB / Auth!) */}
+                {quizConfigTab === "rotation" ? (
+                  <QuestionSelectionSelector
+                    value={rotationMode}
+                    onChange={setRotationMode}
+                    coverage={DEMO_ROTATION_COVERAGE}
+                  />
+                ) : (
+                  <QuestionCountSelector
+                    value={questionCount}
+                    availableCount={DEMO_ROTATION_COVERAGE.total}
+                    onChange={setQuestionCount}
+                  />
+                )}
 
-                  <p className="mt-3 text-sm font-semibold leading-snug text-[var(--landing-ink)]">
-                    Which HTTP status confirms a cached response is still fresh without
-                    resending the body?
-                  </p>
-
-                  <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-                    <div className="rounded-xl border border-[var(--landing-border)] bg-[var(--landing-surface)] px-3 py-2 text-[var(--landing-muted)]">
-                      A. 204 No Content
+                {/* Authentic Mistakes & Bookmarks Split Cards */}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="rounded-[18px] border border-border bg-card p-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-2 text-xs font-semibold text-foreground">
+                        <MistakesIcon
+                          className="h-4 w-4 text-highlight-text"
+                          aria-hidden="true"
+                        />
+                        Mistakes queue
+                      </span>
+                      <Badge variant="highlight" className="tabular-nums">
+                        {DEMO_ROTATION_COVERAGE.mistakesInScope} missed
+                      </Badge>
                     </div>
-                    <div
-                      className={cn(
-                        "rounded-xl border px-3 py-2 font-medium transition-colors",
-                        quizPreviewMode === "practice"
-                          ? "border-emerald-500/45 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                          : "border-[var(--landing-accent)]/55 bg-[var(--landing-accent-soft)] text-[var(--landing-ink)]"
-                      )}
-                    >
-                      B. 304 Not Modified
-                    </div>
-                  </div>
-
-                  {quizPreviewMode === "practice" ? (
-                    <p className="mt-3 text-xs leading-relaxed text-[var(--landing-muted)]">
-                      <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                        Verified:
-                      </span>{" "}
-                      ETag validation succeeds, letting the client reuse its local copy.
-                    </p>
-                  ) : (
-                    <p className="mt-3 text-xs leading-relaxed text-[var(--landing-muted)]">
-                      Selection recorded quietly. Missed items route automatically to
-                      your Mistakes queue after submission.
-                    </p>
-                  )}
-                </div>
-
-                {/* Mistakes & Bookmarks Split Ledger */}
-                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="rounded-[18px] border border-[var(--landing-border)] bg-[var(--landing-surface-subtle)] p-3.5">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-[var(--landing-ink)]">
-                      <MistakesIcon className="h-4 w-4 text-highlight-text" />
-                      <span>Mistakes queue</span>
-                    </div>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[var(--landing-muted)]">
-                      Missed questions collect automatically so you can retry only weak
-                      spots before exams.
+                    <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+                      Missed items collect automatically so you can retry weak
+                      concepts before exam day.
                     </p>
                   </div>
 
-                  <div className="rounded-[18px] border border-[var(--landing-border)] bg-[var(--landing-surface-subtle)] p-3.5">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-[var(--landing-ink)]">
-                      <BookmarksIcon className="h-4 w-4 text-fuchsia-600 dark:text-fuchsia-400" />
-                      <span>Bookmarks</span>
+                  <div className="rounded-[18px] border border-border bg-card p-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-2 text-xs font-semibold text-foreground">
+                        <BookmarksIcon
+                          className="h-4 w-4 text-fuchsia-600 dark:text-fuchsia-400"
+                          aria-hidden="true"
+                        />
+                        Bookmarks
+                      </span>
+                      <Badge variant="default" className="tabular-nums">
+                        Saved locally
+                      </Badge>
                     </div>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[var(--landing-muted)]">
-                      Pin essential reviewers and tricky questions for rapid final-hour
-                      revision.
+                    <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+                      Pin essential reviewers and tricky questions for rapid
+                      final-hour revision.
                     </p>
                   </div>
                 </div>
@@ -675,21 +960,21 @@ export function EditorialFeatureShowcases() {
               </div>
 
               <h3 className="font-landing-display mt-4 text-[1.65rem] font-bold leading-[1.16] tracking-[-0.03em] text-[var(--landing-ink)] sm:text-[2rem]">
-                Practice quizzes, exam simulations, and{" "}
+                Smart rotation, flexible counts, and{" "}
                 <span className="font-editorial font-normal italic text-[var(--landing-accent-text)]">
                   targeted recovery.
                 </span>
               </h3>
 
               <p className="mt-4 text-[15px] leading-[1.74] text-[var(--landing-muted)]">
-                Test yourself across Multiple Choice, Identification, Enumeration,
-                True/False, Fill in the Blank, and Matching formats. Switch between
-                instant-feedback Practice Mode and timed Exam Mode—while Mistakes and
-                Bookmarks keep your next revision effortless.
+                Practice across Multiple Choice, Identification, Enumeration,
+                True/False, Modified True/False, and Matching formats. Pick between
+                instant-feedback Practice Mode and timed Exam Mode with availability-aware
+                question counts (up to 100 per session) and Smart Question Rotation.
               </p>
 
               <p className="mt-6 border-t border-[var(--landing-border)] pt-5 text-xs font-medium tracking-[0.02em] text-[var(--landing-subtle)]">
-                6 question formats · Practice & timed Exam modes · Mistakes & Bookmarks
+                6 question formats · 4 smart rotation strategies · Practice &amp; timed Exam modes
               </p>
             </ScrollReveal>
           </article>

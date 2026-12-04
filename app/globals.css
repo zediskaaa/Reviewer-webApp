@@ -739,17 +739,20 @@
   color: var(--accent-brand-text);
   border: 1px dashed var(--accent-brand);
   border-radius: 6px;
-  padding: 0.05rem 0.3rem;
+  padding: 0.05rem 0.35rem;
   font-weight: 500;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 .folio-cloze-mark::before {
-  content: "c" attr(data-cloze-group) " ";
-  font-size: 0.7em;
+  content: "c" attr(data-cloze-group) "\00a0";
+  font-size: 0.72em;
   font-weight: 700;
-  opacity: 0.8;
+  opacity: 0.85;
   vertical-align: super;
-  margin-right: 0.1rem;
+  margin-right: 0.05rem;
+  white-space: nowrap;
 }
 
 /* Find & Replace decorations inside ProseMirror */

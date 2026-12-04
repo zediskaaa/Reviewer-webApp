@@ -1,3 +1,5 @@
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   APP_SHELL_HEADER,
@@ -9,8 +11,18 @@ import {
   DEMO_FLASHCARDS,
   DEMO_OCCLUSION_MASKS,
   DEMO_QUIZ_QUESTIONS,
+  DEMO_REAL_QUIZ_RECORDS,
+  DEMO_REVIEWER_DOC,
+  DEMO_REVIEWER_HIGHLIGHT_SWATCHES,
+  DEMO_ROTATION_COVERAGE,
   DEMO_SUBJECT_PRESETS,
 } from "@/lib/landing/demo-data";
+import {
+  LANDING_NAV_SECTIONS,
+  resolveActiveLandingSection,
+} from "@/lib/ui/landing-scroll-spy";
+import { checkQuestionAnswer } from "@/lib/quiz/checker";
+import { HIGHLIGHT_PRESETS } from "@/lib/rich-text/schema";
 import {
   computeSectionScrollTarget,
   computeSmoothScrollDuration,
@@ -173,5 +185,90 @@ describe("Landing smooth-scroll navigation math", () => {
   it("computes header-offset section scroll targets clamped at >= 0", () => {
     expect(computeSectionScrollTarget(640, 200, 76)).toBe(764);
     expect(computeSectionScrollTarget(40, 0, 76)).toBe(0);
+  });
+});
+
+describe("Landing scroll-spy active navigation & authentic product previews", () => {
+  const sections = [
+    { id: "features" as const, top: 820 },
+    { id: "experience" as const, top: 3200 },
+    { id: "about" as const, top: 4300 },
+  ];
+
+  it("keeps Hero clear, tracks Features -> Experience -> About monotonically, and activates final section at page bottom", () => {
+    expect(LANDING_NAV_SECTIONS.map((s) => s.id)).toEqual([
+      "features",
+      "experience",
+      "about",
+    ]);
+
+    expect(
+      resolveActiveLandingSection({
+        scrollY: 0,
+        viewportHeight: 900,
+        documentHeight: 5400,
+        headerHeight: 68,
+        sections,
+      })
+    ).toBeNull();
+
+    expect(
+      resolveActiveLandingSection({
+        scrollY: 900,
+        viewportHeight: 900,
+        documentHeight: 5400,
+        headerHeight: 68,
+        sections,
+      })
+    ).toBe("features");
+
+    expect(
+      resolveActiveLandingSection({
+        scrollY: 3100,
+        viewportHeight: 900,
+        documentHeight: 5400,
+        headerHeight: 68,
+        sections,
+      })
+    ).toBe("experience");
+
+    expect(
+      resolveActiveLandingSection({
+        scrollY: 4490,
+        viewportHeight: 900,
+        documentHeight: 5400,
+        headerHeight: 68,
+        sections,
+      })
+    ).toBe("about");
+  });
+
+  it("validates authentic reusable component payloads and prevents torn inline Cloze marks", () => {
+    expect(DEMO_REVIEWER_HIGHLIGHT_SWATCHES.map((s) => s.id)).toEqual(
+      Object.keys(HIGHLIGHT_PRESETS)
+    );
+
+    expect(JSON.stringify(DEMO_REVIEWER_DOC)).not.toContain('"type":"cloze"');
+    expect(JSON.stringify(DEMO_CLOZE_CARD.doc)).toContain('"group":1');
+    expect(JSON.stringify(DEMO_CLOZE_CARD.doc)).toContain('"group":2');
+
+    expect(DEMO_REAL_QUIZ_RECORDS.length).toBeGreaterThanOrEqual(3);
+    const first = DEMO_REAL_QUIZ_RECORDS[0]!;
+    expect(
+      checkQuestionAnswer(first, { type: "multiple_choice", choiceId: "b" })
+        .isCorrect
+    ).toBe(true);
+    expect(
+      checkQuestionAnswer(first, { type: "multiple_choice", choiceId: "a" })
+        .isCorrect
+    ).toBe(false);
+    expect(DEMO_ROTATION_COVERAGE.total).toBeGreaterThan(100);
+
+    const css = fs.readFileSync(
+      path.resolve(__dirname, "..", "app/globals.css"),
+      "utf8"
+    );
+    expect(css).toContain('content: "c" attr(data-cloze-group) "\\00a0"');
+    expect(css).toContain("box-decoration-break: clone");
   });
 });

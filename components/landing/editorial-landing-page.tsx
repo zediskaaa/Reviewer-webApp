@@ -13,9 +13,17 @@ import { ScrollReveal } from "@/components/landing/scroll-reveal";
 import { EditorialFeatureShowcases } from "@/components/landing/feature-showcases";
 import { isInstalledAppShellClient } from "@/lib/routing/entry-policy";
 import {
+  LANDING_NAV_SECTIONS,
+  resolveActiveLandingSection,
+  type LandingSectionId,
+  type SectionPositionMetric,
+} from "@/lib/ui/landing-scroll-spy";
+import {
+  cancelActiveSmoothScroll,
   smoothScrollToSection,
   smoothScrollToTop,
 } from "@/lib/ui/smooth-scroll";
+import { cn } from "@/lib/utils";
 
 const InteractiveLandingDemos = dynamic(
   () =>
@@ -30,7 +38,7 @@ const InteractiveLandingDemos = dynamic(
         className="scroll-mt-20 border-t border-[var(--landing-border)]"
       >
         <div className="mx-auto max-w-[1180px] px-6 py-24 sm:px-10 sm:py-32">
-          <div className="h-[440px] rounded-[28px] border border-[var(--landing-border)] bg-[var(--landing-surface)]" />
+          <div className="h-[460px] rounded-[28px] border border-[var(--landing-border)] bg-[var(--landing-surface)]" />
         </div>
       </section>
     ),
@@ -40,20 +48,37 @@ const InteractiveLandingDemos = dynamic(
 const ABOUT_PRINCIPLES = [
   {
     label: "Private by architecture",
-    body: "Subjects, reviewer notes, flashcards, and quiz records stay scoped strictly to your authenticated workspace.",
+    body: "Subjects, reviewer notes, flashcards, and quiz records stay isolated strictly to your authenticated workspace with row-level protection.",
   },
   {
-    label: "Built for deep study flow",
-    body: "Move from reading structured notes in Focus Mode straight into spaced flashcards and targeted exam drills.",
+    label: "Offline-ready local cache",
+    body: "Reviewers, local drafts, mistakes, bookmarks, and SM-2 progress stay responsive in browser storage—even when your connection drops.",
   },
   {
-    label: "Calm across light and dark",
-    body: "Warm editorial daylight and calibrated deep charcoal dark mode switch seamlessly without interrupting concentration.",
+    label: "Adaptive across devices & themes",
+    body: "Switch effortlessly between daylight and deep charcoal dark mode, with a desktop workspace and floating mobile navigation dock.",
   },
 ] as const;
 
 export function EditorialLandingPage() {
   const router = useRouter();
+  const headerRef = React.useRef<HTMLElement | null>(null);
+  const navRef = React.useRef<HTMLElement | null>(null);
+  const indicatorRef = React.useRef<HTMLSpanElement | null>(null);
+  const navItemRefs = React.useRef<
+    Partial<Record<LandingSectionId, HTMLAnchorElement | null>>
+  >({});
+
+  // Locks scroll-spy updates briefly while a clicked nav link smoothly animates
+  // so the sliding indicator never flickers across intermediate sections.
+  const programmaticTargetRef = React.useRef<LandingSectionId | "top" | null>(
+    null
+  );
+
+  const [activeSection, setActiveSection] =
+    React.useState<LandingSectionId | null>(null);
+  const activeSectionRef = React.useRef<LandingSectionId | null>(null);
+  const scheduleEvaluateRef = React.useRef<() => void>(() => {});
 
   // Safety guard for installed standalone PWAs or future native mobile wrappers
   // so installed shells bypass the landing surface and enter /login cleanly.
@@ -63,17 +88,160 @@ export function EditorialLandingPage() {
     }
   }, [router]);
 
+  // Update sliding underline directly on the DOM node (zero extra React re-renders)
+  const syncIndicatorGeometry = React.useCallback(
+    (sectionId: LandingSectionId | null) => {
+      const indicatorEl = indicatorRef.current;
+      if (!indicatorEl) return;
+
+      if (!sectionId) {
+        indicatorEl.style.opacity = "0";
+        return;
+      }
+      const linkEl = navItemRefs.current[sectionId];
+      if (!linkEl) return;
+
+      indicatorEl.style.width = `${linkEl.offsetWidth}px`;
+      indicatorEl.style.transform = `translate3d(${linkEl.offsetLeft}px, 0, 0)`;
+      indicatorEl.style.opacity = "1";
+    },
+    []
+  );
+
+  React.useEffect(() => {
+    activeSectionRef.current = activeSection;
+    syncIndicatorGeometry(activeSection);
+  }, [activeSection, syncIndicatorGeometry]);
+
+  // Scroll-aware active section detection synchronized with actual scroll position
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    let rafId: number | null = null;
+
+    const evaluateActiveSection = () => {
+      rafId = null;
+      if (programmaticTargetRef.current !== null) {
+        return;
+      }
+
+      const headerHeight =
+        headerRef.current?.getBoundingClientRect().height ?? 68;
+      const currentScrollY = window.scrollY || window.pageYOffset || 0;
+      const sections: SectionPositionMetric[] = [];
+
+      for (const item of LANDING_NAV_SECTIONS) {
+        const el = document.getElementById(item.id);
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        sections.push({
+          id: item.id,
+          top: rect.top + currentScrollY,
+        });
+      }
+
+      const next = resolveActiveLandingSection({
+        scrollY: currentScrollY,
+        viewportHeight: window.innerHeight,
+        documentHeight: document.documentElement.scrollHeight,
+        headerHeight,
+        sections,
+      });
+
+      setActiveSection((prev) => (prev === next ? prev : next));
+    };
+
+    const scheduleEvaluate = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(evaluateActiveSection);
+    };
+    scheduleEvaluateRef.current = scheduleEvaluate;
+
+    const handleResize = () => {
+      scheduleEvaluate();
+      syncIndicatorGeometry(activeSectionRef.current);
+    };
+
+    // Sync initial hash navigation cleanly on load if present
+    const initialHash = window.location.hash.replace(/^#/, "");
+    if (
+      initialHash === "features" ||
+      initialHash === "experience" ||
+      initialHash === "about"
+    ) {
+      window.requestAnimationFrame(() => {
+        const headerHeight =
+          headerRef.current?.getBoundingClientRect().height ?? 68;
+        programmaticTargetRef.current = initialHash;
+        setActiveSection(initialHash);
+        smoothScrollToSection(initialHash, headerHeight, {
+          onComplete: () => {
+            programmaticTargetRef.current = null;
+            scheduleEvaluate();
+          },
+          onInterrupt: () => {
+            programmaticTargetRef.current = null;
+            scheduleEvaluate();
+          },
+        });
+      });
+    } else {
+      scheduleEvaluate();
+    }
+
+    window.addEventListener("scroll", scheduleEvaluate, { passive: true });
+    window.addEventListener("resize", handleResize, { passive: true });
+
+    // Re-evaluate once lazy-loaded InteractiveLandingDemos mounts & settles height
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver(scheduleEvaluate);
+      observer.observe(document.body);
+    }
+
+    return () => {
+      cancelActiveSmoothScroll(false);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", scheduleEvaluate);
+      window.removeEventListener("resize", handleResize);
+      observer?.disconnect();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleScrollTopClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault();
-    smoothScrollToTop();
+    programmaticTargetRef.current = "top";
+    setActiveSection(null);
+    smoothScrollToTop({
+      onComplete: () => {
+        programmaticTargetRef.current = null;
+      },
+      onInterrupt: () => {
+        programmaticTargetRef.current = null;
+        scheduleEvaluateRef.current();
+      },
+    });
   };
 
   const handleSectionLinkClick = (
     event: React.MouseEvent<HTMLAnchorElement>,
-    sectionId: string
+    sectionId: LandingSectionId
   ) => {
     event.preventDefault();
-    smoothScrollToSection(sectionId);
+    const headerHeight =
+      headerRef.current?.getBoundingClientRect().height ?? 68;
+    programmaticTargetRef.current = sectionId;
+    setActiveSection(sectionId);
+    smoothScrollToSection(sectionId, headerHeight, {
+      onComplete: () => {
+        programmaticTargetRef.current = null;
+      },
+      onInterrupt: () => {
+        programmaticTargetRef.current = null;
+        scheduleEvaluateRef.current();
+      },
+    });
   };
 
   return (
@@ -97,9 +265,12 @@ export function EditorialLandingPage() {
       />
 
       {/* =====================================================================
-          NAVIGATION — Compact Minimal Editorial Header with Smooth Scroll
+          NAVIGATION — Compact Editorial Header + Scroll-Aware Sliding Indicator
           ===================================================================== */}
-      <header className="sticky top-0 z-30 border-b border-[var(--landing-border)] bg-[var(--landing-canvas)]/84 backdrop-blur-md">
+      <header
+        ref={headerRef}
+        className="sticky top-0 z-30 border-b border-[var(--landing-border)] bg-[var(--landing-canvas)]/84 backdrop-blur-md"
+      >
         <div className="mx-auto flex h-[68px] max-w-[1180px] items-center justify-between gap-4 px-6 sm:px-10">
           <a
             href="#top"
@@ -114,30 +285,44 @@ export function EditorialLandingPage() {
           </a>
 
           <nav
+            ref={navRef}
             aria-label="Primary landing navigation"
-            className="hidden items-center gap-8 md:flex"
+            className="relative hidden items-center gap-8 md:flex"
           >
-            <a
-              href="#features"
-              onClick={(event) => handleSectionLinkClick(event, "features")}
-              className="text-[13.5px] font-medium text-[var(--landing-muted)] transition-colors duration-200 hover:text-[var(--landing-ink)] focus-visible:rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              Features
-            </a>
-            <a
-              href="#experience"
-              onClick={(event) => handleSectionLinkClick(event, "experience")}
-              className="text-[13.5px] font-medium text-[var(--landing-muted)] transition-colors duration-200 hover:text-[var(--landing-ink)] focus-visible:rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              Experience
-            </a>
-            <a
-              href="#about"
-              onClick={(event) => handleSectionLinkClick(event, "about")}
-              className="text-[13.5px] font-medium text-[var(--landing-muted)] transition-colors duration-200 hover:text-[var(--landing-ink)] focus-visible:rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              About
-            </a>
+            {LANDING_NAV_SECTIONS.map((item) => {
+              const isActive = activeSection === item.id;
+              return (
+                <a
+                  key={item.id}
+                  ref={(node) => {
+                    navItemRefs.current[item.id] = node;
+                  }}
+                  href={`#${item.id}`}
+                  aria-current={isActive ? "location" : undefined}
+                  onClick={(event) => handleSectionLinkClick(event, item.id)}
+                  className={cn(
+                    "relative py-2 text-[13.5px] font-medium transition-colors duration-200 focus-visible:rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    isActive
+                      ? "text-[var(--landing-ink)]"
+                      : "text-[var(--landing-muted)] hover:text-[var(--landing-ink)]"
+                  )}
+                >
+                  {item.label}
+                </a>
+              );
+            })}
+
+            {/* Refined GPU-accelerated Sliding Active Tab Indicator */}
+            <span
+              ref={indicatorRef}
+              aria-hidden="true"
+              style={{
+                width: "0px",
+                transform: "translate3d(0px, 0, 0)",
+                opacity: 0,
+              }}
+              className="pointer-events-none absolute bottom-0 left-0 h-[2px] rounded-full bg-[var(--landing-accent)] transition-[transform,width,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+            />
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-3">
@@ -210,7 +395,17 @@ export function EditorialLandingPage() {
         </section>
 
         {/* ===================================================================
-            PRODUCT INTRODUCTION (#about)
+            01 — ALTERNATING AUTHENTIC FEATURE SHOWCASES (#features)
+            =================================================================== */}
+        <EditorialFeatureShowcases />
+
+        {/* ===================================================================
+            02 — INTERACTIVE REAL COMPONENT DEMONSTRATIONS (#experience)
+            =================================================================== */}
+        <InteractiveLandingDemos />
+
+        {/* ===================================================================
+            03 — PRODUCT ARCHITECTURE & PHILOSOPHY (#about)
             =================================================================== */}
         <section
           id="about"
@@ -257,16 +452,6 @@ export function EditorialLandingPage() {
             </div>
           </div>
         </section>
-
-        {/* ===================================================================
-            ALTERNATING EDITORIAL FEATURE SHOWCASES (#features)
-            =================================================================== */}
-        <EditorialFeatureShowcases />
-
-        {/* ===================================================================
-            INTERACTIVE LOCAL DEMONSTRATIONS (#experience)
-            =================================================================== */}
-        <InteractiveLandingDemos />
 
         {/* ===================================================================
             FINAL CALL TO ACTION
