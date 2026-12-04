@@ -288,7 +288,7 @@ function SubjectsContent() {
             return (
               <Card
                 key={subject.id}
-                className="flex flex-col justify-between transition-colors duration-150 hover:border-border-strong"
+                className="group relative flex flex-col justify-between cursor-pointer transition-colors duration-150 hover:border-border-strong hover:bg-surface-subtle/35 has-[a.card-stretch-link:focus-visible]:ring-2 has-[a.card-stretch-link:focus-visible]:ring-ring"
               >
                 <CardHeader className="pb-3">
                   <div className="mb-3 flex items-center justify-between gap-2">
@@ -306,6 +306,7 @@ function SubjectsContent() {
                         <Button
                           variant="ghost"
                           size="iconSm"
+                          className="relative z-10"
                           aria-label={`Edit ${subject.name}`}
                           onClick={() => openEdit(subject)}
                         >
@@ -319,6 +320,7 @@ function SubjectsContent() {
                         <Button
                           variant="ghost"
                           size="iconSm"
+                          className="relative z-10"
                           aria-label={`Delete ${subject.name}`}
                           onClick={() => setDeleteTarget(subject)}
                         >
@@ -335,7 +337,7 @@ function SubjectsContent() {
                     <Link
                       href={`/subjects/${subject.id}`}
                       prefetch={false}
-                      className="line-clamp-2 hover:text-brand-text transition-colors"
+                      className="card-stretch-link line-clamp-2 group-hover:text-brand-text transition-colors focus-visible:outline-none after:absolute after:inset-0 after:z-0 after:rounded-[22px] after:content-['']"
                     >
                       {subject.name}
                     </Link>
@@ -355,7 +357,7 @@ function SubjectsContent() {
                           key={topic.id}
                           href={`/subjects/${subject.id}?topic=${topic.id}`}
                           prefetch={false}
-                          className="max-w-[180px] truncate rounded-full border border-border bg-surface-subtle px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground"
+                          className="relative z-10 max-w-[180px] truncate rounded-full border border-border bg-surface-subtle px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground"
                         >
                           {topic.name}
                         </Link>
@@ -393,7 +395,7 @@ function SubjectsContent() {
                           asChild
                           variant="soft"
                           size="sm"
-                          className="h-8 px-3"
+                          className="relative z-10 h-8 px-3"
                         >
                           <Link
                             href={`/quiz?subject=${subject.id}`}
@@ -407,23 +409,16 @@ function SubjectsContent() {
                           </Link>
                         </Button>
                       ) : null}
-                      <Button
-                        asChild
-                        variant="outline"
-                        size="sm"
-                        className="h-8 px-3"
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors group-hover:border-border-strong group-hover:bg-surface-subtle"
                       >
-                        <Link
-                          href={`/subjects/${subject.id}`}
-                          prefetch={false}
-                        >
-                          Open
-                          <ArrowRight
-                            className="h-3.5 w-3.5"
-                            aria-hidden="true"
-                          />
-                        </Link>
-                      </Button>
+                        Open
+                        <ArrowRight
+                          className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
+                          aria-hidden="true"
+                        />
+                      </span>
                     </div>
                   </div>
                 </CardContent>

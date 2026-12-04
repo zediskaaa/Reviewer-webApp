@@ -243,7 +243,11 @@ export default function BookmarksPage() {
                 return (
                   <Card
                     key={entry.reviewerId}
-                    className="transition-colors duration-150 hover:border-border-strong"
+                    className={cn(
+                      "group relative transition-colors duration-150 hover:border-border-strong",
+                      reviewer &&
+                        "cursor-pointer hover:bg-surface-subtle/35 has-[a.card-stretch-link:focus-visible]:ring-2 has-[a.card-stretch-link:focus-visible]:ring-ring"
+                    )}
                   >
                     <CardContent className="flex h-full flex-col justify-between gap-4 p-5">
                       <div className="space-y-2 min-w-0">
@@ -260,6 +264,7 @@ export default function BookmarksPage() {
                             <Button
                               variant="ghost"
                               size="iconSm"
+                              className="relative z-10"
                               aria-label="Remove reviewer bookmark"
                               onClick={() => {
                                 toggleReviewerBookmark(userId, {
@@ -278,9 +283,19 @@ export default function BookmarksPage() {
                           </IconTooltip>
                         </div>
 
-                        <p className="text-base font-medium text-foreground break-words">
-                          {reviewer?.title ?? "Reviewer removed"}
-                        </p>
+                        {reviewer ? (
+                          <Link
+                            href={`/reviewers/${entry.reviewerId}`}
+                            prefetch={false}
+                            className="card-stretch-link block text-base font-medium text-foreground group-hover:text-brand-text transition-colors break-words focus-visible:outline-none after:absolute after:inset-0 after:z-0 after:rounded-[22px] after:content-['']"
+                          >
+                            {reviewer.title}
+                          </Link>
+                        ) : (
+                          <p className="text-base font-medium text-foreground break-words">
+                            Reviewer removed
+                          </p>
+                        )}
                       </div>
 
                       <div className="flex items-center justify-between border-t border-border pt-3">
@@ -291,23 +306,16 @@ export default function BookmarksPage() {
                           )}
                         </span>
                         {reviewer ? (
-                          <Button
-                            asChild
-                            variant="outline"
-                            size="sm"
-                            className="h-8"
+                          <span
+                            aria-hidden="true"
+                            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors group-hover:border-border-strong group-hover:bg-surface-subtle"
                           >
-                            <Link
-                              href={`/reviewers/${entry.reviewerId}`}
-                              prefetch={false}
-                            >
-                              Open notes
-                              <ArrowRight
-                                className="h-3.5 w-3.5"
-                                aria-hidden="true"
-                              />
-                            </Link>
-                          </Button>
+                            Open notes
+                            <ArrowRight
+                              className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
+                              aria-hidden="true"
+                            />
+                          </span>
                         ) : null}
                       </div>
                     </CardContent>

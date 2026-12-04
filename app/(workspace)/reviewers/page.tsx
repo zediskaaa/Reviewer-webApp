@@ -314,7 +314,7 @@ export default function ReviewersPage() {
             return (
               <Card
                 key={reviewer.id}
-                className="group transition-colors duration-150 hover:border-border-strong"
+                className="group relative cursor-pointer transition-colors duration-150 hover:border-border-strong hover:bg-surface-subtle/35 has-[a.card-stretch-link:focus-visible]:ring-2 has-[a.card-stretch-link:focus-visible]:ring-ring"
               >
                 <CardContent className="flex h-full flex-col justify-between gap-4 p-5 sm:p-6">
                   <div className="space-y-2.5 min-w-0">
@@ -332,7 +332,7 @@ export default function ReviewersPage() {
                         ) : null}
                       </div>
 
-                      <div className="flex items-center gap-0.5 shrink-0">
+                      <div className="relative z-10 flex items-center gap-0.5 shrink-0">
                         <IconTooltip
                           label={isBookmarked ? "Remove bookmark" : "Bookmark"}
                         >
@@ -407,7 +407,7 @@ export default function ReviewersPage() {
                     <Link
                       href={`/reviewers/${reviewer.id}`}
                       prefetch={false}
-                      className="block focus-visible:outline-none"
+                      className="card-stretch-link block focus-visible:outline-none after:absolute after:inset-0 after:z-0 after:rounded-[22px] after:content-['']"
                     >
                       <h2 className="line-clamp-2 text-lg font-medium leading-snug text-foreground group-hover:text-brand-text transition-colors break-words">
                         {reviewer.title}
@@ -421,7 +421,7 @@ export default function ReviewersPage() {
                             key={tag}
                             type="button"
                             onClick={() => setSelectedTag(tag)}
-                            className="inline-flex items-center gap-0.5 rounded-full bg-surface-subtle px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-brand-soft hover:text-brand-text transition-colors"
+                            className="relative z-10 inline-flex items-center gap-0.5 rounded-full bg-surface-subtle px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-brand-soft hover:text-brand-text transition-colors cursor-pointer"
                           >
                             <Hash className="h-2.5 w-2.5 opacity-60" aria-hidden="true" />
                             {tag}
@@ -435,20 +435,16 @@ export default function ReviewersPage() {
                     <span className="text-xs text-subtle-foreground">
                       Updated {formatRelativeDate(reviewer.updated_at)}
                     </span>
-                    <Button
-                      asChild
-                      variant="outline"
-                      size="sm"
-                      className="h-8 px-3.5"
+                    <span
+                      aria-hidden="true"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-xs font-medium text-foreground transition-colors group-hover:border-border-strong group-hover:bg-surface-subtle"
                     >
-                      <Link href={`/reviewers/${reviewer.id}`} prefetch={false}>
-                        Read notes
-                        <ArrowRight
-                          className="h-3.5 w-3.5"
-                          aria-hidden="true"
-                        />
-                      </Link>
-                    </Button>
+                      Read notes
+                      <ArrowRight
+                        className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
+                        aria-hidden="true"
+                      />
+                    </span>
                   </div>
                 </CardContent>
               </Card>
