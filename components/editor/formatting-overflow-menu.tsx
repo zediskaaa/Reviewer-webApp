@@ -121,6 +121,11 @@ export function FormattingOverflowMenu({
   className,
 }: FormattingOverflowMenuProps) {
   const [subPanel, setSubPanel] = React.useState<SubPanel>(null);
+  // On mobile bottom sheet ("sheet"), apply formatting without focusing contenteditable
+  // so Android/iOS keeps the virtual keyboard dismissed while the user picks styles.
+  const focusOnCommand = presentation !== "sheet";
+  const runChain = () =>
+    focusOnCommand ? editor.chain().focus() : editor.chain();
 
   const toggleSub = (target: Exclude<SubPanel, null>) => {
     setSubPanel((prev) => (prev === target ? null : target));
@@ -138,7 +143,7 @@ export function FormattingOverflowMenu({
       className={cn(
         "border border-border-strong bg-popover text-popover-foreground shadow-lg",
         presentation === "sheet"
-          ? "w-full rounded-t-[20px] border-b-0 px-3.5 pb-3.5 pt-3 max-h-[54vh] overflow-y-auto"
+          ? "w-full rounded-t-[20px] border-b-0 px-3.5 pb-3.5 pt-3 max-h-[46dvh] overflow-y-auto"
           : "w-[min(360px,calc(100vw-2rem))] rounded-[18px] p-3.5 max-h-[68vh] overflow-y-auto",
         className
       )}
@@ -189,13 +194,9 @@ export function FormattingOverflowMenu({
                 onClick={() => {
                   onBeforeInteract?.();
                   if (item.level === 0) {
-                    editor.chain().focus().setParagraph().run();
+                    runChain().setParagraph().run();
                   } else {
-                    editor
-                      .chain()
-                      .focus()
-                      .toggleHeading({ level: item.level })
-                      .run();
+                    runChain().toggleHeading({ level: item.level }).run();
                   }
                 }}
                 className={cn(
@@ -221,6 +222,7 @@ export function FormattingOverflowMenu({
             editor={editor}
             mode="text"
             size="sm"
+            focusEditorOnCommand={focusOnCommand}
             onBeforeInteract={onBeforeInteract}
             onApplied={(c) => onTextColorPicked?.(c)}
           />
@@ -248,7 +250,7 @@ export function FormattingOverflowMenu({
                 }}
                 onClick={() => {
                   onBeforeInteract?.();
-                  editor.chain().focus().setTextAlign(align).run();
+                  runChain().setTextAlign(align).run();
                 }}
                 aria-label={`Align ${label}`}
                 className={cn(
@@ -280,9 +282,9 @@ export function FormattingOverflowMenu({
                 onClick={() => {
                   onBeforeInteract?.();
                   if (preset.value === "1rem") {
-                    editor.chain().focus().unsetFontSize().run();
+                    runChain().unsetFontSize().run();
                   } else {
-                    editor.chain().focus().setFontSize(preset.value).run();
+                    runChain().setFontSize(preset.value).run();
                   }
                 }}
                 className={cn(
@@ -312,9 +314,9 @@ export function FormattingOverflowMenu({
               onClick={() => {
                 onBeforeInteract?.();
                 if (editor.isActive("callout")) {
-                  editor.chain().focus().setCalloutTone(tone).run();
+                  runChain().setCalloutTone(tone).run();
                 } else {
-                  editor.chain().focus().toggleCallout({ tone }).run();
+                  runChain().toggleCallout({ tone }).run();
                 }
               }}
               className="rounded-lg px-2.5 py-2 text-left text-xs font-medium text-foreground hover:bg-muted transition-colors cursor-pointer"
@@ -331,7 +333,7 @@ export function FormattingOverflowMenu({
               }}
               onClick={() => {
                 onBeforeInteract?.();
-                editor.chain().focus().toggleCallout().run();
+                runChain().toggleCallout().run();
               }}
               className="col-span-2 rounded-lg px-2.5 py-1.5 text-center text-xs text-destructive-text hover:bg-destructive-soft transition-colors cursor-pointer"
             >
@@ -351,9 +353,7 @@ export function FormattingOverflowMenu({
             }}
             onClick={() => {
               onBeforeInteract?.();
-              editor
-                .chain()
-                .focus()
+              runChain()
                 .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
                 .run();
             }}
@@ -370,7 +370,7 @@ export function FormattingOverflowMenu({
             }}
             onClick={() => {
               onBeforeInteract?.();
-              editor.chain().focus().addRowAfter().run();
+              runChain().addRowAfter().run();
             }}
             className="rounded-lg px-2 py-2 text-[11px] font-medium text-foreground hover:bg-muted disabled:opacity-40 cursor-pointer"
           >
@@ -385,7 +385,7 @@ export function FormattingOverflowMenu({
             }}
             onClick={() => {
               onBeforeInteract?.();
-              editor.chain().focus().addColumnAfter().run();
+              runChain().addColumnAfter().run();
             }}
             className="rounded-lg px-2 py-2 text-[11px] font-medium text-foreground hover:bg-muted disabled:opacity-40 cursor-pointer"
           >
@@ -400,7 +400,7 @@ export function FormattingOverflowMenu({
             }}
             onClick={() => {
               onBeforeInteract?.();
-              editor.chain().focus().deleteRow().run();
+              runChain().deleteRow().run();
             }}
             className="rounded-lg px-2 py-2 text-[11px] font-medium text-foreground hover:bg-muted disabled:opacity-40 cursor-pointer"
           >
@@ -415,7 +415,7 @@ export function FormattingOverflowMenu({
             }}
             onClick={() => {
               onBeforeInteract?.();
-              editor.chain().focus().deleteColumn().run();
+              runChain().deleteColumn().run();
             }}
             className="rounded-lg px-2 py-2 text-[11px] font-medium text-foreground hover:bg-muted disabled:opacity-40 cursor-pointer"
           >
@@ -430,7 +430,7 @@ export function FormattingOverflowMenu({
             }}
             onClick={() => {
               onBeforeInteract?.();
-              editor.chain().focus().deleteTable().run();
+              runChain().deleteTable().run();
             }}
             className="rounded-lg px-2 py-2 text-[11px] font-medium text-destructive-text hover:bg-destructive-soft disabled:opacity-40 cursor-pointer"
           >
@@ -446,7 +446,7 @@ export function FormattingOverflowMenu({
             label="Undo"
             disabled={!editor.can().undo()}
             onBeforeInteract={onBeforeInteract}
-            onClick={() => editor.chain().focus().undo().run()}
+            onClick={() => runChain().undo().run()}
           >
             <Undo2 className="h-4 w-4" aria-hidden="true" />
           </OverflowTile>
@@ -477,7 +477,7 @@ export function FormattingOverflowMenu({
           label="Strike"
           active={editor.isActive("strike")}
           onBeforeInteract={onBeforeInteract}
-          onClick={() => editor.chain().focus().toggleStrike().run()}
+          onClick={() => runChain().toggleStrike().run()}
         >
           <Strikethrough className="h-4 w-4" aria-hidden="true" />
         </OverflowTile>
@@ -486,7 +486,7 @@ export function FormattingOverflowMenu({
           label="Subscript"
           active={editor.isActive("subscript")}
           onBeforeInteract={onBeforeInteract}
-          onClick={() => editor.chain().focus().toggleSubscript().run()}
+          onClick={() => runChain().toggleSubscript().run()}
         >
           <SubscriptIcon className="h-4 w-4" aria-hidden="true" />
         </OverflowTile>
@@ -495,7 +495,7 @@ export function FormattingOverflowMenu({
           label="Superscript"
           active={editor.isActive("superscript")}
           onBeforeInteract={onBeforeInteract}
-          onClick={() => editor.chain().focus().toggleSuperscript().run()}
+          onClick={() => runChain().toggleSuperscript().run()}
         >
           <SuperscriptIcon className="h-4 w-4" aria-hidden="true" />
         </OverflowTile>
@@ -504,7 +504,7 @@ export function FormattingOverflowMenu({
           label="Bullet list"
           active={editor.isActive("bulletList")}
           onBeforeInteract={onBeforeInteract}
-          onClick={() => editor.chain().focus().toggleBulletList().run()}
+          onClick={() => runChain().toggleBulletList().run()}
         >
           <List className="h-4 w-4" aria-hidden="true" />
         </OverflowTile>
@@ -513,7 +513,7 @@ export function FormattingOverflowMenu({
           label="Numbered"
           active={editor.isActive("orderedList")}
           onBeforeInteract={onBeforeInteract}
-          onClick={() => editor.chain().focus().toggleOrderedList().run()}
+          onClick={() => runChain().toggleOrderedList().run()}
         >
           <ListOrdered className="h-4 w-4" aria-hidden="true" />
         </OverflowTile>
@@ -522,7 +522,7 @@ export function FormattingOverflowMenu({
           label="Checklist"
           active={editor.isActive("taskList")}
           onBeforeInteract={onBeforeInteract}
-          onClick={() => editor.chain().focus().toggleTaskList().run()}
+          onClick={() => runChain().toggleTaskList().run()}
         >
           <ListChecks className="h-4 w-4" aria-hidden="true" />
         </OverflowTile>
@@ -552,7 +552,7 @@ export function FormattingOverflowMenu({
           label="Redo"
           disabled={!editor.can().redo()}
           onBeforeInteract={onBeforeInteract}
-          onClick={() => editor.chain().focus().redo().run()}
+          onClick={() => runChain().redo().run()}
         >
           <Redo2 className="h-4 w-4" aria-hidden="true" />
         </OverflowTile>
@@ -560,9 +560,7 @@ export function FormattingOverflowMenu({
         <OverflowTile
           label="Clear"
           onBeforeInteract={onBeforeInteract}
-          onClick={() =>
-            editor.chain().focus().clearNodes().unsetAllMarks().run()
-          }
+          onClick={() => runChain().clearNodes().unsetAllMarks().run()}
         >
           <RemoveFormatting className="h-4 w-4" aria-hidden="true" />
         </OverflowTile>
@@ -594,7 +592,7 @@ export function FormattingOverflowMenu({
             e.preventDefault();
             onBeforeInteract?.();
           }}
-          onClick={() => editor.chain().focus().outdent().run()}
+          onClick={() => runChain().outdent().run()}
           aria-label="Decrease indent"
           title="Decrease indent"
           className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface-subtle/70 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
@@ -608,7 +606,7 @@ export function FormattingOverflowMenu({
             e.preventDefault();
             onBeforeInteract?.();
           }}
-          onClick={() => editor.chain().focus().indent().run()}
+          onClick={() => runChain().indent().run()}
           aria-label="Increase indent"
           title="Increase indent"
           className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface-subtle/70 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
@@ -622,7 +620,7 @@ export function FormattingOverflowMenu({
             e.preventDefault();
             onBeforeInteract?.();
           }}
-          onClick={() => editor.chain().focus().toggleCode().run()}
+          onClick={() => runChain().toggleCode().run()}
           aria-label="Inline code"
           title="Inline code"
           className={cn(
@@ -641,7 +639,7 @@ export function FormattingOverflowMenu({
             e.preventDefault();
             onBeforeInteract?.();
           }}
-          onClick={() => editor.chain().focus().toggleBlockquote().run()}
+          onClick={() => runChain().toggleBlockquote().run()}
           aria-label="Blockquote"
           title="Blockquote"
           className={cn(
@@ -680,7 +678,7 @@ export function FormattingOverflowMenu({
             e.preventDefault();
             onBeforeInteract?.();
           }}
-          onClick={() => editor.chain().focus().setHorizontalRule().run()}
+          onClick={() => runChain().setHorizontalRule().run()}
           aria-label="Horizontal divider"
           title="Horizontal divider"
           className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface-subtle/70 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
@@ -754,6 +752,7 @@ export function FormattingOverflowMenu({
           editor={editor}
           mode="highlight"
           size="md"
+          focusEditorOnCommand={focusOnCommand}
           onBeforeInteract={onBeforeInteract}
           onApplied={(color) => {
             if (color) onHighlightColorPicked?.(color);

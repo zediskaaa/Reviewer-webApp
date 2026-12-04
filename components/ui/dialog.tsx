@@ -69,7 +69,7 @@ const DialogContent = React.forwardRef<
           onFocusOutside?.(event);
         }}
         className={cn(
-          "folio-dialog fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-1.25rem)] sm:w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-[22px] sm:rounded-[24px] border border-border bg-card p-4 sm:p-6 text-card-foreground shadow-lg max-h-[90dvh] overflow-y-auto overflow-x-hidden",
+          "folio-dialog fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-1.25rem)] sm:w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-[22px] sm:rounded-[24px] border border-border bg-card p-4 sm:p-6 text-card-foreground shadow-lg max-h-[90dvh] overflow-y-auto overflow-x-hidden focus:outline-none",
           className
         )}
         {...props}

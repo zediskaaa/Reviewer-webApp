@@ -39,6 +39,9 @@ export interface ActiveEditorContextValue {
   /** Marks that a toolbar/popover/modal interaction is underway so blur won't deactivate the editor */
   markChromeInteraction: (durationMs?: number) => void;
   setChromeModalOpen: (open: boolean) => void;
+  /** True while the mobile More Formatting bottom sheet is open (keeps active editor alive while keyboard is dismissed) */
+  overflowSheetOpen: boolean;
+  setOverflowSheetOpen: (open: boolean) => void;
   isChromeInteracting: () => boolean;
 }
 
@@ -70,9 +73,11 @@ export function ActiveEditorProvider({
   const [lastHighlightColor, setLastHighlightColorState] =
     React.useState<string>(readInitialHighlightColor);
   const [lastTextColor, setLastTextColor] = React.useState<string | null>(null);
+  const [overflowSheetOpen, setOverflowSheetOpenState] = React.useState(false);
 
   const chromeLockUntilRef = React.useRef<number>(0);
   const chromeModalOpenRef = React.useRef<boolean>(false);
+  const overflowSheetOpenRef = React.useRef<boolean>(false);
 
   const markChromeInteraction = React.useCallback((durationMs = 350) => {
     chromeLockUntilRef.current = Date.now() + durationMs;
@@ -85,9 +90,19 @@ export function ActiveEditorProvider({
     }
   }, []);
 
+  const setOverflowSheetOpen = React.useCallback((open: boolean) => {
+    overflowSheetOpenRef.current = open;
+    setOverflowSheetOpenState(open);
+    if (!open) {
+      chromeLockUntilRef.current = Date.now() + 250;
+    }
+  }, []);
+
   const isChromeInteracting = React.useCallback(() => {
     return (
-      chromeModalOpenRef.current || Date.now() < chromeLockUntilRef.current
+      chromeModalOpenRef.current ||
+      overflowSheetOpenRef.current ||
+      Date.now() < chromeLockUntilRef.current
     );
   }, []);
 
@@ -102,7 +117,13 @@ export function ActiveEditorProvider({
 
   const activateEditor = React.useCallback(
     (registration: ActiveEditorRegistration) => {
-      setActiveEditor(registration);
+      setActiveEditor((prev) => {
+        if (prev && prev.id !== registration.id) {
+          overflowSheetOpenRef.current = false;
+          setOverflowSheetOpenState(false);
+        }
+        return registration;
+      });
       setTransactionTick((t) => t + 1);
     },
     []
@@ -119,7 +140,14 @@ export function ActiveEditorProvider({
   );
 
   const unregisterEditor = React.useCallback((id: string) => {
-    setActiveEditor((prev) => (prev && prev.id === id ? null : prev));
+    setActiveEditor((prev) => {
+      if (prev && prev.id === id) {
+        overflowSheetOpenRef.current = false;
+        setOverflowSheetOpenState(false);
+        return null;
+      }
+      return prev;
+    });
   }, []);
 
   const deactivateEditor = React.useCallback(
@@ -128,6 +156,8 @@ export function ActiveEditorProvider({
       setActiveEditor((prev) => {
         if (!prev) return null;
         if (id && prev.id !== id) return prev;
+        overflowSheetOpenRef.current = false;
+        setOverflowSheetOpenState(false);
         return null;
       });
     },
@@ -162,6 +192,8 @@ export function ActiveEditorProvider({
       deactivateEditor,
       markChromeInteraction,
       setChromeModalOpen,
+      overflowSheetOpen,
+      setOverflowSheetOpen,
       isChromeInteracting,
     }),
     [
@@ -176,6 +208,8 @@ export function ActiveEditorProvider({
       deactivateEditor,
       markChromeInteraction,
       setChromeModalOpen,
+      overflowSheetOpen,
+      setOverflowSheetOpen,
       isChromeInteracting,
     ]
   );

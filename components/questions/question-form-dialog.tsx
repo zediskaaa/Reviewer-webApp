@@ -451,6 +451,9 @@ function QuestionFormDialogInner({
   };
 
   const mobileBarVisible = Boolean(isMobile && activeEditorCtx?.activeEditor);
+  const mobileOverflowOpen = Boolean(
+    mobileBarVisible && activeEditorCtx?.overflowSheetOpen
+  );
   const questionOptionsIndicator = React.useMemo(() => {
     const parts: string[] = [];
     const hasExp = useRichMode
@@ -474,7 +477,12 @@ function QuestionFormDialogInner({
         }}
       >
         <DialogContent
-          className={cn("max-w-2xl", mobileBarVisible && "pb-32")}
+          className={cn(
+            "max-w-2xl",
+            mobileOverflowOpen
+              ? "pb-[52dvh]"
+              : mobileBarVisible && "pb-32"
+          )}
           onEscapeKeyDown={(event) => {
             if (saving) event.preventDefault();
           }}

@@ -15,6 +15,8 @@ export interface EditorColorPickerProps {
   mode: "highlight" | "text";
   onApplied?: (color: string | null) => void;
   onBeforeInteract?: () => void;
+  /** Set false inside mobile sheets so picking a color doesn't re-open the virtual keyboard */
+  focusEditorOnCommand?: boolean;
   size?: "sm" | "md";
   className?: string;
 }
@@ -24,10 +26,13 @@ export function EditorColorPicker({
   mode,
   onApplied,
   onBeforeInteract,
+  focusEditorOnCommand = true,
   size = "md",
   className,
 }: EditorColorPickerProps) {
   const swatchSize = size === "sm" ? "h-6 w-6" : "h-8 w-8";
+  const runChain = () =>
+    focusEditorOnCommand ? editor.chain().focus() : editor.chain();
 
   if (mode === "highlight") {
     const activeColor = String(
@@ -60,9 +65,7 @@ export function EditorColorPicker({
               }}
               onClick={() => {
                 onBeforeInteract?.();
-                editor
-                  .chain()
-                  .focus()
+                runChain()
                   .toggleHighlight({ color: preset.color })
                   .run();
                 onApplied?.(preset.color);
@@ -88,7 +91,7 @@ export function EditorColorPicker({
           }}
           onClick={() => {
             onBeforeInteract?.();
-            editor.chain().focus().unsetHighlight().run();
+            runChain().unsetHighlight().run();
             onApplied?.(null);
           }}
           aria-label="Remove highlight"
@@ -133,7 +136,7 @@ export function EditorColorPicker({
             }}
             onClick={() => {
               onBeforeInteract?.();
-              editor.chain().focus().setColor(preset.color).run();
+              runChain().setColor(preset.color).run();
               onApplied?.(preset.color);
             }}
             aria-label={`Text color ${preset.label}`}
@@ -157,7 +160,7 @@ export function EditorColorPicker({
         }}
         onClick={() => {
           onBeforeInteract?.();
-          editor.chain().focus().unsetColor().run();
+          runChain().unsetColor().run();
           onApplied?.(null);
         }}
         aria-label="Reset text color"

@@ -445,6 +445,9 @@ function FlashcardEditorDialogInner({
   };
 
   const mobileBarVisible = Boolean(isMobile && activeEditorCtx?.activeEditor);
+  const mobileOverflowOpen = Boolean(
+    mobileBarVisible && activeEditorCtx?.overflowSheetOpen
+  );
 
   return (
     <>
@@ -458,7 +461,9 @@ function FlashcardEditorDialogInner({
         <DialogContent
           className={cn(
             "max-w-5xl max-h-[92dvh] overflow-y-auto overflow-x-hidden",
-            mobileBarVisible && "pb-32"
+            mobileOverflowOpen
+              ? "pb-[52dvh]"
+              : mobileBarVisible && "pb-32"
           )}
           onEscapeKeyDown={(event) => {
             if (saving) event.preventDefault();

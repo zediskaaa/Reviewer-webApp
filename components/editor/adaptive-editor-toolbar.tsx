@@ -21,10 +21,61 @@ import { useOptionalActiveEditor } from "@/components/editor/active-editor-conte
 import { EditorColorPicker } from "@/components/editor/editor-color-picker";
 import { FormattingOverflowMenu } from "@/components/editor/formatting-overflow-menu";
 import {
+  computeMobileToolbarBottomOffset,
+  shouldFocusEditorOnToolbarAction,
   shouldShowUndoInPrimaryToolbar,
   useMobileViewport,
 } from "@/hooks/use-mobile-viewport";
 import { cn } from "@/lib/utils";
+
+/**
+ * Dismisses the mobile virtual keyboard (Android Chrome & iOS Safari) and clears
+ * stray collapsed cursor handles without destroying ProseMirror's internal selection.
+ * If the editor lives inside a Radix Dialog (`[role="dialog"]`), moves focus to the
+ * non-editable dialog container itself so Radix FocusScope stays satisfied without
+ * yanking focus back into `contenteditable` or reopening the soft keyboard.
+ */
+function dismissMobileKeyboard(
+  editor: Editor,
+  nonEditableFallback?: HTMLElement | null
+) {
+  const selectionWasEmpty = editor.state.selection.empty;
+
+  editor.commands.blur();
+
+  const editorDom = editor.view?.dom as HTMLElement | undefined;
+  editorDom?.blur();
+
+  if (typeof document !== "undefined") {
+    const activeEl = document.activeElement;
+    if (
+      activeEl instanceof HTMLElement &&
+      activeEl !== document.body &&
+      (activeEl.isContentEditable ||
+        activeEl.tagName === "INPUT" ||
+        activeEl.tagName === "TEXTAREA")
+    ) {
+      activeEl.blur();
+    }
+  }
+
+  // Clear collapsed native DOM caret so Android's blue selection teardrop disappears
+  // while ProseMirror retains its exact cursor position in editor.state.selection.
+  if (selectionWasEmpty && typeof window !== "undefined") {
+    try {
+      window.getSelection()?.removeAllRanges();
+    } catch {
+      // Ignore selection API errors in restricted environments
+    }
+  }
+
+  const enclosingDialog = editorDom?.closest<HTMLElement>("[role='dialog']");
+  if (enclosingDialog) {
+    enclosingDialog.focus({ preventScroll: true });
+  } else if (nonEditableFallback) {
+    nonEditableFallback.focus({ preventScroll: true });
+  }
+}
 
 /**
  * Single shared mobile adaptive toolbar (matches Reference Images 1 & 2).
@@ -34,13 +85,89 @@ import { cn } from "@/lib/utils";
 export function AdaptiveEditorToolbar() {
   const ctx = useOptionalActiveEditor();
   const { isMobile, viewportWidth, keyboardInset } = useMobileViewport();
-  const [moreOpen, setMoreOpen] = React.useState(false);
+  const [moreOpenForEditorId, setMoreOpenForEditorId] = React.useState<
+    string | null
+  >(null);
+  const toolbarContainerRef = React.useRef<HTMLDivElement>(null);
 
   const activeEditor = ctx?.activeEditor ?? null;
   const activeId = activeEditor?.id ?? null;
+  const activeTiptap = activeEditor?.editor ?? null;
 
-  // Close overflow drawer if active editor deactivates cleanly
-  const effectiveMoreOpen = Boolean(activeEditor && moreOpen);
+  // Close overflow drawer automatically whenever the active editor changes or deactivates
+  const effectiveMoreOpen = Boolean(
+    activeId && moreOpenForEditorId === activeId
+  );
+
+  const openMoreSheet = React.useCallback(() => {
+    if (!ctx || !activeId || !activeTiptap) return;
+    // Lock chrome BEFORE blur so RichTextEditor's blur handler keeps this editor active
+    ctx.setOverflowSheetOpen(true);
+    ctx.markChromeInteraction(800);
+    dismissMobileKeyboard(activeTiptap, toolbarContainerRef.current);
+    setMoreOpenForEditorId(activeId);
+  }, [ctx, activeId, activeTiptap]);
+
+  const closeMoreSheet = React.useCallback(() => {
+    setMoreOpenForEditorId(null);
+    ctx?.setOverflowSheetOpen(false);
+    ctx?.markChromeInteraction(400);
+  }, [ctx]);
+
+  // Safety net: ensure keyboard stays dismissed while More Formatting sheet is open
+  React.useEffect(() => {
+    if (!isMobile || !effectiveMoreOpen || !activeTiptap) return;
+    if (activeTiptap.isFocused) {
+      dismissMobileKeyboard(activeTiptap, toolbarContainerRef.current);
+    }
+  }, [isMobile, effectiveMoreOpen, activeTiptap]);
+
+  // Auto-close More Formatting the instant the user taps back into the editor to type
+  React.useEffect(() => {
+    if (!effectiveMoreOpen || !activeTiptap) return;
+    const handleEditorFocus = () => {
+      closeMoreSheet();
+    };
+    activeTiptap.on("focus", handleEditorFocus);
+    return () => {
+      activeTiptap.off("focus", handleEditorFocus);
+    };
+  }, [effectiveMoreOpen, activeTiptap, closeMoreSheet]);
+
+  // Auto-close More Formatting if focus moves to a non-editor input (e.g. Title / Tags)
+  React.useEffect(() => {
+    if (!effectiveMoreOpen || !activeTiptap || !ctx || !activeId) return;
+    const handleFocusIn = (event: FocusEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
+      if (target.closest("[data-editor-chrome='true']")) return;
+      // Ignore focus landing on the enclosing non-editable dialog container after keyboard dismissal
+      if (target.getAttribute("role") === "dialog") return;
+      if (activeTiptap.view?.dom?.contains(target)) {
+        closeMoreSheet();
+        return;
+      }
+      closeMoreSheet();
+      if (
+        target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.tagName === "SELECT"
+      ) {
+        ctx.deactivateEditor(activeId, true);
+      }
+    };
+    document.addEventListener("focusin", handleFocusIn);
+    return () => {
+      document.removeEventListener("focusin", handleFocusIn);
+    };
+  }, [effectiveMoreOpen, activeTiptap, ctx, activeId, closeMoreSheet]);
+
+  // Always release overflow sheet lock on unmount
+  React.useEffect(() => {
+    return () => {
+      ctx?.setOverflowSheetOpen(false);
+    };
+  }, [ctx]);
 
   if (typeof document === "undefined" || !isMobile || !ctx || !activeEditor) {
     return null;
@@ -48,6 +175,16 @@ export function AdaptiveEditorToolbar() {
 
   const { editor } = activeEditor;
   const showUndoInPrimary = shouldShowUndoInPrimaryToolbar(viewportWidth);
+  const focusOnPrimaryAction = shouldFocusEditorOnToolbarAction(
+    isMobile,
+    effectiveMoreOpen
+  );
+  const runPrimaryChain = () =>
+    focusOnPrimaryAction ? editor.chain().focus() : editor.chain();
+  const bottomOffset = computeMobileToolbarBottomOffset(
+    keyboardInset,
+    effectiveMoreOpen
+  );
   const activeHighlight = String(editor.getAttributes("highlight")?.color ?? "");
   const highlightIndicatorColor = activeHighlight || ctx.lastHighlightColor;
   const isImageLimitReached = activeEditor.imageCount >= activeEditor.maxImages;
@@ -57,17 +194,19 @@ export function AdaptiveEditorToolbar() {
   return createPortal(
     <div
       key={activeId ?? "none"}
+      ref={toolbarContainerRef}
+      tabIndex={-1}
       data-editor-chrome="true"
       role="region"
       aria-label={`Formatting toolbar for ${activeEditor.label}`}
       style={{
-        bottom: `${keyboardInset}px`,
+        bottom: `${bottomOffset}px`,
         paddingBottom:
-          keyboardInset > 0 ? "0px" : "env(safe-area-inset-bottom, 0px)",
+          bottomOffset > 0 ? "0px" : "env(safe-area-inset-bottom, 0px)",
       }}
-      className="pointer-events-auto fixed inset-x-0 z-[70] mx-auto max-w-lg px-2 transition-[bottom] duration-150 ease-out"
+      className="pointer-events-auto fixed inset-x-0 z-[70] mx-auto max-w-lg px-2 outline-none transition-[bottom] duration-150 ease-out"
     >
-      {/* Docked More Formatting Bottom Panel */}
+      {/* Docked More Formatting Bottom Panel (replaces virtual keyboard on mobile) */}
       {effectiveMoreOpen ? (
         <FormattingOverflowMenu
           editor={editor}
@@ -76,7 +215,7 @@ export function AdaptiveEditorToolbar() {
           enableFindReplace={activeEditor.enableFindReplace}
           includeUndo={!showUndoInPrimary}
           presentation="sheet"
-          onClose={() => setMoreOpen(false)}
+          onClose={closeMoreSheet}
           onBeforeInteract={handleInteract}
           onHighlightColorPicked={(color) => ctx.setLastHighlightColor(color)}
           onTextColorPicked={(color) => ctx.setLastTextColor(color)}
@@ -109,7 +248,7 @@ export function AdaptiveEditorToolbar() {
                 }}
                 onClick={() => {
                   handleInteract();
-                  setMoreOpen(false);
+                  closeMoreSheet();
                   activeEditor.openClozeBar();
                 }}
                 className={cn(
@@ -130,7 +269,7 @@ export function AdaptiveEditorToolbar() {
                 e.preventDefault();
               }}
               onClick={() => {
-                setMoreOpen(false);
+                closeMoreSheet();
                 editor.commands.blur();
                 ctx.deactivateEditor(activeEditor.id, true);
               }}
@@ -158,7 +297,7 @@ export function AdaptiveEditorToolbar() {
               }}
               onClick={() => {
                 handleInteract();
-                editor.chain().focus().undo().run();
+                runPrimaryChain().undo().run();
               }}
               aria-label="Undo"
               className="inline-flex h-11 min-w-[40px] flex-1 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-35 transition-colors cursor-pointer"
@@ -175,7 +314,7 @@ export function AdaptiveEditorToolbar() {
             }}
             onClick={() => {
               handleInteract();
-              editor.chain().focus().toggleBold().run();
+              runPrimaryChain().toggleBold().run();
             }}
             aria-label="Bold"
             aria-pressed={editor.isActive("bold")}
@@ -197,7 +336,7 @@ export function AdaptiveEditorToolbar() {
             }}
             onClick={() => {
               handleInteract();
-              editor.chain().focus().toggleItalic().run();
+              runPrimaryChain().toggleItalic().run();
             }}
             aria-label="Italic"
             aria-pressed={editor.isActive("italic")}
@@ -219,7 +358,7 @@ export function AdaptiveEditorToolbar() {
             }}
             onClick={() => {
               handleInteract();
-              editor.chain().focus().toggleUnderline().run();
+              runPrimaryChain().toggleUnderline().run();
             }}
             aria-label="Underline"
             aria-pressed={editor.isActive("underline")}
@@ -241,9 +380,7 @@ export function AdaptiveEditorToolbar() {
             }}
             onClick={() => {
               handleInteract();
-              editor
-                .chain()
-                .focus()
+              runPrimaryChain()
                 .toggleHighlight({ color: ctx.lastHighlightColor })
                 .run();
             }}
@@ -274,7 +411,7 @@ export function AdaptiveEditorToolbar() {
               }}
               onClick={() => {
                 handleInteract();
-                setMoreOpen(false);
+                closeMoreSheet();
                 activeEditor.openImagePicker();
               }}
               aria-label={`Insert image (${activeEditor.imageCount} of ${activeEditor.maxImages})`}
@@ -303,8 +440,11 @@ export function AdaptiveEditorToolbar() {
               handleInteract();
             }}
             onClick={() => {
-              handleInteract();
-              setMoreOpen((v) => !v);
+              if (effectiveMoreOpen) {
+                closeMoreSheet();
+              } else {
+                openMoreSheet();
+              }
             }}
             aria-label="More formatting options"
             aria-expanded={effectiveMoreOpen}

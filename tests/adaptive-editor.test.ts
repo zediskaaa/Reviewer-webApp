@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  computeMobileToolbarBottomOffset,
   computeMobileViewportState,
+  shouldFocusEditorOnToolbarAction,
   shouldShowUndoInPrimaryToolbar,
 } from "@/hooks/use-mobile-viewport";
 import {
@@ -83,6 +85,20 @@ describe("responsive mobile viewport & virtual keyboard positioning", () => {
     expect(shouldShowUndoInPrimaryToolbar(375)).toBe(true);
     expect(shouldShowUndoInPrimaryToolbar(390)).toBe(true);
     expect(shouldShowUndoInPrimaryToolbar(430)).toBe(true);
+  });
+
+  it("suppresses editor focus and docks toolbar at bottom (0px) when mobile More Formatting sheet is open", () => {
+    // While mobile More Formatting is open, formatting commands must NOT re-focus contenteditable
+    expect(shouldFocusEditorOnToolbarAction(true, true)).toBe(false);
+    // When More Formatting is closed on mobile (normal typing) or on desktop, preserve focus
+    expect(shouldFocusEditorOnToolbarAction(true, false)).toBe(true);
+    expect(shouldFocusEditorOnToolbarAction(false, true)).toBe(true);
+    expect(shouldFocusEditorOnToolbarAction(false, false)).toBe(true);
+
+    // Toolbar sits above keyboard when More Formatting is closed, and anchors at 0px when open
+    expect(computeMobileToolbarBottomOffset(302, false)).toBe(302);
+    expect(computeMobileToolbarBottomOffset(302, true)).toBe(0);
+    expect(computeMobileToolbarBottomOffset(0, true)).toBe(0);
   });
 });
 

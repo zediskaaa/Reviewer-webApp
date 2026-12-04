@@ -57,6 +57,29 @@ export function shouldShowUndoInPrimaryToolbar(viewportWidth: number): boolean {
   return viewportWidth >= MIN_PRIMARY_UNDO_WIDTH;
 }
 
+/**
+ * When the mobile "More formatting" drawer is open, formatting commands must run
+ * without calling `.focus()` on contenteditable so Android/iOS does not pop the
+ * virtual keyboard back up over the editor.
+ */
+export function shouldFocusEditorOnToolbarAction(
+  isMobile: boolean,
+  moreSheetOpen: boolean
+): boolean {
+  return !(isMobile && moreSheetOpen);
+}
+
+/**
+ * Docks the mobile "More formatting" drawer cleanly at the bottom edge (0px)
+ * while the virtual keyboard is dismissed, instead of stacking it above the keyboard.
+ */
+export function computeMobileToolbarBottomOffset(
+  keyboardInset: number,
+  moreSheetOpen: boolean
+): number {
+  return moreSheetOpen ? 0 : Math.max(0, keyboardInset);
+}
+
 function readViewportState(): MobileViewportState {
   if (typeof window === "undefined") {
     return {

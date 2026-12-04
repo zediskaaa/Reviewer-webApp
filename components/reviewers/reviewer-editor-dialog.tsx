@@ -372,6 +372,9 @@ function ReviewerEditorDialogInner({
   };
 
   const mobileBarVisible = Boolean(isMobile && activeEditorCtx?.activeEditor);
+  const mobileOverflowOpen = Boolean(
+    mobileBarVisible && activeEditorCtx?.overflowSheetOpen
+  );
   const tagIndicator =
     tags.length > 0
       ? `${tags.length} ${tags.length === 1 ? "tag" : "tags"}`
@@ -393,7 +396,9 @@ function ReviewerEditorDialogInner({
           className={cn(
             "transition-all duration-200 max-h-[92dvh] overflow-y-auto overflow-x-hidden",
             focusMode ? "max-w-[96vw] sm:max-w-[1180px]" : "max-w-4xl",
-            mobileBarVisible && "pb-32"
+            mobileOverflowOpen
+              ? "pb-[52dvh]"
+              : mobileBarVisible && "pb-32"
           )}
           onEscapeKeyDown={(event) => {
             if (saving) event.preventDefault();
