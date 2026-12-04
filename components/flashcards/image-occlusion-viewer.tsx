@@ -151,48 +151,63 @@ export function ImageOcclusionViewer({
           })}
         </svg>
 
-        {/* Accessible clickable mask overlays positioned with exact normalized percentages */}
+        {/* Accessible mask overlays positioned with exact normalized percentages */}
         {masks.map((mask, idx) => {
           const isRevealed = revealedMaskIds.has(mask.id);
           const isTarget = activeMaskId === mask.id;
+          const badgeContent = (
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold shadow-xs transition-[opacity,transform] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                isTarget
+                  ? "bg-white text-[#5B3FD6]"
+                  : "bg-black/45 text-white",
+                isRevealed
+                  ? "scale-90 opacity-0 pointer-events-none"
+                  : "scale-100 opacity-100"
+              )}
+            >
+              {mask.label ? `${idx + 1}: ${mask.label}` : `#${idx + 1}`}
+            </span>
+          );
+
+          const positionStyle: React.CSSProperties = {
+            left: `${mask.x * 100}%`,
+            top: `${mask.y * 100}%`,
+            width: `${mask.width * 100}%`,
+            height: `${mask.height * 100}%`,
+          };
+
+          if (!interactive) {
+            return (
+              <div
+                key={mask.id}
+                style={positionStyle}
+                aria-hidden="true"
+                className="pointer-events-none absolute flex items-center justify-center rounded-md text-xs font-semibold"
+              >
+                {badgeContent}
+              </div>
+            );
+          }
+
           return (
             <button
               key={mask.id}
               type="button"
-              disabled={!interactive}
               onClick={(e) => {
                 e.stopPropagation();
                 onToggleMask?.(mask.id);
               }}
-              style={{
-                left: `${mask.x * 100}%`,
-                top: `${mask.y * 100}%`,
-                width: `${mask.width * 100}%`,
-                height: `${mask.height * 100}%`,
-              }}
+              style={positionStyle}
               aria-label={
                 isRevealed
                   ? `Mask ${idx + 1} revealed${mask.answer ? `: ${mask.answer}` : ""}`
                   : `Reveal occluded region ${idx + 1}${mask.label ? ` (${mask.label})` : ""}`
               }
-              className={cn(
-                "absolute flex items-center justify-center rounded-md text-xs font-semibold transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                interactive ? "cursor-pointer active:scale-[0.98]" : "cursor-default"
-              )}
+              className="absolute flex items-center justify-center rounded-md text-xs font-semibold transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer active:scale-[0.98]"
             >
-              <span
-                className={cn(
-                  "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold shadow-xs transition-[opacity,transform] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
-                  isTarget
-                    ? "bg-white text-[#5B3FD6]"
-                    : "bg-black/45 text-white",
-                  isRevealed
-                    ? "scale-90 opacity-0 pointer-events-none"
-                    : "scale-100 opacity-100"
-                )}
-              >
-                {mask.label ? `${idx + 1}: ${mask.label}` : `#${idx + 1}`}
-              </span>
+              {badgeContent}
             </button>
           );
         })}

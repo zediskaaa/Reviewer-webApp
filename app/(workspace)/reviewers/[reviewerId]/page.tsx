@@ -33,7 +33,10 @@ import {
   SearchIcon,
 } from "@/components/icons/folion-icons";
 import { useLocalStudy } from "@/hooks/use-local-study";
-import { useBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
+import {
+  detachBackNavigationSentinels,
+  useBackNavigationLayer,
+} from "@/hooks/use-back-navigation-layer";
 import {
   useAnimatedPresence,
   useFloatingDismiss,
@@ -1153,7 +1156,10 @@ export default function ReviewerDetailPage() {
                     >
                       <a
                         href={`#${h.id}`}
-                        onClick={() => setMobileTocOpen(false)}
+                        onClick={() => {
+                          detachBackNavigationSentinels();
+                          setMobileTocOpen(false);
+                        }}
                         className="flex min-h-[40px] items-center rounded-[12px] px-3 py-2 text-sm text-foreground/90 transition-colors hover:bg-surface-subtle hover:text-brand-text"
                       >
                         {h.text}

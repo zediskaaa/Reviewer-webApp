@@ -681,6 +681,12 @@
   border-radius: 4px;
 }
 
+.reviewer-prose[data-readonly="true"] ul[data-type="taskList"] li > label,
+.reviewer-prose[data-readonly="true"] ul[data-type="taskList"] li > label input[type="checkbox"] {
+  cursor: default;
+  pointer-events: none;
+}
+
 .reviewer-prose ul[data-type="taskList"] li > div {
   flex: 1 1 auto;
   min-width: 0;

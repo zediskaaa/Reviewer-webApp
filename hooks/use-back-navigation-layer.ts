@@ -13,8 +13,12 @@ export type BackLayerOutcome = "close" | "stay" | void;
 export interface HistoryAdapter {
   /** Return `false` if history pushing was blocked so pop counters stay synchronized. */
   pushSentinel: (layerId: string) => boolean | void;
-  /** Return `false` if history popping was blocked so pop counters stay synchronized. */
-  popSentinel: () => boolean | void;
+  /**
+   * Return `false` if history popping was skipped or blocked (for example, when
+   * forward navigation already moved history past this layer's sentinel) so pop
+   * counters stay synchronized.
+   */
+  popSentinel: (layerId?: string) => boolean | void;
 }
 
 interface RegisteredLayer {
@@ -63,10 +67,22 @@ export class BackNavigationStack {
     if (removed?.hasSentinel) {
       removed.hasSentinel = false;
       this.pendingInternalPops += 1;
-      const popped = this.adapter.popSentinel() !== false;
+      const popped = this.adapter.popSentinel(removed.id) !== false;
       if (!popped && this.pendingInternalPops > 0) {
         this.pendingInternalPops -= 1;
       }
+    }
+  }
+
+  /**
+   * Marks all registered layers as detached from browser history without calling
+   * `history.back()`. Invoke right before initiating a forward route or hash
+   * navigation from inside a back-guarded overlay so overlay cleanup never
+   * cancels or reverses navigation.
+   */
+  detachAllSentinels(): void {
+    for (const layer of this.layers) {
+      layer.hasSentinel = false;
     }
   }
 
@@ -132,8 +148,14 @@ function getSharedBrowserStack(): BackNavigationStack | null {
           return false;
         }
       },
-      popSentinel: () => {
+      popSentinel: (layerId) => {
         try {
+          const currentState = window.history.state as
+            | { __folionzLayerId?: string }
+            | null;
+          if (layerId && currentState?.__folionzLayerId !== layerId) {
+            return false;
+          }
           window.history.back();
           return true;
         } catch {
@@ -152,6 +174,15 @@ function getSharedBrowserStack(): BackNavigationStack | null {
   }
 
   return sharedStack;
+}
+
+/**
+ * Detaches active back-navigation sentinels prior to an intentional forward
+ * navigation triggered inside a back-guarded overlay (e.g. a navigation menu
+ * link or section anchor), preventing overlay unmount from calling `history.back()`.
+ */
+export function detachBackNavigationSentinels(): void {
+  sharedStack?.detachAllSentinels();
 }
 
 /**

@@ -112,21 +112,34 @@ export function StudyImageFigure({
       >
         {resolved ? (
           <div className="group relative overflow-hidden rounded-2xl border border-border bg-surface-subtle">
-            <button
-              type="button"
-              disabled={!interactive}
-              onClick={() => interactive && setLightboxOpen(true)}
-              aria-label={
-                interactive
-                  ? `Zoom image${caption ? `: ${caption}` : alt ? `: ${alt}` : ""}`
-                  : undefined
-              }
-              className={cn(
-                "block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-2xl",
-                interactive ? "cursor-zoom-in" : "cursor-default"
-              )}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
+            {interactive ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setLightboxOpen(true)}
+                  aria-label={`Zoom image${caption ? `: ${caption}` : alt ? `: ${alt}` : ""}`}
+                  className="block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-2xl cursor-zoom-in"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={resolved.url}
+                    alt={alt || caption || "Study attachment"}
+                    width={resolved.width}
+                    height={resolved.height}
+                    loading="lazy"
+                    className="w-full h-auto max-h-[540px] object-contain mx-auto block"
+                  />
+                </button>
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-background/85 backdrop-blur-sm border border-border px-2.5 py-1 text-[11px] font-medium text-foreground opacity-0 transition-opacity duration-150 group-hover:opacity-100"
+                >
+                  <Expand className="h-3 w-3" />
+                  Zoom
+                </span>
+              </>
+            ) : (
+              /* eslint-disable-next-line @next/next/no-img-element */
               <img
                 src={resolved.url}
                 alt={alt || caption || "Study attachment"}
@@ -135,16 +148,7 @@ export function StudyImageFigure({
                 loading="lazy"
                 className="w-full h-auto max-h-[540px] object-contain mx-auto block"
               />
-            </button>
-            {interactive ? (
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-background/85 backdrop-blur-sm border border-border px-2.5 py-1 text-[11px] font-medium text-foreground opacity-0 transition-opacity duration-150 group-hover:opacity-100"
-              >
-                <Expand className="h-3 w-3" />
-                Zoom
-              </span>
-            ) : null}
+            )}
           </div>
         ) : error ? (
           <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-border bg-surface-subtle px-4 py-8 text-center">

@@ -217,6 +217,7 @@ export function AdaptiveMultiSelect({
   };
 
   const isSearching = query.trim().length > 0;
+  const isTriggerDisabled = disabled || options.length === 0;
   const resolvedSubtitle =
     subtitle ??
     (confirmedQuestionSum !== null && countUnitLabel
@@ -252,12 +253,15 @@ export function AdaptiveMultiSelect({
             <button
               id={triggerId}
               type="button"
-              disabled={disabled || options.length === 0}
+              disabled={isTriggerDisabled}
               aria-haspopup="dialog"
               aria-expanded={open}
               aria-label={ariaLabel ?? label ?? sheetTitle}
               className={cn(
-                "group flex w-full min-h-[54px] items-center justify-between gap-3 px-4 py-3 text-left transition-colors duration-150 hover:bg-surface-subtle/55 active:bg-surface-subtle/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed sm:px-5"
+                "group flex w-full min-h-[54px] items-center justify-between gap-3 px-4 py-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5",
+                isTriggerDisabled
+                  ? "opacity-45 cursor-not-allowed"
+                  : "cursor-pointer hover:bg-surface-subtle/55 active:bg-surface-subtle/80"
               )}
             >
               <span className="flex min-w-0 items-center gap-3">
@@ -284,13 +288,20 @@ export function AdaptiveMultiSelect({
                       ? "font-medium text-destructive-text"
                       : confirmedSummary.status === "partial"
                         ? "font-medium text-brand-text"
-                        : "text-muted-foreground group-hover:text-foreground transition-colors"
+                        : cn(
+                            "text-muted-foreground transition-colors",
+                            !isTriggerDisabled && "group-hover:text-foreground"
+                          )
                   )}
                 >
                   {rowValueText ?? confirmedSummary.primary}
                 </span>
                 <ChevronRight
-                  className="h-4 w-4 shrink-0 text-subtle-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
+                  className={cn(
+                    "h-4 w-4 shrink-0 text-subtle-foreground transition-transform duration-150",
+                    !isTriggerDisabled &&
+                      "group-hover:translate-x-0.5 group-hover:text-foreground"
+                  )}
                   aria-hidden="true"
                 />
               </span>
@@ -299,17 +310,23 @@ export function AdaptiveMultiSelect({
             <button
               id={triggerId}
               type="button"
-              disabled={disabled || options.length === 0}
+              disabled={isTriggerDisabled}
               aria-haspopup="dialog"
               aria-expanded={open}
               aria-label={ariaLabel}
               className={cn(
-                "inline-flex h-10 sm:h-9 w-full min-w-0 items-center justify-between gap-2 rounded-full border px-3.5 text-xs sm:text-[13px] transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-10 sm:h-9 w-full min-w-0 items-center justify-between gap-2 rounded-full border px-3.5 text-xs sm:text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                isTriggerDisabled
+                  ? "opacity-45 cursor-not-allowed"
+                  : "cursor-pointer",
                 confirmedSummary.status === "none"
                   ? "border-destructive/45 bg-destructive-soft/30 text-destructive-text font-medium"
                   : confirmedSummary.status === "partial"
                     ? "border-brand/60 bg-brand-soft/45 text-brand-text font-medium"
-                    : "border-border bg-card text-foreground hover:border-border-strong"
+                    : cn(
+                        "border-border bg-card text-foreground",
+                        !isTriggerDisabled && "hover:border-border-strong"
+                      )
               )}
             >
               <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
@@ -327,16 +344,29 @@ export function AdaptiveMultiSelect({
             <button
               id={triggerId}
               type="button"
-              disabled={disabled || options.length === 0}
+              disabled={isTriggerDisabled}
               aria-haspopup="dialog"
               aria-expanded={open}
               className={cn(
-                "group flex w-full min-h-[54px] items-center justify-between gap-3 rounded-[16px] border px-4 py-2.5 text-left transition-colors duration-150 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "group flex w-full min-h-[54px] items-center justify-between gap-3 rounded-[16px] border px-4 py-2.5 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                isTriggerDisabled
+                  ? "opacity-45 cursor-not-allowed"
+                  : "cursor-pointer",
                 confirmedSummary.status === "none"
-                  ? "border-destructive/40 bg-destructive-soft/25 hover:border-destructive/60"
+                  ? cn(
+                      "border-destructive/40 bg-destructive-soft/25",
+                      !isTriggerDisabled && "hover:border-destructive/60"
+                    )
                   : confirmedSummary.status === "partial"
-                    ? "border-brand/50 bg-brand-soft/25 hover:border-brand/75"
-                    : "border-border bg-surface-subtle/50 hover:border-border-strong hover:bg-surface-subtle/80"
+                    ? cn(
+                        "border-brand/50 bg-brand-soft/25",
+                        !isTriggerDisabled && "hover:border-brand/75"
+                      )
+                    : cn(
+                        "border-border bg-surface-subtle/50",
+                        !isTriggerDisabled &&
+                          "hover:border-border-strong hover:bg-surface-subtle/80"
+                      )
               )}
             >
               <div className="flex min-w-0 items-center gap-3">
@@ -356,7 +386,10 @@ export function AdaptiveMultiSelect({
               </div>
 
               <ChevronDown
-                className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:text-foreground"
+                className={cn(
+                  "h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-150",
+                  !isTriggerDisabled && "group-hover:text-foreground"
+                )}
                 aria-hidden="true"
               />
             </button>
@@ -427,7 +460,7 @@ export function AdaptiveMultiSelect({
                     type="button"
                     disabled={eligibleIds.length === 0}
                     onClick={() => setDraft(selectAllItems())}
-                    className="inline-flex min-h-[32px] items-center rounded-full border border-border bg-surface-subtle px-3 text-xs font-medium text-foreground transition-colors hover:border-border-strong hover:bg-muted disabled:opacity-40 cursor-pointer"
+                    className="inline-flex min-h-[32px] items-center rounded-full border border-border bg-surface-subtle px-3 text-xs font-medium text-foreground transition-colors enabled:hover:border-border-strong enabled:hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                   >
                     Select all ({eligibleIds.length})
                   </button>
@@ -436,7 +469,7 @@ export function AdaptiveMultiSelect({
                     type="button"
                     disabled={draftSelectedIds.length === 0}
                     onClick={() => setDraft(clearAllItems())}
-                    className="inline-flex min-h-[32px] items-center rounded-full border border-border bg-transparent px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground disabled:opacity-40 cursor-pointer"
+                    className="inline-flex min-h-[32px] items-center rounded-full border border-border bg-transparent px-3 text-xs font-medium text-muted-foreground transition-colors enabled:hover:border-border-strong enabled:hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                   >
                     Clear all
                   </button>
@@ -590,10 +623,12 @@ export function AdaptiveMultiSelect({
                                       )
                                     }
                                     className={cn(
-                                      "flex w-full min-h-[44px] items-center justify-between gap-3 rounded-[12px] px-2.5 py-2 text-left transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                                      checked
-                                        ? "bg-brand-soft/45 text-foreground"
-                                        : "hover:bg-surface-subtle/80 text-foreground"
+                                      "flex w-full min-h-[44px] items-center justify-between gap-3 rounded-[12px] px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                      opt.disabled
+                                        ? "opacity-45 cursor-not-allowed text-foreground"
+                                        : checked
+                                          ? "cursor-pointer bg-brand-soft/45 text-foreground"
+                                          : "cursor-pointer hover:bg-surface-subtle/80 text-foreground"
                                     )}
                                   >
                                     <span className="flex min-w-0 items-center gap-2.5">

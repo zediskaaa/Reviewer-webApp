@@ -379,7 +379,14 @@ export function RichTextViewer({
         return (
           <li key={key} data-checked={checked ? "true" : "false"}>
             <label>
-              <input type="checkbox" checked={checked} readOnly aria-label="Checklist item" />
+              <input
+                type="checkbox"
+                checked={checked}
+                readOnly
+                tabIndex={-1}
+                aria-disabled="true"
+                aria-label="Checklist item"
+              />
             </label>
             <div>
               {node.content?.map((c, idx) => renderNode(c, `${key}-${idx}`, ctx))}
@@ -520,7 +527,7 @@ export function RichTextViewer({
   };
 
   return (
-    <div className={cn("reviewer-prose break-words", className)}>
+    <div data-readonly="true" className={cn("reviewer-prose break-words", className)}>
       {safeDoc.content.map((node, idx) => renderNode(node, `n-${idx}`, renderCtx))}
     </div>
   );

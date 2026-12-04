@@ -265,7 +265,10 @@ export function SoundSettingsCard({
                 <div className="min-w-0">
                   <Label
                     htmlFor={item.id}
-                    className="text-sm font-medium text-foreground cursor-pointer"
+                    className={cn(
+                      "text-sm font-medium text-foreground",
+                      prefs.enabled ? "cursor-pointer" : "cursor-not-allowed"
+                    )}
                   >
                     {item.label}
                   </Label>

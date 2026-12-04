@@ -1568,21 +1568,31 @@ export function FlashcardStudio() {
                   </div>
                 </div>
 
-                {/* Card Body */}
+                {/* Card Body (body tap reveals non-occlusion cards; occlusion cards use per-mask taps & Reveal button) */}
                 <div
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => {
-                    if (currentUnit.kind !== "occlusion") toggleReveal();
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === " " || e.key === "Enter") {
-                      e.preventDefault();
-                      toggleReveal();
-                    }
-                  }}
-                  aria-expanded={revealed}
-                  className="flex min-h-[340px] sm:min-h-[380px] w-full flex-col items-center justify-center px-6 py-8 sm:px-12 text-center transition-colors duration-150 hover:bg-surface-subtle/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring cursor-pointer"
+                  role={currentUnit.kind !== "occlusion" ? "button" : undefined}
+                  tabIndex={currentUnit.kind !== "occlusion" ? 0 : undefined}
+                  onClick={
+                    currentUnit.kind !== "occlusion" ? toggleReveal : undefined
+                  }
+                  onKeyDown={
+                    currentUnit.kind !== "occlusion"
+                      ? (e) => {
+                          if (e.key === " " || e.key === "Enter") {
+                            e.preventDefault();
+                            toggleReveal();
+                          }
+                        }
+                      : undefined
+                  }
+                  aria-expanded={
+                    currentUnit.kind !== "occlusion" ? revealed : undefined
+                  }
+                  className={cn(
+                    "flex min-h-[340px] sm:min-h-[380px] w-full flex-col items-center justify-center px-6 py-8 sm:px-12 text-center",
+                    currentUnit.kind !== "occlusion" &&
+                      "transition-colors duration-150 hover:bg-surface-subtle/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring cursor-pointer"
+                  )}
                 >
                   <div className="w-full max-w-2xl">
                     {renderCardStage(currentUnit)}

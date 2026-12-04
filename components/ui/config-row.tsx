@@ -75,7 +75,10 @@ export const ConfigRow = React.forwardRef<HTMLButtonElement, ConfigRowProps>(
         type={type}
         disabled={disabled}
         className={cn(
-          "group flex w-full min-h-[54px] items-center justify-between gap-3 px-4 py-3 text-left transition-colors duration-150 hover:bg-surface-subtle/55 active:bg-surface-subtle/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed sm:px-5",
+          "group flex w-full min-h-[54px] items-center justify-between gap-3 px-4 py-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5",
+          disabled
+            ? "opacity-45 cursor-not-allowed"
+            : "cursor-pointer hover:bg-surface-subtle/55 active:bg-surface-subtle/80",
           className
         )}
         {...props}
@@ -107,14 +110,21 @@ export const ConfigRow = React.forwardRef<HTMLButtonElement, ConfigRowProps>(
                 ? "font-medium text-destructive-text"
                 : tone === "accent"
                   ? "font-medium text-brand-text"
-                  : "text-muted-foreground group-hover:text-foreground transition-colors"
+                  : cn(
+                      "text-muted-foreground transition-colors",
+                      !disabled && "group-hover:text-foreground"
+                    )
             )}
           >
             {value}
           </span>
           {showChevron ? (
             <ChevronRight
-              className="h-4 w-4 shrink-0 text-subtle-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
+              className={cn(
+                "h-4 w-4 shrink-0 text-subtle-foreground transition-transform duration-150",
+                !disabled &&
+                  "group-hover:translate-x-0.5 group-hover:text-foreground"
+              )}
               aria-hidden="true"
             />
           ) : null}

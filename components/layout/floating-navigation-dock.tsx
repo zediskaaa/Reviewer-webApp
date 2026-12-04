@@ -28,7 +28,10 @@ import {
 import { LegalCenterDialog } from "@/components/legal/legal-center-dialog";
 import { IconTooltip } from "@/components/ui/tooltip";
 import { useFloatingDismiss } from "@/hooks/use-floating-dismiss";
-import { useBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
+import {
+  detachBackNavigationSentinels,
+  useBackNavigationLayer,
+} from "@/hooks/use-back-navigation-layer";
 import { notifyError, notifyInfo } from "@/lib/ui/toast";
 import { navigateAcrossAuthBoundary } from "@/lib/routing/auth-navigation";
 import { startNavigationProgress } from "@/components/ui/navigation-progress";
@@ -156,6 +159,16 @@ export function FloatingNavigationDock() {
     }
   }, []);
 
+  const handleRouteLinkClick = React.useCallback(
+    (href: string, exact = false) => {
+      if (moreOpen && !isRouteMatch(pathname, href, exact)) {
+        detachBackNavigationSentinels();
+      }
+      closeMore(false);
+    },
+    [moreOpen, pathname, closeMore]
+  );
+
   const toggleMore = () => {
     setMoreOpenPath((prev) => (prev === pathname ? null : pathname));
   };
@@ -268,6 +281,7 @@ export function FloatingNavigationDock() {
         return;
       }
       redirecting = true;
+      detachBackNavigationSentinels();
       closeMore(false);
       notifyInfo("Signed out", {
         description: "Cached content was cleared from this browser.",
@@ -367,7 +381,7 @@ export function FloatingNavigationDock() {
                     role="menuitem"
                     tabIndex={menuVisible ? 0 : -1}
                     aria-current={active ? "page" : undefined}
-                    onClick={() => closeMore(false)}
+                    onClick={() => handleRouteLinkClick(item.href)}
                     className={cn(
                       "group flex min-h-[42px] w-full items-center justify-between gap-3 rounded-[13px] px-3 py-2 text-[13.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       active
@@ -409,7 +423,7 @@ export function FloatingNavigationDock() {
                   role="menuitem"
                   tabIndex={menuVisible ? 0 : -1}
                   aria-current={isRouteMatch(pathname, "/admin") ? "page" : undefined}
-                  onClick={() => closeMore(false)}
+                  onClick={() => handleRouteLinkClick("/admin")}
                   className={cn(
                     "group flex min-h-[42px] w-full items-center justify-between gap-3 rounded-[13px] px-3 py-2 text-[13.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     isRouteMatch(pathname, "/admin")
@@ -444,7 +458,7 @@ export function FloatingNavigationDock() {
                 role="menuitem"
                 tabIndex={menuVisible ? 0 : -1}
                 aria-current={isRouteMatch(pathname, "/settings") ? "page" : undefined}
-                onClick={() => closeMore(false)}
+                onClick={() => handleRouteLinkClick("/settings")}
                 className={cn(
                   "group flex min-h-[42px] w-full items-center justify-between gap-3 rounded-[13px] px-3 py-2 text-[13.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   isRouteMatch(pathname, "/settings")
@@ -579,7 +593,9 @@ export function FloatingNavigationDock() {
                       tabIndex={dockHidden ? -1 : 0}
                       aria-label={item.label}
                       aria-current={active ? "page" : undefined}
-                      onClick={() => closeMore(false)}
+                      onClick={() =>
+                        handleRouteLinkClick(item.href, item.matchExact)
+                      }
                       className="group flex h-full min-h-[48px] w-full items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     >
                       <Icon

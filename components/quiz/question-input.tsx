@@ -64,7 +64,11 @@ export function QuestionInput({
                       ? "folio-feedback-shake border-destructive bg-destructive-soft text-foreground"
                       : isSelected
                         ? "border-brand bg-brand-soft/60 text-foreground"
-                        : "border-border bg-card text-foreground hover:border-border-strong hover:bg-surface-subtle"
+                        : cn(
+                            "border-border bg-card text-foreground",
+                            !disabled &&
+                              "hover:border-border-strong hover:bg-surface-subtle"
+                          )
                 )}
               >
                 <span
@@ -174,7 +178,11 @@ export function QuestionInput({
                       ? "folio-feedback-shake border-destructive bg-destructive-soft text-foreground"
                       : isSelected
                         ? "border-brand bg-brand-soft/60 text-brand-text"
-                        : "border-border bg-card text-foreground hover:border-border-strong hover:bg-surface-subtle"
+                        : cn(
+                            "border-border bg-card text-foreground",
+                            !disabled &&
+                              "hover:border-border-strong hover:bg-surface-subtle"
+                          )
                 )}
               >
                 <span>{opt.label}</span>
@@ -245,7 +253,11 @@ export function QuestionInput({
                         ? "folio-feedback-shake border-destructive bg-destructive-soft text-foreground"
                         : isSelected
                           ? "border-brand bg-brand-soft/60 text-brand-text"
-                          : "border-border bg-card text-foreground hover:border-border-strong hover:bg-surface-subtle"
+                          : cn(
+                              "border-border bg-card text-foreground",
+                              !disabled &&
+                                "hover:border-border-strong hover:bg-surface-subtle"
+                            )
                   )}
                 >
                   <span>{opt.label}</span>

@@ -685,21 +685,17 @@ export function OverviewBento() {
               </p>
               <ul className="space-y-2">
                 {studyInsights.topSubjects.map((s) => (
-                  <li key={s.id}>
-                    <Link
-                      href={`/subjects/${s.id}`}
-                      prefetch={false}
-                      onClick={() => setInsightsOpen(false)}
-                      className="flex items-center justify-between gap-3 rounded-[14px] border border-border bg-surface-subtle/40 px-3.5 py-2.5 text-sm transition-colors hover:border-border-strong hover:bg-surface-subtle"
-                    >
-                      <span className="truncate font-medium text-foreground">
-                        {s.name}
-                      </span>
-                      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                        {s.reviewers} {s.reviewers === 1 ? "note" : "notes"} ·{" "}
-                        {s.questions} {s.questions === 1 ? "Q" : "Qs"}
-                      </span>
-                    </Link>
+                  <li
+                    key={s.id}
+                    className="flex items-center justify-between gap-3 rounded-[14px] border border-border bg-surface-subtle/40 px-3.5 py-2.5 text-sm"
+                  >
+                    <span className="truncate font-medium text-foreground">
+                      {s.name}
+                    </span>
+                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                      {s.reviewers} {s.reviewers === 1 ? "note" : "notes"} ·{" "}
+                      {s.questions} {s.questions === 1 ? "Q" : "Qs"}
+                    </span>
                   </li>
                 ))}
               </ul>

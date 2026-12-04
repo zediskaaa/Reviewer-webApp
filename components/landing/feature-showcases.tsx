@@ -59,8 +59,6 @@ const FLASHCARD_QUEUE_PREVIEW = [
  */
 export function EditorialFeatureShowcases() {
   const [selectedPresetIndex, setSelectedPresetIndex] = React.useState(0);
-  const [queueFilter, setQueueFilter] =
-    React.useState<(typeof FLASHCARD_QUEUE_PREVIEW)[number]["id"]>("all");
   const [revealedOcclusionIds, setRevealedOcclusionIds] = React.useState<
     Record<string, boolean>
   >({ "occ-1": true });
@@ -574,26 +572,22 @@ export function EditorialFeatureShowcases() {
                   </div>
 
                   <div
-                    role="group"
-                    aria-label="Sample flashcard queue filters"
+                    aria-label="Sample flashcard queue counts"
                     className="flex flex-nowrap items-center gap-1.5 overflow-x-auto folio-no-scrollbar"
                   >
                     {FLASHCARD_QUEUE_PREVIEW.map((q) => (
-                      <button
+                      <span
                         key={q.id}
-                        type="button"
-                        aria-pressed={queueFilter === q.id}
-                        onClick={() => setQueueFilter(q.id)}
                         className={cn(
-                          "inline-flex min-h-[34px] flex-1 sm:flex-none shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                          queueFilter === q.id
+                          "inline-flex min-h-[34px] flex-1 sm:flex-none shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium",
+                          q.id === "all"
                             ? "bg-primary text-primary-foreground"
-                            : "border border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground"
+                            : "border border-border bg-card text-muted-foreground"
                         )}
                       >
                         <span>{q.label}</span>
                         <span className="tabular-nums opacity-75">{q.count}</span>
-                      </button>
+                      </span>
                     ))}
                   </div>
                 </div>

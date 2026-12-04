@@ -312,9 +312,9 @@ export default function BookmarksPage() {
                   <Card
                     key={entry.reviewerId}
                     className={cn(
-                      "group relative isolate overflow-hidden transition-colors duration-150 hover:border-border-strong",
+                      "relative isolate overflow-hidden",
                       reviewer &&
-                        "cursor-pointer hover:bg-surface-subtle/35 has-[a.card-stretch-link:focus-visible]:ring-2 has-[a.card-stretch-link:focus-visible]:ring-ring"
+                        "group cursor-pointer transition-colors duration-150 hover:border-border-strong hover:bg-surface-subtle/35 has-[a.card-stretch-link:focus-visible]:ring-2 has-[a.card-stretch-link:focus-visible]:ring-ring"
                     )}
                   >
                     {reviewer ? (

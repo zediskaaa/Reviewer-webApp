@@ -468,6 +468,51 @@ describe("BackNavigationStack layered LIFO navigation without loops or duplicate
     expect(fieldClosed).toBe(true);
     expect(history.stack.depth).toBe(0);
   });
+
+  it("passes layerId to popSentinel and never reverses forward navigation when sentinels are detached or superseded", () => {
+    const poppedLayerIds: Array<string | undefined> = [];
+    let activeHistoryLayerId: string | null = null;
+
+    const stack = new BackNavigationStack({
+      pushSentinel: (layerId) => {
+        activeHistoryLayerId = layerId;
+        return true;
+      },
+      popSentinel: (layerId) => {
+        poppedLayerIds.push(layerId);
+        // Simulate real browser history check: only pop if sentinel is still top
+        if (layerId && activeHistoryLayerId !== layerId) {
+          return false;
+        }
+        activeHistoryLayerId = null;
+        return true;
+      },
+    });
+
+    // Case 1: Forward hash/route navigation moved history past the sentinel before unregister
+    stack.register("toc-sheet", () => "close");
+    expect(activeHistoryLayerId).toBe("toc-sheet");
+    activeHistoryLayerId = null; // browser navigated to #section-2
+    stack.unregister("toc-sheet");
+    expect(poppedLayerIds).toEqual(["toc-sheet"]);
+    expect(stack.depth).toBe(0);
+    // Subsequent genuine Back event is NOT swallowed by a leaked pendingInternalPops counter
+    let reopenedClosed = false;
+    stack.register("next-sheet", () => {
+      reopenedClosed = true;
+      return "close";
+    });
+    expect(stack.handlePopState()).toBe(true);
+    expect(reopenedClosed).toBe(true);
+
+    // Case 2: Explicit detachAllSentinels() right before a <Link> navigation skips popSentinel altogether
+    poppedLayerIds.length = 0;
+    stack.register("more-menu", () => "close");
+    stack.detachAllSentinels();
+    stack.unregister("more-menu");
+    expect(poppedLayerIds).toEqual([]);
+    expect(stack.depth).toBe(0);
+  });
 });
 
 describe("resolveLocalDraftStatus truthful state machine", () => {
