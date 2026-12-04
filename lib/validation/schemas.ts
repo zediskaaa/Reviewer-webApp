@@ -632,6 +632,16 @@ export const soundPreferencesSchema = z.object({
   timerWarnings: z.boolean(),
 });
 
+export const questionAnswerHistoryEntrySchema = z.object({
+  topicId: uuidSchema,
+  subjectId: z.string(),
+  attempts: z.number().int().min(1),
+  correctCount: z.number().int().min(0),
+  incorrectCount: z.number().int().min(0),
+  lastAnsweredAt: z.number(),
+  lastOutcome: z.enum(["correct", "incorrect"]),
+});
+
 export const localStudyExportSchema = z.object({
   schemaVersion: z.literal(1),
   exportedAt: z.string(),
@@ -670,6 +680,7 @@ export const localStudyExportSchema = z.object({
       status: z.enum(["needs_review", "reviewing"]),
     })
   ),
+  questionHistory: z.record(z.string(), questionAnswerHistoryEntrySchema).optional(),
   flashcardProgress: z.record(
     z.string(),
     z.object({

@@ -9,6 +9,7 @@ import {
   getBookmarkedReviewers,
   getFlashcardProgress,
   getMistakes,
+  getQuestionHistory,
   getQuizHistory,
   getQuizPreferences,
   getRecentReviewers,
@@ -24,6 +25,7 @@ import type {
   BookmarkReviewerEntry,
   FlashcardProgressEntry,
   MistakeEntry,
+  QuestionAnswerHistoryEntry,
   QuizPreferences,
   RecentReviewerEntry,
   RecentSubjectEntry,
@@ -39,6 +41,7 @@ export interface LocalStudySnapshot {
   bookmarkedReviewers: BookmarkReviewerEntry[];
   bookmarkedQuestions: BookmarkQuestionEntry[];
   mistakes: MistakeEntry[];
+  questionHistory: Record<string, QuestionAnswerHistoryEntry>;
   flashcardProgress: Record<string, FlashcardProgressEntry>;
   srsProgress: Record<string, SrsCardState>;
   recentReviewers: RecentReviewerEntry[];
@@ -55,6 +58,7 @@ const SERVER_SNAPSHOT: LocalStudySnapshot = {
   bookmarkedReviewers: [],
   bookmarkedQuestions: [],
   mistakes: [],
+  questionHistory: {},
   flashcardProgress: {},
   srsProgress: {},
   recentReviewers: [],
@@ -74,6 +78,7 @@ function buildClientSnapshot(userId: string): LocalStudySnapshot {
     bookmarkedReviewers: getBookmarkedReviewers(userId),
     bookmarkedQuestions: getBookmarkedQuestions(userId),
     mistakes: getMistakes(userId),
+    questionHistory: getQuestionHistory(userId),
     flashcardProgress: getFlashcardProgress(userId),
     srsProgress: getSrsProgress(userId),
     recentReviewers: getRecentReviewers(userId),

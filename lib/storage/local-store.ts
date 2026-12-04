@@ -6,6 +6,7 @@ import type {
   FlashcardStatus,
   LocalStudyExportPayload,
   MistakeEntry,
+  QuestionAnswerHistoryEntry,
   QuizPreferences,
   RecentReviewerEntry,
   RecentSubjectEntry,
@@ -32,6 +33,7 @@ export function getUserStorageKeys(userId: string) {
     bookmarkedReviewers: `${p}bookmarked_reviewers`,
     bookmarkedQuestions: `${p}bookmarked_questions`,
     mistakes: `${p}mistakes`,
+    questionHistory: `${p}question_history`,
     flashcardProgress: `${p}flashcard_progress`,
     srsProgress: `${p}srs_progress`,
     recentReviewers: `${p}recent_reviewers`,
@@ -363,6 +365,51 @@ export function clearMistakes(userId: string): void {
   writeStorageJson(getUserStorageKeys(userId).mistakes, []);
 }
 
+// Per-question quiz/exam answer history (strictly user-namespaced, client-side, zero DB egress)
+export function getQuestionHistory(
+  userId: string
+): Record<string, QuestionAnswerHistoryEntry> {
+  const raw = readStorageJson<unknown>(
+    getUserStorageKeys(userId).questionHistory,
+    {}
+  );
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  return raw as Record<string, QuestionAnswerHistoryEntry>;
+}
+
+export function recordQuestionAnswers(
+  userId: string,
+  entries: Array<{
+    questionId: string;
+    topicId: string;
+    subjectId: string;
+    isCorrect: boolean;
+  }>,
+  now: number = Date.now()
+): Record<string, QuestionAnswerHistoryEntry> {
+  if (entries.length === 0) return getQuestionHistory(userId);
+  const current = { ...getQuestionHistory(userId) };
+  for (const entry of entries) {
+    if (!entry.questionId) continue;
+    const prev = current[entry.questionId];
+    current[entry.questionId] = {
+      topicId: entry.topicId || prev?.topicId || "",
+      subjectId: entry.subjectId || prev?.subjectId || "",
+      attempts: (prev?.attempts ?? 0) + 1,
+      correctCount: (prev?.correctCount ?? 0) + (entry.isCorrect ? 1 : 0),
+      incorrectCount: (prev?.incorrectCount ?? 0) + (entry.isCorrect ? 0 : 1),
+      lastAnsweredAt: now,
+      lastOutcome: entry.isCorrect ? "correct" : "incorrect",
+    };
+  }
+  writeStorageJson(getUserStorageKeys(userId).questionHistory, current);
+  return current;
+}
+
+export function clearQuestionHistory(userId: string): void {
+  writeStorageJson(getUserStorageKeys(userId).questionHistory, {});
+}
+
 // Flashcard progress
 export function getFlashcardProgress(
   userId: string
@@ -539,6 +586,7 @@ export function exportLocalStudyData(userId: string): LocalStudyExportPayload {
     bookmarkedReviewers: getBookmarkedReviewers(userId),
     bookmarkedQuestions: getBookmarkedQuestions(userId),
     mistakes: getMistakes(userId),
+    questionHistory: getQuestionHistory(userId),
     flashcardProgress: getFlashcardProgress(userId),
     srsProgress: getSrsProgress(userId),
     recentReviewers: getRecentReviewers(userId),
@@ -585,6 +633,9 @@ export function applyImportedLocalStudyData(
   writeStorageJson(keys.bookmarkedReviewers, data.bookmarkedReviewers);
   writeStorageJson(keys.bookmarkedQuestions, data.bookmarkedQuestions);
   writeStorageJson(keys.mistakes, data.mistakes);
+  if (data.questionHistory) {
+    writeStorageJson(keys.questionHistory, data.questionHistory);
+  }
   writeStorageJson(keys.flashcardProgress, data.flashcardProgress);
   if (data.srsProgress) {
     writeStorageJson(keys.srsProgress, data.srsProgress);
@@ -620,6 +671,7 @@ export function resetLocalStudyProgress(userId: string): void {
   removeStorageKey(keys.bookmarkedReviewers);
   removeStorageKey(keys.bookmarkedQuestions);
   removeStorageKey(keys.mistakes);
+  removeStorageKey(keys.questionHistory);
   removeStorageKey(keys.flashcardProgress);
   removeStorageKey(keys.srsProgress);
   removeStorageKey(keys.recentReviewers);

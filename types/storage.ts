@@ -76,6 +76,16 @@ export interface SrsCardState {
   mastery: SrsMasteryState;
 }
 
+export interface QuestionAnswerHistoryEntry {
+  topicId: string;
+  subjectId: string;
+  attempts: number;
+  correctCount: number;
+  incorrectCount: number;
+  lastAnsweredAt: number;
+  lastOutcome: "correct" | "incorrect";
+}
+
 export interface LocalStudyExportPayload {
   schemaVersion: 1;
   exportedAt: string;
@@ -85,6 +95,7 @@ export interface LocalStudyExportPayload {
   bookmarkedReviewers: BookmarkReviewerEntry[];
   bookmarkedQuestions: BookmarkQuestionEntry[];
   mistakes: MistakeEntry[];
+  questionHistory?: Record<string, QuestionAnswerHistoryEntry>;
   flashcardProgress: Record<string, FlashcardProgressEntry>;
   srsProgress?: Record<string, SrsCardState>;
   recentReviewers: RecentReviewerEntry[];

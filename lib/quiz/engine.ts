@@ -6,7 +6,12 @@ import type {
   QuizConfig,
   QuizUserAnswer,
 } from "@/types/quiz";
+import type { MistakeEntry, QuestionAnswerHistoryEntry } from "@/types/storage";
 import { checkQuestionAnswer } from "@/lib/quiz/checker";
+import {
+  getDefaultSelectionMode,
+  selectRotatedQuestions,
+} from "@/lib/quiz/rotation";
 
 export function shuffleArray<T>(items: readonly T[], rng: () => number = Math.random): T[] {
   const copy = [...items];
@@ -49,22 +54,48 @@ export function prepareQuestionForQuiz(
 export function generateQuizSession(
   pool: readonly QuestionRecord[],
   config: QuizConfig,
-  options?: { sourceLabel?: string; rng?: () => number }
+  options?: {
+    sourceLabel?: string;
+    rng?: () => number;
+    questionHistory?: Record<string, QuestionAnswerHistoryEntry>;
+    mistakes?: readonly MistakeEntry[];
+    subjectIdByTopic?: ReadonlyMap<string, string>;
+    /** When true, preserves the caller's already-rotated question order without re-selecting. */
+    preservePoolOrder?: boolean;
+  }
 ): ActiveQuizSession {
   const rng = options?.rng ?? Math.random;
-  const typeSet = new Set(config.questionTypes);
-  const topicSet = new Set(config.topicIds);
+  let picked: QuestionRecord[];
 
-  const filtered = pool.filter((q) => {
-    const matchesTopic = topicSet.size === 0 || topicSet.has(q.topic_id);
-    const matchesType = typeSet.size === 0 || typeSet.has(q.type);
-    return matchesTopic && matchesType;
-  });
+  if (options?.preservePoolOrder) {
+    const seen = new Set<string>();
+    picked = [];
+    for (const q of pool) {
+      if (seen.has(q.id)) continue;
+      seen.add(q.id);
+      picked.push(q);
+      if (picked.length >= Math.max(1, config.questionCount)) break;
+    }
+  } else {
+    const selectionMode =
+      config.selectionMode ?? getDefaultSelectionMode(config.mode);
+    const { selected } = selectRotatedQuestions(pool, {
+      mode: selectionMode,
+      requestedCount: Math.max(1, config.questionCount),
+      topicIds: config.topicIds,
+      questionTypes: config.questionTypes,
+      randomizeOrder: config.randomizeOrder,
+      questionHistory: options?.questionHistory,
+      mistakes: options?.mistakes,
+      subjectIdByTopic: options?.subjectIdByTopic,
+      rng,
+    });
+    picked = selected;
+  }
 
-  const ordered = config.randomizeOrder ? shuffleArray(filtered, rng) : [...filtered];
-  const selected = ordered
-    .slice(0, Math.max(1, config.questionCount))
-    .map((q) => prepareQuestionForQuiz(q, config.shuffleChoices, rng));
+  const selected = picked.map((q) =>
+    prepareQuestionForQuiz(q, config.shuffleChoices, rng)
+  );
 
   const id =
     typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
@@ -78,6 +109,7 @@ export function generateQuizSession(
     questions: selected,
     answers: {},
     checkedIds: [],
+    recordedHistoryIds: [],
     currentIndex: 0,
     remainingSeconds: config.timeLimitMinutes ? config.timeLimitMinutes * 60 : null,
     sourceLabel: options?.sourceLabel,

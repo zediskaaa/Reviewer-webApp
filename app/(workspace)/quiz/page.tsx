@@ -11,14 +11,17 @@ import {
 } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
 import {
+  getCachedQuizQuestionIdsByTopic,
+  loadQuestionSelectionIndex,
   loadQuestionsByIds,
-  loadQuestionsForTopics,
+  type QuestionSelectionIndexEntry,
 } from "@/lib/cache/repository";
 import { evaluateQuizSession, generateQuizSession } from "@/lib/quiz/engine";
 import {
   appendQuizHistory,
   clearQuizHistory,
   recordMistakes,
+  recordQuestionAnswers,
   saveActiveQuizSession,
 } from "@/lib/storage/local-store";
 import { playSound } from "@/lib/audio/sound-engine";
@@ -26,20 +29,27 @@ import { notifyError, notifyInfo, notifySuccess } from "@/lib/ui/toast";
 import {
   QUESTION_TYPES,
   QUESTION_TYPE_LABELS,
-  type QuestionRecord,
   type QuestionType,
 } from "@/types/database";
 import {
   clampQuestionCount,
   computeQuestionCountBounds,
 } from "@/lib/quiz/question-count";
+import {
+  computeCatalogPoolCoverage,
+  computeExactPoolCoverage,
+  getDefaultSelectionMode,
+  selectRotatedQuestions,
+} from "@/lib/quiz/rotation";
 import type {
   ActiveQuizSession,
   CompletedQuizReport,
   QuizConfig,
   QuizMode,
+  QuizSelectionMode,
 } from "@/types/quiz";
 import { QuestionCountSelector } from "@/components/quiz/question-count-selector";
+import { QuestionSelectionSelector } from "@/components/quiz/question-selection-selector";
 import { QuizPlayer } from "@/components/quiz/quiz-player";
 import { QuizResults } from "@/components/quiz/quiz-results";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -113,6 +123,8 @@ function PracticeQuizContent() {
     number | null | undefined
   >(undefined);
   const [modeOverride, setModeOverride] = React.useState<QuizMode | null>(null);
+  const [selectionModeOverride, setSelectionModeOverride] =
+    React.useState<QuizSelectionMode | null>(null);
 
   const [starting, setStarting] = React.useState(false);
   const [clearHistoryOpen, setClearHistoryOpen] = React.useState(false);
@@ -121,11 +133,14 @@ function PracticeQuizContent() {
   const [sessionDismissed, setSessionDismissed] = React.useState(false);
   const [completedReport, setCompletedReport] =
     React.useState<CompletedQuizReport | null>(null);
-  const [scopedTypeBank, setScopedTypeBank] = React.useState<{
+  const [scopedIndex, setScopedIndex] = React.useState<{
     scopeKey: string;
-    questions: QuestionRecord[];
+    entries: QuestionSelectionIndexEntry[];
     failed: boolean;
   } | null>(null);
+  const [cachedIdsByTopic, setCachedIdsByTopic] = React.useState<
+    Map<string, Set<string>>
+  >(() => new Map());
   const autoLaunchDoneRef = React.useRef(false);
 
   const initialTopicObj =
@@ -146,6 +161,8 @@ function PracticeQuizContent() {
   );
 
   const mode: QuizMode = modeOverride ?? study.quizPreferences.defaultMode;
+  const selectionMode: QuizSelectionMode =
+    selectionModeOverride ?? getDefaultSelectionMode(mode);
   const questionCount: number =
     questionCountOverride ?? study.quizPreferences.defaultQuestionCount;
   const randomizeOrder: boolean =
@@ -220,6 +237,8 @@ function PracticeQuizContent() {
           topicIds: [],
           questionTypes: [...QUESTION_TYPES],
           questionCount: questions.length,
+          selectionMode:
+            sourceParam === "mistakes" ? "mistakes_first" : "randomized",
           randomizeOrder: true,
           shuffleChoices: true,
           timeLimitMinutes: null,
@@ -227,6 +246,8 @@ function PracticeQuizContent() {
         };
         const session = generateQuizSession(questions, config, {
           sourceLabel: label,
+          questionHistory: study.questionHistory,
+          mistakes: study.mistakes,
         });
         saveActiveQuizSession(userId, session);
         setCompletedReport(null);
@@ -244,6 +265,7 @@ function PracticeQuizContent() {
     userId,
     study.hydrated,
     study.mistakes,
+    study.questionHistory,
     study.bookmarkedQuestions,
     sourceParam,
     initialSubjectParam,
@@ -275,41 +297,65 @@ function PracticeQuizContent() {
   }, [effectiveTopicIds, questionCountByTopic]);
 
   const allTypesSelected = selectedTypes.length === QUESTION_TYPES.length;
-  const hasScopedBankForCurrentScope =
-    scopedTypeBank !== null && scopedTypeBank.scopeKey === effectiveScopeKey;
+  const hasScopedIndexForCurrentScope =
+    scopedIndex !== null && scopedIndex.scopeKey === effectiveScopeKey;
   const isLoadingTypeAvailability =
     !allTypesSelected &&
     catalogTopicQuestionTotal > 0 &&
-    !hasScopedBankForCurrentScope;
+    !hasScopedIndexForCurrentScope;
 
-  // Hydrate cached/scoped topic questions only when question-type filtering narrows the scope
-  // (reuses IndexedDB cache with zero refetches while dragging slider or changing question count)
+  const subjectIdByTopic = React.useMemo(() => {
+    const map = new Map<string, string>();
+    for (const topic of catalog?.topics ?? []) {
+      map.set(topic.id, topic.subject_id);
+    }
+    return map;
+  }, [catalog]);
+
+  // Read already-cached IndexedDB topic question IDs locally (zero network requests)
+  // so the pool coverage indicator excludes deleted questions in cached topics.
+  React.useEffect(() => {
+    if (!catalog || effectiveTopicIds.length === 0) return;
+    let cancelled = false;
+    void getCachedQuizQuestionIdsByTopic(userId, effectiveTopicIds)
+      .then((map) => {
+        if (!cancelled) setCachedIdsByTopic(map);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, catalog, effectiveScopeKey, effectiveTopicIds]);
+
+  // Hydrate ONLY lightweight scalar index (id, topic_id, type, created_at) when
+  // question-type filtering narrows the scope — 95%+ smaller than full payloads,
+  // zero requests while dragging slider or toggling selection modes.
   React.useEffect(() => {
     if (
       allTypesSelected ||
       !catalog ||
       catalogTopicQuestionTotal === 0 ||
       effectiveTopicIds.length === 0 ||
-      hasScopedBankForCurrentScope
+      hasScopedIndexForCurrentScope
     ) {
       return;
     }
 
     let cancelled = false;
-    void loadQuestionsForTopics(userId, effectiveTopicIds, catalog)
-      .then(({ questions }) => {
+    void loadQuestionSelectionIndex(userId, effectiveTopicIds, catalog)
+      .then(({ entries }) => {
         if (cancelled) return;
-        setScopedTypeBank({
+        setScopedIndex({
           scopeKey: effectiveScopeKey,
-          questions,
+          entries,
           failed: false,
         });
       })
       .catch(() => {
         if (cancelled) return;
-        setScopedTypeBank({
+        setScopedIndex({
           scopeKey: effectiveScopeKey,
-          questions: [],
+          entries: [],
           failed: true,
         });
       });
@@ -323,25 +369,46 @@ function PracticeQuizContent() {
     catalogTopicQuestionTotal,
     effectiveScopeKey,
     effectiveTopicIds,
-    hasScopedBankForCurrentScope,
+    hasScopedIndexForCurrentScope,
     userId,
   ]);
+
+  const filteredScopedIndex = React.useMemo(() => {
+    if (!hasScopedIndexForCurrentScope || !scopedIndex || scopedIndex.failed) {
+      return null;
+    }
+    const typeSet = new Set(selectedTypes);
+    return scopedIndex.entries.filter((entry) => typeSet.has(entry.type));
+  }, [hasScopedIndexForCurrentScope, scopedIndex, selectedTypes]);
 
   const availableEligibleQuestions = React.useMemo(() => {
     if (catalogTopicQuestionTotal === 0) return 0;
     if (allTypesSelected) return catalogTopicQuestionTotal;
-    if (hasScopedBankForCurrentScope && scopedTypeBank && !scopedTypeBank.failed) {
-      return scopedTypeBank.questions.filter((q) =>
-        selectedTypes.includes(q.type)
-      ).length;
-    }
+    if (filteredScopedIndex !== null) return filteredScopedIndex.length;
     return catalogTopicQuestionTotal;
+  }, [allTypesSelected, catalogTopicQuestionTotal, filteredScopedIndex]);
+
+  const poolCoverage = React.useMemo(() => {
+    if (filteredScopedIndex !== null) {
+      return computeExactPoolCoverage(filteredScopedIndex, {
+        questionHistory: study.questionHistory,
+        mistakes: study.mistakes,
+      });
+    }
+    return computeCatalogPoolCoverage({
+      topicIds: effectiveTopicIds,
+      questionCountByTopic,
+      cachedIdsByTopic,
+      questionHistory: study.questionHistory,
+      mistakes: study.mistakes,
+    });
   }, [
-    allTypesSelected,
-    catalogTopicQuestionTotal,
-    hasScopedBankForCurrentScope,
-    scopedTypeBank,
-    selectedTypes,
+    filteredScopedIndex,
+    effectiveTopicIds,
+    questionCountByTopic,
+    cachedIdsByTopic,
+    study.questionHistory,
+    study.mistakes,
   ]);
 
   const countBounds = React.useMemo(
@@ -396,23 +463,64 @@ function PracticeQuizContent() {
 
     setStarting(true);
     try {
-      const { questions, offlineFallback } = await loadQuestionsForTopics(
-        userId,
-        effectiveTopicIds,
-        catalog
-      );
+      // Stage 1: Load ultra-lightweight scalar index (id, topic_id, type, created_at)
+      // — avoids downloading hundreds/thousands of full question payloads just to pick <= 100
+      let indexEntries: QuestionSelectionIndexEntry[];
+      let indexOfflineFallback = false;
 
-      if (offlineFallback) {
+      if (hasScopedIndexForCurrentScope && scopedIndex && !scopedIndex.failed) {
+        indexEntries = scopedIndex.entries;
+      } else {
+        const indexRes = await loadQuestionSelectionIndex(
+          userId,
+          effectiveTopicIds,
+          catalog
+        );
+        indexEntries = indexRes.entries;
+        indexOfflineFallback = indexRes.offlineFallback;
+        setScopedIndex({
+          scopeKey: effectiveScopeKey,
+          entries: indexEntries,
+          failed: false,
+        });
+      }
+
+      // Apply Smart Question Rotation on the lightweight eligible index
+      const rotation = selectRotatedQuestions(indexEntries, {
+        mode: selectionMode,
+        requestedCount: effectiveQuestionCount,
+        topicIds: effectiveTopicIds,
+        questionTypes: selectedTypes,
+        randomizeOrder,
+        questionHistory: study.questionHistory,
+        mistakes: study.mistakes,
+        subjectIdByTopic,
+      });
+
+      if (rotation.selected.length === 0) {
+        notifyError(
+          "No matching questions",
+          "Try selecting additional topics or question types."
+        );
+        return;
+      }
+
+      // Stage 2: Fetch full question payloads ONLY for the <= 100 selected IDs
+      // (reusing IndexedDB cache first in one single batched query)
+      const selectedIds = rotation.selected.map((entry) => entry.id);
+      const { questions: selectedQuestions, offlineFallback: payloadOffline } =
+        await loadQuestionsByIds(userId, selectedIds);
+
+      if (indexOfflineFallback || payloadOffline) {
         notifyInfo("Offline cache active", {
           description: "Using locally cached questions for this session.",
         });
       }
 
-      const matching = questions.filter((q) => selectedTypes.includes(q.type));
-      if (matching.length === 0) {
+      if (selectedQuestions.length === 0) {
         notifyError(
-          "No matching questions",
-          "Try selecting additional topics or question types."
+          "Unable to load selected questions",
+          "Check your connection or refresh your study library and try again."
         );
         return;
       }
@@ -433,14 +541,18 @@ function PracticeQuizContent() {
         subjectId,
         topicIds: effectiveTopicIds,
         questionTypes: selectedTypes,
-        questionCount: Math.min(effectiveQuestionCount, matching.length),
+        questionCount: selectedQuestions.length,
+        selectionMode,
         randomizeOrder,
         shuffleChoices,
         timeLimitMinutes,
         mode,
       };
 
-      const session = generateQuizSession(matching, config, { sourceLabel });
+      const session = generateQuizSession(selectedQuestions, config, {
+        sourceLabel,
+        preservePoolOrder: true,
+      });
       saveActiveQuizSession(userId, session);
       setCompletedReport(null);
       setSessionDismissed(false);
@@ -485,8 +597,40 @@ function PracticeQuizContent() {
       }
 
       appendQuizHistory(userId, report.summary);
-      if (report.summary.incorrectQuestionIds.length > 0) {
-        const missedEntries = report.summary.incorrectQuestionIds.map((qid) => {
+
+      // Record per-question answer history strictly for ACTUALLY ANSWERED questions
+      // (skipping unanswered/displayed-only questions and deduplicating checked Practice items)
+      const alreadyRecorded = new Set(finalSession.recordedHistoryIds ?? []);
+      const answeredEntries: Array<{
+        questionId: string;
+        topicId: string;
+        subjectId: string;
+        isCorrect: boolean;
+      }> = [];
+
+      for (const question of finalSession.questions) {
+        if (alreadyRecorded.has(question.id)) continue;
+        const result = report.results[question.id];
+        if (!result?.isAnswered) continue;
+        const topic = topicById.get(question.topic_id);
+        answeredEntries.push({
+          questionId: question.id,
+          topicId: question.topic_id,
+          subjectId: topic?.subject_id ?? "",
+          isCorrect: result.isCorrect,
+        });
+      }
+      if (answeredEntries.length > 0) {
+        recordQuestionAnswers(userId, answeredEntries, report.summary.completedAt);
+      }
+
+      // Record mistakes only for actually answered incorrect questions so skipped
+      // or displayed-only questions never falsely mark themselves as seen/missed
+      const answeredWrongIds = report.summary.incorrectQuestionIds.filter(
+        (qid) => Boolean(report.results[qid]?.isAnswered)
+      );
+      if (answeredWrongIds.length > 0) {
+        const missedEntries = answeredWrongIds.map((qid) => {
           const q = finalSession.questions.find((item) => item.id === qid);
           const topic = q ? topicById.get(q.topic_id) : undefined;
           return {
@@ -524,6 +668,7 @@ function PracticeQuizContent() {
       currentIndex: 0,
       answers: {},
       checkedIds: [],
+      recordedHistoryIds: [],
     };
     saveActiveQuizSession(userId, restarted);
     setLocalSession(restarted);
@@ -772,6 +917,12 @@ function PracticeQuizContent() {
               availableCount={availableEligibleQuestions}
               loadingAvailability={isLoadingTypeAvailability}
               onChange={(nextCount) => setQuestionCountOverride(nextCount)}
+            />
+
+            <QuestionSelectionSelector
+              value={selectionMode}
+              onChange={(nextMode) => setSelectionModeOverride(nextMode)}
+              coverage={poolCoverage}
             />
 
             <div className="grid grid-cols-1 gap-4 border-t border-border pt-5 sm:grid-cols-2">

@@ -24,7 +24,10 @@ import {
 import { useCatalog } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
 import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
-import { toggleQuestionBookmark } from "@/lib/storage/local-store";
+import {
+  recordQuestionAnswers,
+  toggleQuestionBookmark,
+} from "@/lib/storage/local-store";
 import { playSound } from "@/lib/audio/sound-engine";
 import {
   notifyError,
@@ -226,9 +229,26 @@ export function QuizPlayer({
         dedupeWindowMs: 5000,
       });
 
+      const recordedIds = session.recordedHistoryIds ?? [];
+      const nextRecordedIds = recordedIds.includes(currentQuestion.id)
+        ? recordedIds
+        : [...recordedIds, currentQuestion.id];
+
+      if (!recordedIds.includes(currentQuestion.id)) {
+        recordQuestionAnswers(userId, [
+          {
+            questionId: currentQuestion.id,
+            topicId: currentQuestion.topic_id,
+            subjectId: topic?.subject_id ?? "",
+            isCorrect: result.isCorrect,
+          },
+        ]);
+      }
+
       onUpdateSession({
         ...session,
         checkedIds: [...session.checkedIds, currentQuestion.id],
+        recordedHistoryIds: nextRecordedIds,
       });
     }
   };

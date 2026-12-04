@@ -2,11 +2,18 @@ import type { QuestionRecord, QuestionType } from "@/types/database";
 
 export type QuizMode = "practice" | "exam";
 
+export type QuizSelectionMode =
+  | "randomized"
+  | "unseen_first"
+  | "mistakes_first"
+  | "balanced_coverage";
+
 export interface QuizConfig {
   subjectId: string | "all";
   topicIds: string[];
   questionTypes: QuestionType[];
   questionCount: number;
+  selectionMode?: QuizSelectionMode;
   randomizeOrder: boolean;
   shuffleChoices: boolean;
   timeLimitMinutes: number | null;
@@ -38,6 +45,8 @@ export interface ActiveQuizSession {
   questions: QuestionRecord[];
   answers: Record<string, QuizUserAnswer>;
   checkedIds: string[];
+  /** Question IDs already recorded into per-user answer history during this attempt (prevents double-counting). */
+  recordedHistoryIds?: string[];
   currentIndex: number;
   remainingSeconds: number | null;
   sourceLabel?: string;

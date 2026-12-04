@@ -1285,3 +1285,83 @@ export function ClipboardPasteIcon({ className, ...props }: FolionIconProps) {
     </svg>
   );
 }
+
+/**
+ * RotationRandom — Crisp borderless duotone shuffle paths for Randomized question rotation.
+ */
+export function RotationRandomIcon({ className, ...props }: FolionIconProps) {
+  return (
+    <svg
+      {...SHARED_SVG_ATTRS}
+      className={cn(BASE_SVG_CLASS, className)}
+      {...props}
+    >
+      <circle
+        cx="12"
+        cy="12"
+        r="4.25"
+        fill="currentColor"
+        fillOpacity="0.14"
+        stroke="none"
+      />
+      <path d="M4.25 7.5 H7.4 C9.1 7.5 10.2 8.7 11.4 10.5 L12.6 13.5 C13.8 15.3 14.9 16.5 16.6 16.5 H19.5" />
+      <path d="M17.25 14.25 L19.75 16.5 L17.25 18.75" />
+      <path d="M4.25 16.5 H7.4 C9.1 16.5 10.2 15.3 11.4 13.5 L12.6 10.5 C13.8 8.7 14.9 7.5 16.6 7.5 H19.5" />
+      <path d="M17.25 5.25 L19.75 7.5 L17.25 9.75" />
+    </svg>
+  );
+}
+
+/**
+ * RotationUnseen — Stacked fresh study deck with illuminated top card for Unseen first rotation.
+ */
+export function RotationUnseenIcon({ className, ...props }: FolionIconProps) {
+  return (
+    <svg
+      {...SHARED_SVG_ATTRS}
+      className={cn(BASE_SVG_CLASS, className)}
+      {...props}
+    >
+      <path d="M7 5.25 H17" strokeOpacity="0.45" />
+      <path d="M5.5 8.5 H18.5" strokeOpacity="0.72" />
+      <rect
+        x="4"
+        y="11.5"
+        width="16"
+        height="7.5"
+        rx="2.75"
+        fill="currentColor"
+        fillOpacity="0.18"
+      />
+      <path d="M8.5 15.25 H15.5" />
+    </svg>
+  );
+}
+
+/**
+ * RotationBalanced — Segmented coverage ring with duotone wedge for Balanced coverage rotation.
+ */
+export function RotationBalancedIcon({ className, ...props }: FolionIconProps) {
+  return (
+    <svg
+      {...SHARED_SVG_ATTRS}
+      className={cn(BASE_SVG_CLASS, className)}
+      {...props}
+    >
+      <path
+        d="M12 4 A8 8 0 0 1 20 12 H12 Z"
+        fill="currentColor"
+        fillOpacity="0.22"
+        stroke="none"
+      />
+      <circle
+        cx="12"
+        cy="12"
+        r="8"
+        fill="currentColor"
+        fillOpacity="0.09"
+      />
+      <path d="M12 4 V12 H20" />
+    </svg>
+  );
+}
