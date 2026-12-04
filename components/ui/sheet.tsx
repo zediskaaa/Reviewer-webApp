@@ -17,7 +17,7 @@ const SheetOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      "folio-sheet-overlay fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]",
+      "folio-sheet-overlay fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] will-change-[opacity]",
       className
     )}
     {...props}
