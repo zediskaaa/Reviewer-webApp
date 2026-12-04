@@ -21,6 +21,7 @@ import {
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
+import { ModalActionFooter } from "@/components/ui/modal-action-footer";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -862,7 +863,7 @@ export function ImagePickerDialog({
                         {item.status === "uploading" ? (
                           <Button
                             type="button"
-                            variant="outline"
+                            variant="cancel"
                             size="sm"
                             className="h-8 px-2.5 text-xs"
                             onClick={() => cancelQueueItem(item.localId)}
@@ -951,11 +952,14 @@ export function ImagePickerDialog({
                 />
               </div>
 
-              <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+              <ModalActionFooter
+                layout={!batchUploading && doneCount > 0 && hasFailures ? "auto" : "pair"}
+                className="pt-1"
+              >
                 {batchUploading ? (
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="cancel"
                     onClick={abortAllActiveUploads}
                   >
                     Cancel upload
@@ -963,7 +967,7 @@ export function ImagePickerDialog({
                 ) : (
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="cancel"
                     onClick={() => handleDialogOpenChange(false)}
                   >
                     Cancel
@@ -994,7 +998,7 @@ export function ImagePickerDialog({
                       ? `Upload & insert ${queue.length} images`
                       : "Insert image"}
                 </Button>
-              </div>
+              </ModalActionFooter>
             </TabsContent>
 
             <TabsContent value="library" className="mt-4">

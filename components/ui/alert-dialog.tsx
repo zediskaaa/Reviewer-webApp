@@ -46,7 +46,10 @@ function AlertDialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDiv
 function AlertDialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2", className)}
+      className={cn(
+        "grid grid-cols-2 gap-2.5 pt-2 [&>*]:w-full [&>*]:h-11 sm:[&>*]:h-10 [&>*]:px-4",
+        className
+      )}
       {...props}
     />
   );
@@ -99,7 +102,7 @@ const AlertDialogCancel = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <AlertDialogPrimitive.Cancel
     ref={ref}
-    className={cn(buttonVariants({ variant: "outline" }), className)}
+    className={cn(buttonVariants({ variant: "cancel" }), className)}
     {...props}
   />
 ));

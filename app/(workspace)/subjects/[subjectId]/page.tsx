@@ -788,7 +788,7 @@ function SubjectDetailContent() {
 
             <DialogFooter>
               <Button
-                variant="outline"
+                variant="cancel"
                 disabled={topicForm.formState.isSubmitting}
                 onClick={requestCloseTopicDialog}
               >
@@ -798,7 +798,6 @@ function SubjectDetailContent() {
                 type="submit"
                 loading={topicForm.formState.isSubmitting}
                 loadingText={editingTopic ? "Saving..." : "Creating..."}
-                className="min-w-[126px]"
               >
                 {editingTopic ? "Save changes" : "Create topic"}
               </Button>

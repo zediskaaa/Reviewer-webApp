@@ -39,6 +39,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { AdaptiveMultiSelect } from "@/components/ui/adaptive-multi-select";
 import { AdaptiveSheet } from "@/components/ui/adaptive-sheet";
 import { ConfigRowGroup } from "@/components/ui/config-row";
+import { ModalActionFooter } from "@/components/ui/modal-action-footer";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -576,29 +577,22 @@ export default function ReviewersPage() {
         description="Filter your reviewer library by subjects or tags."
         size="sm"
         footer={
-          <div className="flex items-center justify-between gap-2">
+          <ModalActionFooter>
             <Button
               type="button"
-              variant="ghost"
-              size="sm"
+              variant="cancel"
               disabled={activeFilterCount === 0}
               onClick={() => {
                 setSubjectSelection(selectAllItems());
                 setTagSelection(selectAllItems());
               }}
-              className="h-10 rounded-full px-3 text-xs text-muted-foreground hover:text-foreground"
             >
               Reset filters
             </Button>
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => setFiltersOpen(false)}
-              className="h-10 rounded-full px-5"
-            >
+            <Button type="button" onClick={() => setFiltersOpen(false)}>
               Show {filteredReviewers.length}
             </Button>
-          </div>
+          </ModalActionFooter>
         }
       >
         <ConfigRowGroup>

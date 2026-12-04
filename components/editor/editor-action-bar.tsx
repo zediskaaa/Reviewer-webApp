@@ -223,11 +223,11 @@ export function EditorActionBar({
         <div className="order-1 flex shrink-0 items-center justify-end gap-2 justify-self-end sm:order-3">
           <Button
             type="button"
-            variant="outline"
+            variant="cancel"
             size="sm"
             disabled={cancelDisabled || submitting}
             onClick={onCancel}
-            className="h-9 sm:h-10 px-3.5 sm:px-4 text-xs sm:text-sm font-medium"
+            className="h-9 sm:h-10 min-w-[84px] sm:min-w-[96px] px-3.5 sm:px-4 text-xs sm:text-sm font-medium"
           >
             {cancelLabel}
           </Button>
@@ -238,7 +238,7 @@ export function EditorActionBar({
             loadingText={submitLoadingText}
             disabled={submitDisabled || submitting}
             onClick={submitType === "button" ? onSubmitClick : undefined}
-            className="h-9 sm:h-10 px-4 sm:px-5 text-xs sm:text-sm font-semibold"
+            className="h-9 sm:h-10 min-w-[96px] sm:min-w-[116px] px-4 sm:px-5 text-xs sm:text-sm font-medium"
           >
             {submitLabel}
           </Button>

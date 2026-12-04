@@ -17,6 +17,8 @@ const buttonVariants = cva(
           "rounded-full bg-brand-soft text-brand-text hover:bg-brand-secondary/35",
         outline:
           "rounded-full border border-border bg-card text-foreground hover:bg-surface-subtle hover:border-border-strong",
+        cancel:
+          "rounded-full border border-border-strong/80 bg-transparent text-foreground hover:bg-surface-subtle hover:border-border-strong active:bg-surface-subtle/85",
         secondary:
           "rounded-full bg-secondary text-secondary-foreground border border-border hover:bg-muted",
         ghost:

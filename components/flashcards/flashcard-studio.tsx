@@ -91,6 +91,7 @@ import { Switch } from "@/components/ui/switch";
 import { AdaptiveMultiSelect } from "@/components/ui/adaptive-multi-select";
 import { AdaptiveSheet } from "@/components/ui/adaptive-sheet";
 import { ConfigRowGroup } from "@/components/ui/config-row";
+import { ModalActionFooter } from "@/components/ui/modal-action-footer";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -1742,26 +1743,19 @@ export function FlashcardStudio() {
         description="Narrow your flashcard deck by subjects, topics, or tags."
         size="sm"
         footer={
-          <div className="flex items-center justify-between gap-2">
+          <ModalActionFooter>
             <Button
               type="button"
-              variant="ghost"
-              size="sm"
+              variant="cancel"
               disabled={activeFilterCount === 0}
               onClick={resetAllFilters}
-              className="h-10 rounded-full px-3 text-xs text-muted-foreground hover:text-foreground"
             >
               Reset filters
             </Button>
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => setFiltersSheetOpen(false)}
-              className="h-10 rounded-full px-5"
-            >
+            <Button type="button" onClick={() => setFiltersSheetOpen(false)}>
               Done ({queueCounts.all})
             </Button>
-          </div>
+          </ModalActionFooter>
         }
       >
         <ConfigRowGroup>
@@ -1841,16 +1835,14 @@ export function FlashcardStudio() {
         description="Configure active recall preferences and inspect deck progress."
         size="sm"
         footer={
-          <div className="flex justify-end">
+          <ModalActionFooter layout="single">
             <Button
               type="button"
-              size="sm"
               onClick={() => setStudyOptionsSheetOpen(false)}
-              className="h-10 rounded-full px-5"
             >
               Done
             </Button>
-          </div>
+          </ModalActionFooter>
         }
       >
         <div className="space-y-5">

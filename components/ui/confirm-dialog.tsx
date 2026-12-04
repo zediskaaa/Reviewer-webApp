@@ -205,12 +205,8 @@ export function ConfirmDialog({
           </div>
         ) : null}
 
-        <AlertDialogFooter className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-2.5 pt-2">
-          <AlertDialogCancel
-            ref={cancelButtonRef}
-            disabled={isPending}
-            className="w-full min-h-[42px]"
-          >
+        <AlertDialogFooter>
+          <AlertDialogCancel ref={cancelButtonRef} disabled={isPending}>
             {cancelLabel}
           </AlertDialogCancel>
           <AlertDialogAction
@@ -218,7 +214,6 @@ export function ConfirmDialog({
             onClick={(e) => void handleConfirmClick(e)}
             disabled={isPending || !keywordMatches}
             aria-busy={isPending || undefined}
-            className="w-full min-h-[42px]"
           >
             {isPending ? (
               <>

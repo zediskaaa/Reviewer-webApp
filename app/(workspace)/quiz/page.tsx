@@ -67,6 +67,7 @@ import { AdaptiveMultiSelect } from "@/components/ui/adaptive-multi-select";
 import { AdaptiveSheet } from "@/components/ui/adaptive-sheet";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { ConfigRow, ConfigRowGroup } from "@/components/ui/config-row";
+import { ModalActionFooter } from "@/components/ui/modal-action-footer";
 import {
   classifySelection,
   resolveSelectedIds,
@@ -1271,25 +1272,18 @@ function PracticeQuizContent() {
         description="Choose how Folion picks questions from your selected topics."
         size="md"
         footer={
-          <div className="flex items-center justify-end gap-2">
+          <ModalActionFooter>
             <Button
               type="button"
-              variant="ghost"
-              size="sm"
+              variant="cancel"
               onClick={() => setSelectionSheetOpen(false)}
-              className="h-10 rounded-full px-4"
             >
               Cancel
             </Button>
-            <Button
-              type="button"
-              size="sm"
-              onClick={handleApplySelectionSheet}
-              className="h-10 rounded-full px-5"
-            >
+            <Button type="button" onClick={handleApplySelectionSheet}>
               Apply strategy
             </Button>
-          </div>
+          </ModalActionFooter>
         }
       >
         <QuestionSelectionSelector
@@ -1308,25 +1302,23 @@ function PracticeQuizContent() {
         description="Up to 100 questions per session."
         size="lg"
         footer={
-          <div className="flex items-center justify-end gap-2">
+          <ModalActionFooter>
             <Button
               type="button"
-              variant="ghost"
-              size="sm"
+              variant="cancel"
               onClick={() => setCountSheetOpen(false)}
-              className="h-10 rounded-full px-4"
             >
               Cancel
             </Button>
-            <Button
-              type="button"
-              size="sm"
-              onClick={handleApplyCountSheet}
-              className="h-10 rounded-full px-5"
-            >
-              Apply ({clampQuestionCount(draftQuestionCount, countBounds.maximumQuestions)})
+            <Button type="button" onClick={handleApplyCountSheet}>
+              Apply (
+              {clampQuestionCount(
+                draftQuestionCount,
+                countBounds.maximumQuestions
+              )}
+              )
             </Button>
-          </div>
+          </ModalActionFooter>
         }
       >
         <QuestionCountSelector

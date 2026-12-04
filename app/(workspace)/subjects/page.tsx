@@ -603,7 +603,7 @@ function SubjectsContent() {
 
             <DialogFooter>
               <Button
-                variant="outline"
+                variant="cancel"
                 disabled={form.formState.isSubmitting}
                 onClick={requestCloseForm}
               >
@@ -619,7 +619,6 @@ function SubjectsContent() {
                       ? "Saving..."
                       : "Creating..."
                 }
-                className="min-w-[132px]"
               >
                 {editingSubject ? "Save changes" : "Create subject"}
               </Button>

@@ -21,6 +21,7 @@ import {
 } from "@/lib/ui/multi-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ModalActionFooter } from "@/components/ui/modal-action-footer";
 import { cn } from "@/lib/utils";
 
 export interface AdaptiveMultiSelectProps {
@@ -634,42 +635,37 @@ export function AdaptiveMultiSelect({
 
             {/* Sticky Footer: Selection Summary + Cancel + Apply Selection */}
             <div className="shrink-0 border-t border-border bg-card/95 px-4 pt-3 pb-[calc(0.85rem+env(safe-area-inset-bottom,0px))] sm:px-5 sm:pb-4">
-              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-xs text-muted-foreground tabular-nums">
-                  <span className="font-semibold text-foreground">
-                    {draftSelectedIds.length}
-                  </span>{" "}
-                  {draftSelectedIds.length === 1 ? singularNoun : pluralNoun}
-                  {draftQuestionSum !== null ? (
-                    <>
-                      {" "}
-                      ·{" "}
-                      <span className="font-semibold text-brand-text">
-                        {draftQuestionSum}
-                      </span>{" "}
-                      {draftQuestionSum === 1 ? "question" : "questions"}
-                    </>
-                  ) : null}
-                </p>
-
-                <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={handleCloseCancel}
-                    className="min-h-[42px] sm:min-h-[38px] px-4"
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={handleApply}
-                    className="min-h-[42px] sm:min-h-[38px] px-5"
-                  >
-                    Apply selection
-                  </Button>
-                </div>
-              </div>
+              <ModalActionFooter
+                meta={
+                  <p className="text-xs text-muted-foreground tabular-nums">
+                    <span className="font-semibold text-foreground">
+                      {draftSelectedIds.length}
+                    </span>{" "}
+                    {draftSelectedIds.length === 1 ? singularNoun : pluralNoun}
+                    {draftQuestionSum !== null ? (
+                      <>
+                        {" "}
+                        ·{" "}
+                        <span className="font-semibold text-brand-text">
+                          {draftQuestionSum}
+                        </span>{" "}
+                        {draftQuestionSum === 1 ? "question" : "questions"}
+                      </>
+                    ) : null}
+                  </p>
+                }
+              >
+                <Button
+                  type="button"
+                  variant="cancel"
+                  onClick={handleCloseCancel}
+                >
+                  Cancel
+                </Button>
+                <Button type="button" onClick={handleApply}>
+                  Apply selection
+                </Button>
+              </ModalActionFooter>
             </div>
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>

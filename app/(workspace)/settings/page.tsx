@@ -81,6 +81,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AdaptiveSheet } from "@/components/ui/adaptive-sheet";
 import { ConfigRow, ConfigRowGroup } from "@/components/ui/config-row";
+import { ModalActionFooter } from "@/components/ui/modal-action-footer";
 import { PAGE_STACK_CLASS, PageHeader } from "@/components/layout/page-header";
 import { cn, formatRelativeDate } from "@/lib/utils";
 
@@ -470,16 +471,11 @@ export default function SettingsPage() {
         description="Pre-filled defaults when starting a new Practice Quiz or Exam."
         size="md"
         footer={
-          <div className="flex justify-end">
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => setActiveSheet(null)}
-              className="h-10 rounded-full px-5"
-            >
+          <ModalActionFooter layout="single">
+            <Button type="button" onClick={() => setActiveSheet(null)}>
               Done
             </Button>
-          </div>
+          </ModalActionFooter>
         }
       >
         <div className="space-y-5">
