@@ -649,7 +649,7 @@ function ReviewerEditorDialogInner({
       <ConfirmDialog
         open={discardOpen}
         onOpenChange={setDiscardOpen}
-        tone="warning"
+        tone="destructive"
         icon={AlertTriangle}
         title="Discard unsaved changes?"
         description="Your edits to this reviewer note have not been saved to your account yet. Discarding will close the editor and remove the local draft."

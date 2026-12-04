@@ -280,7 +280,7 @@ export function UsersManager({
                               ) : (
                                 <Button
                                   type="button"
-                                  variant="outline"
+                                  variant="destructiveOutline"
                                   size="sm"
                                   onClick={() =>
                                     setDialog({ type: "suspend", user })
@@ -368,7 +368,7 @@ export function UsersManager({
                         ) : (
                           <Button
                             type="button"
-                            variant="outline"
+                            variant="destructiveOutline"
                             size="sm"
                             className="min-h-[44px] flex-1"
                             onClick={() => setDialog({ type: "suspend", user })}
@@ -433,11 +433,9 @@ export function UsersManager({
           if (!open) setDialog(null);
         }}
         tone={
-          dialog?.type === "delete"
+          dialog?.type === "delete" || dialog?.type === "suspend"
             ? "destructive"
-            : dialog?.type === "suspend"
-              ? "warning"
-              : "default"
+            : "default"
         }
         icon={
           dialog?.type === "delete"

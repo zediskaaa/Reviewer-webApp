@@ -507,7 +507,7 @@ function SubjectsContent() {
       <ConfirmDialog
         open={discardDialogOpen}
         onOpenChange={setDiscardDialogOpen}
-        tone="warning"
+        tone="destructive"
         icon={AlertTriangle}
         title="Discard unsaved changes?"
         description="Your edits to this subject have not been saved yet and will be lost if you close this dialog."

@@ -664,6 +664,7 @@ function QuestionFormDialogInner({
                           <Button
                             variant="ghost"
                             size="iconSm"
+                            className="text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
                             aria-label="Remove choice"
                             onClick={() => {
                               const next = mcChoices.filter(
@@ -676,7 +677,7 @@ function QuestionFormDialogInner({
                             }}
                           >
                             <Trash2
-                              className="h-3.5 w-3.5 text-muted-foreground"
+                              className="h-3.5 w-3.5"
                               aria-hidden="true"
                             />
                           </Button>
@@ -842,13 +843,14 @@ function QuestionFormDialogInner({
                         <Button
                           variant="ghost"
                           size="iconSm"
+                          className="text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
                           aria-label={`Remove item ${idx + 1}`}
                           onClick={() =>
                             setEnumRows(enumRows.filter((_, i) => i !== idx))
                           }
                         >
                           <Trash2
-                            className="h-3.5 w-3.5 text-muted-foreground"
+                            className="h-3.5 w-3.5"
                             aria-hidden="true"
                           />
                         </Button>
@@ -952,6 +954,7 @@ function QuestionFormDialogInner({
                             <Button
                               variant="ghost"
                               size="iconSm"
+                              className="text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
                               aria-label="Remove pair"
                               onClick={() => {
                                 const nextP = matchPrompts.filter(
@@ -968,7 +971,7 @@ function QuestionFormDialogInner({
                               }}
                             >
                               <Trash2
-                                className="h-3.5 w-3.5 text-muted-foreground"
+                                className="h-3.5 w-3.5"
                                 aria-hidden="true"
                               />
                             </Button>
@@ -1056,7 +1059,7 @@ function QuestionFormDialogInner({
       <ConfirmDialog
         open={discardOpen}
         onOpenChange={setDiscardOpen}
-        tone="warning"
+        tone="destructive"
         icon={AlertTriangle}
         title="Discard unsaved question?"
         description="Your edits to this question have not been saved yet and will be lost if you close this dialog."

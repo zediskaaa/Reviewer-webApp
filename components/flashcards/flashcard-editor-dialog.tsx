@@ -994,7 +994,7 @@ function FlashcardEditorDialogInner({
       <ConfirmDialog
         open={discardOpen}
         onOpenChange={setDiscardOpen}
-        tone="warning"
+        tone="destructive"
         icon={AlertTriangle}
         title="Discard unsaved flashcard?"
         description="Your flashcard changes have not been saved yet."

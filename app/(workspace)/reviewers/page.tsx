@@ -386,6 +386,7 @@ export default function ReviewersPage() {
                           <Button
                             variant="ghost"
                             size="iconSm"
+                            className="text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
                             aria-label={`Delete ${reviewer.title}`}
                             onClick={() =>
                               setDeleteTarget({
@@ -395,7 +396,7 @@ export default function ReviewersPage() {
                             }
                           >
                             <Trash2
-                              className="h-3.5 w-3.5 text-destructive-text"
+                              className="h-3.5 w-3.5"
                               aria-hidden="true"
                             />
                           </Button>

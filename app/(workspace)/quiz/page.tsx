@@ -765,7 +765,7 @@ function PracticeQuizContent() {
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-8 px-2.5 text-xs text-muted-foreground hover:text-destructive-text"
+                className="h-8 px-2.5 text-xs text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
                 onClick={() => setClearHistoryOpen(true)}
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />

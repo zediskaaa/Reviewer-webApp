@@ -461,11 +461,11 @@ export function SubjectCoverField({
               </Button>
               <Button
                 type="button"
-                variant="ghost"
+                variant="destructiveOutline"
                 size="sm"
                 disabled={disabled || compressing}
                 onClick={handleRemove}
-                className="h-8 gap-1 px-2.5 text-xs text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
+                className="h-8 gap-1 px-2.5 text-xs"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 Remove

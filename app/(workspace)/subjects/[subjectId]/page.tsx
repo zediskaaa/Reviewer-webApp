@@ -506,11 +506,12 @@ function SubjectDetailContent() {
                         <Button
                           variant="ghost"
                           size="iconSm"
+                          className="text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
                           aria-label={`Delete ${topic.name}`}
                           onClick={() => setDeleteTarget(topic)}
                         >
                           <Trash2
-                            className="h-3.5 w-3.5 text-destructive-text"
+                            className="h-3.5 w-3.5"
                             aria-hidden="true"
                           />
                         </Button>
@@ -739,7 +740,7 @@ function SubjectDetailContent() {
       <ConfirmDialog
         open={discardDialogOpen}
         onOpenChange={setDiscardDialogOpen}
-        tone="warning"
+        tone="destructive"
         icon={AlertTriangle}
         title="Discard unsaved changes?"
         description="Your edits to this topic have not been saved yet and will be lost if you close this dialog."

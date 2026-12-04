@@ -609,11 +609,12 @@ export default function ReviewerDetailPage() {
                     <Button
                       variant="ghost"
                       size="iconSm"
+                      className="text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
                       aria-label="Delete reviewer"
                       onClick={() => setDeleteOpen(true)}
                     >
                       <Trash2
-                        className="h-4 w-4 text-destructive-text"
+                        className="h-4 w-4"
                         aria-hidden="true"
                       />
                     </Button>

@@ -187,7 +187,7 @@ export default function MistakesPage() {
 
           {study.mistakes.length > 0 ? (
             <Button
-              variant="outline"
+              variant="destructiveOutline"
               onClick={() => setClearConfirmOpen(true)}
               className="h-11 w-full sm:h-10 sm:w-auto sm:ml-auto"
             >

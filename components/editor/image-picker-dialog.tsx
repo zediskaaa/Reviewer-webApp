@@ -143,7 +143,7 @@ function LibraryThumbnail({
         }}
         title="Delete unused image"
         aria-label={`Delete ${label}`}
-        className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-full border border-border/80 bg-card/90 text-muted-foreground shadow-sm backdrop-blur-sm transition-colors hover:border-destructive/40 hover:bg-destructive-soft hover:text-destructive-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+        className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-full border border-destructive/30 bg-card/90 text-destructive-text shadow-sm backdrop-blur-sm transition-colors hover:border-destructive/50 hover:bg-destructive-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
       >
         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
       </button>

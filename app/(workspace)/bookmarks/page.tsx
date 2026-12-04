@@ -176,7 +176,7 @@ export default function BookmarksPage() {
 
               {activeTab === "reviewers" && study.bookmarkedReviewers.length > 0 ? (
                 <Button
-                  variant="outline"
+                  variant="destructiveOutline"
                   size="sm"
                   className="h-11 w-full sm:h-10 sm:w-auto"
                   onClick={() => setClearTarget("reviewers")}
@@ -188,7 +188,7 @@ export default function BookmarksPage() {
 
               {activeTab === "questions" && study.bookmarkedQuestions.length > 0 ? (
                 <Button
-                  variant="outline"
+                  variant="destructiveOutline"
                   size="sm"
                   className="h-11 w-full sm:h-10 sm:w-auto"
                   onClick={() => setClearTarget("questions")}
@@ -263,7 +263,7 @@ export default function BookmarksPage() {
                             <Button
                               variant="ghost"
                               size="iconSm"
-                              className="relative z-10"
+                              className="relative z-10 text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
                               aria-label="Remove reviewer bookmark"
                               onClick={() => {
                                 toggleReviewerBookmark(userId, {
@@ -275,7 +275,7 @@ export default function BookmarksPage() {
                               }}
                             >
                               <Trash2
-                                className="h-4 w-4 text-muted-foreground"
+                                className="h-4 w-4"
                                 aria-hidden="true"
                               />
                             </Button>
@@ -394,6 +394,7 @@ export default function BookmarksPage() {
                         <Button
                           variant="ghost"
                           size="sm"
+                          className="text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
                           onClick={() => {
                             toggleQuestionBookmark(userId, {
                               questionId: entry.questionId,

@@ -143,17 +143,15 @@ export function SubjectCard({
                 size="iconSm"
                 className={cn(
                   "relative z-10",
-                  hasCover &&
-                    "bg-black/25 text-rose-300 backdrop-blur-sm hover:bg-rose-500/25 hover:text-rose-200"
+                  hasCover
+                    ? "bg-black/25 text-rose-300 backdrop-blur-sm hover:bg-rose-500/25 hover:text-rose-200"
+                    : "text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
                 )}
                 aria-label={`Delete ${subject.name}`}
                 onClick={onDelete}
               >
                 <Trash2
-                  className={cn(
-                    "h-3.5 w-3.5",
-                    hasCover ? "text-current" : "text-destructive-text"
-                  )}
+                  className="h-3.5 w-3.5 text-current"
                   aria-hidden="true"
                 />
               </Button>

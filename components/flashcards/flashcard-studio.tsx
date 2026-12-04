@@ -1213,13 +1213,14 @@ export function FlashcardStudio() {
                           <Button
                             variant="ghost"
                             size="iconSm"
+                            className="text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
                             aria-label="Delete flashcard"
                             onClick={() =>
                               setDeletingCard(currentUnit.item as FlashcardRecord)
                             }
                           >
                             <Trash2
-                              className="h-3.5 w-3.5 text-destructive-text"
+                              className="h-3.5 w-3.5"
                               aria-hidden="true"
                             />
                           </Button>

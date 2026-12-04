@@ -485,7 +485,7 @@ export default function SettingsPage() {
                   </strong>
                 </p>
                 <Button
-                  variant="outline"
+                  variant="destructiveOutline"
                   size="sm"
                   onClick={() => setCleanupImagesOpen(true)}
                   disabled={
@@ -493,7 +493,7 @@ export default function SettingsPage() {
                     storageUsage.pendingBytes === 0
                   }
                 >
-                  <Sparkles className="h-3.5 w-3.5 text-brand-text" aria-hidden="true" />
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                   Clean up unused images
                 </Button>
               </div>
@@ -545,7 +545,7 @@ export default function SettingsPage() {
 
           <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:flex-wrap sm:items-center">
             <Button
-              variant="outline"
+              variant="destructiveOutline"
               onClick={() => setClearCacheOpen(true)}
               className="h-11 w-full sm:h-10 sm:w-auto"
             >
@@ -555,7 +555,7 @@ export default function SettingsPage() {
 
             {study.quizHistory.length > 0 ? (
               <Button
-                variant="outline"
+                variant="destructiveOutline"
                 onClick={() => setClearQuizHistoryOpen(true)}
                 className="h-11 w-full sm:h-10 sm:w-auto"
               >
@@ -582,7 +582,7 @@ export default function SettingsPage() {
         onOpenChange={(open) => {
           if (!open) setPendingImport(null);
         }}
-        tone="warning"
+        tone="destructive"
         icon={AlertTriangle}
         title="Replace local study progress?"
         description={
@@ -612,8 +612,8 @@ export default function SettingsPage() {
       <ConfirmDialog
         open={cleanupImagesOpen}
         onOpenChange={setCleanupImagesOpen}
-        tone="default"
-        icon={Sparkles}
+        tone="destructive"
+        icon={Trash2}
         title="Clean up unused images?"
         description="This scans your private image library and permanently deletes any uploaded images that are no longer referenced in any reviewer, flashcard, or question. Images actively in use will not be touched."
         confirmLabel="Remove unused images"
@@ -625,7 +625,7 @@ export default function SettingsPage() {
       <ConfirmDialog
         open={clearCacheOpen}
         onOpenChange={setClearCacheOpen}
-        tone="default"
+        tone="destructive"
         icon={Database}
         title="Clear cached content?"
         description="This removes cached reviewers and question banks from IndexedDB so fresh copies sync from Supabase. Your bookmarks, mistakes, and quiz history stay intact."

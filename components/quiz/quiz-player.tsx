@@ -382,7 +382,7 @@ export function QuizPlayer({
                 variant="ghost"
                 size="sm"
                 onClick={() => setDiscardConfirmOpen(true)}
-                className="h-9 text-muted-foreground"
+                className="h-9 text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
               >
                 Exit
               </Button>
@@ -639,7 +639,7 @@ export function QuizPlayer({
       <ConfirmDialog
         open={restartConfirmOpen}
         onOpenChange={setRestartConfirmOpen}
-        tone="warning"
+        tone="destructive"
         icon={RotateCcw}
         title={`Restart active ${quizTypeLabel}?`}
         description="Restarting clears all answers in this session, returns to question 1, and resets the timer if enabled."

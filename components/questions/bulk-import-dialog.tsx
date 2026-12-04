@@ -351,7 +351,7 @@ export function BulkImportDialog({
     <ConfirmDialog
       open={discardOpen}
       onOpenChange={setDiscardOpen}
-      tone="warning"
+      tone="destructive"
       icon={AlertTriangle}
       title="Discard import draft?"
       description="Your pasted or uploaded questions have not been imported yet and will be cleared."
