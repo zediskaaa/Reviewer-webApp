@@ -1,3 +1,5 @@
+import bundledRelease from "@/lib/mobile/bundled-android-release.json";
+
 export interface AndroidReleaseInfo {
   available: boolean;
   versionName: string;
@@ -16,18 +18,21 @@ export const DEFAULT_ANDROID_RELEASE_TAG = "android-latest";
 export const DEFAULT_ANDROID_APK_FILENAME = "folion-android-latest.apk";
 export const DEFAULT_ANDROID_META_FILENAME = "android-release.json";
 
-export const FALLBACK_ANDROID_RELEASE: AndroidReleaseInfo = {
-  available: false,
-  versionName: "1.0.0",
-  versionCode: null,
-  sizeBytes: null,
-  sha256: null,
-  updatedAt: null,
-  commitSha: null,
-  apkUrl: null,
+export const BUNDLED_ANDROID_RELEASE: AndroidReleaseInfo = {
+  available: true,
+  versionName: bundledRelease.versionName,
+  versionCode: bundledRelease.versionCode,
+  sizeBytes: bundledRelease.sizeBytes,
+  sha256: bundledRelease.sha256,
+  updatedAt: bundledRelease.updatedAt,
+  commitSha: bundledRelease.commitSha,
+  apkUrl: `/downloads/${bundledRelease.fileName}`,
   releaseUrl: `https://github.com/${DEFAULT_ANDROID_RELEASE_REPO}/releases/tag/${DEFAULT_ANDROID_RELEASE_TAG}`,
-  source: "pending",
+  source: "local-public",
 };
+
+export const FALLBACK_ANDROID_RELEASE: AndroidReleaseInfo =
+  BUNDLED_ANDROID_RELEASE;
 
 export function formatApkFileSize(
   bytes: number | null | undefined

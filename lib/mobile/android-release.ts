@@ -1,6 +1,5 @@
-import * as fs from "node:fs";
-import * as path from "node:path";
 import {
+  BUNDLED_ANDROID_RELEASE,
   DEFAULT_ANDROID_APK_FILENAME,
   DEFAULT_ANDROID_META_FILENAME,
   DEFAULT_ANDROID_RELEASE_REPO,
@@ -10,6 +9,7 @@ import {
 } from "@/lib/mobile/android-release-shared";
 
 export {
+  BUNDLED_ANDROID_RELEASE,
   DEFAULT_ANDROID_APK_FILENAME,
   DEFAULT_ANDROID_META_FILENAME,
   DEFAULT_ANDROID_RELEASE_REPO,
@@ -125,38 +125,28 @@ export function parseGitHubReleaseToAndroidInfo(
   };
 }
 
-function readLocalPublicFallback(releaseUrl: string): AndroidReleaseInfo | null {
-  try {
-    const downloadsDir = path.join(process.cwd(), "public", "downloads");
-    const apkPath = path.join(downloadsDir, DEFAULT_ANDROID_APK_FILENAME);
-    if (!fs.existsSync(apkPath)) return null;
+export function isNewerAndroidRelease(
+  candidate: AndroidReleaseInfo,
+  baseline: AndroidReleaseInfo
+): boolean {
+  if (!candidate.available || !candidate.apkUrl) return false;
+  if (!baseline.available || !baseline.apkUrl) return true;
 
-    const stat = fs.statSync(apkPath);
-    let meta: ReleaseMetadataJson | null = null;
-    const metaPath = path.join(downloadsDir, DEFAULT_ANDROID_META_FILENAME);
-    if (fs.existsSync(metaPath)) {
-      try {
-        meta = JSON.parse(fs.readFileSync(metaPath, "utf8")) as ReleaseMetadataJson;
-      } catch {
-        meta = null;
-      }
-    }
-
-    return {
-      available: true,
-      versionName: meta?.versionName || "1.0.0",
-      versionCode: typeof meta?.versionCode === "number" ? meta.versionCode : null,
-      sizeBytes: meta?.sizeBytes ?? stat.size,
-      sha256: meta?.sha256 ?? null,
-      updatedAt: meta?.updatedAt ?? stat.mtime.toISOString(),
-      commitSha: meta?.commitSha ?? null,
-      apkUrl: `/downloads/${DEFAULT_ANDROID_APK_FILENAME}`,
-      releaseUrl,
-      source: "local-public",
-    };
-  } catch {
-    return null;
+  if (
+    candidate.versionCode !== null &&
+    baseline.versionCode !== null &&
+    candidate.versionCode !== baseline.versionCode
+  ) {
+    return candidate.versionCode > baseline.versionCode;
   }
+
+  const candidateTs = candidate.updatedAt ? Date.parse(candidate.updatedAt) : 0;
+  const baselineTs = baseline.updatedAt ? Date.parse(baseline.updatedAt) : 0;
+  if (candidateTs > 0 && baselineTs > 0) {
+    return candidateTs > baselineTs;
+  }
+
+  return candidate.versionName !== baseline.versionName;
 }
 
 /**
@@ -166,9 +156,10 @@ function readLocalPublicFallback(releaseUrl: string): AndroidReleaseInfo | null 
  * Resolution order:
  * 1. Explicit `ANDROID_APK_DOWNLOAD_URL` env override (HTTPS only).
  * 2. Rolling GitHub Release (`android-latest`) published automatically on every
- *    push to `main` by `.github/workflows/android-release.yml` (cached 60s).
- * 3. Optional self-hosted `public/downloads/folion-android-latest.apk`.
- * 4. Honest `pending` fallback linking to the repository releases page.
+ *    push to `main` by `.github/workflows/android-release.yml` (cached 60s),
+ *    selected whenever it is newer than the bundled signed APK.
+ * 3. Bundled signed APK at `public/downloads/folion-android-latest.apk` so
+ *    clicking "Download for Android" ALWAYS triggers an instant direct download.
  */
 export async function resolveLatestAndroidRelease(): Promise<AndroidReleaseInfo> {
   const repo =
@@ -181,17 +172,22 @@ export async function resolveLatestAndroidRelease(): Promise<AndroidReleaseInfo>
     tag
   )}`;
 
+  const bundled: AndroidReleaseInfo = {
+    ...BUNDLED_ANDROID_RELEASE,
+    releaseUrl: fallbackReleaseUrl,
+  };
+
   const envUrl = process.env.ANDROID_APK_DOWNLOAD_URL?.trim();
   if (envUrl && envUrl.startsWith("https://")) {
     const rawSize = Number(process.env.ANDROID_APK_SIZE_BYTES);
     const rawCode = Number(process.env.ANDROID_APK_VERSION_CODE);
     return {
       available: true,
-      versionName: process.env.ANDROID_APK_VERSION_NAME?.trim() || "1.0.0",
-      versionCode: Number.isFinite(rawCode) && rawCode > 0 ? rawCode : null,
-      sizeBytes: Number.isFinite(rawSize) && rawSize > 0 ? rawSize : null,
-      sha256: process.env.ANDROID_APK_SHA256?.trim().toLowerCase() || null,
-      updatedAt: process.env.ANDROID_APK_UPDATED_AT?.trim() || null,
+      versionName: process.env.ANDROID_APK_VERSION_NAME?.trim() || bundled.versionName,
+      versionCode: Number.isFinite(rawCode) && rawCode > 0 ? rawCode : bundled.versionCode,
+      sizeBytes: Number.isFinite(rawSize) && rawSize > 0 ? rawSize : bundled.sizeBytes,
+      sha256: process.env.ANDROID_APK_SHA256?.trim().toLowerCase() || bundled.sha256,
+      updatedAt: process.env.ANDROID_APK_UPDATED_AT?.trim() || bundled.updatedAt,
       commitSha: null,
       apkUrl: envUrl,
       releaseUrl: fallbackReleaseUrl,
@@ -199,9 +195,9 @@ export async function resolveLatestAndroidRelease(): Promise<AndroidReleaseInfo>
     };
   }
 
-  // Fetch rolling GitHub release metadata with a strict timeout so SSR never stalls
+  // Check rolling GitHub Release with a strict 2.5s timeout so SSR never stalls
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 3500);
+  const timeout = setTimeout(() => controller.abort(), 2500);
   try {
     const headers: Record<string, string> = {
       Accept: "application/vnd.github+json",
@@ -252,31 +248,15 @@ export async function resolveLatestAndroidRelease(): Promise<AndroidReleaseInfo>
         fallbackReleaseUrl,
         metadata
       );
-      if (resolved.available) {
+      if (isNewerAndroidRelease(resolved, bundled)) {
         return resolved;
       }
     }
   } catch {
-    // Fall through cleanly to local fallback or pending status
+    // Fall through cleanly to bundled signed APK
   } finally {
     clearTimeout(timeout);
   }
 
-  const localFallback = readLocalPublicFallback(fallbackReleaseUrl);
-  if (localFallback) {
-    return localFallback;
-  }
-
-  return {
-    available: false,
-    versionName: "1.0.0",
-    versionCode: null,
-    sizeBytes: null,
-    sha256: null,
-    updatedAt: null,
-    commitSha: null,
-    apkUrl: null,
-    releaseUrl: fallbackReleaseUrl,
-    source: "pending",
-  };
+  return bundled;
 }

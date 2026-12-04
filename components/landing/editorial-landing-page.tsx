@@ -12,6 +12,7 @@ import { HeroLogoCenterpiece } from "@/components/landing/hero-logo-centerpiece"
 import { ScrollReveal } from "@/components/landing/scroll-reveal";
 import { EditorialFeatureShowcases } from "@/components/landing/feature-showcases";
 import { MobileAppDownloadSection } from "@/components/landing/mobile-app-download";
+import { notifySuccess } from "@/lib/ui/toast";
 import {
   FALLBACK_ANDROID_RELEASE,
   type AndroidReleaseInfo,
@@ -417,8 +418,13 @@ export function EditorialLandingPage({
                 </Link>
 
                 <a
-                  href="#download"
-                  onClick={(event) => handleSectionLinkClick(event, "download")}
+                  href="/api/download/android"
+                  download="Folion-Android.apk"
+                  onClick={() => {
+                    notifySuccess("Downloading Folion for Android", {
+                      description: `Folion v${androidRelease.versionName} APK download started.`,
+                    });
+                  }}
                   className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full border border-[var(--landing-border-strong)] bg-[var(--landing-surface)] px-5 text-[14px] font-medium text-[var(--landing-ink)] transition-colors duration-200 hover:border-[var(--landing-accent)] hover:text-[var(--landing-accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Download className="h-4 w-4" aria-hidden="true" />

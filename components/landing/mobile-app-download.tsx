@@ -4,7 +4,6 @@ import * as React from "react";
 import {
   CheckCircle2,
   Download,
-  ExternalLink,
   PlusSquare,
   Share,
   ShieldCheck,
@@ -12,6 +11,7 @@ import {
 } from "lucide-react";
 import { ScrollReveal } from "@/components/landing/scroll-reveal";
 import { AdaptiveSheet } from "@/components/ui/adaptive-sheet";
+import { notifySuccess } from "@/lib/ui/toast";
 import { isInstalledAppShellClient } from "@/lib/routing/entry-policy";
 import {
   formatApkFileSize,
@@ -155,37 +155,26 @@ export function MobileAppDownloadSection({
 
               <div className="mt-7 space-y-3 border-t border-[var(--landing-border)] pt-6">
                 <div className="flex flex-wrap items-center gap-3">
-                  {release.available ? (
-                    <a
-                      href="/api/download/android"
-                      className="group inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-[var(--landing-cta-bg)] px-6 text-[14.5px] font-semibold text-[var(--landing-cta-fg)] shadow-[0_14px_28px_-14px_rgba(37,28,50,0.45)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--landing-cta-hover)] active:translate-y-0 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--landing-surface)]"
-                    >
-                      <Download
-                        className="h-4 w-4 transition-transform duration-200 group-hover:translate-y-0.5 motion-reduce:transform-none"
-                        aria-hidden="true"
-                      />
-                      <span>Download for Android</span>
-                    </a>
-                  ) : (
-                    <a
-                      href={release.releaseUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full border border-[var(--landing-border-strong)] bg-[var(--landing-canvas)] px-6 text-[14.5px] font-semibold text-[var(--landing-ink)] transition-colors hover:border-[var(--landing-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <Download className="h-4 w-4" aria-hidden="true" />
-                      <span>Android APK releases</span>
-                      <ExternalLink className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
-                    </a>
-                  )}
+                  <a
+                    href="/api/download/android"
+                    download="Folion-Android.apk"
+                    onClick={() => {
+                      notifySuccess("Downloading Folion for Android", {
+                        description: `Folion v${release.versionName} APK download started.`,
+                      });
+                    }}
+                    className="group inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-[var(--landing-cta-bg)] px-6 text-[14.5px] font-semibold text-[var(--landing-cta-fg)] shadow-[0_14px_28px_-14px_rgba(37,28,50,0.45)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--landing-cta-hover)] active:translate-y-0 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--landing-surface)]"
+                  >
+                    <Download
+                      className="h-4 w-4 transition-transform duration-200 group-hover:translate-y-0.5 motion-reduce:transform-none"
+                      aria-hidden="true"
+                    />
+                    <span>Download for Android</span>
+                  </a>
 
                   {formattedDate ? (
                     <span className="text-xs text-[var(--landing-subtle)]">
                       Updated {formattedDate}
-                    </span>
-                  ) : !release.available ? (
-                    <span className="text-xs text-[var(--landing-subtle)]">
-                      Auto-publishes on next GitHub release build
                     </span>
                   ) : null}
                 </div>
@@ -448,25 +437,19 @@ export function MobileInstallPromptLink({
               </li>
             </ol>
 
-            {release && !release.available ? (
-              <a
-                href={release.releaseUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-border bg-surface-subtle px-4 text-sm font-medium text-foreground transition-colors hover:bg-surface"
-              >
-                <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                View Android releases
-              </a>
-            ) : (
-              <a
-                href="/api/download/android"
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-semibold text-brand-foreground transition-opacity hover:opacity-90"
-              >
-                <Download className="h-4 w-4" aria-hidden="true" />
-                Download APK for Android
-              </a>
-            )}
+            <a
+              href="/api/download/android"
+              download="Folion-Android.apk"
+              onClick={() => {
+                notifySuccess("Downloading Folion for Android", {
+                  description: "Open the downloaded APK file to install.",
+                });
+              }}
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-semibold text-brand-foreground transition-opacity hover:opacity-90"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Download APK for Android
+            </a>
           </div>
         ) : (
           <ol className="space-y-3 text-sm text-muted-foreground">

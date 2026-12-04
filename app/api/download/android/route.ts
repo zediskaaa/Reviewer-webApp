@@ -50,7 +50,10 @@ export async function GET(request: NextRequest) {
 
   const targetUrl = release.apkUrl.startsWith("https://")
     ? release.apkUrl
-    : new URL(release.apkUrl, request.nextUrl.origin).toString();
+    : new URL(
+        `${release.apkUrl}?v=${encodeURIComponent(release.versionName)}`,
+        request.nextUrl.origin
+      ).toString();
 
   return NextResponse.redirect(targetUrl, {
     status: 302,

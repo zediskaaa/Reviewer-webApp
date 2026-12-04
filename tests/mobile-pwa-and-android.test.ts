@@ -1,3 +1,4 @@
+import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -9,7 +10,9 @@ import {
   resolveUnauthenticatedRootSurface,
 } from "@/lib/routing/entry-policy";
 import {
+  BUNDLED_ANDROID_RELEASE,
   formatApkFileSize,
+  isNewerAndroidRelease,
   parseGitHubReleaseToAndroidInfo,
 } from "@/lib/mobile/android-release";
 import { deleteAccountSchema } from "@/lib/validation/schemas";
@@ -327,5 +330,33 @@ describe("Self-service account deletion & Android APK release metadata", () => {
     expect(parsed.versionCode).toBe(114);
     expect(formatApkFileSize(parsed.sizeBytes)).toBe("4.6 MB");
     expect(parsed.apkUrl).toContain("folion-android-latest.apk");
+    expect(isNewerAndroidRelease(parsed, BUNDLED_ANDROID_RELEASE)).toBe(true);
+    expect(isNewerAndroidRelease(BUNDLED_ANDROID_RELEASE, parsed)).toBe(false);
+  });
+
+  it("ships a verified signed APK in public/downloads matching bundled metadata and attachment download headers", () => {
+    expect(BUNDLED_ANDROID_RELEASE.available).toBe(true);
+    expect(BUNDLED_ANDROID_RELEASE.apkUrl).toBe(
+      "/downloads/folion-android-latest.apk"
+    );
+
+    const apkFile = path.join(
+      ROOT,
+      "public",
+      "downloads",
+      "folion-android-latest.apk"
+    );
+    expect(fs.existsSync(apkFile)).toBe(true);
+    const bytes = fs.readFileSync(apkFile);
+    expect(bytes.length).toBe(BUNDLED_ANDROID_RELEASE.sizeBytes);
+    const actualSha256 = crypto
+      .createHash("sha256")
+      .update(bytes)
+      .digest("hex");
+    expect(actualSha256).toBe(BUNDLED_ANDROID_RELEASE.sha256);
+
+    const nextConfig = readRepoFile("next.config.ts");
+    expect(nextConfig).toContain("application/vnd.android.package-archive");
+    expect(nextConfig).toContain('attachment; filename="Folion-Android.apk"');
   });
 });

@@ -50,7 +50,7 @@ android/keystore.properties
 *.jks
 *.keystore
 *.apk
+!public/downloads/folion-android-latest.apk
 *.aab
 *.idsig
-public/downloads/*.apk
 public/downloads/*.aab
