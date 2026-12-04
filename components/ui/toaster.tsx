@@ -2,13 +2,12 @@
 
 import * as React from "react";
 import { Toaster as SonnerToaster } from "sonner";
+import { Info, Loader2 } from "lucide-react";
 import {
-  AlertCircle,
-  AlertTriangle,
-  CheckCircle2,
-  Info,
-  Loader2,
-} from "lucide-react";
+  ErrorIcon,
+  SuccessIcon,
+  WarningIcon,
+} from "@/components/icons/folion-icons";
 import { useTheme } from "@/components/providers/theme-provider";
 
 const noopSubscribe = () => () => {};
@@ -31,20 +30,20 @@ export function AppToaster() {
       offset={20}
       icons={{
         success: (
-          <CheckCircle2
-            className="h-4 w-4 text-success shrink-0"
+          <SuccessIcon
+            className="h-[18px] w-[18px] text-success shrink-0"
             aria-hidden="true"
           />
         ),
         error: (
-          <AlertCircle
-            className="h-4 w-4 text-destructive shrink-0"
+          <ErrorIcon
+            className="h-[18px] w-[18px] text-destructive shrink-0"
             aria-hidden="true"
           />
         ),
         warning: (
-          <AlertTriangle
-            className="h-4 w-4 text-highlight shrink-0"
+          <WarningIcon
+            className="h-[18px] w-[18px] text-highlight shrink-0"
             aria-hidden="true"
           />
         ),

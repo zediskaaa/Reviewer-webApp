@@ -6,10 +6,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
   ArrowLeft,
-  ClipboardCheck,
   Copy,
-  HelpCircle,
-  Layers,
   Pencil,
   Plus,
   RefreshCw,
@@ -19,6 +16,12 @@ import {
   WifiOff,
   X,
 } from "lucide-react";
+import {
+  DeleteIcon,
+  FlashcardsIcon,
+  PracticeQuizIcon,
+  QuestionsIcon,
+} from "@/components/icons/folion-icons";
 import {
   useCatalog,
   useContextualHeaderAction,
@@ -284,7 +287,7 @@ export default function TopicQuestionBankPage() {
   if (!subject || !topic) {
     return (
       <EmptyState
-        icon={HelpCircle}
+        icon={QuestionsIcon}
         title="Topic not found"
         description="This topic does not exist in your workspace."
         action={
@@ -370,7 +373,7 @@ export default function TopicQuestionBankPage() {
                     href={`/quiz?subject=${subject.id}&topic=${topic.id}`}
                     prefetch={false}
                   >
-                    <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+                    <PracticeQuizIcon className="h-4 w-4" aria-hidden="true" />
                     Practice quiz
                   </Link>
                 </Button>
@@ -383,7 +386,7 @@ export default function TopicQuestionBankPage() {
                     href={`/flashcards?subject=${subject.id}&topic=${topic.id}`}
                     prefetch={false}
                   >
-                    <Layers className="h-4 w-4" aria-hidden="true" />
+                    <FlashcardsIcon className="h-4 w-4" aria-hidden="true" />
                     Flashcards
                   </Link>
                 </Button>
@@ -500,7 +503,7 @@ export default function TopicQuestionBankPage() {
         />
       ) : filteredQuestions.length === 0 ? (
         <EmptyState
-          icon={HelpCircle}
+          icon={QuestionsIcon}
           title={
             questions.length > 0
               ? "No matching questions"
@@ -671,7 +674,7 @@ export default function TopicQuestionBankPage() {
           if (!open) setDeleteTarget(null);
         }}
         tone="destructive"
-        icon={Trash2}
+        icon={DeleteIcon}
         title="Delete this question?"
         description="This question will be permanently deleted from your topic question bank and can no longer appear in quizzes or flashcards. This action cannot be undone."
         confirmLabel="Delete question"
@@ -684,7 +687,7 @@ export default function TopicQuestionBankPage() {
         open={bulkDeleteOpen}
         onOpenChange={setBulkDeleteOpen}
         tone="destructive"
-        icon={Trash2}
+        icon={DeleteIcon}
         title={`Delete ${validSelectedIds.length} selected ${
           validSelectedIds.length === 1 ? "question" : "questions"
         }?`}

@@ -6,7 +6,6 @@ import Link from "next/link";
 import {
   ArrowRight,
   Bookmark,
-  FileText,
   Hash,
   Pencil,
   Plus,
@@ -14,6 +13,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { DeleteIcon, ReviewersIcon } from "@/components/icons/folion-icons";
 import {
   useCatalog,
   useContextualHeaderAction,
@@ -264,7 +264,7 @@ export default function ReviewersPage() {
         <ReviewerGridSkeleton count={4} />
       ) : filteredReviewers.length === 0 ? (
         <EmptyState
-          icon={FileText}
+          icon={ReviewersIcon}
           title={
             hasActiveFilters ? "No matching reviewers" : "No reviewer notes yet"
           }
@@ -472,7 +472,7 @@ export default function ReviewersPage() {
           if (!open) setDeleteTarget(null);
         }}
         tone="destructive"
-        icon={Trash2}
+        icon={DeleteIcon}
         title="Delete reviewer?"
         description={
           <>

@@ -1,7 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { AlertTriangle, Loader2, Trash2, type LucideIcon } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import {
+  DeleteIcon,
+  WarningIcon,
+  type FolionIconComponent,
+} from "@/components/icons/folion-icons";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,7 +32,7 @@ export interface ConfirmDialogProps {
   loadingLabel?: string;
   cancelLabel?: string;
   tone?: ConfirmTone;
-  icon?: LucideIcon;
+  icon?: FolionIconComponent;
   /** Optional typed confirmation keyword (e.g. "DELETE") for exceptionally destructive operations */
   confirmKeyword?: string;
   confirmKeywordHint?: string;
@@ -67,7 +72,7 @@ export function ConfirmDialog({
 
   const isPending = internalLoading || externalLoading;
   const isDestructive = tone === "destructive";
-  const Icon = icon ?? (isDestructive ? Trash2 : AlertTriangle);
+  const Icon = icon ?? (isDestructive ? DeleteIcon : WarningIcon);
 
   const keywordMatches =
     !confirmKeyword || typedValue.trim() === confirmKeyword;

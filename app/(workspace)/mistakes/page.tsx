@@ -2,12 +2,12 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { CheckCircle2, Trash2 } from "lucide-react";
 import {
-  AlertCircle,
-  CheckCircle2,
-  ClipboardCheck,
-  Trash2,
-} from "lucide-react";
+  DeleteIcon,
+  MistakesIcon,
+  PracticeQuizIcon,
+} from "@/components/icons/folion-icons";
 import { useCatalog } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
 import { loadQuestionsByIds } from "@/lib/cache/repository";
@@ -135,7 +135,7 @@ export default function MistakesPage() {
           filteredMistakes.length > 0 ? (
             <Button asChild className={PRIMARY_ACTION_BUTTON_CLASS}>
               <Link href={practiceHref} prefetch={false}>
-                <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+                <PracticeQuizIcon className="h-4 w-4" aria-hidden="true" />
                 Retake mistakes ({filteredMistakes.length})
               </Link>
             </Button>
@@ -202,7 +202,7 @@ export default function MistakesPage() {
         <QuestionBankSkeleton count={3} />
       ) : filteredMistakes.length === 0 ? (
         <EmptyState
-          icon={AlertCircle}
+          icon={MistakesIcon}
           title={
             hasFilter && study.mistakes.length > 0
               ? "No mistakes match this filter"
@@ -316,7 +316,7 @@ export default function MistakesPage() {
         open={clearConfirmOpen}
         onOpenChange={setClearConfirmOpen}
         tone="destructive"
-        icon={Trash2}
+        icon={DeleteIcon}
         title="Clear mistake history?"
         description={`This permanently removes all ${study.mistakes.length} saved mistake ${
           study.mistakes.length === 1 ? "record" : "records"

@@ -2,13 +2,13 @@
 
 import * as React from "react";
 import {
-  AlertTriangle,
   Check,
   Eye,
   History,
   Maximize2,
   Minimize2,
 } from "lucide-react";
+import { DiscardIcon } from "@/components/icons/folion-icons";
 import { createClient } from "@/lib/supabase/client";
 import {
   createReviewerAction,
@@ -650,7 +650,7 @@ function ReviewerEditorDialogInner({
         open={discardOpen}
         onOpenChange={setDiscardOpen}
         tone="destructive"
-        icon={AlertTriangle}
+        icon={DiscardIcon}
         title="Discard unsaved changes?"
         description="Your edits to this reviewer note have not been saved to your account yet. Discarding will close the editor and remove the local draft."
         cancelLabel="Keep editing"

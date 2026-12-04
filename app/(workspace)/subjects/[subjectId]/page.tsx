@@ -7,21 +7,24 @@ import { useParams, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
-  AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  BookOpen,
-  ClipboardCheck,
   FilePlus2,
   FileText,
   HelpCircle,
-  Layers,
   Pencil,
   Plus,
   Search,
   Trash2,
   X,
 } from "lucide-react";
+import {
+  DeleteIcon,
+  DiscardIcon,
+  FlashcardsIcon,
+  PracticeQuizIcon,
+  SubjectsIcon,
+} from "@/components/icons/folion-icons";
 import {
   useCatalog,
   useContextualHeaderAction,
@@ -234,7 +237,7 @@ function SubjectDetailContent() {
   if (!subject) {
     return (
       <EmptyState
-        icon={BookOpen}
+        icon={SubjectsIcon}
         title="Subject not found"
         description="This subject does not exist in your workspace or was deleted."
         action={
@@ -389,7 +392,7 @@ function SubjectDetailContent() {
                   )}
                 >
                   <Link href={`/quiz?subject=${subject.id}`} prefetch={false}>
-                    <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+                    <PracticeQuizIcon className="h-4 w-4" aria-hidden="true" />
                     Practice quiz
                   </Link>
                 </Button>
@@ -406,7 +409,7 @@ function SubjectDetailContent() {
                     href={`/flashcards?subject=${subject.id}`}
                     prefetch={false}
                   >
-                    <Layers className="h-4 w-4" aria-hidden="true" />
+                    <FlashcardsIcon className="h-4 w-4" aria-hidden="true" />
                     Flashcards
                   </Link>
                 </Button>
@@ -449,7 +452,7 @@ function SubjectDetailContent() {
 
       {filteredTopics.length === 0 ? (
         <EmptyState
-          icon={BookOpen}
+          icon={SubjectsIcon}
           title={topicQuery ? "No matching topics" : "Add your first topic"}
           description={
             topicQuery
@@ -741,7 +744,7 @@ function SubjectDetailContent() {
         open={discardDialogOpen}
         onOpenChange={setDiscardDialogOpen}
         tone="destructive"
-        icon={AlertTriangle}
+        icon={DiscardIcon}
         title="Discard unsaved changes?"
         description="Your edits to this topic have not been saved yet and will be lost if you close this dialog."
         cancelLabel="Keep editing"
@@ -760,7 +763,7 @@ function SubjectDetailContent() {
           if (!open) setDeleteTarget(null);
         }}
         tone="destructive"
-        icon={Trash2}
+        icon={DeleteIcon}
         title={`Delete topic "${deleteTarget?.name ?? ""}"?`}
         description={
           <>

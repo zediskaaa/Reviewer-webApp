@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { AlertTriangle, CheckCircle2, Upload, XCircle } from "lucide-react";
+import { CheckCircle2, Upload, XCircle } from "lucide-react";
+import { DiscardIcon } from "@/components/icons/folion-icons";
 import {
   validateBulkCsvImport,
   validateBulkJsonImport,
@@ -352,7 +353,7 @@ export function BulkImportDialog({
       open={discardOpen}
       onOpenChange={setDiscardOpen}
       tone="destructive"
-      icon={AlertTriangle}
+      icon={DiscardIcon}
       title="Discard import draft?"
       description="Your pasted or uploaded questions have not been imported yet and will be cleared."
       cancelLabel="Keep reviewing"

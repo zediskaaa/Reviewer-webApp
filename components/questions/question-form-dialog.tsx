@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { AlertTriangle, Plus, Sparkles, Trash2 } from "lucide-react";
+import { Plus, Sparkles, Trash2 } from "lucide-react";
+import { DiscardIcon } from "@/components/icons/folion-icons";
 import {
   QUESTION_TYPES,
   QUESTION_TYPE_LABELS,
@@ -1060,7 +1061,7 @@ function QuestionFormDialogInner({
         open={discardOpen}
         onOpenChange={setDiscardOpen}
         tone="destructive"
-        icon={AlertTriangle}
+        icon={DiscardIcon}
         title="Discard unsaved question?"
         description="Your edits to this question have not been saved yet and will be lost if you close this dialog."
         cancelLabel="Keep editing"

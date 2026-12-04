@@ -2,14 +2,13 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { ArrowRight, HelpCircle, Trash2 } from "lucide-react";
 import {
-  ArrowRight,
-  Bookmark,
-  ClipboardCheck,
-  FileText,
-  HelpCircle,
-  Trash2,
-} from "lucide-react";
+  BookmarksIcon,
+  DeleteIcon,
+  PracticeQuizIcon,
+  ReviewersIcon,
+} from "@/components/icons/folion-icons";
 import { useCatalog } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
 import { loadQuestionsByIds } from "@/lib/cache/repository";
@@ -132,7 +131,7 @@ export default function BookmarksPage() {
                 href={`/quiz?source=bookmarks${selectedSubject !== "all" ? `&subject=${selectedSubject}` : ""}`}
                 prefetch={false}
               >
-                <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+                <PracticeQuizIcon className="h-4 w-4" aria-hidden="true" />
                 Quiz saved questions
               </Link>
             </Button>
@@ -204,7 +203,7 @@ export default function BookmarksPage() {
         <TabsContent value="reviewers" className="mt-0">
           {filteredReviewers.length === 0 ? (
             <EmptyState
-              icon={FileText}
+              icon={ReviewersIcon}
               title={
                 selectedSubject !== "all" && study.bookmarkedReviewers.length > 0
                   ? "No bookmarked reviewers in this subject"
@@ -330,7 +329,7 @@ export default function BookmarksPage() {
             <QuestionBankSkeleton count={3} />
           ) : filteredQuestions.length === 0 ? (
             <EmptyState
-              icon={Bookmark}
+              icon={BookmarksIcon}
               title={
                 selectedSubject !== "all" && study.bookmarkedQuestions.length > 0
                   ? "No bookmarked questions in this subject"
@@ -449,7 +448,7 @@ export default function BookmarksPage() {
           if (!open) setClearTarget(null);
         }}
         tone="destructive"
-        icon={Trash2}
+        icon={DeleteIcon}
         title={
           clearTarget === "reviewers"
             ? "Clear all bookmarked reviewers?"

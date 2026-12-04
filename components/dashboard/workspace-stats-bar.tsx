@@ -2,7 +2,12 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { BookOpen, FileText, HelpCircle } from "lucide-react";
+import {
+  FOLION_ICON_BADGE_TONES,
+  QuestionsIcon,
+  ReviewersIcon,
+  SubjectsIcon,
+} from "@/components/icons/folion-icons";
 import { cn } from "@/lib/utils";
 
 interface WorkspaceStatsBarProps {
@@ -26,7 +31,9 @@ export function WorkspaceStatsBar({
       label: "Subjects",
       count: subjects,
       href: "/subjects",
-      icon: BookOpen,
+      icon: SubjectsIcon,
+      mobileIconClass: "text-brand-text",
+      badgeClass: FOLION_ICON_BADGE_TONES.subjects,
       desktopMeta:
         topics > 0
           ? `${topics} ${topics === 1 ? "topic" : "topics"}`
@@ -40,7 +47,9 @@ export function WorkspaceStatsBar({
       label: "Reviewers",
       count: reviewers,
       href: "/reviewers",
-      icon: FileText,
+      icon: ReviewersIcon,
+      mobileIconClass: "text-indigo-600 dark:text-indigo-300",
+      badgeClass: FOLION_ICON_BADGE_TONES.reviewers,
       desktopMeta: null,
       ariaLabel: `${reviewers} ${reviewers === 1 ? "reviewer" : "reviewers"} — open reviewers`,
     },
@@ -49,7 +58,9 @@ export function WorkspaceStatsBar({
       label: "Questions",
       count: questions,
       href: "/quiz",
-      icon: HelpCircle,
+      icon: QuestionsIcon,
+      mobileIconClass: "text-sky-600 dark:text-sky-300",
+      badgeClass: FOLION_ICON_BADGE_TONES.questions,
       desktopMeta: null,
       ariaLabel: `${questions} ${questions === 1 ? "question" : "questions"} — open practice quiz`,
     },
@@ -81,7 +92,10 @@ export function WorkspaceStatsBar({
             >
               {/* Mobile icon (centered above numeral) */}
               <Icon
-                className="h-[18px] w-[18px] shrink-0 text-brand-text transition-transform duration-150 group-hover:scale-105 md:hidden"
+                className={cn(
+                  "h-5 w-5 shrink-0 transition-transform duration-150 group-hover:scale-105 group-active:scale-95 motion-reduce:transform-none md:hidden",
+                  item.mobileIconClass
+                )}
                 aria-hidden="true"
               />
 
@@ -106,12 +120,15 @@ export function WorkspaceStatsBar({
                 ) : null}
               </div>
 
-              {/* Tablet / Desktop soft icon badge */}
+              {/* Tablet / Desktop soft feature icon badge */}
               <span
                 aria-hidden="true"
-                className="hidden md:flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand-text transition-transform duration-150 group-hover:scale-[1.04]"
+                className={cn(
+                  "hidden md:flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl transition-transform duration-200 ease-out group-hover:scale-[1.04] group-active:scale-95 motion-reduce:transform-none",
+                  item.badgeClass
+                )}
               >
-                <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                <Icon className="h-5 w-5" aria-hidden="true" />
               </span>
             </Link>
           );

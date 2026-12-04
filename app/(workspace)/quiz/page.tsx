@@ -3,13 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import {
-  ClipboardCheck,
-  Clock,
-  Play,
-  SlidersHorizontal,
-  Trash2,
-} from "lucide-react";
+import { Clock, Play, SlidersHorizontal, Trash2 } from "lucide-react";
+import { DeleteIcon, PracticeQuizIcon } from "@/components/icons/folion-icons";
 import { useCatalog } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
 import {
@@ -497,7 +492,7 @@ function PracticeQuizContent() {
   if (!catalog || catalog.totals.questions === 0) {
     return (
       <EmptyState
-        icon={ClipboardCheck}
+        icon={PracticeQuizIcon}
         title="No questions in your question bank yet"
         description="Open any topic under Subjects to add individual questions or bulk import via JSON/CSV."
         action={
@@ -821,7 +816,7 @@ function PracticeQuizContent() {
         open={clearHistoryOpen}
         onOpenChange={setClearHistoryOpen}
         tone="destructive"
-        icon={Trash2}
+        icon={DeleteIcon}
         title="Clear quiz history?"
         description={`This permanently removes all ${study.quizHistory.length} saved quiz session scores from this browser. Your question bank and saved mistakes remain intact.`}
         confirmLabel="Clear quiz history"

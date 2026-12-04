@@ -2,14 +2,16 @@
 
 import * as React from "react";
 import {
-  AlertTriangle,
   ArrowLeftRight,
   Eye,
   EyeOff,
   Image as ImageIcon,
-  Layers,
   RotateCcw,
 } from "lucide-react";
+import {
+  DiscardIcon,
+  FlashcardsIcon,
+} from "@/components/icons/folion-icons";
 import {
   createFlashcardAction,
   updateFlashcardAction,
@@ -471,7 +473,7 @@ function FlashcardEditorDialogInner({
         >
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Layers className="h-5 w-5 text-brand-text" aria-hidden="true" />
+              <FlashcardsIcon className="h-5 w-5 text-brand-text" aria-hidden="true" />
               {editingCard ? "Edit flashcard" : "Create flashcard"}
             </DialogTitle>
             <DialogDescription className="sr-only">
@@ -995,7 +997,7 @@ function FlashcardEditorDialogInner({
         open={discardOpen}
         onOpenChange={setDiscardOpen}
         tone="destructive"
-        icon={AlertTriangle}
+        icon={DiscardIcon}
         title="Discard unsaved flashcard?"
         description="Your flashcard changes have not been saved yet."
         cancelLabel="Keep editing"

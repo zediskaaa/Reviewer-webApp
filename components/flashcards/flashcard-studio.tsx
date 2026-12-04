@@ -7,13 +7,11 @@ import { useSearchParams } from "next/navigation";
 import {
   ArrowLeftRight,
   Bookmark,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Eye,
   Flame,
   Hash,
-  Layers,
   Maximize2,
   Minimize2,
   Pencil,
@@ -23,6 +21,11 @@ import {
   Shuffle,
   Trash2,
 } from "lucide-react";
+import {
+  DeleteIcon,
+  FlashcardsIcon,
+  SuccessIcon,
+} from "@/components/icons/folion-icons";
 import {
   useCatalog,
   useContextualHeaderAction,
@@ -1052,7 +1055,7 @@ export function FlashcardStudio() {
           <Card>
             <CardContent className="flex flex-col items-center justify-center gap-4 px-6 py-12 text-center">
               <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-success-soft text-success-text">
-                <CheckCircle2 className="h-7 w-7" aria-hidden="true" />
+                <SuccessIcon className="h-7 w-7" aria-hidden="true" />
               </div>
               <div className="space-y-1">
                 <h2 className="text-xl font-semibold text-foreground">
@@ -1093,7 +1096,7 @@ export function FlashcardStudio() {
           </Card>
         ) : !currentUnit ? (
           <EmptyState
-            icon={Layers}
+            icon={FlashcardsIcon}
             title={
               allUnits.length > 0
                 ? `No cards in "${queueFilter}" queue`
@@ -1409,7 +1412,7 @@ export function FlashcardStudio() {
         open={Boolean(deletingCard)}
         onOpenChange={(open) => !open && setDeletingCard(null)}
         tone="destructive"
-        icon={Trash2}
+        icon={DeleteIcon}
         title="Delete flashcard?"
         description="This manual flashcard will be permanently removed from your deck."
         confirmLabel="Delete flashcard"

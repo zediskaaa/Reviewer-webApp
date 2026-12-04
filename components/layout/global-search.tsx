@@ -2,15 +2,13 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import { BookOpen, Loader2, Search, X } from "lucide-react";
 import {
-  BookOpen,
-  FileText,
-  FolderOpen,
-  HelpCircle,
-  Loader2,
-  Search,
-  X,
-} from "lucide-react";
+  QuestionsIcon,
+  ReviewersIcon,
+  SubjectsIcon,
+  type FolionIconComponent,
+} from "@/components/icons/folion-icons";
 import { useCatalog } from "@/components/providers/workspace-provider";
 import { searchStudyContent } from "@/lib/cache/repository";
 import type { CatalogSearchResult } from "@/types/database";
@@ -18,12 +16,12 @@ import { cn } from "@/lib/utils";
 
 const ENTITY_META: Record<
   CatalogSearchResult["entity_type"],
-  { label: string; icon: React.ComponentType<{ className?: string }> }
+  { label: string; icon: FolionIconComponent }
 > = {
-  subject: { label: "Subject", icon: FolderOpen },
+  subject: { label: "Subject", icon: SubjectsIcon },
   topic: { label: "Topic", icon: BookOpen },
-  reviewer: { label: "Reviewer", icon: FileText },
-  question: { label: "Question", icon: HelpCircle },
+  reviewer: { label: "Reviewer", icon: ReviewersIcon },
+  question: { label: "Question", icon: QuestionsIcon },
 };
 
 const SM_MEDIA_QUERY = "(min-width: 640px)";

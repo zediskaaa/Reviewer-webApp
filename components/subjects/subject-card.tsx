@@ -2,15 +2,13 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { ArrowRight, Pencil, Trash2 } from "lucide-react";
 import {
-  ArrowRight,
-  BookOpen,
-  ClipboardCheck,
-  FileText,
-  HelpCircle,
-  Pencil,
-  Trash2,
-} from "lucide-react";
+  PracticeQuizIcon,
+  QuestionsIcon,
+  ReviewersIcon,
+  SubjectsIcon,
+} from "@/components/icons/folion-icons";
 import { useResolvedStudyImage } from "@/hooks/use-resolved-study-image";
 import { SUBJECT_COVER_GRADIENT } from "@/components/subjects/subject-cover-field";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -102,7 +100,7 @@ export function SubjectCard({
                 : accentTintClass
             )}
           >
-            <BookOpen className="h-5 w-5" aria-hidden="true" />
+            <SubjectsIcon className="h-[22px] w-[22px]" aria-hidden="true" />
           </span>
 
           <div className="flex items-center gap-1">
@@ -234,20 +232,20 @@ export function SubjectCard({
             )}
           >
             <span className="inline-flex items-center gap-1">
-              <FileText
+              <ReviewersIcon
                 className={cn(
                   "h-3.5 w-3.5",
-                  hasCover ? "text-white/65" : "text-subtle-foreground"
+                  hasCover ? "text-white/70" : "text-subtle-foreground"
                 )}
                 aria-hidden="true"
               />
               {reviewerCount} {reviewerCount === 1 ? "note" : "notes"}
             </span>
             <span className="inline-flex items-center gap-1">
-              <HelpCircle
+              <QuestionsIcon
                 className={cn(
                   "h-3.5 w-3.5",
-                  hasCover ? "text-white/65" : "text-subtle-foreground"
+                  hasCover ? "text-white/70" : "text-subtle-foreground"
                 )}
                 aria-hidden="true"
               />
@@ -272,7 +270,7 @@ export function SubjectCard({
                   href={`/quiz?subject=${subject.id}`}
                   prefetch={false}
                 >
-                  <ClipboardCheck
+                  <PracticeQuizIcon
                     className="h-3.5 w-3.5"
                     aria-hidden="true"
                   />

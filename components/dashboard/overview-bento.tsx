@@ -3,18 +3,21 @@
 import * as React from "react";
 import Link from "next/link";
 import {
-  AlertCircle,
   ArrowRight,
-  Bookmark,
-  BookOpen,
-  ClipboardCheck,
-  Clock,
-  Layers,
   Play,
   Plus,
   RefreshCw,
   WifiOff,
 } from "lucide-react";
+import {
+  BookmarksIcon,
+  FlashcardsIcon,
+  FOLION_ICON_BADGE_TONES,
+  MistakesIcon,
+  PracticeQuizIcon,
+  ReviewersIcon,
+  SubjectsIcon,
+} from "@/components/icons/folion-icons";
 import { useCatalog } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
 import { Button } from "@/components/ui/button";
@@ -235,8 +238,13 @@ export function OverviewBento() {
                 className="group flex items-center justify-between rounded-[18px] border border-border bg-card p-4 transition-colors duration-150 hover:border-border-strong hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <div className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-                    <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+                  <span
+                    className={cn(
+                      "flex h-10 w-10 items-center justify-center rounded-xl transition-transform duration-200 ease-out group-hover:scale-[1.04] group-active:scale-95 motion-reduce:transform-none",
+                      FOLION_ICON_BADGE_TONES.quiz
+                    )}
+                  >
+                    <PracticeQuizIcon className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <div>
                     <p className="text-sm font-semibold text-foreground">Practice Quiz</p>
@@ -255,8 +263,13 @@ export function OverviewBento() {
                 className="group flex items-center justify-between rounded-[18px] border border-border bg-card p-4 transition-colors duration-150 hover:border-border-strong hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <div className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand-text">
-                    <Layers className="h-4 w-4" aria-hidden="true" />
+                  <span
+                    className={cn(
+                      "flex h-10 w-10 items-center justify-center rounded-xl transition-transform duration-200 ease-out group-hover:scale-[1.04] group-active:scale-95 motion-reduce:transform-none",
+                      FOLION_ICON_BADGE_TONES.flashcards
+                    )}
+                  >
+                    <FlashcardsIcon className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <div>
                     <p className="text-sm font-semibold text-foreground">Flashcards</p>
@@ -277,8 +290,13 @@ export function OverviewBento() {
             <Card className="h-full transition-colors duration-150 group-hover:border-border-strong group-focus-visible:ring-2 group-focus-visible:ring-ring">
               <CardContent className="flex items-center justify-between gap-4 p-5 sm:p-6">
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-highlight-soft text-highlight-text">
-                    <AlertCircle className="h-5 w-5" aria-hidden="true" />
+                  <span
+                    className={cn(
+                      "flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl transition-transform duration-200 ease-out group-hover:scale-[1.04] group-active:scale-95 motion-reduce:transform-none",
+                      FOLION_ICON_BADGE_TONES.mistakes
+                    )}
+                  >
+                    <MistakesIcon className="h-[22px] w-[22px]" aria-hidden="true" />
                   </span>
                   <div className="min-w-0">
                     <p className="text-base font-medium text-foreground">Mistakes</p>
@@ -302,8 +320,13 @@ export function OverviewBento() {
             <Card className="h-full transition-colors duration-150 group-hover:border-border-strong group-focus-visible:ring-2 group-focus-visible:ring-ring">
               <CardContent className="flex items-center justify-between gap-4 p-5 sm:p-6">
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand-text">
-                    <Bookmark className="h-5 w-5" aria-hidden="true" />
+                  <span
+                    className={cn(
+                      "flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl transition-transform duration-200 ease-out group-hover:scale-[1.04] group-active:scale-95 motion-reduce:transform-none",
+                      FOLION_ICON_BADGE_TONES.bookmarks
+                    )}
+                  >
+                    <BookmarksIcon className="h-[22px] w-[22px]" aria-hidden="true" />
                   </span>
                   <div className="min-w-0">
                     <p className="text-base font-medium text-foreground">Bookmarks</p>
@@ -338,7 +361,7 @@ export function OverviewBento() {
           <CardContent>
             {!catalog || catalog.subjects.length === 0 ? (
               <div className="flex flex-col items-center justify-center rounded-[16px] border border-dashed border-border px-5 py-10 text-center">
-                <BookOpen className="mb-2.5 h-5 w-5 text-subtle-foreground" aria-hidden="true" />
+                <SubjectsIcon className="mb-2.5 h-6 w-6 text-brand-text" aria-hidden="true" />
                 <p className="text-sm font-medium text-foreground">No subjects yet</p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   Create your first subject to organize topics, notes, and practice questions.
@@ -399,7 +422,7 @@ export function OverviewBento() {
           <CardContent>
             {validRecentReviewers.length === 0 ? (
               <div className="flex flex-col items-center justify-center rounded-[16px] border border-dashed border-border px-5 py-10 text-center">
-                <Clock className="mb-2.5 h-5 w-5 text-subtle-foreground" aria-hidden="true" />
+                <ReviewersIcon className="mb-2.5 h-6 w-6 text-indigo-600 dark:text-indigo-300" aria-hidden="true" />
                 <p className="text-sm font-medium text-foreground">No recent reviewers yet</p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   Notes you open will appear here for one-click return.

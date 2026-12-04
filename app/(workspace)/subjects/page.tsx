@@ -4,14 +4,12 @@ import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Plus, Search, X } from "lucide-react";
 import {
-  AlertTriangle,
-  BookOpen,
-  Plus,
-  Search,
-  Trash2,
-  X,
-} from "lucide-react";
+  DeleteIcon,
+  DiscardIcon,
+  SubjectsIcon,
+} from "@/components/icons/folion-icons";
 import {
   useCatalog,
   useContextualHeaderAction,
@@ -345,7 +343,7 @@ function SubjectsContent() {
         <SubjectGridSkeleton count={6} />
       ) : filteredSubjects.length === 0 ? (
         <EmptyState
-          icon={BookOpen}
+          icon={SubjectsIcon}
           title={filter ? "No matching subjects" : "Create your first subject"}
           description={
             filter
@@ -508,7 +506,7 @@ function SubjectsContent() {
         open={discardDialogOpen}
         onOpenChange={setDiscardDialogOpen}
         tone="destructive"
-        icon={AlertTriangle}
+        icon={DiscardIcon}
         title="Discard unsaved changes?"
         description="Your edits to this subject have not been saved yet and will be lost if you close this dialog."
         cancelLabel="Keep editing"
@@ -528,7 +526,7 @@ function SubjectsContent() {
           if (!open) setDeleteTarget(null);
         }}
         tone="destructive"
-        icon={Trash2}
+        icon={DeleteIcon}
         title={`Delete subject "${deleteTarget?.name ?? ""}"?`}
         description={
           <>

@@ -26,6 +26,7 @@ import {
   X,
 } from "lucide-react";
 import { useCatalog } from "@/components/providers/workspace-provider";
+import { DeleteIcon } from "@/components/icons/folion-icons";
 import { useLocalStudy } from "@/hooks/use-local-study";
 import { loadReviewerContent } from "@/lib/cache/repository";
 import {
@@ -858,7 +859,7 @@ export default function ReviewerDetailPage() {
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
         tone="destructive"
-        icon={Trash2}
+        icon={DeleteIcon}
         title="Delete reviewer?"
         description={
           <>

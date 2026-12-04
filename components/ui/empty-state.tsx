@@ -1,9 +1,9 @@
 import * as React from "react";
-import type { LucideIcon } from "lucide-react";
+import type { FolionIconComponent } from "@/components/icons/folion-icons";
 import { cn } from "@/lib/utils";
 
 interface EmptyStateProps {
-  icon: LucideIcon;
+  icon: FolionIconComponent;
   title: string;
   description: string;
   action?: React.ReactNode;

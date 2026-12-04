@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import {
-  AlertTriangle,
   Database,
   Download,
   History,
@@ -15,6 +14,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
+import { DeleteIcon, WarningIcon } from "@/components/icons/folion-icons";
 import { useTheme } from "@/components/providers/theme-provider";
 import { useCatalog } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
@@ -583,7 +583,7 @@ export default function SettingsPage() {
           if (!open) setPendingImport(null);
         }}
         tone="destructive"
-        icon={AlertTriangle}
+        icon={WarningIcon}
         title="Replace local study progress?"
         description={
           pendingImport ? (
@@ -613,7 +613,7 @@ export default function SettingsPage() {
         open={cleanupImagesOpen}
         onOpenChange={setCleanupImagesOpen}
         tone="destructive"
-        icon={Trash2}
+        icon={DeleteIcon}
         title="Clean up unused images?"
         description="This scans your private image library and permanently deletes any uploaded images that are no longer referenced in any reviewer, flashcard, or question. Images actively in use will not be touched."
         confirmLabel="Remove unused images"
@@ -639,7 +639,7 @@ export default function SettingsPage() {
         open={clearQuizHistoryOpen}
         onOpenChange={setClearQuizHistoryOpen}
         tone="destructive"
-        icon={Trash2}
+        icon={DeleteIcon}
         title="Clear quiz history?"
         description={`This removes all ${study.quizHistory.length} saved quiz scores from this browser. Your bookmarks, mistakes, and question bank stay intact.`}
         confirmLabel="Clear quiz history"

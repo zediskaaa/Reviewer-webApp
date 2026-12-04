@@ -4,13 +4,6 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  AlertCircle,
-  Bookmark,
-  BookOpen,
-  ClipboardCheck,
-  FileText,
-  Layers,
-  LayoutGrid,
   Loader2,
   LogOut,
   PanelLeftClose,
@@ -18,6 +11,16 @@ import {
   Settings,
   Shield,
 } from "lucide-react";
+import {
+  BookmarksIcon,
+  FlashcardsIcon,
+  MistakesIcon,
+  OverviewIcon,
+  PracticeQuizIcon,
+  ReviewersIcon,
+  SubjectsIcon,
+  type FolionIconComponent,
+} from "@/components/icons/folion-icons";
 import { createClient } from "@/lib/supabase/client";
 import { useWorkspaceAuth } from "@/components/providers/workspace-provider";
 import { IconTooltip } from "@/components/ui/tooltip";
@@ -28,21 +31,21 @@ import { cn } from "@/lib/utils";
 interface NavItem {
   label: string;
   href: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: FolionIconComponent;
   matchExact?: boolean;
 }
 
 const WORKSPACE_ITEMS: NavItem[] = [
-  { label: "Overview", href: "/", icon: LayoutGrid, matchExact: true },
-  { label: "Subjects", href: "/subjects", icon: BookOpen },
-  { label: "Reviewers", href: "/reviewers", icon: FileText },
+  { label: "Overview", href: "/", icon: OverviewIcon, matchExact: true },
+  { label: "Subjects", href: "/subjects", icon: SubjectsIcon },
+  { label: "Reviewers", href: "/reviewers", icon: ReviewersIcon },
 ];
 
 const STUDY_ITEMS: NavItem[] = [
-  { label: "Practice Quiz", href: "/quiz", icon: ClipboardCheck },
-  { label: "Flashcards", href: "/flashcards", icon: Layers },
-  { label: "Mistakes", href: "/mistakes", icon: AlertCircle },
-  { label: "Bookmarks", href: "/bookmarks", icon: Bookmark },
+  { label: "Practice Quiz", href: "/quiz", icon: PracticeQuizIcon },
+  { label: "Flashcards", href: "/flashcards", icon: FlashcardsIcon },
+  { label: "Mistakes", href: "/mistakes", icon: MistakesIcon },
+  { label: "Bookmarks", href: "/bookmarks", icon: BookmarksIcon },
 ];
 
 interface SidebarContentProps {
@@ -127,7 +130,7 @@ export function SidebarNavigation({
               ) : null}
               <Icon
                 className={cn(
-                  "h-[18px] w-[18px] shrink-0 transition-colors",
+                  "h-[19px] w-[19px] shrink-0 transition-colors",
                   active
                     ? "text-brand"
                     : "text-subtle-foreground group-hover:text-foreground"
