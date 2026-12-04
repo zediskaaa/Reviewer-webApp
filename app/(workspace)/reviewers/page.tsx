@@ -179,8 +179,8 @@ export default function ReviewersPage() {
       />
 
       <Card>
-        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:p-5">
-          <div className="relative flex-1 min-w-0 sm:min-w-[220px] sm:max-w-sm">
+        <CardContent className="flex flex-col gap-2.5 p-3.5 sm:p-4 md:flex-row md:items-center md:gap-2">
+          <div className="relative min-w-0 flex-1 md:max-w-sm">
             <SearchIcon
               className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
               aria-hidden="true"
@@ -191,70 +191,79 @@ export default function ReviewersPage() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search reviewers..."
               aria-label="Search reviewers"
-              className="h-11 sm:h-10 rounded-full pl-10 pr-9"
+              className="h-10 sm:h-9 rounded-full pl-9 pr-8 text-sm"
             />
             {query ? (
               <button
                 type="button"
                 onClick={() => setQuery("")}
                 aria-label="Clear reviewer search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-surface-subtle hover:text-foreground transition-colors cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-surface-subtle hover:text-foreground transition-colors cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             ) : null}
           </div>
 
-          <Select value={selectedSubject} onValueChange={setSelectedSubject}>
-            <SelectTrigger
-              className="h-11 sm:h-10 w-full sm:w-52 rounded-full"
-              aria-label="Filter by subject"
+          <div className="flex items-center gap-2 md:ml-auto">
+            <div
+              className={cn(
+                "grid min-w-0 flex-1 gap-2 md:flex md:flex-none md:items-center",
+                availableTags.length > 0 ? "grid-cols-2" : "grid-cols-1"
+              )}
             >
-              <SelectValue placeholder="All subjects" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All subjects</SelectItem>
-              {(catalog?.subjects ?? []).map((subject) => (
-                <SelectItem key={subject.id} value={subject.id}>
-                  {subject.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+              <Select value={selectedSubject} onValueChange={setSelectedSubject}>
+                <SelectTrigger
+                  className="h-10 sm:h-9 w-full min-w-0 md:w-48 rounded-full px-3.5 text-xs sm:text-[13px]"
+                  aria-label="Filter by subject"
+                >
+                  <SelectValue placeholder="All subjects" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All subjects</SelectItem>
+                  {(catalog?.subjects ?? []).map((subject) => (
+                    <SelectItem key={subject.id} value={subject.id}>
+                      {subject.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
-          {availableTags.length > 0 ? (
-            <Select value={selectedTag} onValueChange={setSelectedTag}>
-              <SelectTrigger
-                className="h-11 sm:h-10 w-full sm:w-44 rounded-full"
-                aria-label="Filter by tag"
+              {availableTags.length > 0 ? (
+                <Select value={selectedTag} onValueChange={setSelectedTag}>
+                  <SelectTrigger
+                    className="h-10 sm:h-9 w-full min-w-0 md:w-40 rounded-full px-3.5 text-xs sm:text-[13px]"
+                    aria-label="Filter by tag"
+                  >
+                    <SelectValue placeholder="All tags" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All tags</SelectItem>
+                    {availableTags.map((tag) => (
+                      <SelectItem key={tag} value={tag}>
+                        #{tag}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : null}
+            </div>
+
+            {hasActiveFilters ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setQuery("");
+                  setSelectedSubject("all");
+                  setSelectedTag("all");
+                }}
+                className="h-9 shrink-0 rounded-full px-2.5 text-xs text-muted-foreground hover:text-foreground"
               >
-                <SelectValue placeholder="All tags" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All tags</SelectItem>
-                {availableTags.map((tag) => (
-                  <SelectItem key={tag} value={tag}>
-                    #{tag}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ) : null}
-
-          {hasActiveFilters ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setQuery("");
-                setSelectedSubject("all");
-                setSelectedTag("all");
-              }}
-              className="h-10 sm:h-9 self-start sm:self-auto"
-            >
-              Reset
-            </Button>
-          ) : null}
+                Reset
+              </Button>
+            ) : null}
+          </div>
         </CardContent>
       </Card>
 

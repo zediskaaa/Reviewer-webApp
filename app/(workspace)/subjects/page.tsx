@@ -320,8 +320,8 @@ function SubjectsContent() {
       />
 
       <Card>
-        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-          <div className="relative flex-1 sm:max-w-sm">
+        <CardContent className="flex items-center justify-between gap-2.5 p-3.5 sm:p-4">
+          <div className="relative min-w-0 flex-1 sm:max-w-sm">
             <SearchIcon
               className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
               aria-hidden="true"
@@ -332,21 +332,21 @@ function SubjectsContent() {
               onChange={(e) => setFilter(e.target.value)}
               placeholder="Search subjects or topics..."
               aria-label="Search subjects or topics"
-              className="h-11 sm:h-10 rounded-full pl-10 pr-9"
+              className="h-10 sm:h-9 rounded-full pl-9 pr-8 text-sm"
             />
             {filter ? (
               <button
                 type="button"
                 onClick={() => setFilter("")}
                 aria-label="Clear subject search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-surface-subtle hover:text-foreground transition-colors cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-surface-subtle hover:text-foreground transition-colors cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             ) : null}
           </div>
 
-          <p className="text-xs font-medium text-muted-foreground tabular-nums">
+          <p className="shrink-0 text-xs font-medium text-muted-foreground tabular-nums">
             {filteredSubjects.length}{" "}
             {filteredSubjects.length === 1 ? "subject" : "subjects"}
           </p>

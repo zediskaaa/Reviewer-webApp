@@ -61,10 +61,7 @@ import {
 import { formatRelativeDate, cn } from "@/lib/utils";
 import { useResolvedStudyImage } from "@/hooks/use-resolved-study-image";
 import { SUBJECT_COVER_GRADIENT } from "@/components/subjects/subject-cover-field";
-import {
-  PAGE_STACK_CLASS,
-  PRIMARY_ACTION_BUTTON_CLASS,
-} from "@/components/layout/page-header";
+import { PAGE_STACK_CLASS } from "@/components/layout/page-header";
 
 const ReviewerEditorDialog = dynamic(
   () =>
@@ -367,11 +364,12 @@ function SubjectDetailContent() {
           </div>
 
           {topics.length > 0 ? (
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center shrink-0">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center shrink-0">
               <Button
                 onClick={openCreateTopic}
+                size="sm"
                 className={cn(
-                  PRIMARY_ACTION_BUTTON_CLASS,
+                  "h-10 w-full sm:h-9 sm:w-auto px-4",
                   hasCover &&
                     "bg-white text-neutral-950 hover:bg-white/90"
                 )}
@@ -380,26 +378,28 @@ function SubjectDetailContent() {
                 New topic
               </Button>
               {totalQuestions > 0 ? (
-                <>
+                <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
                   <Button
                     asChild
                     variant="outline"
+                    size="sm"
                     className={cn(
-                      "h-11 w-full sm:h-10 sm:w-auto",
+                      "h-10 w-full sm:h-9 sm:w-auto px-3.5 justify-center",
                       hasCover &&
                         "border-white/20 bg-black/45 text-white backdrop-blur-md hover:border-white/35 hover:bg-black/65 hover:text-white"
                     )}
                   >
                     <Link href={`/quiz?subject=${subject.id}`} prefetch={false}>
-                      <PracticeQuizIcon className="h-4 w-4" aria-hidden="true" />
-                      Practice quiz
+                      <PracticeQuizIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span className="truncate">Practice quiz</span>
                     </Link>
                   </Button>
                   <Button
                     asChild
                     variant="outline"
+                    size="sm"
                     className={cn(
-                      "h-11 w-full sm:h-10 sm:w-auto",
+                      "h-10 w-full sm:h-9 sm:w-auto px-3.5 justify-center",
                       hasCover &&
                         "border-white/20 bg-black/45 text-white backdrop-blur-md hover:border-white/35 hover:bg-black/65 hover:text-white"
                     )}
@@ -408,11 +408,11 @@ function SubjectDetailContent() {
                       href={`/flashcards?subject=${subject.id}`}
                       prefetch={false}
                     >
-                      <FlashcardsIcon className="h-4 w-4" aria-hidden="true" />
-                      Flashcards
+                      <FlashcardsIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span className="truncate">Flashcards</span>
                     </Link>
                   </Button>
-                </>
+                </div>
               ) : null}
             </div>
           ) : null}
@@ -420,11 +420,11 @@ function SubjectDetailContent() {
       </Card>
 
       {/* Topic Header & Filter */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="shrink-0 text-xl font-semibold tracking-tight text-foreground">
           Topics
         </h2>
-        <div className="relative w-full sm:w-72">
+        <div className="relative min-w-0 flex-1 max-w-[230px] sm:max-w-xs">
           <SearchIcon
             className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
             aria-hidden="true"
@@ -433,16 +433,16 @@ function SubjectDetailContent() {
             type="search"
             value={topicQuery}
             onChange={(e) => setTopicQuery(e.target.value)}
-            placeholder="Filter topics or notes..."
+            placeholder="Filter topics..."
             aria-label="Filter topics or reviewer notes"
-            className="h-11 sm:h-10 rounded-full pl-10 pr-9"
+            className="h-10 sm:h-9 rounded-full pl-9 pr-8 text-sm"
           />
           {topicQuery ? (
             <button
               type="button"
               onClick={() => setTopicQuery("")}
               aria-label="Clear topic filter"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-surface-subtle hover:text-foreground transition-colors cursor-pointer"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-surface-subtle hover:text-foreground transition-colors cursor-pointer"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>

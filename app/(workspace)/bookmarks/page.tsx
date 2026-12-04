@@ -146,20 +146,20 @@ export default function BookmarksPage() {
         className={PAGE_STACK_CLASS}
       >
         <Card>
-          <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-5">
-            <TabsList className="w-full sm:w-auto">
-              <TabsTrigger value="reviewers" className="flex-1 sm:flex-none">
+          <CardContent className="flex flex-col gap-2.5 p-3.5 sm:p-4 lg:flex-row lg:items-center lg:justify-between">
+            <TabsList className="w-full lg:w-auto">
+              <TabsTrigger value="reviewers" className="flex-1 lg:flex-none">
                 Saved reviewers ({filteredReviewers.length})
               </TabsTrigger>
-              <TabsTrigger value="questions" className="flex-1 sm:flex-none">
+              <TabsTrigger value="questions" className="flex-1 lg:flex-none">
                 Saved questions ({filteredQuestions.length})
               </TabsTrigger>
             </TabsList>
 
-            <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="flex items-center justify-between gap-2 lg:justify-end">
               <Select value={selectedSubject} onValueChange={setSelectedSubject}>
                 <SelectTrigger
-                  className="h-11 sm:h-10 w-full sm:w-52 rounded-full"
+                  className="h-10 sm:h-9 min-w-0 flex-1 sm:flex-none sm:w-48 rounded-full px-3.5 text-xs sm:text-[13px]"
                   aria-label="Filter bookmarks by subject"
                 >
                   <SelectValue placeholder="All subjects" />
@@ -176,25 +176,27 @@ export default function BookmarksPage() {
 
               {activeTab === "reviewers" && study.bookmarkedReviewers.length > 0 ? (
                 <Button
-                  variant="destructiveOutline"
+                  variant="ghost"
                   size="sm"
-                  className="h-11 w-full sm:h-10 sm:w-auto"
+                  className="h-9 shrink-0 rounded-full px-3 text-xs font-medium text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
                   onClick={() => setClearTarget("reviewers")}
                 >
                   <DeleteIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                  Clear all reviewers
+                  <span className="hidden sm:inline">Clear all reviewers</span>
+                  <span className="sm:hidden">Clear all</span>
                 </Button>
               ) : null}
 
               {activeTab === "questions" && study.bookmarkedQuestions.length > 0 ? (
                 <Button
-                  variant="destructiveOutline"
+                  variant="ghost"
                   size="sm"
-                  className="h-11 w-full sm:h-10 sm:w-auto"
+                  className="h-9 shrink-0 rounded-full px-3 text-xs font-medium text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
                   onClick={() => setClearTarget("questions")}
                 >
                   <DeleteIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                  Clear all questions
+                  <span className="hidden sm:inline">Clear all questions</span>
+                  <span className="sm:hidden">Clear all</span>
                 </Button>
               ) : null}
             </div>

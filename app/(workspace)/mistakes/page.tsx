@@ -144,56 +144,61 @@ export default function MistakesPage() {
       />
 
       <Card>
-        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:p-5">
-          <Select
-            value={selectedSubject}
-            onValueChange={(next) => {
-              setSelectedSubject(next);
-              setSelectedTopic("all");
-            }}
-          >
-            <SelectTrigger
-              className="h-11 sm:h-10 w-full sm:w-52 rounded-full"
-              aria-label="Filter mistakes by subject"
+        <CardContent className="flex flex-col gap-2.5 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+            <Select
+              value={selectedSubject}
+              onValueChange={(next) => {
+                setSelectedSubject(next);
+                setSelectedTopic("all");
+              }}
             >
-              <SelectValue placeholder="All subjects" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All subjects</SelectItem>
-              {(catalog?.subjects ?? []).map((s) => (
-                <SelectItem key={s.id} value={s.id}>
-                  {s.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+              <SelectTrigger
+                className="h-10 sm:h-9 w-full min-w-0 sm:w-48 rounded-full px-3.5 text-xs sm:text-[13px]"
+                aria-label="Filter mistakes by subject"
+              >
+                <SelectValue placeholder="All subjects" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All subjects</SelectItem>
+                {(catalog?.subjects ?? []).map((s) => (
+                  <SelectItem key={s.id} value={s.id}>
+                    {s.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
 
-          <Select value={selectedTopic} onValueChange={setSelectedTopic}>
-            <SelectTrigger
-              className="h-11 sm:h-10 w-full sm:w-52 rounded-full"
-              aria-label="Filter mistakes by topic"
-            >
-              <SelectValue placeholder="All topics" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All topics</SelectItem>
-              {topicOptions.map((t) => (
-                <SelectItem key={t.id} value={t.id}>
-                  {t.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            <Select value={selectedTopic} onValueChange={setSelectedTopic}>
+              <SelectTrigger
+                className="h-10 sm:h-9 w-full min-w-0 sm:w-48 rounded-full px-3.5 text-xs sm:text-[13px]"
+                aria-label="Filter mistakes by topic"
+              >
+                <SelectValue placeholder="All topics" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All topics</SelectItem>
+                {topicOptions.map((t) => (
+                  <SelectItem key={t.id} value={t.id}>
+                    {t.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
           {study.mistakes.length > 0 ? (
-            <Button
-              variant="destructiveOutline"
-              onClick={() => setClearConfirmOpen(true)}
-              className="h-11 w-full sm:h-10 sm:w-auto sm:ml-auto"
-            >
-              <DeleteIcon className="h-4 w-4" aria-hidden="true" />
-              Clear history
-            </Button>
+            <div className="flex items-center justify-end shrink-0">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setClearConfirmOpen(true)}
+                className="h-9 rounded-full px-3 text-xs font-medium text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
+              >
+                <DeleteIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                Clear history
+              </Button>
+            </div>
           ) : null}
         </CardContent>
       </Card>

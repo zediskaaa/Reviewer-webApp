@@ -495,6 +495,63 @@ export default function ReviewerDetailPage() {
 
   const showToc = !focusMode && headings.length >= 2;
   const reviewerTags = reviewer.tags ?? [];
+  const hasQuizAction = topicQuestionCount > 0;
+  const hasFlashcardAction = topicFlashcardCount > 0;
+  const hasBothStudyActions = hasQuizAction && hasFlashcardAction;
+  const hasSingleStudyAction =
+    (hasQuizAction || hasFlashcardAction) && !hasBothStudyActions;
+
+  const utilityActionsCluster = (
+    <div
+      role="group"
+      aria-label="Reviewer management actions"
+      className="inline-flex items-center gap-0.5 shrink-0"
+    >
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={() => setEditOpen(true)}
+        aria-label="Edit reviewer"
+        className="h-9 rounded-full px-2.5 text-xs font-medium text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
+      >
+        <EditIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <span className="hidden min-[340px]:inline">Edit</span>
+      </Button>
+
+      <span
+        aria-hidden="true"
+        className="mx-1 h-4 w-px shrink-0 bg-border/90"
+      />
+
+      <IconTooltip label="Sync latest copy">
+        <Button
+          variant="ghost"
+          size="iconSm"
+          onClick={() => void fetchContent(true, true)}
+          disabled={refreshing}
+          aria-label="Refresh reviewer content"
+          className="h-9 w-9 rounded-full text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
+        >
+          <RefreshCw
+            className={cn("h-3.5 w-3.5", refreshing && "animate-spin")}
+            aria-hidden="true"
+          />
+        </Button>
+      </IconTooltip>
+
+      <IconTooltip label="Delete reviewer">
+        <Button
+          variant="ghost"
+          size="iconSm"
+          className="h-9 w-9 rounded-full text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
+          aria-label="Delete reviewer"
+          onClick={() => setDeleteOpen(true)}
+        >
+          <DeleteIcon className="h-4 w-4" aria-hidden="true" />
+        </Button>
+      </IconTooltip>
+    </div>
+  );
 
   const readerArticle = (
     <div
@@ -614,10 +671,11 @@ export default function ReviewerDetailPage() {
       ) : (
         <>
           <Card>
-            <CardContent className="space-y-4 p-5 sm:p-6">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                <div className="space-y-2 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
+            <CardContent className="space-y-3.5 p-4 sm:p-5">
+              {/* Header Metadata Row (Desktop integrates right-aligned borderless utility controls here) */}
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-1.5 min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     {subject ? (
                       <Link
                         href={`/subjects/${subject.id}`}
@@ -660,7 +718,7 @@ export default function ReviewerDetailPage() {
                       </Badge>
                     ))}
                   </div>
-                  <h1 className="text-[24px] sm:text-[32px] font-semibold leading-tight tracking-tight text-foreground break-words">
+                  <h1 className="text-[22px] sm:text-[28px] lg:text-[30px] font-semibold leading-tight tracking-tight text-foreground break-words">
                     {reviewer.title}
                   </h1>
                   <p className="text-xs text-subtle-foreground">
@@ -669,24 +727,42 @@ export default function ReviewerDetailPage() {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {/* Desktop right-aligned compact utility actions (integrated without adding a row) */}
+                <div className="hidden lg:flex lg:items-center lg:pt-0.5">
+                  {utilityActionsCluster}
+                </div>
+              </div>
+
+              {/* Grouped Reviewer & Study Action Toolbar */}
+              <div className="space-y-2 lg:flex lg:items-center lg:justify-between lg:gap-3 lg:space-y-0">
+                {/* Primary Reviewer Actions: Focus, New card, Bookmark */}
+                <div
+                  role="group"
+                  aria-label="Reviewer actions"
+                  className="grid grid-cols-3 gap-2 lg:flex lg:items-center lg:gap-1.5"
+                >
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => setFocusMode(true)}
                     title="Distraction-free Focus Mode (F)"
+                    className="h-10 lg:h-9 w-full lg:w-auto px-2.5 lg:px-3 text-xs sm:text-[13px] justify-center"
                   >
-                    <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    Focus
+                    <Maximize2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">Focus</span>
                   </Button>
 
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => openNoteToFlashcard("flashcard_basic")}
+                    className="h-10 lg:h-9 w-full lg:w-auto px-2.5 lg:px-3 text-xs sm:text-[13px] justify-center"
                   >
-                    <Sparkles className="h-3.5 w-3.5 text-brand-text" aria-hidden="true" />
-                    New card
+                    <Sparkles
+                      className="h-3.5 w-3.5 shrink-0 text-brand-text"
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">New card</span>
                   </Button>
 
                   <Button
@@ -694,82 +770,147 @@ export default function ReviewerDetailPage() {
                     size="sm"
                     onClick={handleToggleBookmark}
                     aria-pressed={isBookmarked}
+                    aria-label={
+                      isBookmarked ? "Remove bookmark" : "Bookmark reviewer"
+                    }
+                    className="h-10 lg:h-9 w-full lg:w-auto px-2.5 lg:px-3 text-xs sm:text-[13px] justify-center"
                   >
                     <Bookmark
-                      className={`h-4 w-4 ${isBookmarked ? "fill-current" : ""}`}
+                      className={cn(
+                        "h-3.5 w-3.5 shrink-0",
+                        isBookmarked && "fill-current"
+                      )}
                       aria-hidden="true"
                     />
-                    {isBookmarked ? "Bookmarked" : "Bookmark"}
+                    <span className="truncate">
+                      {isBookmarked ? (
+                        <>
+                          <span className="hidden min-[390px]:inline">
+                            Bookmarked
+                          </span>
+                          <span className="min-[390px]:hidden">Saved</span>
+                        </>
+                      ) : (
+                        "Bookmark"
+                      )}
+                    </span>
                   </Button>
-
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setEditOpen(true)}
-                  >
-                    <EditIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                    Edit
-                  </Button>
-
-                  <IconTooltip label="Delete reviewer">
-                    <Button
-                      variant="ghost"
-                      size="iconSm"
-                      className="text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
-                      aria-label="Delete reviewer"
-                      onClick={() => setDeleteOpen(true)}
-                    >
-                      <DeleteIcon
-                        className="h-4 w-4"
-                        aria-hidden="true"
-                      />
-                    </Button>
-                  </IconTooltip>
-
-                  <IconTooltip label="Sync latest copy">
-                    <Button
-                      variant="outline"
-                      size="iconSm"
-                      onClick={() => void fetchContent(true, true)}
-                      disabled={refreshing}
-                      aria-label="Refresh reviewer content"
-                    >
-                      <RefreshCw
-                        className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
-                        aria-hidden="true"
-                      />
-                    </Button>
-                  </IconTooltip>
-
-                  {topicQuestionCount > 0 ? (
-                    <Button asChild size="sm">
-                      <Link
-                        href={`/quiz?subject=${topic?.subject_id ?? "all"}&topic=${reviewer.topic_id}`}
-                        prefetch={false}
-                      >
-                        <PracticeQuizIcon className="h-4 w-4" aria-hidden="true" />
-                        Practice quiz
-                      </Link>
-                    </Button>
-                  ) : null}
-
-                  {topicFlashcardCount > 0 ? (
-                    <Button asChild variant="outline" size="sm">
-                      <Link
-                        href={`/flashcards?subject=${topic?.subject_id ?? "all"}&topic=${reviewer.topic_id}`}
-                        prefetch={false}
-                      >
-                        <FlashcardsIcon className="h-4 w-4" aria-hidden="true" />
-                        Flashcards ({topicFlashcardCount})
-                      </Link>
-                    </Button>
-                  ) : null}
                 </div>
+
+                {/* Study Actions (Practice quiz & Flashcards) + Mobile/Tablet Right-Aligned Utility Strip */}
+                {hasBothStudyActions ? (
+                  <>
+                    <div
+                      role="group"
+                      aria-label="Study actions"
+                      className="grid grid-cols-2 gap-2 lg:flex lg:items-center lg:gap-2"
+                    >
+                      <Button
+                        asChild
+                        size="sm"
+                        className="h-10 lg:h-9 w-full lg:w-auto px-3.5 lg:px-4 text-xs sm:text-[13px] justify-center"
+                      >
+                        <Link
+                          href={`/quiz?subject=${topic?.subject_id ?? "all"}&topic=${reviewer.topic_id}`}
+                          prefetch={false}
+                        >
+                          <PracticeQuizIcon
+                            className="h-4 w-4 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">Practice quiz</span>
+                        </Link>
+                      </Button>
+
+                      <Button
+                        asChild
+                        variant="outline"
+                        size="sm"
+                        className="h-10 lg:h-9 w-full lg:w-auto px-3.5 lg:px-4 text-xs sm:text-[13px] justify-center"
+                      >
+                        <Link
+                          href={`/flashcards?subject=${topic?.subject_id ?? "all"}&topic=${reviewer.topic_id}`}
+                          prefetch={false}
+                        >
+                          <FlashcardsIcon
+                            className="h-4 w-4 shrink-0 text-brand-text"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate tabular-nums">
+                            Flashcards ({topicFlashcardCount})
+                          </span>
+                        </Link>
+                      </Button>
+                    </div>
+
+                    {/* Right-aligned compact utility strip on mobile & tablet */}
+                    <div className="flex items-center justify-end pt-0.5 lg:hidden">
+                      {utilityActionsCluster}
+                    </div>
+                  </>
+                ) : hasSingleStudyAction ? (
+                  /* Single study action shares the row with right-aligned utilities on mobile/tablet */
+                  <div className="flex items-center justify-between gap-2">
+                    {hasQuizAction ? (
+                      <Button
+                        asChild
+                        size="sm"
+                        className="h-10 lg:h-9 flex-1 sm:flex-none px-4 text-xs sm:text-[13px] justify-center"
+                      >
+                        <Link
+                          href={`/quiz?subject=${topic?.subject_id ?? "all"}&topic=${reviewer.topic_id}`}
+                          prefetch={false}
+                        >
+                          <PracticeQuizIcon
+                            className="h-4 w-4 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">Practice quiz</span>
+                        </Link>
+                      </Button>
+                    ) : (
+                      <Button
+                        asChild
+                        variant="outline"
+                        size="sm"
+                        className="h-10 lg:h-9 flex-1 sm:flex-none px-4 text-xs sm:text-[13px] justify-center"
+                      >
+                        <Link
+                          href={`/flashcards?subject=${topic?.subject_id ?? "all"}&topic=${reviewer.topic_id}`}
+                          prefetch={false}
+                        >
+                          <FlashcardsIcon
+                            className="h-4 w-4 shrink-0 text-brand-text"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate tabular-nums">
+                            Flashcards ({topicFlashcardCount})
+                          </span>
+                        </Link>
+                      </Button>
+                    )}
+
+                    <div className="flex items-center shrink-0 lg:hidden">
+                      {utilityActionsCluster}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-end pt-0.5 lg:hidden">
+                    {utilityActionsCluster}
+                  </div>
+                )}
               </div>
 
-              <div className="flex flex-col gap-2.5 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-center gap-2 w-full sm:max-w-sm">
-                  <div className="relative flex-1">
+              {/* Unified Single-Row Search & Contents Bar */}
+              <div className="flex items-center gap-2 border-t border-border/80 pt-3">
+                <div
+                  className={cn(
+                    "flex min-w-0 flex-1 items-center gap-1.5",
+                    !showToc && "sm:max-w-md",
+                    showToc && "xl:max-w-md"
+                  )}
+                >
+                  <div className="relative min-w-0 flex-1">
                     <SearchIcon
                       className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
                       aria-hidden="true"
@@ -783,7 +924,7 @@ export default function ReviewerDetailPage() {
                       }}
                       placeholder="Find in this reviewer..."
                       aria-label="Search within current reviewer"
-                      className="h-10 sm:h-9 rounded-full pl-9 pr-9 text-sm"
+                      className="h-10 sm:h-9 rounded-full pl-9 pr-8 text-sm"
                     />
                     {inDocSearch ? (
                       <button
@@ -793,7 +934,7 @@ export default function ReviewerDetailPage() {
                           setActiveMatch(0);
                         }}
                         aria-label="Clear find in reviewer"
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-surface-subtle hover:text-foreground cursor-pointer"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-surface-subtle hover:text-foreground cursor-pointer"
                       >
                         <X className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -801,13 +942,13 @@ export default function ReviewerDetailPage() {
                   </div>
 
                   {inDocSearch.trim().length >= 2 ? (
-                    <div className="flex items-center gap-1 shrink-0">
-                      <span className="text-xs text-muted-foreground tabular-nums px-1.5">
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      <span className="text-xs text-muted-foreground tabular-nums px-1">
                         {matchCount > 0 ? `${activeMatch + 1}/${matchCount}` : "0"}
                       </span>
                       <IconTooltip label="Previous match">
                         <Button
-                          variant="outline"
+                          variant="ghost"
                           size="iconSm"
                           disabled={matchCount === 0}
                           aria-label="Previous match"
@@ -816,21 +957,21 @@ export default function ReviewerDetailPage() {
                               prev <= 0 ? matchCount - 1 : prev - 1
                             )
                           }
-                          className="h-8 w-8"
+                          className="h-8 w-8 rounded-full"
                         >
                           <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
                         </Button>
                       </IconTooltip>
                       <IconTooltip label="Next match">
                         <Button
-                          variant="outline"
+                          variant="ghost"
                           size="iconSm"
                           disabled={matchCount === 0}
                           aria-label="Next match"
                           onClick={() =>
                             setActiveMatch((prev) => (prev + 1) % matchCount)
                           }
-                          className="h-8 w-8"
+                          className="h-8 w-8 rounded-full"
                         >
                           <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
                         </Button>
@@ -842,14 +983,24 @@ export default function ReviewerDetailPage() {
                 {showToc ? (
                   <Button
                     ref={mobileTocButtonRef}
-                    variant="outline"
+                    variant={mobileTocOpen ? "soft" : "outline"}
                     size="sm"
                     onClick={() => setMobileTocOpen((v) => !v)}
                     aria-expanded={mobileTocOpen}
-                    className="xl:hidden self-start sm:self-auto"
+                    aria-label={`Table of contents (${headings.length} sections)`}
+                    className="h-10 sm:h-9 shrink-0 rounded-full px-3 sm:px-3.5 gap-1.5 text-xs sm:text-[13px] xl:hidden"
                   >
-                    <List className="h-4 w-4" aria-hidden="true" />
-                    Contents ({headings.length})
+                    <List className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span
+                      className={cn(
+                        inDocSearch.trim().length >= 2
+                          ? "hidden sm:inline"
+                          : "hidden min-[380px]:inline"
+                      )}
+                    >
+                      Contents
+                    </span>
+                    <span className="tabular-nums">({headings.length})</span>
                   </Button>
                 ) : null}
               </div>

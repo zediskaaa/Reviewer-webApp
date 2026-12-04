@@ -1107,66 +1107,71 @@ export function FlashcardStudio() {
                     ) : null}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap shrink-0">
-                    <Button
-                      variant={learnUntilMastered ? "soft" : "outline"}
-                      size="sm"
-                      className="h-10 sm:h-9 gap-1.5 px-3"
-                      onClick={() => setLearnUntilMastered((v) => !v)}
-                      title="Re-queue cards rated Again or Hard until answered Good or Easy"
-                    >
-                      <Flame className="h-3.5 w-3.5" aria-hidden="true" />
-                      Learn mode
-                    </Button>
+                  <div className="flex items-center justify-between gap-2 sm:justify-end shrink-0">
+                    <div className="grid grid-cols-4 flex-1 gap-1.5 sm:flex sm:flex-none sm:items-center sm:gap-2">
+                      <Button
+                        variant={learnUntilMastered ? "soft" : "outline"}
+                        size="sm"
+                        className="h-9 gap-1 px-2 sm:gap-1.5 sm:px-3 text-xs justify-center"
+                        onClick={() => setLearnUntilMastered((v) => !v)}
+                        title="Re-queue cards rated Again or Hard until answered Good or Easy"
+                      >
+                        <Flame className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span className="truncate">
+                          <span className="hidden sm:inline">Learn mode</span>
+                          <span className="sm:hidden">Learn</span>
+                        </span>
+                      </Button>
 
-                    <Button
-                      variant={reverseDirection ? "soft" : "outline"}
-                      size="sm"
-                      className="h-10 sm:h-9 gap-1.5 px-3"
-                      onClick={() => {
-                        cancelPendingAdvance();
-                        setReverseDirection((v) => !v);
-                        setRevealed(false);
-                        setCardTransition((prev) => ({
-                          nonce: prev.nonce + 1,
-                          direction: "reverse",
-                        }));
-                      }}
-                      title="Study cards Back to Front"
-                    >
-                      <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
-                      Reverse
-                    </Button>
+                      <Button
+                        variant={reverseDirection ? "soft" : "outline"}
+                        size="sm"
+                        className="h-9 gap-1 px-2 sm:gap-1.5 sm:px-3 text-xs justify-center"
+                        onClick={() => {
+                          cancelPendingAdvance();
+                          setReverseDirection((v) => !v);
+                          setRevealed(false);
+                          setCardTransition((prev) => ({
+                            nonce: prev.nonce + 1,
+                            direction: "reverse",
+                          }));
+                        }}
+                        title="Study cards Back to Front"
+                      >
+                        <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span className="truncate">Reverse</span>
+                      </Button>
 
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-10 sm:h-9 gap-1.5 px-3"
-                      onClick={() => {
-                        rebuildQueue(queueFilter, tagFilteredUnits, true);
-                        notifySuccess("Deck shuffled");
-                      }}
-                      disabled={sessionQueue.length < 2}
-                    >
-                      <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
-                      Shuffle
-                    </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-9 gap-1 px-2 sm:gap-1.5 sm:px-3 text-xs justify-center"
+                        onClick={() => {
+                          rebuildQueue(queueFilter, tagFilteredUnits, true);
+                          notifySuccess("Deck shuffled");
+                        }}
+                        disabled={sessionQueue.length < 2}
+                      >
+                        <Shuffle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span className="truncate">Shuffle</span>
+                      </Button>
 
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-10 sm:h-9 gap-1.5 px-3"
-                      onClick={() => setFocusMode(true)}
-                      title="Focus Mode (F)"
-                    >
-                      <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      Focus
-                    </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-9 gap-1 px-2 sm:gap-1.5 sm:px-3 text-xs justify-center"
+                        onClick={() => setFocusMode(true)}
+                        title="Focus Mode (F)"
+                      >
+                        <Maximize2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span className="truncate">Focus</span>
+                      </Button>
+                    </div>
 
                     <SoundMuteToggle
-                      variant="outline"
+                      variant="ghost"
                       size="iconSm"
-                      className="h-10 w-10 sm:h-9 sm:w-9 shrink-0"
+                      className="h-9 w-9 shrink-0 rounded-full text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
                     />
                   </div>
                 </div>
