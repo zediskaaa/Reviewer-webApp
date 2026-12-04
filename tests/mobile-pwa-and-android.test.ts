@@ -318,6 +318,23 @@ describe("Android Capacitor project hardening & Play Store compliance invariants
       "grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
     );
 
+    // Ensure mobile navigation loading indicator portals to the bottom edge of
+    // every panel's sticky header rather than hiding above the OS status bar
+    const navProgressSrc = readRepoFile("components/ui/navigation-progress.tsx");
+    expect(navProgressSrc).toContain('data-folion-nav-header="true"');
+    expect(navProgressSrc).toContain('data-placement="header-bottom"');
+    expect(navProgressSrc).toContain("createPortal");
+    expect(headerSrc).toContain('data-folion-nav-header="true"');
+    expect(readRepoFile("components/admin/admin-shell.tsx")).toContain(
+      'data-folion-nav-header="true"'
+    );
+    expect(
+      readRepoFile("components/landing/editorial-landing-page.tsx")
+    ).toContain('data-folion-nav-header="true"');
+    expect(readRepoFile("app/delete-account/page.tsx")).toContain(
+      'data-folion-nav-header="true"'
+    );
+
     const appGradle = readRepoFile("android/app/build.gradle");
     expect(appGradle).toContain("minifyEnabled true");
     expect(appGradle).toContain("shrinkResources true");

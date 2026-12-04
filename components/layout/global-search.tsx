@@ -18,6 +18,7 @@ import {
   useFloatingDismiss,
 } from "@/hooks/use-floating-dismiss";
 import { searchStudyContent } from "@/lib/cache/repository";
+import { startNavigationProgress } from "@/components/ui/navigation-progress";
 import { MOTION_DURATIONS } from "@/lib/ui/motion";
 import type { CatalogSearchResult } from "@/types/database";
 import { cn } from "@/lib/utils";
@@ -130,26 +131,30 @@ export function GlobalSearch({ className }: { className?: string }) {
     (item: CatalogSearchResult) => {
       setOpen(false);
       setQuery("");
+      let targetHref = "/quiz";
       switch (item.entity_type) {
         case "subject":
-          router.push(`/subjects/${item.entity_id}`);
+          targetHref = `/subjects/${item.entity_id}`;
           break;
         case "topic":
-          router.push(`/subjects/${item.subject_id}?topic=${item.entity_id}`);
+          targetHref = `/subjects/${item.subject_id}?topic=${item.entity_id}`;
           break;
         case "reviewer":
-          router.push(`/reviewers/${item.entity_id}`);
+          targetHref = `/reviewers/${item.entity_id}`;
           break;
         case "question":
           if (item.subject_id && item.topic_id) {
-            router.push(
-              `/subjects/${item.subject_id}/topics/${item.topic_id}`
-            );
-          } else {
-            router.push("/quiz");
+            targetHref = `/subjects/${item.subject_id}/topics/${item.topic_id}`;
           }
           break;
       }
+      if (
+        typeof window !== "undefined" &&
+        `${window.location.pathname}${window.location.search}` !== targetHref
+      ) {
+        startNavigationProgress();
+      }
+      router.push(targetHref);
     },
     [router]
   );

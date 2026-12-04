@@ -84,6 +84,7 @@ export function AppHeader() {
   return (
     <header
       data-folion-app-header="true"
+      data-folion-nav-header="true"
       className="folio-app-header sticky top-0 z-30 border-b border-border bg-background/92 backdrop-blur-sm transition-colors duration-200"
     >
       <div className="folio-page-gutter-x mx-auto flex h-16 w-full max-w-[1320px] flex-nowrap items-center gap-2 sm:gap-2.5 lg:gap-3">

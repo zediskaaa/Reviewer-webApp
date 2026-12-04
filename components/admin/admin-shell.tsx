@@ -20,6 +20,7 @@ import { BrandMark } from "@/components/ui/brand-mark";
 import { Button } from "@/components/ui/button";
 import { ThemeToggleButton } from "@/components/ui/theme-toggle-button";
 import { NetworkStatusBanner } from "@/components/ui/network-status-banner";
+import { startNavigationProgress } from "@/components/ui/navigation-progress";
 import {
   Sheet,
   SheetContent,
@@ -42,6 +43,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   const handleSignOut = React.useCallback(async () => {
     setSigningOut(true);
+    startNavigationProgress();
     try {
       revokeAllStudyImageObjectUrls();
       await clearAllContentCache();
@@ -141,7 +143,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       </Sheet>
 
       <div className="flex min-h-screen flex-col lg:pl-[256px]">
-        <header className="folio-app-header sticky top-0 z-30 border-b border-border bg-background/92 backdrop-blur-sm">
+        <header
+          data-folion-nav-header="true"
+          className="folio-app-header sticky top-0 z-30 border-b border-border bg-background/92 backdrop-blur-sm"
+        >
           <div className="folio-page-gutter-x mx-auto flex h-16 w-full max-w-[1200px] items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
               <Button

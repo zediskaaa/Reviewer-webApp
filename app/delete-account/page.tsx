@@ -22,7 +22,10 @@ export default async function DeleteAccountPage() {
 
   return (
     <div className="min-h-dvh bg-background text-foreground">
-      <header className="folio-app-header sticky top-0 z-20 border-b border-border/80 bg-background/85 backdrop-blur-md">
+      <header
+        data-folion-nav-header="true"
+        className="folio-app-header sticky top-0 z-20 border-b border-border/80 bg-background/85 backdrop-blur-md"
+      >
         <div className="folio-page-gutter-x mx-auto flex max-w-3xl items-center justify-between gap-4 py-3.5">
           <Link
             href={isAdmin ? "/admin" : isSignedIn ? "/" : "/login"}

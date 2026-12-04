@@ -288,6 +288,7 @@ export function EditorialLandingPage({
           ===================================================================== */}
       <header
         ref={headerRef}
+        data-folion-nav-header="true"
         className="folio-safe-top sticky top-0 z-30 border-b border-[var(--landing-border)] bg-[var(--landing-canvas)]/88 backdrop-blur-md"
       >
         <div className="mx-auto flex h-[60px] max-w-[1180px] items-center justify-between gap-2 px-4 min-[390px]:px-[18px] sm:h-[68px] sm:gap-4 sm:px-6 lg:px-10">

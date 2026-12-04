@@ -29,6 +29,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { startNavigationProgress } from "@/components/ui/navigation-progress";
 import { PAGE_STACK_CLASS } from "@/components/layout/page-header";
 import { cn } from "@/lib/utils";
 
@@ -83,8 +84,15 @@ export function UsersManager({
       if (trimmed) params.set("q", trimmed);
       if (nextPage > 1) params.set("page", String(nextPage));
       const qs = params.toString();
+      const targetHref = qs ? `/admin/users?${qs}` : "/admin/users";
+      if (
+        typeof window !== "undefined" &&
+        `${window.location.pathname}${window.location.search}` !== targetHref
+      ) {
+        startNavigationProgress();
+      }
       startTransition(() => {
-        router.push(qs ? `/admin/users?${qs}` : "/admin/users");
+        router.push(targetHref);
       });
     },
     [router]

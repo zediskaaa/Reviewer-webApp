@@ -321,7 +321,13 @@ export function LegalCenterView({
       )}
     >
       {/* Top Header */}
-      <div className="shrink-0 px-4 pt-4 pb-3 sm:px-6 sm:pt-5 sm:pb-3.5">
+      <div
+        data-folion-nav-header={mode === "page" ? "true" : undefined}
+        className={cn(
+          "shrink-0 px-4 pt-4 pb-3 sm:px-6 sm:pt-5 sm:pb-3.5",
+          mode === "page" && "relative"
+        )}
+      >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             {mode === "page" && backHref ? (

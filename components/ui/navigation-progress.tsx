@@ -1,17 +1,47 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { usePathname, useSearchParams } from "next/navigation";
 
 const NAV_START_EVENT = "folio:nav-start";
+const COMPACT_HEADER_MEDIA_QUERY = "(max-width: 1023px)";
+const NAV_HEADER_SELECTOR = '[data-folion-nav-header="true"]';
 
 /**
- * Triggers the global top navigation progress bar for programmatic route
- * transitions (e.g., signing in, creating an account, or signing out).
+ * Triggers the global navigation progress bar for programmatic route
+ * transitions (e.g., signing in, searching, paginating, or signing out).
  */
 export function startNavigationProgress(): void {
   if (typeof window === "undefined") return;
   window.dispatchEvent(new Event(NAV_START_EVENT));
+}
+
+function subscribeCompactViewport(onChange: () => void): () => void {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return () => {};
+  }
+  const mq = window.matchMedia(COMPACT_HEADER_MEDIA_QUERY);
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+}
+
+function getCompactViewportSnapshot(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
+  return window.matchMedia(COMPACT_HEADER_MEDIA_QUERY).matches;
+}
+
+function resolveConnectedNavHeader(): HTMLElement | null {
+  if (typeof document === "undefined") return null;
+  const candidates = document.querySelectorAll<HTMLElement>(NAV_HEADER_SELECTOR);
+  for (const el of candidates) {
+    if (el.isConnected && el.getClientRects().length > 0) {
+      return el;
+    }
+  }
+  return null;
 }
 
 function NavigationProgressInner() {
@@ -19,10 +49,19 @@ function NavigationProgressInner() {
   const searchParams = useSearchParams();
   const routeKey = `${pathname}?${searchParams.toString()}`;
 
+  const isCompactViewport = React.useSyncExternalStore(
+    subscribeCompactViewport,
+    getCompactViewportSnapshot,
+    () => false
+  );
+
   const [state, setState] = React.useState<{
     visible: boolean;
     progress: number;
   }>({ visible: false, progress: 0 });
+  const [headerTarget, setHeaderTarget] = React.useState<HTMLElement | null>(
+    null
+  );
 
   const timersRef = React.useRef<number[]>([]);
   const clearAllTimers = React.useCallback(() => {
@@ -31,6 +70,32 @@ function NavigationProgressInner() {
     }
     timersRef.current = [];
   }, []);
+
+  // Track the active panel's sticky header while visible on mobile/tablet so the
+  // loading bar stays anchored right along the header's bottom border across every panel.
+  React.useEffect(() => {
+    if (!state.visible || !isCompactViewport) {
+      return;
+    }
+
+    const syncTarget = () => {
+      const next = resolveConnectedNavHeader();
+      setHeaderTarget((prev) => (prev === next ? prev : next));
+    };
+
+    const rafId = window.requestAnimationFrame(syncTarget);
+
+    if (typeof MutationObserver === "undefined" || !document.body) {
+      return () => window.cancelAnimationFrame(rafId);
+    }
+
+    const observer = new MutationObserver(syncTarget);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      observer.disconnect();
+    };
+  }, [state.visible, isCompactViewport, routeKey]);
 
   // Complete cleanly whenever navigation finishes
   React.useEffect(() => {
@@ -53,6 +118,9 @@ function NavigationProgressInner() {
     (delayMs: number) => {
       clearAllTimers();
       const startTimer = window.setTimeout(() => {
+        if (getCompactViewportSnapshot()) {
+          setHeaderTarget(resolveConnectedNavHeader());
+        }
         setState({ visible: true, progress: 35 });
         const trickle1 = window.setTimeout(() => {
           setState((prev) =>
@@ -132,6 +200,32 @@ function NavigationProgressInner() {
 
   if (!state.visible) return null;
 
+  // On phones & compact viewports, anchor directly along the bottom edge of whichever
+  // panel header is active (Workspace, Admin Console, Landing, Delete Account, Legal)
+  // so it never hides above the OS status bar.
+  if (isCompactViewport && headerTarget && headerTarget.isConnected) {
+    return createPortal(
+      <div
+        role="progressbar"
+        aria-label="Page navigation loading"
+        aria-valuenow={state.progress}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        data-placement="header-bottom"
+        className="pointer-events-none absolute inset-x-0 -bottom-[1.5px] z-40 h-[3px] overflow-hidden bg-brand/12"
+      >
+        <div
+          className="h-full rounded-r-full bg-brand shadow-[0_0_8px_rgba(112,84,232,0.45)] transition-[width,opacity] duration-200 ease-out"
+          style={{
+            width: `${state.progress}%`,
+            opacity: state.progress >= 100 ? 0 : 1,
+          }}
+        />
+      </div>,
+      headerTarget
+    );
+  }
+
   return (
     <div
       role="progressbar"
@@ -139,10 +233,15 @@ function NavigationProgressInner() {
       aria-valuenow={state.progress}
       aria-valuemin={0}
       aria-valuemax={100}
-      className="pointer-events-none fixed inset-x-0 top-0 z-[100] h-[2.5px] bg-transparent"
+      data-placement={isCompactViewport ? "safe-top" : "viewport-top"}
+      className={
+        isCompactViewport
+          ? "pointer-events-none fixed inset-x-0 top-[var(--folion-safe-top,0px)] z-[100] h-[3px] overflow-hidden bg-brand/12"
+          : "pointer-events-none fixed inset-x-0 top-0 z-[100] h-[2.5px] bg-transparent"
+      }
     >
       <div
-        className="h-full bg-brand transition-[width,opacity] duration-200 ease-out"
+        className="h-full rounded-r-full bg-brand transition-[width,opacity] duration-200 ease-out"
         style={{
           width: `${state.progress}%`,
           opacity: state.progress >= 100 ? 0 : 1,
