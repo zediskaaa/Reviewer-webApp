@@ -2283,3 +2283,129 @@
     transition: none !important;
   }
 }
+
+/* ============================================================================
+   Folion Installed App Launch Splash (Slow Luxury Heartbeat — PWA Standalone)
+   ============================================================================ */
+.folio-app-launch-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  align-items: center;
+  justify-content: center;
+  background-color: #f8f6f9;
+  opacity: 1;
+  transition: opacity 460ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: auto;
+}
+
+.dark .folio-app-launch-splash {
+  background-color: #0e0e11;
+}
+
+html[data-folion-pwa-splash="exiting"] .folio-app-launch-splash {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.folio-app-launch-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 176px;
+  height: 176px;
+}
+
+.folio-app-launch-aura {
+  position: absolute;
+  inset: -26px;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    rgba(112, 84, 232, 0.22) 0%,
+    rgba(157, 124, 232, 0.09) 48%,
+    transparent 74%
+  );
+  filter: blur(22px);
+  will-change: transform, opacity;
+  animation: folio-launch-aura-breath 2.6s cubic-bezier(0.42, 0, 0.2, 1) infinite;
+}
+
+.dark .folio-app-launch-aura {
+  background: radial-gradient(
+    circle,
+    rgba(147, 108, 232, 0.36) 0%,
+    rgba(112, 84, 232, 0.14) 48%,
+    transparent 74%
+  );
+}
+
+.folio-app-launch-emblem {
+  position: relative;
+  width: 116px;
+  height: 116px;
+  will-change: transform, opacity;
+  filter: drop-shadow(0 16px 28px rgba(72, 42, 160, 0.24));
+  animation: folio-launch-heartbeat 2.6s cubic-bezier(0.42, 0, 0.2, 1) infinite;
+  transition:
+    transform 460ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 460ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dark .folio-app-launch-emblem {
+  filter:
+    drop-shadow(0 18px 34px rgba(8, 5, 24, 0.72))
+    drop-shadow(0 0 22px rgba(166, 133, 232, 0.22));
+}
+
+html[data-folion-pwa-splash="exiting"] .folio-app-launch-emblem {
+  animation: none;
+  transform: scale(1.045);
+  opacity: 0;
+}
+
+@keyframes folio-launch-heartbeat {
+  0%,
+  66%,
+  100% {
+    transform: scale(1);
+  }
+  15% {
+    transform: scale(1.06);
+  }
+  27% {
+    transform: scale(1.012);
+  }
+  42% {
+    transform: scale(1.08);
+  }
+}
+
+@keyframes folio-launch-aura-breath {
+  0%,
+  66%,
+  100% {
+    transform: scale(0.94);
+    opacity: 0.42;
+  }
+  15% {
+    transform: scale(1.09);
+    opacity: 0.78;
+  }
+  27% {
+    transform: scale(1);
+    opacity: 0.52;
+  }
+  42% {
+    transform: scale(1.18);
+    opacity: 0.92;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .folio-app-launch-emblem,
+  .folio-app-launch-aura {
+    animation: none !important;
+  }
+}

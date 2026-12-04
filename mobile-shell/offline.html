@@ -147,6 +147,12 @@
     </main>
     <script>
       (function () {
+        try {
+          if (window.FolionNativeSplash && window.FolionNativeSplash.dismissImmediate) {
+            window.FolionNativeSplash.dismissImmediate();
+          }
+        } catch (e) {}
+
         var TARGET = "https://folionz.vercel.app/";
         var btn = document.getElementById("retry-btn");
         var status = document.getElementById("status-msg");

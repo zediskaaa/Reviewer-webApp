@@ -7,8 +7,9 @@
 }
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 
-# Preserve Folion MainActivity
+# Preserve Folion MainActivity and its native splash JS bridge
 -keep class app.folionz.android.MainActivity { *; }
+-keep class app.folionz.android.MainActivity$NativeSplashBridge { *; }
 
 # Apache Cordova compatibility classes bundled by Capacitor
 -keep class org.apache.cordova.** { *; }

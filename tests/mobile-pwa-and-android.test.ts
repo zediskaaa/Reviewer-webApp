@@ -213,6 +213,12 @@ describe("Android Capacitor project hardening & Play Store compliance invariants
     expect(mainActivity).toContain("setAllowFileAccess(false)");
     expect(mainActivity).toContain("setAllowUniversalAccessFromFileURLs(false)");
     expect(mainActivity).toContain("MIXED_CONTENT_NEVER_ALLOW");
+    expect(mainActivity).toContain("attachNativeHeartbeatSplash");
+    expect(mainActivity).toContain("FolionNativeSplash");
+
+    const css = readRepoFile("app/globals.css");
+    expect(css).toContain("@keyframes folio-launch-heartbeat");
+    expect(css).toContain("folio-app-launch-splash");
 
     const appGradle = readRepoFile("android/app/build.gradle");
     expect(appGradle).toContain("minifyEnabled true");

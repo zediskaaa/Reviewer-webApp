@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { usePathname } from "next/navigation";
 import { Capacitor } from "@capacitor/core";
 import { useTheme } from "@/components/providers/theme-provider";
 import { triggerTopBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
@@ -31,6 +32,8 @@ function persistAppShellCookie(value: "android" | "pwa"): void {
  */
 export function NativeAppBridge() {
   const { resolvedTheme } = useTheme();
+  const pathname = usePathname();
+  const nativeSplashDismissedRef = React.useRef(false);
 
   // 1. Detect installed native Capacitor shell or standalone iOS/iPadOS PWA once on mount
   React.useEffect(() => {
@@ -74,21 +77,47 @@ export function NativeAppBridge() {
     };
   }, [resolvedTheme]);
 
-  // 3. Bind native SplashScreen dismissal, Android Back button, Keyboard, Deep Links & External Browser
+  // 2b. Dismiss native Android slow-heartbeat launch overlay once login/workspace paints
+  React.useEffect(() => {
+    if (typeof window === "undefined" || !Capacitor.isNativePlatform()) return;
+    if (nativeSplashDismissedRef.current) return;
+
+    let cancelled = false;
+    const raf1 = window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        if (cancelled || nativeSplashDismissedRef.current) return;
+        if (pathname === "/" && document.getElementById("landing-main")) {
+          return;
+        }
+        nativeSplashDismissedRef.current = true;
+        const nativeSplashBridge = (
+          window as Window & {
+            FolionNativeSplash?: { dismiss?: () => void };
+          }
+        ).FolionNativeSplash;
+        nativeSplashBridge?.dismiss?.();
+        void import("@capacitor/splash-screen")
+          .then(({ SplashScreen }) => {
+            if (!cancelled) {
+              void SplashScreen.hide({ fadeOutDuration: 180 }).catch(() => {});
+            }
+          })
+          .catch(() => {});
+      });
+    });
+
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(raf1);
+    };
+  }, [pathname]);
+
+  // 3. Bind Android Back button, Keyboard, Deep Links & External Browser
   React.useEffect(() => {
     if (typeof window === "undefined" || !Capacitor.isNativePlatform()) return;
 
     let disposed = false;
     const cleanups: Array<() => void> = [];
-
-    // Hide native splash screen as soon as React is hydrated and interactive (no artificial delay)
-    void import("@capacitor/splash-screen")
-      .then(({ SplashScreen }) => {
-        if (!disposed) {
-          void SplashScreen.hide({ fadeOutDuration: 180 }).catch(() => {});
-        }
-      })
-      .catch(() => {});
 
     // Hardware & gesture Back button -> Folion's centralized LIFO BackNavigationStack
     void import("@capacitor/app")

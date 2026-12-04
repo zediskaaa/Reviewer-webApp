@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { NavigationProgress } from "@/components/ui/navigation-progress";
 import { PwaRuntime } from "@/components/pwa/pwa-runtime";
 import { NativeAppBridge } from "@/components/mobile/native-app-bridge";
+import { AppLaunchSplash } from "@/components/mobile/app-launch-splash";
 import "./globals.css";
 
 const dmSans = DM_Sans({
@@ -112,7 +113,8 @@ export const viewport: Viewport = {
   ],
 };
 
-// Runs synchronously before first paint to prevent light/dark flicker
+// Runs synchronously before first paint to prevent light/dark flicker and arm
+// the calm heartbeat launch splash exclusively for installed standalone PWAs.
 const themeInitScript = `
 (function() {
   try {
@@ -126,12 +128,18 @@ const themeInitScript = `
       document.documentElement.classList.remove('dark');
       document.documentElement.style.colorScheme = 'light';
     }
+    var isStandalonePwa = (window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches));
+    var hasNativeSplash = Boolean(window.FolionNativeSplash || (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()));
+    if (isStandalonePwa && !hasNativeSplash && sessionStorage.getItem('folion:launch_splash_seen') !== '1') {
+      window.__FOLION_SPLASH_START__ = Date.now();
+      document.documentElement.dataset.folionPwaSplash = 'active';
+    }
   } catch (e) {}
 })();
 `;
 
 // Critical pre-stylesheet canvas fallback prevents a plain white flash during full-document auth transitions
-const criticalThemeCanvasCss = `html{background-color:var(--background,#f2f2f2);color:var(--foreground,#141414)}html.dark{background-color:var(--background,#0e0e11);color:var(--foreground,#f5f5f7)}`;
+const criticalThemeCanvasCss = `html{background-color:var(--background,#f8f6f9);color:var(--foreground,#141414)}html.dark{background-color:var(--background,#0e0e11);color:var(--foreground,#f5f5f7)}#folion-pwa-splash{display:none}html[data-folion-pwa-splash="active"] #folion-pwa-splash,html[data-folion-pwa-splash="exiting"] #folion-pwa-splash{display:flex}`;
 
 export default function RootLayout({
   children,
@@ -154,6 +162,7 @@ export default function RootLayout({
             <NavigationProgress />
             <NativeAppBridge />
             <PwaRuntime />
+            <AppLaunchSplash />
             {children}
             <AppToaster />
           </TooltipProvider>
