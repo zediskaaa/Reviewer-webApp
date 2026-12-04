@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { sendBrevoEmail } from "@/lib/email/brevo";
+import {
+  getMissingBrevoDeliveryVars,
+  sendBrevoEmail,
+} from "@/lib/email/brevo";
 import {
   buildResetPasswordTemplate,
   buildVerifyEmailTemplate,
@@ -118,6 +121,24 @@ describe("Brevo REST API v3 client", () => {
       error: "Key not found",
       statusCode: 401,
     });
+  });
+
+  it("reports missing required env vars for strict Brevo-only auth delivery", () => {
+    expect(
+      getMissingBrevoDeliveryVars({
+        brevoApiKey: "",
+        brevoSenderEmail: "",
+        hasSupabaseSecretKey: false,
+      })
+    ).toEqual(["BREVO_API_KEY", "BREVO_SENDER_EMAIL", "SUPABASE_SECRET_KEY"]);
+
+    expect(
+      getMissingBrevoDeliveryVars({
+        brevoApiKey: "xkeysib-123",
+        brevoSenderEmail: "no-reply@folion.app",
+        hasSupabaseSecretKey: true,
+      })
+    ).toEqual([]);
   });
 });
 

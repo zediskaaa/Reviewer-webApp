@@ -24,6 +24,22 @@ export function hasBrevoApiKey(): boolean {
   return Boolean(process.env.BREVO_API_KEY?.trim());
 }
 
+/**
+ * Lists any server environment variables still required for strict Brevo-only
+ * auth email delivery (zero fallback to Supabase's built-in mailer).
+ */
+export function getMissingBrevoDeliveryVars(env: {
+  brevoApiKey?: string;
+  brevoSenderEmail?: string;
+  hasSupabaseSecretKey: boolean;
+}): string[] {
+  const missing: string[] = [];
+  if (!env.brevoApiKey?.trim()) missing.push("BREVO_API_KEY");
+  if (!env.brevoSenderEmail?.trim()) missing.push("BREVO_SENDER_EMAIL");
+  if (!env.hasSupabaseSecretKey) missing.push("SUPABASE_SECRET_KEY");
+  return missing;
+}
+
 export function getBrevoConfig(): BrevoConfig | null {
   if (typeof window !== "undefined") {
     throw new Error("Brevo configuration is strictly server-only.");
