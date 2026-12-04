@@ -106,6 +106,9 @@ const themeInitScript = `
 })();
 `;
 
+// Critical pre-stylesheet canvas fallback prevents a plain white flash during full-document auth transitions
+const criticalThemeCanvasCss = `html{background-color:var(--background,#f2f2f2);color:var(--foreground,#141414)}html.dark{background-color:var(--background,#0e0e11);color:var(--foreground,#f5f5f7)}`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -118,6 +121,7 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
+        <style dangerouslySetInnerHTML={{ __html: criticalThemeCanvasCss }} />
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body className="min-h-screen bg-background text-foreground font-sans antialiased">

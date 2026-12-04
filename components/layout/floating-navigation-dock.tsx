@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import {
   AdminIcon,
@@ -30,6 +30,8 @@ import { IconTooltip } from "@/components/ui/tooltip";
 import { useFloatingDismiss } from "@/hooks/use-floating-dismiss";
 import { useBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
 import { notifyError, notifyInfo } from "@/lib/ui/toast";
+import { navigateAcrossAuthBoundary } from "@/lib/routing/auth-navigation";
+import { startNavigationProgress } from "@/components/ui/navigation-progress";
 import type { LegalDocId } from "@/lib/legal/policies";
 import { cn } from "@/lib/utils";
 
@@ -122,7 +124,6 @@ function isRouteMatch(pathname: string, href: string, exact = false): boolean {
 
 export function FloatingNavigationDock() {
   const pathname = usePathname();
-  const router = useRouter();
   const { isAdmin, signOutClientCleanup } = useWorkspaceAuth();
   const { suppressed } = useFloatingDockState();
 
@@ -257,6 +258,7 @@ export function FloatingNavigationDock() {
   const handleLogout = async () => {
     if (signingOut) return;
     setSigningOut(true);
+    let redirecting = false;
     try {
       await signOutClientCleanup();
       const supabase = createClient();
@@ -265,16 +267,19 @@ export function FloatingNavigationDock() {
         notifyError("Unable to sign out", error);
         return;
       }
+      redirecting = true;
       closeMore(false);
       notifyInfo("Signed out", {
         description: "Cached content was cleared from this browser.",
       });
-      router.replace("/login");
-      router.refresh();
+      startNavigationProgress();
+      navigateAcrossAuthBoundary("/login");
     } catch (err) {
       notifyError("Unable to sign out", err);
     } finally {
-      setSigningOut(false);
+      if (!redirecting) {
+        setSigningOut(false);
+      }
     }
   };
 

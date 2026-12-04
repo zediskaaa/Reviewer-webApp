@@ -31,6 +31,7 @@ export function AuthShell({
       <div className="folio-auth-mobile-header">
         <Link
           href="/"
+          prefetch={false}
           className="group inline-flex items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           <BrandMark size="lg" />

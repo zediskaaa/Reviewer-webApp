@@ -30,6 +30,19 @@ export default function RegisterPage() {
   const [legalDoc, setLegalDoc] = React.useState<LegalDocId>("terms");
   const submitLockRef = React.useRef(false);
 
+  React.useEffect(() => {
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        submitLockRef.current = false;
+        setPhase("idle");
+      }
+    };
+    window.addEventListener("pageshow", handlePageShow);
+    return () => {
+      window.removeEventListener("pageshow", handlePageShow);
+    };
+  }, []);
+
   const openLegal = (doc: LegalDocId) => {
     setLegalDoc(doc);
     setLegalOpen(true);

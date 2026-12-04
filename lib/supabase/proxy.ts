@@ -29,6 +29,15 @@ function applyCookies(source: NextResponse, target: NextResponse): NextResponse 
   return target;
 }
 
+function createNoStoreRedirect(
+  source: NextResponse,
+  targetUrl: URL
+): NextResponse {
+  const response = NextResponse.redirect(targetUrl);
+  response.headers.set("Cache-Control", "private, no-store, max-age=0");
+  return applyCookies(source, response);
+}
+
 export async function updateAppSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
   const { url, publishableKey } = getSupabaseEnv();
@@ -85,7 +94,7 @@ export async function updateAppSession(request: NextRequest) {
       const target = request.nextUrl.clone();
       target.pathname = "/login";
       target.search = "?error=suspended";
-      return applyCookies(supabaseResponse, NextResponse.redirect(target));
+      return createNoStoreRedirect(supabaseResponse, target);
     }
     return supabaseResponse;
   }
@@ -105,7 +114,7 @@ export async function updateAppSession(request: NextRequest) {
         const target = request.nextUrl.clone();
         target.pathname = "/login";
         target.search = "";
-        return applyCookies(supabaseResponse, NextResponse.redirect(target));
+        return createNoStoreRedirect(supabaseResponse, target);
       }
       supabaseResponse.headers.set("Accept-CH", "Sec-CH-UA-Mobile");
       return supabaseResponse;
@@ -123,7 +132,7 @@ export async function updateAppSession(request: NextRequest) {
     if (safeNext !== "/") {
       target.searchParams.set("next", safeNext);
     }
-    return applyCookies(supabaseResponse, NextResponse.redirect(target));
+    return createNoStoreRedirect(supabaseResponse, target);
   }
 
   // 3. Authenticated but email NOT verified
@@ -137,7 +146,7 @@ export async function updateAppSession(request: NextRequest) {
     if (user.email) {
       target.searchParams.set("email", user.email);
     }
-    return applyCookies(supabaseResponse, NextResponse.redirect(target));
+    return createNoStoreRedirect(supabaseResponse, target);
   }
 
   // 4. Verified user visiting login / register / forgot-password -> send to workspace
@@ -155,7 +164,7 @@ export async function updateAppSession(request: NextRequest) {
     const [destPath, destQuery] = destination.split("?");
     target.pathname = destPath || "/";
     target.search = destQuery ? `?${destQuery}` : "";
-    return applyCookies(supabaseResponse, NextResponse.redirect(target));
+    return createNoStoreRedirect(supabaseResponse, target);
   }
 
   // 5. Protected administrator routes
@@ -163,7 +172,7 @@ export async function updateAppSession(request: NextRequest) {
     const target = request.nextUrl.clone();
     target.pathname = "/";
     target.search = "";
-    return applyCookies(supabaseResponse, NextResponse.redirect(target));
+    return createNoStoreRedirect(supabaseResponse, target);
   }
 
   return supabaseResponse;

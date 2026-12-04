@@ -2,13 +2,13 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createClient } from "@/lib/supabase/client";
 import { resetPasswordSchema } from "@/lib/validation/schemas";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
 import { notifySuccess } from "@/lib/ui/toast";
+import { navigateAcrossAuthBoundary } from "@/lib/routing/auth-navigation";
 import { startNavigationProgress } from "@/components/ui/navigation-progress";
 import type { z } from "zod";
 import { AuthShell } from "@/components/auth/auth-shell";
@@ -20,10 +20,22 @@ import { Label } from "@/components/ui/label";
 type ResetValues = z.infer<typeof resetPasswordSchema>;
 
 export default function ResetPasswordPage() {
-  const router = useRouter();
   const [formError, setFormError] = React.useState<string | null>(null);
   const [phase, setPhase] = React.useState<"idle" | "submitting" | "redirecting">("idle");
   const submitLockRef = React.useRef(false);
+
+  React.useEffect(() => {
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        submitLockRef.current = false;
+        setPhase("idle");
+      }
+    };
+    window.addEventListener("pageshow", handlePageShow);
+    return () => {
+      window.removeEventListener("pageshow", handlePageShow);
+    };
+  }, []);
 
   const {
     register,
@@ -67,7 +79,7 @@ export default function ResetPasswordPage() {
       notifySuccess("Password updated", {
         description: "Sign in with your new password.",
       });
-      router.replace("/login?reset=1");
+      navigateAcrossAuthBoundary("/login?reset=1");
     } catch {
       submitLockRef.current = false;
       setPhase("idle");

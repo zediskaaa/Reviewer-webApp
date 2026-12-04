@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   Loader2,
   PanelLeftClose,
@@ -26,6 +26,8 @@ import { useWorkspaceAuth } from "@/components/providers/workspace-provider";
 import { IconTooltip } from "@/components/ui/tooltip";
 import { BrandMark } from "@/components/ui/brand-mark";
 import { notifyError, notifyInfo } from "@/lib/ui/toast";
+import { navigateAcrossAuthBoundary } from "@/lib/routing/auth-navigation";
+import { startNavigationProgress } from "@/components/ui/navigation-progress";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -62,7 +64,6 @@ export function SidebarNavigation({
   showCollapseButton = false,
 }: SidebarContentProps) {
   const pathname = usePathname();
-  const router = useRouter();
   const { isAdmin, signOutClientCleanup } = useWorkspaceAuth();
   const [signingOut, setSigningOut] = React.useState(false);
 
@@ -74,6 +75,7 @@ export function SidebarNavigation({
   const handleLogout = async () => {
     if (signingOut) return;
     setSigningOut(true);
+    let redirecting = false;
     try {
       await signOutClientCleanup();
       const supabase = createClient();
@@ -82,16 +84,19 @@ export function SidebarNavigation({
         notifyError("Unable to sign out", error);
         return;
       }
+      redirecting = true;
       notifyInfo("Signed out", {
         description: "Cached content was cleared from this browser.",
       });
       onNavigate?.();
-      router.replace("/login");
-      router.refresh();
+      startNavigationProgress();
+      navigateAcrossAuthBoundary("/login");
     } catch (err) {
       notifyError("Unable to sign out", err);
     } finally {
-      setSigningOut(false);
+      if (!redirecting) {
+        setSigningOut(false);
+      }
     }
   };
 

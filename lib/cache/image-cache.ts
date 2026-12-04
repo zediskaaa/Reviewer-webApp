@@ -64,6 +64,8 @@ function openImageDb(): Promise<IDBDatabase> {
     req.onsuccess = () => resolve(req.result);
     req.onerror = () =>
       reject(req.error ?? new Error("Failed to open image cache DB"));
+    req.onblocked = () =>
+      reject(new Error("Image cache IndexedDB open was blocked"));
   });
 }
 

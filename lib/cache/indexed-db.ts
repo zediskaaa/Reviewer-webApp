@@ -103,6 +103,8 @@ function openCacheDb(): Promise<IDBDatabase> {
     request.onsuccess = () => resolve(request.result);
     request.onerror = () =>
       reject(request.error ?? new Error("Failed to open IndexedDB"));
+    request.onblocked = () =>
+      reject(new Error("IndexedDB open was blocked by another tab"));
   });
 }
 

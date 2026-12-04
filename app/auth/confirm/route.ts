@@ -14,6 +14,12 @@ const ALLOWED_OTP_TYPES = new Set<EmailOtpType>([
   "email_change",
 ]);
 
+function redirectNoStore(target: URL): NextResponse {
+  const response = NextResponse.redirect(target);
+  response.headers.set("Cache-Control", "private, no-store, max-age=0");
+  return response;
+}
+
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const tokenHash = searchParams.get("token_hash");
@@ -40,7 +46,7 @@ export async function GET(request: NextRequest) {
         const suspendedTarget = request.nextUrl.clone();
         suspendedTarget.pathname = "/login";
         suspendedTarget.search = "?error=suspended";
-        return NextResponse.redirect(suspendedTarget);
+        return redirectNoStore(suspendedTarget);
       }
 
       const target = request.nextUrl.clone();
@@ -53,7 +59,7 @@ export async function GET(request: NextRequest) {
         target.pathname = path || "/";
         target.search = query ? `?${query}` : "?verified=1";
       }
-      return NextResponse.redirect(target);
+      return redirectNoStore(target);
     }
   } else if (code) {
     const { data, error } = await supabase.auth.exchangeCodeForSession(code);
@@ -63,7 +69,7 @@ export async function GET(request: NextRequest) {
         const suspendedTarget = request.nextUrl.clone();
         suspendedTarget.pathname = "/login";
         suspendedTarget.search = "?error=suspended";
-        return NextResponse.redirect(suspendedTarget);
+        return redirectNoStore(suspendedTarget);
       }
 
       const target = request.nextUrl.clone();
@@ -76,7 +82,7 @@ export async function GET(request: NextRequest) {
         target.pathname = path || "/";
         target.search = query ? `?${query}` : "?verified=1";
       }
-      return NextResponse.redirect(target);
+      return redirectNoStore(target);
     }
   }
 
@@ -90,5 +96,5 @@ export async function GET(request: NextRequest) {
     errorTarget.pathname = "/verify-email";
     errorTarget.searchParams.set("error", "invalid_or_expired");
   }
-  return NextResponse.redirect(errorTarget);
+  return redirectNoStore(errorTarget);
 }

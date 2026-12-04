@@ -15,6 +15,7 @@ import {
 } from "@/lib/supabase/auth-helpers";
 import { loginSchema } from "@/lib/validation/schemas";
 import { notifySuccess } from "@/lib/ui/toast";
+import { navigateAcrossAuthBoundary } from "@/lib/routing/auth-navigation";
 import { startNavigationProgress } from "@/components/ui/navigation-progress";
 import type { z } from "zod";
 import { AuthShell } from "@/components/auth/auth-shell";
@@ -51,13 +52,18 @@ function LoginFormContent() {
 
   // Synchronous ref guard prevents double-clicks / rapid Enter key spamming before React re-renders
   const submitLockRef = React.useRef(false);
-  const fallbackNavTimerRef = React.useRef<number | null>(null);
 
+  // If the browser restores /login from Back/Forward Cache, unlock the form cleanly
   React.useEffect(() => {
-    return () => {
-      if (fallbackNavTimerRef.current !== null) {
-        window.clearTimeout(fallbackNavTimerRef.current);
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        submitLockRef.current = false;
+        setPhase("idle");
       }
+    };
+    window.addEventListener("pageshow", handlePageShow);
+    return () => {
+      window.removeEventListener("pageshow", handlePageShow);
     };
   }, []);
 
@@ -78,19 +84,20 @@ function LoginFormContent() {
   const isLocked = isSubmitting || phase !== "idle";
 
   const beginRedirect = React.useCallback(
-    (destination: string, nextPhase: "redirecting_workspace" | "redirecting_verify") => {
+    (
+      destination: string,
+      nextPhase: "redirecting_workspace" | "redirecting_verify",
+      options?: { hardNavigation?: boolean }
+    ) => {
       setPhase(nextPhase);
       startNavigationProgress();
-      router.replace(destination);
-      router.refresh();
 
-      // Resilience fallback if client router navigation stalls on a flaky network
-      if (fallbackNavTimerRef.current !== null) {
-        window.clearTimeout(fallbackNavTimerRef.current);
+      if (options?.hardNavigation !== false) {
+        navigateAcrossAuthBoundary(destination);
+        return;
       }
-      fallbackNavTimerRef.current = window.setTimeout(() => {
-        window.location.assign(destination);
-      }, 10000);
+
+      router.replace(destination);
     },
     [router]
   );
@@ -114,7 +121,8 @@ function LoginFormContent() {
         if (msg.includes("email not confirmed")) {
           beginRedirect(
             `/verify-email?email=${encodeURIComponent(values.email)}`,
-            "redirecting_verify"
+            "redirecting_verify",
+            { hardNavigation: false }
           );
           return;
         }

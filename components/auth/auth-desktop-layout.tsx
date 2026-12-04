@@ -60,6 +60,7 @@ export function AuthDesktopLayout({ children }: { children: React.ReactNode }) {
         <div className="folio-editorial-reveal-1 relative z-10 flex items-center justify-between">
           <Link
             href="/"
+            prefetch={false}
             className="group inline-flex items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[#0D0C12]"
           >
             <BrandMark size="sm" />
