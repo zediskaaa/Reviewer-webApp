@@ -34,7 +34,6 @@ export default async function AdminOverviewPage() {
     <div className={PAGE_STACK_CLASS}>
       <PageHeader
         title="Account Overview"
-        description="Monitor registered accounts and basic account status across Folion."
         actions={
           <Button asChild className={PRIMARY_ACTION_BUTTON_CLASS}>
             <Link href="/admin/users" prefetch={false}>
@@ -152,10 +151,8 @@ export default async function AdminOverviewPage() {
             <CardTitle className="text-lg font-semibold">
               Search and Manage Accounts
             </CardTitle>
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              Search registered accounts by email, inspect verification and
-              suspension status, suspend or reactivate access, or permanently
-              delete accounts.
+            <p className="text-sm text-muted-foreground">
+              Search by email, inspect status, suspend/reactivate, or delete accounts.
             </p>
           </CardHeader>
           <CardContent>
@@ -177,19 +174,10 @@ export default async function AdminOverviewPage() {
             <CardTitle className="text-lg font-semibold">
               Private Study Material Isolation
             </CardTitle>
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              Administrator capabilities are intentionally limited to account
-              lifecycle operations. Users&apos; subjects, topics, reviewer notes,
-              and question banks remain strictly private and inaccessible from
-              this console.
+            <p className="text-sm text-muted-foreground">
+              Admins manage account lifecycle only. User study data stays strictly private under Row Level Security.
             </p>
           </CardHeader>
-          <CardContent>
-            <p className="text-xs text-subtle-foreground">
-              Row Level Security enforces ownership checks on every study table,
-              and account deletion cascades cleanly to remove owned data.
-            </p>
-          </CardContent>
         </Card>
       </div>
     </div>

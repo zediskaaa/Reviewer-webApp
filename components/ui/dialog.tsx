@@ -69,7 +69,7 @@ const DialogContent = React.forwardRef<
           onFocusOutside?.(event);
         }}
         className={cn(
-          "folio-dialog fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-1.25rem)] sm:w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-[22px] sm:rounded-[24px] border border-border bg-card p-4 sm:p-6 text-card-foreground shadow-lg max-h-[90dvh] overflow-y-auto overflow-x-hidden focus:outline-none",
+          "folio-dialog fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-1.25rem)] sm:w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-3.5 rounded-[22px] sm:rounded-[24px] border border-border bg-card p-4 sm:p-5 text-card-foreground shadow-lg max-h-[90dvh] overflow-y-auto overflow-x-hidden focus:outline-none",
           className
         )}
         {...props}
@@ -88,7 +88,7 @@ const DialogContent = React.forwardRef<
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
 function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex flex-col gap-1.5 pr-8", className)} {...props} />;
+  return <div className={cn("flex flex-col gap-1 pr-8", className)} {...props} />;
 }
 
 function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {

@@ -37,10 +37,7 @@ export default async function AdminUsersPage({
 
   return (
     <div className={PAGE_STACK_CLASS}>
-      <PageHeader
-        title="User Management"
-        description="Search accounts by email, review account status, suspend or reactivate access, and remove accounts when required."
-      />
+      <PageHeader title="User Management" />
 
       {!result.configured ? (
         <Card className="border-highlight/40">

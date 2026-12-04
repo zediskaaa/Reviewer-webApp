@@ -11,7 +11,7 @@ const noopSubscribe = () => () => {};
 
 interface AuthShellProps {
   title: string;
-  description: string;
+  description?: string;
   children: React.ReactNode;
   footer?: React.ReactNode;
 }
@@ -64,13 +64,15 @@ export function AuthShell({
         </div>
 
         <Card>
-          <CardHeader className="space-y-1.5 pb-4">
+          <CardHeader className="space-y-1 pb-3">
             <CardTitle className="text-2xl font-semibold tracking-tight">
               {title}
             </CardTitle>
-            <CardDescription>{description}</CardDescription>
+            {description ? (
+              <CardDescription>{description}</CardDescription>
+            ) : null}
           </CardHeader>
-          <CardContent className="space-y-5">{children}</CardContent>
+          <CardContent className="space-y-4">{children}</CardContent>
         </Card>
 
         {footer ? (

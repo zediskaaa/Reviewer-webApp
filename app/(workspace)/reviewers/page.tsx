@@ -172,7 +172,6 @@ export default function ReviewersPage() {
     <div className={PAGE_STACK_CLASS}>
       <PageHeader
         title="Reviewers"
-        description="Your private rich-text study notes, fetched on demand and cached locally."
         actions={
           <Button onClick={openCreate} className={PRIMARY_ACTION_BUTTON_CLASS}>
             <Plus className="h-4 w-4" aria-hidden="true" />
@@ -273,8 +272,8 @@ export default function ReviewersPage() {
             hasActiveFilters
               ? "Try adjusting your search or subject filter."
               : hasTopics
-                ? "Create your first Markdown reviewer note for distraction-free study."
-                : "Create a subject and topic first to start writing reviewer notes."
+                ? "Create your first reviewer note to start studying."
+                : "Create a subject and topic first."
           }
           action={
             hasActiveFilters ? (

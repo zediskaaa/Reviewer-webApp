@@ -72,7 +72,6 @@ function VerifyEmailContent() {
   return (
     <AuthShell
       title="Verify your email"
-      description="Open the confirmation link sent to your inbox to activate your private study workspace."
       footer={
         <>
           Already verified?{" "}

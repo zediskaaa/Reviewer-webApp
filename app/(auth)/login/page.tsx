@@ -106,7 +106,6 @@ function LoginFormContent() {
   return (
     <AuthShell
       title="Sign in"
-      description="Access your private subjects, reviewer notes, and practice quizzes."
       footer={
         <>
           Don&apos;t have an account?{" "}

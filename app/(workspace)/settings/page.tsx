@@ -248,18 +248,12 @@ export default function SettingsPage() {
 
   return (
     <div className={cn("mx-auto w-full max-w-[880px]", PAGE_STACK_CLASS)}>
-      <PageHeader
-        title="Settings"
-        description="Manage theme preferences, sound feedback, quiz defaults, offline cache, and local study data for your account."
-      />
+      <PageHeader title="Settings" />
 
       {/* Appearance */}
       <Card>
-        <CardHeader>
+        <CardHeader className="pb-3">
           <CardTitle>Appearance</CardTitle>
-          <CardDescription>
-            Choose light, dark, or match your system preference.
-          </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
@@ -293,12 +287,8 @@ export default function SettingsPage() {
 
       {/* Default Quiz Preferences */}
       <Card>
-        <CardHeader>
+        <CardHeader className="pb-3">
           <CardTitle>Default quiz preferences</CardTitle>
-          <CardDescription>
-            Pre-fill new Practice Quiz sessions with your preferred study
-            settings.
-          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -373,14 +363,9 @@ export default function SettingsPage() {
 
           <div className="space-y-3 border-t border-border pt-4">
             <div className="flex items-center justify-between gap-4">
-              <div>
-                <Label htmlFor="pref-randomize" className="cursor-pointer">
-                  Randomize question order
-                </Label>
-                <p className="text-xs text-muted-foreground">
-                  Shuffle selected questions when generating a quiz.
-                </p>
-              </div>
+              <Label htmlFor="pref-randomize" className="cursor-pointer">
+                Randomize question order
+              </Label>
               <Switch
                 id="pref-randomize"
                 checked={prefs.randomizeOrder}
@@ -391,14 +376,9 @@ export default function SettingsPage() {
             </div>
 
             <div className="flex items-center justify-between gap-4">
-              <div>
-                <Label htmlFor="pref-shuffle" className="cursor-pointer">
-                  Shuffle answer choices
-                </Label>
-                <p className="text-xs text-muted-foreground">
-                  Randomize multiple-choice options and matching pairs.
-                </p>
-              </div>
+              <Label htmlFor="pref-shuffle" className="cursor-pointer">
+                Shuffle answer choices
+              </Label>
               <Switch
                 id="pref-shuffle"
                 checked={prefs.shuffleChoices}
@@ -413,12 +393,10 @@ export default function SettingsPage() {
 
       {/* Local Study Data Export & Import */}
       <Card>
-        <CardHeader>
+        <CardHeader className="pb-3">
           <CardTitle>Local study progress</CardTitle>
           <CardDescription>
-            Export or restore your account&apos;s bookmarks, mistakes, flashcard
-            progress, recent reviewers, and quiz history as a validated JSON
-            file.
+            Back up or restore bookmarks, mistakes, and quiz history as JSON.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
@@ -448,17 +426,11 @@ export default function SettingsPage() {
 
       {/* Private Image Storage & Quota */}
       <Card>
-        <CardHeader>
+        <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2">
             <ImageIcon className="h-5 w-5 text-brand-text" aria-hidden="true" />
             Private Cloudflare R2 storage
           </CardTitle>
-          <CardDescription>
-            Compressed WebP diagrams and study images are stored privately in
-            Cloudflare R2 for your account with zero public access. Active
-            images referenced in reviewers, flashcards, and quizzes are
-            protected from accidental deletion.
-          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {storageUsage ? (
@@ -534,12 +506,8 @@ export default function SettingsPage() {
 
       {/* Cache & Device Data Management */}
       <Card>
-        <CardHeader>
+        <CardHeader className="pb-3">
           <CardTitle>Cache &amp; device storage</CardTitle>
-          <CardDescription>
-            Your cached notes and question banks are isolated to your account
-            and cleared automatically upon logout.
-          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
           {cacheStats ? (

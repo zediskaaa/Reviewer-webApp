@@ -817,7 +817,6 @@ export function FlashcardStudio() {
           <>
             <PageHeader
               title="Flashcards"
-              description="Strengthen your memory through spaced repetition across Basic, Cloze, Image Occlusion, and Question Bank cards."
               meta={
                 queueCounts.all > 0 ? (
                   <Badge variant="brand" className="px-3 py-1 tabular-nums">
@@ -1090,8 +1089,8 @@ export function FlashcardStudio() {
             }
             description={
               allUnits.length > 0
-                ? "Switch back to All cards or pick a different queue/tag filter."
-                : "Create your first Basic, Cloze Deletion, or Image Occlusion flashcard — or add questions to a topic."
+                ? "Switch back to All cards or pick a different filter."
+                : "Create your first flashcard to start studying."
             }
             action={
               allUnits.length > 0 ? (

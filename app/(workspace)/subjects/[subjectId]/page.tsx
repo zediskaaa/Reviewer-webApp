@@ -362,7 +362,7 @@ function SubjectDetailContent() {
           description={
             topicQuery
               ? `No topics matched "${topicQuery}".`
-              : "Create topics under this subject to organize your Markdown reviewer notes and question bank."
+              : "Add a topic to organize notes and questions."
           }
           action={
             topicQuery ? (
@@ -560,15 +560,16 @@ function SubjectDetailContent() {
             <DialogTitle>
               {editingTopic ? "Edit topic" : "New topic"}
             </DialogTitle>
-            <DialogDescription>
-              Topics organize reviewer notes and quiz questions inside{" "}
-              {subject.name}.
+            <DialogDescription className="sr-only">
+              {editingTopic
+                ? `Edit topic inside ${subject.name}.`
+                : `Create a new topic inside ${subject.name}.`}
             </DialogDescription>
           </DialogHeader>
 
           <form
             onSubmit={topicForm.handleSubmit(onSaveTopic)}
-            className="space-y-4"
+            className="space-y-3.5"
             noValidate
           >
             <input type="hidden" {...topicForm.register("subject_id")} />

@@ -210,7 +210,6 @@ function SubjectsContent() {
     <div className={PAGE_STACK_CLASS}>
       <PageHeader
         title="Subjects"
-        description="Organize your private subjects, topics, reviewer notes, and question banks."
         actions={
           <Button onClick={openCreate} className={PRIMARY_ACTION_BUTTON_CLASS}>
             <Plus className="h-4 w-4" aria-hidden="true" />
@@ -261,8 +260,8 @@ function SubjectsContent() {
           title={filter ? "No matching subjects" : "Create your first subject"}
           description={
             filter
-              ? `Nothing matched "${filter}". Try another search keyword.`
-              : "Subjects hold your topics, Markdown reviewer notes, and practice question banks."
+              ? `Nothing matched "${filter}".`
+              : "Create a subject to organize topics, notes, and questions."
           }
           action={
             filter ? (
@@ -450,14 +449,14 @@ function SubjectsContent() {
             <DialogTitle>
               {editingSubject ? "Edit subject" : "New subject"}
             </DialogTitle>
-            <DialogDescription>
-              Subjects group related topics, reviewer notes, and practice questions.
+            <DialogDescription className="sr-only">
+              {editingSubject ? "Edit subject details." : "Create a new subject."}
             </DialogDescription>
           </DialogHeader>
 
           <form
             onSubmit={form.handleSubmit(onSubmit)}
-            className="space-y-4"
+            className="space-y-3.5"
             noValidate
           >
             {submitError ? (

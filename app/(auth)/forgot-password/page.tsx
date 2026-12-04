@@ -67,7 +67,7 @@ function ForgotPasswordContent() {
   return (
     <AuthShell
       title="Forgot password"
-      description="Enter your account email and we will send a secure password reset link."
+      description="Enter your email to receive a reset link."
       footer={
         <>
           Remember your password?{" "}

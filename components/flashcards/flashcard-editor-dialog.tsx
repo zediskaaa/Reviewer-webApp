@@ -474,13 +474,12 @@ function FlashcardEditorDialogInner({
               <Layers className="h-5 w-5 text-brand-text" aria-hidden="true" />
               {editingCard ? "Edit flashcard" : "Create flashcard"}
             </DialogTitle>
-            <DialogDescription className="hidden sm:block">
-              Create rich-text Basic, Reversed, Cloze Deletion, or Image Occlusion
-              cards. Tap any field to reveal formatting tools.
+            <DialogDescription className="sr-only">
+              {editingCard ? "Edit your flashcard." : "Create a new flashcard."}
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+          <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
             {error ? (
               <div
                 role="alert"
@@ -682,13 +681,13 @@ function FlashcardEditorDialogInner({
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface-subtle px-4 py-3">
+                    <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface-subtle px-3.5 py-2.5">
                       <div className="min-w-0">
                         <p className="text-sm font-medium text-foreground">
                           Reversible card
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          Study both Front → Back and Back → Front automatically.
+                          Study Front → Back and Back → Front
                         </p>
                       </div>
                       <Switch
@@ -704,16 +703,12 @@ function FlashcardEditorDialogInner({
                 {/* CLOZE DELETION */}
                 {cardType === "flashcard_cloze" ? (
                   <div className="space-y-3">
-                    <div className="rounded-2xl border border-brand/25 bg-brand-soft/30 px-3.5 py-2.5 text-xs text-foreground">
-                      Highlight any word or phrase and tap{" "}
+                    <div className="rounded-xl border border-brand/25 bg-brand-soft/30 px-3 py-2 text-xs text-foreground">
+                      Select text and tap{" "}
                       <strong className="font-semibold text-brand-text">
                         Cloze
                       </strong>{" "}
-                      (or press{" "}
-                      <kbd className="rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[11px]">
-                        Ctrl+Shift+C
-                      </kbd>
-                      ) to hide it.
+                      to hide it.
                     </div>
 
                     <LazyRichTextEditor

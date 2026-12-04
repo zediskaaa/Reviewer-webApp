@@ -599,9 +599,9 @@ export function QuizPlayer({
 
       {/* Mobile Navigator Sheet */}
       <Sheet open={navigatorOpen} onOpenChange={setNavigatorOpen}>
-        <SheetContent side="right" className="p-6">
-          <SheetTitle>Question navigator</SheetTitle>
-          <SheetDescription className="mb-4">
+        <SheetContent side="right" className="p-5">
+          <SheetTitle className="mb-3">Question navigator</SheetTitle>
+          <SheetDescription className="sr-only">
             Jump directly to any question in your session.
           </SheetDescription>
           {renderNavigatorGrid()}

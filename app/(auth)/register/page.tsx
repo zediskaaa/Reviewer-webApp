@@ -51,7 +51,6 @@ export default function RegisterPage() {
   return (
     <AuthShell
       title="Create account"
-      description="Create your private personal reviewer workspace. Email verification is required before access."
       footer={
         <>
           Already have an account?{" "}

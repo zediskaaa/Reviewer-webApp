@@ -195,12 +195,12 @@ export function BulkImportDialog({
         >
         <DialogHeader>
           <DialogTitle>Bulk import into {topicName}</DialogTitle>
-          <DialogDescription>
-            Validate structured JSON or CSV questions and review every row before saving.
+          <DialogDescription className="sr-only">
+            Import structured JSON or CSV questions.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="space-y-3.5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <Tabs
               value={format}

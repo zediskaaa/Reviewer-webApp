@@ -58,7 +58,6 @@ export default function ResetPasswordPage() {
   return (
     <AuthShell
       title="Reset password"
-      description="Choose a strong new password for your Folion account."
       footer={
         <>
           Need a fresh link?{" "}

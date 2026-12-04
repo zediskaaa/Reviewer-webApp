@@ -640,9 +640,8 @@ export function ImagePickerDialog({
               />
               {title}
             </DialogTitle>
-            <DialogDescription>
-              Images are optimized in your browser to WebP (~100–250 KB) and
-              stored privately in Cloudflare R2 for your account.
+            <DialogDescription className="sr-only">
+              Upload or select an image from your library.
             </DialogDescription>
           </DialogHeader>
 

@@ -100,23 +100,18 @@ export function OverviewBento() {
 
   return (
     <div className={PAGE_STACK_CLASS}>
-      {/* Compact native-app header on mobile; full descriptive header on tablet/desktop */}
-      <div className="flex items-center justify-between gap-3 sm:items-end">
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-[22px] sm:text-[28px] font-semibold leading-tight tracking-[-0.025em] text-foreground">
-              Overview
-            </h1>
-            {source === "offline-cache" ? (
-              <Badge variant="highlight" className="gap-1.5 py-0.5 px-2.5 text-[11px]">
-                <WifiOff className="h-3 w-3" aria-hidden="true" />
-                Offline
-              </Badge>
-            ) : null}
-          </div>
-          <p className="hidden sm:block text-sm text-muted-foreground leading-relaxed">
-            Your private subjects, rich-text reviewers, flashcards, and practice quizzes.
-          </p>
+      {/* Compact native-app header */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <h1 className="text-[22px] sm:text-[28px] font-semibold leading-tight tracking-[-0.025em] text-foreground">
+            Overview
+          </h1>
+          {source === "offline-cache" ? (
+            <Badge variant="highlight" className="gap-1.5 py-0.5 px-2.5 text-[11px]">
+              <WifiOff className="h-3 w-3" aria-hidden="true" />
+              Offline
+            </Badge>
+          ) : null}
         </div>
 
         <IconTooltip label="Refresh workspace" side="bottom">
@@ -213,14 +208,14 @@ export function OverviewBento() {
                 </div>
               </div>
             ) : totals.subjects === 0 ? (
-              <div className="rounded-[18px] border border-border bg-surface-subtle p-5">
+              <div className="rounded-[18px] border border-border bg-surface-subtle p-4 sm:p-5">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="space-y-1">
+                  <div className="space-y-0.5">
                     <p className="text-base font-medium text-foreground">
-                      Start building your study workspace
+                      Start your study workspace
                     </p>
-                    <p className="text-sm text-muted-foreground leading-relaxed">
-                      Create your first subject, add topics, write Markdown reviewer notes, and build your personal question bank.
+                    <p className="text-sm text-muted-foreground">
+                      Create your first subject to add notes and questions.
                     </p>
                   </div>
                   <Button asChild className="shrink-0">
@@ -231,13 +226,7 @@ export function OverviewBento() {
                   </Button>
                 </div>
               </div>
-            ) : (
-              <div className="rounded-[18px] border border-border bg-surface-subtle p-4 sm:p-5">
-                <p className="text-sm text-muted-foreground leading-relaxed">
-                  Open a reviewer note or launch a Practice Quiz from your question bank. Study progress stays stored locally on your device.
-                </p>
-              </div>
-            )}
+            ) : null}
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Link
@@ -298,7 +287,7 @@ export function OverviewBento() {
                         ? `${study.mistakes.length} ${
                             study.mistakes.length === 1 ? "question" : "questions"
                           } to review`
-                        : "Incorrect quiz questions appear here"}
+                        : "No missed questions yet"}
                     </p>
                   </div>
                 </div>
@@ -321,7 +310,7 @@ export function OverviewBento() {
                     <p className="truncate text-sm text-muted-foreground">
                       {study.hydrated && totalBookmarks > 0
                         ? `${study.bookmarkedReviewers.length} reviewers · ${study.bookmarkedQuestions.length} questions`
-                        : "Save reviewers and tricky questions"}
+                        : "No saved items yet"}
                     </p>
                   </div>
                 </div>

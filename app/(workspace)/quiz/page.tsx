@@ -513,10 +513,7 @@ function PracticeQuizContent() {
 
   return (
     <div className={cn("mx-auto w-full max-w-[1040px]", PAGE_STACK_CLASS)}>
-      <PageHeader
-        title="Practice Quiz"
-        description="Generate custom practice or exam drills from your own question bank."
-      />
+      <PageHeader title="Practice Quiz" />
 
       <div className={cn("grid grid-cols-1 lg:grid-cols-12 items-start", CARD_GRID_GAP_CLASS)}>
         <Card className="lg:col-span-8">
@@ -539,12 +536,12 @@ function PracticeQuizContent() {
                     {
                       id: "practice",
                       title: "Practice Mode",
-                      desc: "Immediate answer feedback, correct answers, and explanations.",
+                      desc: "Instant feedback and explanations.",
                     },
                     {
                       id: "exam",
                       title: "Exam Mode",
-                      desc: "Answers hidden until submission. Navigate freely before submitting.",
+                      desc: "Answers hidden until submission.",
                     },
                   ] as const
                 ).map((item) => {

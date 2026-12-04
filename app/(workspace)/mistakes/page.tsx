@@ -131,7 +131,6 @@ export default function MistakesPage() {
     <div className={PAGE_STACK_CLASS}>
       <PageHeader
         title="Mistakes"
-        description="Deduplicated questions missed in completed quizzes, filtered by subject or topic."
         actions={
           filteredMistakes.length > 0 ? (
             <Button asChild className={PRIMARY_ACTION_BUTTON_CLASS}>

@@ -342,10 +342,6 @@ export default function TopicQuestionBankPage() {
             <h1 className="text-2xl sm:text-[28px] font-semibold leading-tight tracking-tight text-foreground break-words">
               {topic.name} — Question Bank
             </h1>
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              Add, edit, duplicate, bulk import, or manage questions for both
-              Practice Quiz and Flashcards.
-            </p>
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center shrink-0">

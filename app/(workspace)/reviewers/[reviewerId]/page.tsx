@@ -559,8 +559,7 @@ export default function ReviewerDetailPage() {
                   </h1>
                   <p className="text-xs text-subtle-foreground">
                     Created {formatRelativeDate(reviewer.created_at)} · Updated{" "}
-                    {formatRelativeDate(reviewer.updated_at)} · Tip: highlight any
-                    passage below to turn it into a flashcard or Cloze card
+                    {formatRelativeDate(reviewer.updated_at)}
                   </p>
                 </div>
 

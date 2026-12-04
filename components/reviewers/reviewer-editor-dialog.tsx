@@ -405,17 +405,10 @@ function ReviewerEditorDialogInner({
           }}
         >
           <DialogHeader>
-            <div className="flex items-start justify-between gap-3 pr-8">
-              <div>
-                <DialogTitle>
-                  {editingReviewer ? "Edit reviewer notes" : "New reviewer"}
-                </DialogTitle>
-                <DialogDescription>
-                  Rich-text notes with highlights, callouts, checklists, tables,
-                  and compressed private images. Drafts save locally while you
-                  type.
-                </DialogDescription>
-              </div>
+            <div className="flex items-center justify-between gap-3 pr-8">
+              <DialogTitle>
+                {editingReviewer ? "Edit reviewer notes" : "New reviewer"}
+              </DialogTitle>
               <Button
                 type="button"
                 variant="outline"
@@ -437,6 +430,9 @@ function ReviewerEditorDialogInner({
                 )}
               </Button>
             </div>
+            <DialogDescription className="sr-only">
+              {editingReviewer ? "Edit your reviewer note." : "Create a new reviewer note."}
+            </DialogDescription>
           </DialogHeader>
 
           {loadingRemote ? (
@@ -453,7 +449,7 @@ function ReviewerEditorDialogInner({
               <Skeleton className="h-72 w-full rounded-[16px]" />
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+            <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
               {recoverableDraft ? (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand/30 bg-brand-soft/40 px-3.5 py-2.5 text-xs">
                   <span className="inline-flex items-center gap-2 text-foreground">

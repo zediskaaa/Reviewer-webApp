@@ -9,11 +9,8 @@ export function OverviewBentoSkeleton() {
       role="status"
       aria-label="Loading workspace overview"
     >
-      <div className="flex items-center justify-between gap-3 sm:items-end">
-        <div className="space-y-2">
-          <Skeleton className="h-7 sm:h-9 w-28 sm:w-36" />
-          <Skeleton className="hidden sm:block h-4 w-72 max-w-full" />
-        </div>
+      <div className="flex items-center justify-between gap-3">
+        <Skeleton className="h-7 sm:h-9 w-28 sm:w-36" />
         <Skeleton className="h-10 w-10 sm:w-28 rounded-full" />
       </div>
 
@@ -254,10 +251,7 @@ export function QuizSetupSkeleton() {
       role="status"
       aria-label="Loading practice quiz setup"
     >
-      <div className="space-y-2">
-        <Skeleton className="h-9 w-44" />
-        <Skeleton className="h-4 w-80 max-w-full" />
-      </div>
+      <Skeleton className="h-9 w-44" />
       <div className="grid grid-cols-1 gap-4 md:gap-5 lg:grid-cols-12 lg:gap-6 items-start">
         <Card className="lg:col-span-8">
           <CardHeader className="pb-4">
@@ -327,10 +321,7 @@ export function AdminOverviewSkeleton() {
       aria-label="Loading administration overview"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between md:gap-4">
-        <div className="space-y-2">
-          <Skeleton className="h-9 w-52" />
-          <Skeleton className="h-4 w-72 max-w-full" />
-        </div>
+        <Skeleton className="h-9 w-52" />
         <Skeleton className="h-11 w-full sm:h-10 sm:w-32 rounded-full" />
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-5 lg:grid-cols-4 lg:gap-6">

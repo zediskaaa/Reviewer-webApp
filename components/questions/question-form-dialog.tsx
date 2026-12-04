@@ -491,12 +491,12 @@ function QuestionFormDialogInner({
           <DialogTitle>
             {editingQuestion ? "Edit question" : "Add question"}
           </DialogTitle>
-          <DialogDescription>
-            Questions are shared automatically across Practice Quiz and Flashcards.
+          <DialogDescription className="sr-only">
+            {editingQuestion ? "Edit this question." : "Add a new question."}
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-3.5">
           {error ? (
             <div
               role="alert"

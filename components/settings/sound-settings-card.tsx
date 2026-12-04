@@ -30,7 +30,6 @@ import type { SoundPreferences } from "@/types/storage";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -137,34 +136,24 @@ export function SoundSettingsCard() {
 
   return (
     <Card>
-      <CardHeader className="pb-4">
-        <div className="flex items-center gap-3.5">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-brand-soft text-brand-text">
+      <CardHeader className="pb-3">
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-brand-soft text-brand-text">
             <AudioLines className="h-5 w-5" aria-hidden="true" />
           </span>
-          <div>
-            <CardTitle>Sound &amp; Feedback</CardTitle>
-            <CardDescription className="mt-0.5">
-              Personalize your study experience.
-            </CardDescription>
-          </div>
+          <CardTitle>Sound &amp; Feedback</CardTitle>
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-5">
+      <CardContent className="space-y-4">
         {/* Master Sound Effects Toggle */}
         <div className="flex items-center justify-between gap-4">
-          <div className="space-y-0.5">
-            <Label
-              htmlFor="sound-master-enabled"
-              className="text-sm font-medium text-foreground cursor-pointer"
-            >
-              Sound effects
-            </Label>
-            <p className="text-xs text-muted-foreground">
-              Enable audio feedback in Folion.
-            </p>
-          </div>
+          <Label
+            htmlFor="sound-master-enabled"
+            className="text-sm font-medium text-foreground cursor-pointer"
+          >
+            Sound effects
+          </Label>
           <Switch
             id="sound-master-enabled"
             checked={prefs.enabled}

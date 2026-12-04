@@ -125,7 +125,6 @@ export default function BookmarksPage() {
     <div className={PAGE_STACK_CLASS}>
       <PageHeader
         title="Bookmarks"
-        description="Saved reviewer notes and questions isolated to your account on this device."
         actions={
           filteredQuestions.length > 0 ? (
             <Button asChild className={PRIMARY_ACTION_BUTTON_CLASS}>
