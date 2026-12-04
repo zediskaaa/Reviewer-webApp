@@ -9,8 +9,6 @@ import {
   BookOpen,
   ClipboardCheck,
   Clock,
-  FileText,
-  HelpCircle,
   Layers,
   Play,
   Plus,
@@ -24,10 +22,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { OverviewBentoSkeleton } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
+import { IconTooltip } from "@/components/ui/tooltip";
+import { WorkspaceStatsBar } from "@/components/dashboard/workspace-stats-bar";
 import {
   CARD_GRID_GAP_CLASS,
   PAGE_STACK_CLASS,
-  PageHeader,
 } from "@/components/layout/page-header";
 import { cn, formatRelativeDate } from "@/lib/utils";
 import { notifyError, notifySuccess } from "@/lib/ui/toast";
@@ -101,91 +100,52 @@ export function OverviewBento() {
 
   return (
     <div className={PAGE_STACK_CLASS}>
-      <PageHeader
-        title="Overview"
-        description="Your private subjects, Markdown reviewers, flashcards, and practice quizzes."
-        meta={
-          source === "offline-cache" ? (
-            <Badge variant="highlight" className="gap-1.5 py-1 px-3">
-              <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
-              Offline cache
-            </Badge>
-          ) : null
-        }
-        actions={
+      {/* Compact native-app header on mobile; full descriptive header on tablet/desktop */}
+      <div className="flex items-center justify-between gap-3 sm:items-end">
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-[22px] sm:text-[28px] font-semibold leading-tight tracking-[-0.025em] text-foreground">
+              Overview
+            </h1>
+            {source === "offline-cache" ? (
+              <Badge variant="highlight" className="gap-1.5 py-0.5 px-2.5 text-[11px]">
+                <WifiOff className="h-3 w-3" aria-hidden="true" />
+                Offline
+              </Badge>
+            ) : null}
+          </div>
+          <p className="hidden sm:block text-sm text-muted-foreground leading-relaxed">
+            Your private subjects, rich-text reviewers, flashcards, and practice quizzes.
+          </p>
+        </div>
+
+        <IconTooltip label="Refresh workspace" side="bottom">
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
             onClick={handleRefresh}
-            loading={refreshing}
-            loadingText="Syncing..."
-            className="h-11 w-full sm:h-10 sm:w-auto min-w-[104px]"
+            disabled={refreshing}
+            aria-label={refreshing ? "Syncing workspace" : "Refresh workspace"}
+            className="h-11 w-11 shrink-0 rounded-full p-0 text-muted-foreground hover:text-foreground sm:h-10 sm:w-auto sm:border sm:border-border sm:bg-card sm:px-4 sm:text-foreground sm:hover:bg-surface-subtle"
           >
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            Refresh
+            <RefreshCw
+              className={cn("h-4 w-4 sm:h-3.5 sm:w-3.5", refreshing && "animate-spin")}
+              aria-hidden="true"
+            />
+            <span className="hidden sm:inline">
+              {refreshing ? "Syncing..." : "Refresh"}
+            </span>
           </Button>
-        }
+        </IconTooltip>
+      </div>
+
+      {/* Row 1: Unified Compact Statistics Strip */}
+      <WorkspaceStatsBar
+        subjects={totals.subjects}
+        topics={totals.topics}
+        reviewers={totals.reviewers}
+        questions={totals.questions}
       />
-
-      {/* Row 1: Summary Metric Cards */}
-      <section aria-label="Workspace totals" className={cn("grid grid-cols-1 sm:grid-cols-3", CARD_GRID_GAP_CLASS)}>
-        <Link href="/subjects" prefetch={false} className="group block focus-visible:outline-none">
-          <Card className="h-full transition-colors duration-150 group-hover:border-border-strong group-focus-visible:ring-2 group-focus-visible:ring-ring">
-            <CardContent className="flex items-start justify-between p-5 sm:p-6">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Total subjects</p>
-                <p className="mt-2.5 text-[32px] sm:text-[38px] font-semibold leading-none tracking-tight tabular-nums text-foreground">
-                  {totals.subjects}
-                </p>
-                <p className="mt-2 text-xs text-subtle-foreground">
-                  {totals.topics} organized {totals.topics === 1 ? "topic" : "topics"}
-                </p>
-              </div>
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-soft text-brand-text">
-                <BookOpen className="h-5 w-5" aria-hidden="true" />
-              </span>
-            </CardContent>
-          </Card>
-        </Link>
-
-        <Link href="/reviewers" prefetch={false} className="group block focus-visible:outline-none">
-          <Card className="h-full transition-colors duration-150 group-hover:border-border-strong group-focus-visible:ring-2 group-focus-visible:ring-ring">
-            <CardContent className="flex items-start justify-between p-5 sm:p-6">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Total reviewers</p>
-                <p className="mt-2.5 text-[32px] sm:text-[38px] font-semibold leading-none tracking-tight tabular-nums text-foreground">
-                  {totals.reviewers}
-                </p>
-                <p className="mt-2 text-xs text-subtle-foreground">
-                  Personal study notes
-                </p>
-              </div>
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-soft text-brand-text">
-                <FileText className="h-5 w-5" aria-hidden="true" />
-              </span>
-            </CardContent>
-          </Card>
-        </Link>
-
-        <Link href="/quiz" prefetch={false} className="group block focus-visible:outline-none">
-          <Card className="h-full transition-colors duration-150 group-hover:border-border-strong group-focus-visible:ring-2 group-focus-visible:ring-ring">
-            <CardContent className="flex items-start justify-between p-5 sm:p-6">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Total questions</p>
-                <p className="mt-2.5 text-[32px] sm:text-[38px] font-semibold leading-none tracking-tight tabular-nums text-foreground">
-                  {totals.questions}
-                </p>
-                <p className="mt-2 text-xs text-subtle-foreground">
-                  Shared across quiz &amp; flashcards
-                </p>
-              </div>
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-soft text-brand-text">
-                <HelpCircle className="h-5 w-5" aria-hidden="true" />
-              </span>
-            </CardContent>
-          </Card>
-        </Link>
-      </section>
 
       {/* Row 2: Continue Reviewing + Mistakes & Bookmarks */}
       <section aria-label="Study actions" className={cn("grid grid-cols-1 lg:grid-cols-12", CARD_GRID_GAP_CLASS)}>

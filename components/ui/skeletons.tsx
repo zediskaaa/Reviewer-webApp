@@ -9,29 +9,37 @@ export function OverviewBentoSkeleton() {
       role="status"
       aria-label="Loading workspace overview"
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between md:gap-4">
+      <div className="flex items-center justify-between gap-3 sm:items-end">
         <div className="space-y-2">
-          <Skeleton className="h-9 w-36" />
-          <Skeleton className="h-4 w-72 max-w-full" />
+          <Skeleton className="h-7 sm:h-9 w-28 sm:w-36" />
+          <Skeleton className="hidden sm:block h-4 w-72 max-w-full" />
         </div>
-        <Skeleton className="h-11 w-full sm:h-10 sm:w-28 rounded-full" />
+        <Skeleton className="h-10 w-10 sm:w-28 rounded-full" />
       </div>
 
-      {/* Row 1: 3 summary metric cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 md:gap-5 lg:gap-6">
-        {[0, 1, 2].map((i) => (
-          <Card key={i}>
-            <CardContent className="flex items-start justify-between p-5 sm:p-6">
-              <div className="space-y-3">
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-9 w-16" />
-                <Skeleton className="h-3.5 w-32" />
+      {/* Row 1: Unified compact 3-column statistics strip */}
+      <Card className="overflow-hidden">
+        <div className="grid grid-cols-3">
+          {[0, 1, 2].map((i) => (
+            <div
+              key={i}
+              className={`relative flex min-h-[100px] flex-col items-center justify-center gap-2 px-2 py-4 md:min-h-[92px] md:flex-row md:justify-between md:px-6 md:py-5${
+                i > 0
+                  ? " before:pointer-events-none before:absolute before:left-0 before:top-1/2 before:h-10 md:before:h-11 before:w-px before:-translate-y-1/2 before:bg-border/90"
+                  : ""
+              }`}
+            >
+              <Skeleton className="h-4 w-4 rounded-md md:hidden" />
+              <div className="flex flex-col items-center gap-1.5 md:items-start">
+                <Skeleton className="hidden md:block h-3.5 w-16" />
+                <Skeleton className="h-7 w-9 md:h-8 md:w-12" />
+                <Skeleton className="h-3 w-14 md:hidden" />
               </div>
-              <Skeleton className="h-11 w-11 rounded-2xl" />
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+              <Skeleton className="hidden md:block h-10 w-10 rounded-2xl" />
+            </div>
+          ))}
+        </div>
+      </Card>
 
       {/* Row 2: Continue reviewing + Mistakes/Bookmarks */}
       <div className="grid grid-cols-1 gap-4 md:gap-5 lg:grid-cols-12 lg:gap-6">
