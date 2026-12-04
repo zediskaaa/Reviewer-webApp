@@ -8,7 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  Grid,
+  LayoutGrid,
   LogOut,
   RotateCcw,
   Send,
@@ -345,91 +345,207 @@ export function QuizPlayer({
   return (
     <div className={cn("mx-auto w-full max-w-[1120px]", PAGE_STACK_CLASS)}>
       {/* Top Progress & Controls Bar */}
-      <Card>
-        <CardContent className="space-y-3.5 p-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant={isPracticeMode ? "brand" : "default"}>
+      <Card className="rounded-[20px]">
+        <CardContent className="p-5 md:px-5 md:pt-[18px] md:pb-5">
+          {/* Mobile Quiz Header (< md) */}
+          <div className="md:hidden">
+            <div className="flex items-center justify-between gap-2">
+              <span
+                className={cn(
+                  "inline-flex items-center rounded-full px-3 py-[5px] text-xs font-semibold leading-none",
+                  isPracticeMode
+                    ? "bg-brand-soft text-brand-text"
+                    : "bg-primary text-primary-foreground"
+                )}
+              >
                 {isPracticeMode ? "Practice Mode" : "Exam Mode"}
-              </Badge>
-              <span className="text-sm font-medium text-foreground tabular-nums">
-                Question {session.currentIndex + 1} of {session.questions.length}
               </span>
-              <span className="hidden sm:inline text-xs text-muted-foreground tabular-nums">
-                · {answeredCount} answered
-              </span>
+
+              {session.remainingSeconds !== null ? (
+                <span
+                  role="timer"
+                  aria-live="off"
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full px-3 py-[5px] text-[13.5px] font-semibold leading-none tabular-nums",
+                    session.remainingSeconds <= 60
+                      ? "bg-destructive-soft text-destructive-text"
+                      : "bg-highlight-soft text-highlight-text"
+                  )}
+                >
+                  <Clock className="h-[15px] w-[15px] shrink-0" aria-hidden="true" />
+                  <span>{formatDuration(session.remainingSeconds)}</span>
+                </span>
+              ) : null}
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              {session.remainingSeconds !== null ? (
-                <Badge
-                  variant={
-                    session.remainingSeconds <= 60 ? "destructive" : "highlight"
-                  }
-                  className="gap-1.5 px-3 py-1 tabular-nums"
-                  aria-live="off"
-                >
-                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                  {formatDuration(session.remainingSeconds)}
-                </Badge>
-              ) : null}
+            <h1 className="mt-4 mb-3.5 text-[21.5px] font-semibold leading-tight tracking-[-0.02em] text-foreground tabular-nums">
+              Question {session.currentIndex + 1}{" "}
+              <span className="font-normal text-muted-foreground">
+                of {session.questions.length}
+              </span>
+            </h1>
 
-              <Button
-                variant="outline"
-                size="sm"
+            <div
+              role="progressbar"
+              aria-label="Quiz progress"
+              aria-valuemin={0}
+              aria-valuemax={session.questions.length}
+              aria-valuenow={session.currentIndex + 1}
+              className="h-1.5 w-full overflow-hidden rounded-full bg-surface-subtle"
+            >
+              <div
+                className="h-full rounded-full bg-brand transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+
+            <div className="mt-[18px] flex items-center gap-2">
+              <button
+                type="button"
                 onClick={() => setNavigatorOpen(true)}
-                className="lg:hidden h-9"
+                className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-[12px] border border-border bg-surface-subtle px-3.5 text-[14.5px] font-medium text-foreground transition-[background-color,transform] duration-150 hover:bg-muted active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
               >
-                <Grid className="h-4 w-4" aria-hidden="true" />
-                Questions
-              </Button>
+                <LayoutGrid className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Questions</span>
+              </button>
 
-              <SoundMuteToggle />
+              <SoundMuteToggle className="h-11 w-11 shrink-0 rounded-[12px] border border-border bg-surface-subtle hover:bg-muted" />
 
               <IconTooltip label={`Restart ${quizTypeLabel}`}>
-                <Button
-                  variant="ghost"
-                  size="iconSm"
+                <button
+                  type="button"
                   aria-label={`Restart ${quizTypeLabel}`}
                   onClick={() => setRestartConfirmOpen(true)}
-                  className="text-muted-foreground"
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] border border-border bg-surface-subtle text-muted-foreground transition-[color,background-color,transform] duration-150 hover:bg-muted hover:text-foreground active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
                 >
-                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                </Button>
+                  <RotateCcw className="h-[18px] w-[18px]" aria-hidden="true" />
+                </button>
               </IconTooltip>
+            </div>
 
-              <Button
-                variant="ghost"
-                size="sm"
+            <div className="mt-4 flex items-center gap-3 border-t border-border pt-4">
+              <button
+                type="button"
                 onClick={() => setDiscardConfirmOpen(true)}
-                className="h-9 text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
+                className="inline-flex h-12 shrink-0 items-center justify-center rounded-[12px] px-[18px] text-[15px] font-semibold text-destructive-text transition-[background-color,transform] duration-150 hover:bg-destructive-soft active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
               >
                 Exit
-              </Button>
+              </button>
 
-              <Button
-                size="sm"
+              <button
+                type="button"
                 onClick={() => setSubmitConfirmOpen(true)}
-                className="h-9"
+                className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-5 text-[15px] font-semibold text-primary-foreground transition-[background-color,opacity,transform] duration-150 hover:bg-primary-hover active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
               >
-                <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                {isPracticeMode ? "Submit quiz" : "Submit exam"}
-              </Button>
+                <Send className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{isPracticeMode ? "Submit quiz" : "Submit exam"}</span>
+              </button>
             </div>
           </div>
 
-          <div
-            role="progressbar"
-            aria-label="Quiz progress"
-            aria-valuenow={progressPct}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            className="h-2 w-full overflow-hidden rounded-full bg-surface-subtle"
-          >
+          {/* Desktop & Tablet Quiz Bar (>= md) */}
+          <div className="hidden md:block">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <span
+                  className={cn(
+                    "inline-flex items-center rounded-full px-3 py-[5px] text-xs font-semibold leading-none",
+                    isPracticeMode
+                      ? "bg-brand-soft text-brand-text"
+                      : "bg-primary text-primary-foreground"
+                  )}
+                >
+                  {isPracticeMode ? "Practice Mode" : "Exam Mode"}
+                </span>
+
+                <span className="text-[17px] font-semibold tracking-[-0.01em] text-foreground tabular-nums">
+                  Question {session.currentIndex + 1} of {session.questions.length}
+                </span>
+
+                <span className="text-[13.5px] text-muted-foreground tabular-nums">
+                  <strong className="font-semibold text-foreground">
+                    {answeredCount}
+                  </strong>{" "}
+                  / {session.questions.length} answered
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {session.remainingSeconds !== null ? (
+                  <span
+                    role="timer"
+                    aria-live="off"
+                    className={cn(
+                      "inline-flex h-10 items-center gap-1.5 rounded-[12px] px-3.5 text-sm font-semibold tabular-nums",
+                      session.remainingSeconds <= 60
+                        ? "bg-destructive-soft text-destructive-text"
+                        : "bg-highlight-soft text-highlight-text"
+                    )}
+                  >
+                    <Clock className="h-[15px] w-[15px] shrink-0" aria-hidden="true" />
+                    <span>{formatDuration(session.remainingSeconds)}</span>
+                  </span>
+                ) : null}
+
+                <button
+                  type="button"
+                  onClick={() => setNavigatorOpen(true)}
+                  className="lg:hidden inline-flex h-10 items-center gap-2 rounded-[12px] border border-border bg-surface-subtle px-3.5 text-sm font-medium text-foreground transition-[background-color,transform] duration-150 hover:bg-muted active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
+                >
+                  <LayoutGrid className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Questions</span>
+                </button>
+
+                <SoundMuteToggle className="h-10 w-10 rounded-[12px] border border-border bg-surface-subtle hover:bg-muted" />
+
+                <IconTooltip label={`Restart ${quizTypeLabel}`}>
+                  <button
+                    type="button"
+                    aria-label={`Restart ${quizTypeLabel}`}
+                    onClick={() => setRestartConfirmOpen(true)}
+                    className="grid h-10 w-10 place-items-center rounded-[12px] border border-border bg-surface-subtle text-muted-foreground transition-[color,background-color,transform] duration-150 hover:bg-muted hover:text-foreground active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
+                  >
+                    <RotateCcw className="h-[18px] w-[18px]" aria-hidden="true" />
+                  </button>
+                </IconTooltip>
+
+                <span
+                  className="mx-2 h-6 w-px bg-border"
+                  aria-hidden="true"
+                />
+
+                <button
+                  type="button"
+                  onClick={() => setDiscardConfirmOpen(true)}
+                  className="inline-flex h-10 items-center justify-center rounded-[12px] px-3.5 text-sm font-semibold text-destructive-text transition-[background-color,transform] duration-150 hover:bg-destructive-soft active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
+                >
+                  Exit
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setSubmitConfirmOpen(true)}
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-primary px-[18px] text-sm font-semibold text-primary-foreground transition-[background-color,opacity,transform] duration-150 hover:bg-primary-hover active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
+                >
+                  <Send className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{isPracticeMode ? "Submit quiz" : "Submit exam"}</span>
+                </button>
+              </div>
+            </div>
+
             <div
-              className="h-full rounded-full bg-brand transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-              style={{ width: `${progressPct}%` }}
-            />
+              role="progressbar"
+              aria-label="Quiz progress"
+              aria-valuemin={0}
+              aria-valuemax={session.questions.length}
+              aria-valuenow={session.currentIndex + 1}
+              className="mt-[18px] h-2 w-full overflow-hidden rounded-full bg-surface-subtle"
+            >
+              <div
+                className="h-full rounded-full bg-brand transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
           </div>
         </CardContent>
       </Card>
