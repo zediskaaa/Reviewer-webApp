@@ -24,9 +24,11 @@ import {
 import { checkQuestionAnswer } from "@/lib/quiz/checker";
 import { HIGHLIGHT_PRESETS } from "@/lib/rich-text/schema";
 import {
+  cancelActiveSmoothScroll,
   computeSectionScrollTarget,
   computeSmoothScrollDuration,
   easeEditorialScroll,
+  smoothScrollToY,
 } from "@/lib/ui/smooth-scroll";
 
 describe("Landing vs Login unauthenticated entry routing policy", () => {
@@ -173,18 +175,145 @@ describe("Landing smooth-scroll navigation math", () => {
     expect(easeEditorialScroll(0.5)).toBeLessThan(easeEditorialScroll(0.75));
   });
 
-  it("scales scroll duration naturally within [420ms, 780ms] and skips trivial hops", () => {
+  it("scales scroll duration naturally within [520ms, 920ms] (and brisk reduced-motion glide) while skipping trivial hops", () => {
     expect(computeSmoothScrollDuration(0)).toBe(0);
     expect(computeSmoothScrollDuration(2)).toBe(0);
-    expect(computeSmoothScrollDuration(100)).toBe(420);
-    expect(computeSmoothScrollDuration(900)).toBeGreaterThan(420);
-    expect(computeSmoothScrollDuration(900)).toBeLessThan(780);
-    expect(computeSmoothScrollDuration(5000)).toBe(780);
+    expect(computeSmoothScrollDuration(100)).toBe(520);
+    expect(computeSmoothScrollDuration(900)).toBeGreaterThan(520);
+    expect(computeSmoothScrollDuration(900)).toBeLessThan(920);
+    expect(computeSmoothScrollDuration(5000)).toBe(920);
+    // Reduced motion still provides a brisk, non-teleporting glide for explicit clicks
+    expect(computeSmoothScrollDuration(1200, true)).toBeGreaterThanOrEqual(240);
+    expect(computeSmoothScrollDuration(1200, true)).toBeLessThanOrEqual(340);
   });
 
   it("computes header-offset section scroll targets clamped at >= 0", () => {
     expect(computeSectionScrollTarget(640, 200, 76)).toBe(764);
     expect(computeSectionScrollTarget(40, 0, 76)).toBe(0);
+  });
+
+  it("animates smoothly frame-by-frame using instant stepping without teleporting even under reduced motion and yields on wheel", () => {
+    const originalWindow = globalThis.window;
+    const originalDocument = globalThis.document;
+
+    try {
+      const listeners = new Map<string, Set<EventListener>>();
+      let currentY = 0;
+      let nextRafId = 1;
+      const rafCallbacks = new Map<number, FrameRequestCallback>();
+      const scrollCalls: Array<{ top: number; behavior?: string }> = [];
+      let reducedMotionMatches = false;
+
+      const rootEl = {
+        scrollHeight: 4000,
+        style: { scrollBehavior: "" },
+      };
+
+      const fakeWindow = {
+        innerHeight: 900,
+        get scrollY() {
+          return currentY;
+        },
+        get pageYOffset() {
+          return currentY;
+        },
+        matchMedia: () => ({ matches: reducedMotionMatches }),
+        scrollTo: (opts: ScrollToOptions | number, y?: number) => {
+          if (typeof opts === "number") {
+            currentY = y ?? 0;
+            scrollCalls.push({ top: currentY });
+          } else {
+            currentY = opts.top ?? 0;
+            scrollCalls.push({ top: currentY, behavior: opts.behavior });
+          }
+        },
+        requestAnimationFrame: (cb: FrameRequestCallback) => {
+          const id = nextRafId++;
+          rafCallbacks.set(id, cb);
+          return id;
+        },
+        cancelAnimationFrame: (id: number) => {
+          rafCallbacks.delete(id);
+        },
+        addEventListener: (type: string, fn: EventListener) => {
+          if (!listeners.has(type)) listeners.set(type, new Set());
+          listeners.get(type)!.add(fn);
+        },
+        removeEventListener: (type: string, fn: EventListener) => {
+          listeners.get(type)?.delete(fn);
+        },
+      };
+
+      const fakeDocument = {
+        documentElement: rootEl,
+      };
+
+      Object.defineProperty(globalThis, "window", {
+        value: fakeWindow,
+        configurable: true,
+      });
+      Object.defineProperty(globalThis, "document", {
+        value: fakeDocument,
+        configurable: true,
+      });
+
+      const flushFrame = (timestamp: number) => {
+        const pending = Array.from(rafCallbacks.entries());
+        rafCallbacks.clear();
+        for (const [, cb] of pending) {
+          cb(timestamp);
+        }
+      };
+
+      // 1. Standard motion: smooth multi-frame glide to y = 1200 using behavior: "instant"
+      let completed = false;
+      smoothScrollToY(1200, { onComplete: () => { completed = true; } });
+      expect(rootEl.style.scrollBehavior).toBe("auto");
+
+      flushFrame(1000); // t = 0
+      flushFrame(1180); // t = 180ms
+      flushFrame(1360); // t = 360ms (mid-glide)
+      expect(currentY).toBeGreaterThan(100);
+      expect(currentY).toBeLessThan(1100);
+      expect(completed).toBe(false);
+
+      flushFrame(1900); // complete
+      expect(currentY).toBe(1200);
+      expect(completed).toBe(true);
+      expect(rootEl.style.scrollBehavior).toBe("");
+      expect(scrollCalls.every((c) => c.behavior === "instant")).toBe(true);
+
+      // 2. Reduced motion (e.g. Windows animation toggle off): still glides smoothly over multiple frames instead of 0ms teleport
+      reducedMotionMatches = true;
+      scrollCalls.length = 0;
+      smoothScrollToY(0);
+      flushFrame(2000);
+      flushFrame(2140); // mid-glide (~halfway through ~280ms duration)
+      expect(currentY).toBeGreaterThan(100);
+      expect(currentY).toBeLessThan(1100);
+
+      // 3. Manual wheel interrupt immediately stops animation and restores scrollBehavior
+      let interrupted = false;
+      smoothScrollToY(2000, { onInterrupt: () => { interrupted = true; } });
+      flushFrame(3000);
+      for (const fn of listeners.get("wheel") ?? []) {
+        fn({} as Event);
+      }
+      expect(interrupted).toBe(true);
+      expect(rafCallbacks.size).toBe(0);
+      expect(rootEl.style.scrollBehavior).toBe("");
+
+      cancelActiveSmoothScroll(false);
+    } finally {
+      Object.defineProperty(globalThis, "window", {
+        value: originalWindow,
+        configurable: true,
+      });
+      Object.defineProperty(globalThis, "document", {
+        value: originalDocument,
+        configurable: true,
+      });
+    }
   });
 });
 

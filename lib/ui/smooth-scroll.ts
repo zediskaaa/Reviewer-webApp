@@ -18,7 +18,7 @@ export interface SmoothScrollCallbacks {
 }
 
 let activeScrollRafId: number | null = null;
-let cleanupInterruptListeners: (() => void) | null = null;
+let cleanupActiveScroll: (() => void) | null = null;
 let activeInterruptCallback: (() => void) | null = null;
 
 /**
@@ -32,13 +32,21 @@ export function easeEditorialScroll(t: number): number {
 }
 
 /**
- * Computes a natural scroll duration scaled gently to distance (420ms–780ms)
- * so short hops feel crisp and long returns to top feel fluid without dragging.
+ * Computes a visibly smooth scroll duration scaled to travel distance:
+ * - Standard motion: 520ms–920ms for fluid acceleration and deceleration.
+ * - Reduced motion (e.g. Windows animation toggle off): brisk, comfortable
+ *   240ms–340ms glide on explicit click rather than an abrupt 0ms teleport.
  */
-export function computeSmoothScrollDuration(distancePx: number): number {
+export function computeSmoothScrollDuration(
+  distancePx: number,
+  reducedMotion = false
+): number {
   const abs = Math.abs(distancePx);
   if (abs < 4) return 0;
-  return Math.round(Math.max(420, Math.min(780, 360 + abs * 0.22)));
+  if (reducedMotion) {
+    return Math.round(Math.max(240, Math.min(340, 220 + abs * 0.05)));
+  }
+  return Math.round(Math.max(520, Math.min(920, 440 + abs * 0.24)));
 }
 
 /**
@@ -56,14 +64,29 @@ export function computeSectionScrollTarget(
   );
 }
 
+function setImmediateWindowScrollY(y: number): void {
+  const clamped = Math.max(0, y);
+  try {
+    // `"instant"` explicitly bypasses CSS `html { scroll-behavior: smooth }`
+    // so our 60/120fps rAF curve never fights the browser's native smoother.
+    window.scrollTo({
+      top: clamped,
+      left: 0,
+      behavior: "instant" as ScrollBehavior,
+    });
+  } catch {
+    window.scrollTo(0, clamped);
+  }
+}
+
 export function cancelActiveSmoothScroll(notifyInterrupt = false): void {
   if (typeof window !== "undefined" && activeScrollRafId !== null) {
     window.cancelAnimationFrame(activeScrollRafId);
     activeScrollRafId = null;
   }
-  if (cleanupInterruptListeners) {
-    cleanupInterruptListeners();
-    cleanupInterruptListeners = null;
+  if (cleanupActiveScroll) {
+    cleanupActiveScroll();
+    cleanupActiveScroll = null;
   }
   const cb = activeInterruptCallback;
   activeInterruptCallback = null;
@@ -73,40 +96,47 @@ export function cancelActiveSmoothScroll(notifyInterrupt = false): void {
 }
 
 /**
- * Animates vertical window scroll smoothly to `targetY` using `requestAnimationFrame`.
+ * Animates vertical window scroll smoothly to `targetY` (or a live target resolver)
+ * using `requestAnimationFrame` while temporarily disabling CSS `scroll-behavior`
+ * on `<html>` so frames glide cleanly without double-smoothing or snapping.
  * Automatically yields immediately if the user scrolls manually with wheel, touch,
- * or scroll keys, and falls back to instant scrolling under `prefers-reduced-motion: reduce`.
+ * or scroll keys.
  */
 export function smoothScrollToY(
-  targetY: number,
+  targetY: number | (() => number),
   callbacks?: SmoothScrollCallbacks
 ): void {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || typeof document === "undefined") return;
 
   cancelActiveSmoothScroll(false);
 
-  const maxScroll = Math.max(
-    0,
-    document.documentElement.scrollHeight - window.innerHeight
-  );
-  const destination = Math.max(0, Math.min(maxScroll, Math.round(targetY)));
+  const resolveDestination = (): number => {
+    const raw = typeof targetY === "function" ? targetY() : targetY;
+    const maxScroll = Math.max(
+      0,
+      document.documentElement.scrollHeight - window.innerHeight
+    );
+    return Math.max(0, Math.min(maxScroll, Math.round(raw)));
+  };
+
   const startY = window.scrollY || window.pageYOffset || 0;
-  const delta = destination - startY;
+  const initialDestination = resolveDestination();
+  const initialDelta = initialDestination - startY;
 
-  if (Math.abs(delta) < 2) {
+  if (Math.abs(initialDelta) < 2) {
     callbacks?.onComplete?.();
     return;
   }
 
-  if (prefersReducedMotion()) {
-    window.scrollTo({ top: destination, behavior: "auto" });
-    callbacks?.onComplete?.();
-    return;
-  }
-
-  const duration = computeSmoothScrollDuration(delta);
-  const startTime = performance.now();
+  const reduced = prefersReducedMotion();
+  const duration = computeSmoothScrollDuration(initialDelta, reduced);
+  let startTime: number | null = null;
   activeInterruptCallback = callbacks?.onInterrupt ?? null;
+
+  // Temporarily override `html { scroll-behavior: smooth }` while stepping frames
+  const rootEl = document.documentElement;
+  const previousInlineScrollBehavior = rootEl.style.scrollBehavior;
+  rootEl.style.scrollBehavior = "auto";
 
   const onPointerOrWheelInterrupt = () => {
     cancelActiveSmoothScroll(true);
@@ -119,32 +149,39 @@ export function smoothScrollToY(
   };
 
   window.addEventListener("wheel", onPointerOrWheelInterrupt, { passive: true });
-  window.addEventListener("touchmove", onPointerOrWheelInterrupt, { passive: true });
+  window.addEventListener("touchmove", onPointerOrWheelInterrupt, {
+    passive: true,
+  });
   window.addEventListener("keydown", onKeyInterrupt, { passive: true });
 
-  cleanupInterruptListeners = () => {
+  cleanupActiveScroll = () => {
+    rootEl.style.scrollBehavior = previousInlineScrollBehavior;
     window.removeEventListener("wheel", onPointerOrWheelInterrupt);
     window.removeEventListener("touchmove", onPointerOrWheelInterrupt);
     window.removeEventListener("keydown", onKeyInterrupt);
   };
 
   const step = (now: number) => {
-    const elapsed = now - startTime;
-    const progress = Math.min(1, elapsed / duration);
+    if (startTime === null) {
+      startTime = now;
+    }
+    const elapsed = Math.max(0, now - startTime);
+    const progress = duration > 0 ? Math.min(1, elapsed / duration) : 1;
     const eased = easeEditorialScroll(progress);
-    const nextY = startY + delta * eased;
+    const liveDestination = resolveDestination();
+    const nextY = startY + (liveDestination - startY) * eased;
 
-    // Bypass CSS scroll-behavior during rAF stepping so browsers never double-smooth.
-    window.scrollTo({ top: nextY, behavior: "auto" });
+    setImmediateWindowScrollY(nextY);
 
     if (progress < 1) {
       activeScrollRafId = window.requestAnimationFrame(step);
     } else {
+      setImmediateWindowScrollY(liveDestination);
       activeScrollRafId = null;
       activeInterruptCallback = null;
-      if (cleanupInterruptListeners) {
-        cleanupInterruptListeners();
-        cleanupInterruptListeners = null;
+      if (cleanupActiveScroll) {
+        cleanupActiveScroll();
+        cleanupActiveScroll = null;
       }
       callbacks?.onComplete?.();
     }
@@ -155,7 +192,8 @@ export function smoothScrollToY(
 
 /**
  * Smoothly scrolls to a landing page section by DOM id, automatically measuring
- * any sticky `<header>` height if `headerOffsetPx` is omitted, and syncs the URL hash.
+ * any sticky `<header>` height if `headerOffsetPx` is omitted, dynamically
+ * tracking layout shifts during scroll, and syncing the URL hash cleanly.
  */
 export function smoothScrollToSection(
   sectionId: string,
@@ -166,23 +204,21 @@ export function smoothScrollToSection(
     return false;
   }
   const cleanId = sectionId.replace(/^#/, "");
-  const element = document.getElementById(cleanId);
-  if (!element) return false;
+  const initialElement = document.getElementById(cleanId);
+  if (!initialElement) return false;
 
-  const resolvedOffset =
-    headerOffsetPx ??
-    (document.querySelector("header")?.getBoundingClientRect().height ||
-      DEFAULT_HEADER_OFFSET_PX);
+  const resolveSectionY = (): number => {
+    const el = document.getElementById(cleanId) ?? initialElement;
+    const resolvedOffset =
+      headerOffsetPx ??
+      (document.querySelector("header")?.getBoundingClientRect().height ||
+        DEFAULT_HEADER_OFFSET_PX);
+    const rect = el.getBoundingClientRect();
+    const currentScrollY = window.scrollY || window.pageYOffset || 0;
+    return computeSectionScrollTarget(rect.top, currentScrollY, resolvedOffset);
+  };
 
-  const rect = element.getBoundingClientRect();
-  const currentScrollY = window.scrollY || window.pageYOffset || 0;
-  const targetY = computeSectionScrollTarget(
-    rect.top,
-    currentScrollY,
-    resolvedOffset
-  );
-
-  smoothScrollToY(targetY, callbacks);
+  smoothScrollToY(resolveSectionY, callbacks);
 
   try {
     window.history.replaceState(null, "", `#${cleanId}`);
