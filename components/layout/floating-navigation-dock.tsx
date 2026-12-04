@@ -28,6 +28,7 @@ import {
 import { LegalCenterDialog } from "@/components/legal/legal-center-dialog";
 import { IconTooltip } from "@/components/ui/tooltip";
 import { useFloatingDismiss } from "@/hooks/use-floating-dismiss";
+import { useBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
 import { notifyError, notifyInfo } from "@/lib/ui/toast";
 import type { LegalDocId } from "@/lib/legal/policies";
 import { cn } from "@/lib/utils";
@@ -206,13 +207,21 @@ export function FloatingNavigationDock() {
     };
   }, []);
 
-  // Centralized dismissal for the expandable More menu (outside pointer/tap, Escape, focus-outside, conflict, route change)
+  // Centralized dismissal for the expandable More menu (outside pointer/tap, Escape, focus-outside, conflict, route change, Back)
+  const moreMenuInteractive =
+    moreOpen && !(suppressed || hasOpenModal || legalOpen || keyboardOpen);
+
   useFloatingDismiss({
-    open: moreOpen && !(suppressed || hasOpenModal || legalOpen || keyboardOpen),
+    open: moreMenuInteractive,
     refs: [menuPanelRef, moreButtonRef],
     onDismiss: (reason) => {
       closeMore(reason === "escape");
     },
+  });
+
+  useBackNavigationLayer(moreMenuInteractive, () => {
+    closeMore(false);
+    return "close";
   });
 
   const handleMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {

@@ -18,6 +18,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
+import { useBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
+import { notifyFloatingLayerOpened } from "@/lib/ui/floating-dismiss";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
 import { cn } from "@/lib/utils";
 
@@ -69,6 +71,7 @@ export function ConfirmDialog({
   const cancelButtonRef = React.useRef<HTMLButtonElement>(null);
   const keywordInputRef = React.useRef<HTMLInputElement>(null);
   const executingRef = React.useRef(false);
+  const dialogLayerId = React.useId();
 
   const isPending = internalLoading || externalLoading;
   const isDestructive = tone === "destructive";
@@ -77,15 +80,30 @@ export function ConfirmDialog({
   const keywordMatches =
     !confirmKeyword || typedValue.trim() === confirmKeyword;
 
-  const handleOpenChange = (nextOpen: boolean) => {
-    // Prevent accidental dismissal while a critical operation is pending
-    if (isPending && !nextOpen) return;
-    if (!nextOpen) {
-      setErrorMessage(null);
-      setTypedValue("");
+  const handleOpenChange = React.useCallback(
+    (nextOpen: boolean) => {
+      // Prevent accidental dismissal while a critical operation is pending
+      if (isPending && !nextOpen) return;
+      if (!nextOpen) {
+        setErrorMessage(null);
+        setTypedValue("");
+      }
+      onOpenChange(nextOpen);
+    },
+    [isPending, onOpenChange]
+  );
+
+  React.useEffect(() => {
+    if (open) {
+      notifyFloatingLayerOpened(dialogLayerId);
     }
-    onOpenChange(nextOpen);
-  };
+  }, [open, dialogLayerId]);
+
+  useBackNavigationLayer(open, () => {
+    if (isPending) return "stay";
+    handleOpenChange(false);
+    return "close";
+  });
 
   const handleConfirmClick = async (event: React.MouseEvent<HTMLButtonElement>) => {
     event.preventDefault();

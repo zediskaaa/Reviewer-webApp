@@ -3,6 +3,8 @@
 import * as React from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { LegalCenterView } from "@/components/legal/legal-center";
+import { useBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
+import { notifyFloatingLayerOpened } from "@/lib/ui/floating-dismiss";
 import { LEGAL_DOCUMENTS, type LegalDocId } from "@/lib/legal/policies";
 
 interface LegalCenterDialogProps {
@@ -17,14 +19,29 @@ export function LegalCenterDialog({
   initialDoc = "terms",
 }: LegalCenterDialogProps) {
   const [overrideDoc, setOverrideDoc] = React.useState<LegalDocId | null>(null);
+  const legalLayerId = React.useId();
   const activeDoc = overrideDoc ?? initialDoc;
 
-  const handleOpenChange = (nextOpen: boolean) => {
-    if (!nextOpen) {
-      setOverrideDoc(null);
+  const handleOpenChange = React.useCallback(
+    (nextOpen: boolean) => {
+      if (!nextOpen) {
+        setOverrideDoc(null);
+      }
+      onOpenChange(nextOpen);
+    },
+    [onOpenChange]
+  );
+
+  React.useEffect(() => {
+    if (open) {
+      notifyFloatingLayerOpened(legalLayerId);
     }
-    onOpenChange(nextOpen);
-  };
+  }, [open, legalLayerId]);
+
+  useBackNavigationLayer(open, () => {
+    handleOpenChange(false);
+    return "close";
+  });
 
   const currentTitle = LEGAL_DOCUMENTS[activeDoc].title;
 

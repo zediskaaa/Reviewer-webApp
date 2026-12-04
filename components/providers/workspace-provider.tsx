@@ -366,13 +366,14 @@ export function useFloatingDockState(): { suppressed: boolean } {
  */
 export function useSuppressFloatingDock(suppressed: boolean) {
   const ctx = React.useContext(FloatingDockContext);
+  const setSourceSuppressed = ctx?.setSourceSuppressed;
   const id = React.useId();
 
   React.useEffect(() => {
-    if (!ctx) return;
-    ctx.setSourceSuppressed(id, suppressed);
+    if (!setSourceSuppressed) return;
+    setSourceSuppressed(id, suppressed);
     return () => {
-      ctx.setSourceSuppressed(id, false);
+      setSourceSuppressed(id, false);
     };
-  }, [ctx, id, suppressed]);
+  }, [setSourceSuppressed, id, suppressed]);
 }

@@ -229,6 +229,16 @@ export function FloatingSelectionToolbar({
   const [isTouchMode, setIsTouchMode] = React.useState<boolean>(
     detectTouchPreference
   );
+  const [prevDisabled, setPrevDisabled] = React.useState(disabled);
+
+  if (disabled !== prevDisabled) {
+    setPrevDisabled(disabled);
+    if (disabled) {
+      setLayout(null);
+      setExpandedPanel(null);
+      setMoreColorSub(null);
+    }
+  }
 
   const portalRef = React.useRef<HTMLDivElement | null>(null);
   const editorDomRef = React.useRef<HTMLElement | null>(null);

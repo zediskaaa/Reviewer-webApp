@@ -6,6 +6,7 @@ import { Check, ChevronDown, ChevronRight, Minus, X } from "lucide-react";
 import { SearchIcon } from "@/components/icons/folion-icons";
 import { useBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
 import { useSuppressFloatingDock } from "@/components/providers/workspace-provider";
+import { notifyFloatingLayerOpened } from "@/lib/ui/floating-dismiss";
 import {
   clearAllItems,
   formatSelectionSummary,
@@ -108,6 +109,12 @@ export function AdaptiveMultiSelect({
   >({});
 
   useSuppressFloatingDock(open);
+
+  React.useEffect(() => {
+    if (open) {
+      notifyFloatingLayerOpened(triggerId);
+    }
+  }, [open, triggerId]);
 
   const handleCloseCancel = React.useCallback(() => {
     setOpen(false);

@@ -3,7 +3,9 @@
 import * as React from "react";
 import { usePathname } from "next/navigation";
 import {
+  hasChildFloatingLayer,
   isEventTargetInsideElements,
+  isTopmostFloatingLayer,
   notifyFloatingLayerOpened,
   registerFloatingLayer,
   type FloatingDismissReason,
@@ -138,6 +140,10 @@ export function useFloatingDismiss({
     };
 
     const handleOutsidePointer = (event: Event) => {
+      // Yield to any active nested child floating layer first
+      if (hasChildFloatingLayer(layerId)) {
+        return;
+      }
       const pointerEvent = event as PointerEvent | MouseEvent | TouchEvent;
       // Ignore non-primary mouse buttons (e.g. context menu right-click) only if mouse
       if (
@@ -160,6 +166,9 @@ export function useFloatingDismiss({
     };
 
     const handleFocusIn = (event: FocusEvent) => {
+      if (hasChildFloatingLayer(layerId)) {
+        return;
+      }
       const target = event.target as HTMLElement | null;
       if (!target || target === document.body || target === document.documentElement) {
         return;
@@ -185,9 +194,25 @@ export function useFloatingDismiss({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
+      // LIFO: only the topmost active floating layer consumes Escape
+      if (!isTopmostFloatingLayer(layerId)) return;
+      // Yield Escape to an open modal AlertDialog (e.g., discard/delete confirmation) above this surface
+      const openAlertDialog = document.querySelector<HTMLElement>(
+        '[role="alertdialog"][data-state="open"]'
+      );
+      if (openAlertDialog) {
+        const allowed = collectAllowedElements();
+        const alertIsInsideLayer = allowed.some(
+          (el) => el === openAlertDialog || el.contains(openAlertDialog)
+        );
+        if (!alertIsInsideLayer) {
+          return;
+        }
+      }
       if (stopEscapePropagation) {
         event.preventDefault();
         event.stopPropagation();
+        event.stopImmediatePropagation();
       }
       onDismissRef.current("escape");
     };
@@ -230,6 +255,7 @@ export function useFloatingDismiss({
     };
   }, [
     active,
+    layerId,
     dismissOnOutsidePointer,
     dismissOnEscape,
     stopEscapePropagation,

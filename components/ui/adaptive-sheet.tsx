@@ -5,6 +5,7 @@ import { Dialog as DialogPrimitive } from "radix-ui";
 import { X } from "lucide-react";
 import { useBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
 import { useSuppressFloatingDock } from "@/components/providers/workspace-provider";
+import { notifyFloatingLayerOpened } from "@/lib/ui/floating-dismiss";
 import { cn } from "@/lib/utils";
 
 export interface AdaptiveSheetProps {
@@ -51,10 +52,18 @@ export function AdaptiveSheet({
   className,
   bodyClassName,
 }: AdaptiveSheetProps) {
+  const sheetLayerId = React.useId();
   useSuppressFloatingDock(open);
+
+  React.useEffect(() => {
+    if (open) {
+      notifyFloatingLayerOpened(sheetLayerId);
+    }
+  }, [open, sheetLayerId]);
 
   const handleBackClose = React.useCallback(() => {
     onOpenChange(false);
+    return "close" as const;
   }, [onOpenChange]);
 
   useBackNavigationLayer(open, handleBackClose);

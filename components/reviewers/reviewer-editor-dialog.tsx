@@ -333,15 +333,24 @@ function ReviewerEditorDialogInner({
     });
   }, [doc]);
 
+  const activeTiptapRef = React.useRef(activeEditorCtx?.activeEditor?.editor ?? null);
+  React.useEffect(() => {
+    activeTiptapRef.current = activeEditorCtx?.activeEditor?.editor ?? null;
+  }, [activeEditorCtx?.activeEditor?.editor]);
+
+  const setChromeModalOpen = activeEditorCtx?.setChromeModalOpen;
+  const setOverflowSheetOpen = activeEditorCtx?.setOverflowSheetOpen;
+  const deactivateEditor = activeEditorCtx?.deactivateEditor;
+
   const commitNotesSession = React.useCallback(() => {
-    const activeTiptap = activeEditorCtx?.activeEditor?.editor;
+    const activeTiptap = activeTiptapRef.current;
     fieldSessionRef.current = null;
     setFieldDiscardSession(null);
-    activeEditorCtx?.setChromeModalOpen(false);
-    activeEditorCtx?.setOverflowSheetOpen(false);
+    setChromeModalOpen?.(false);
+    setOverflowSheetOpen?.(false);
     activeTiptap?.commands.blur();
-    activeEditorCtx?.deactivateEditor(undefined, true);
-  }, [activeEditorCtx]);
+    deactivateEditor?.(undefined, true);
+  }, [setChromeModalOpen, setOverflowSheetOpen, deactivateEditor]);
 
   const requestCancelNotesSession = React.useCallback((): "close" | "stay" => {
     const session = fieldSessionRef.current;
@@ -350,13 +359,13 @@ function ReviewerEditorDialogInner({
       return "close";
     }
     if (hasFieldSessionChanges(session, doc)) {
-      activeEditorCtx?.setChromeModalOpen(true);
+      setChromeModalOpen?.(true);
       setFieldDiscardSession(session);
       return "stay";
     }
     commitNotesSession();
     return "close";
-  }, [activeEditorCtx, commitNotesSession, doc]);
+  }, [setChromeModalOpen, commitNotesSession, doc]);
 
   const requestClose = React.useCallback((): "close" | "stay" => {
     if (saving) return "stay";
@@ -365,10 +374,10 @@ function ReviewerEditorDialogInner({
       return "stay";
     }
     fieldSessionRef.current = null;
-    activeEditorCtx?.deactivateEditor(undefined, true);
+    deactivateEditor?.(undefined, true);
     onOpenChange(false);
     return "close";
-  }, [saving, isDirty, activeEditorCtx, onOpenChange]);
+  }, [saving, isDirty, deactivateEditor, onOpenChange]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

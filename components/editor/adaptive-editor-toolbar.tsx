@@ -115,11 +115,17 @@ export function AdaptiveEditorToolbar({
     string | null
   >(null);
   const toolbarContainerRef = React.useRef<HTMLDivElement>(null);
+  const cursorTimerRef = React.useRef<number | null>(null);
+  const openingMoreRef = React.useRef(false);
 
   const activeEditor = ctx?.activeEditor ?? null;
   const activeId = activeEditor?.id ?? null;
   const activeTiptap = activeEditor?.editor ?? null;
   const ensureCursorVisible = activeEditor?.ensureCursorVisible;
+  const captureSelection = ctx?.captureSelection;
+  const setOverflowSheetOpen = ctx?.setOverflowSheetOpen;
+  const markChromeInteraction = ctx?.markChromeInteraction;
+  const deactivateEditor = ctx?.deactivateEditor;
 
   // Close overflow drawer automatically whenever the active editor changes, deactivates, or context closes it
   const effectiveMoreOpen = Boolean(
@@ -131,29 +137,47 @@ export function AdaptiveEditorToolbar({
       if (!ensureCursorVisible) return;
       ensureCursorVisible(force);
       if (typeof window !== "undefined") {
-        window.setTimeout(() => ensureCursorVisible(force), 180);
+        if (cursorTimerRef.current !== null) {
+          window.clearTimeout(cursorTimerRef.current);
+        }
+        cursorTimerRef.current = window.setTimeout(() => {
+          cursorTimerRef.current = null;
+          ensureCursorVisible(force);
+        }, 180);
       }
     },
     [ensureCursorVisible]
   );
 
   const openMoreSheet = React.useCallback(() => {
-    if (!ctx || !activeId || !activeTiptap) return;
-    // Snapshot selection & lock chrome BEFORE blur so formatting applies cleanly without keyboard pop-up
-    ctx.captureSelection(activeTiptap);
-    ctx.setOverflowSheetOpen(true);
-    ctx.markChromeInteraction(900);
-    dismissMobileKeyboard(activeTiptap, toolbarContainerRef.current);
-    setMoreOpenForEditorId(activeId);
-    syncCursorAfterLayout(true);
-  }, [ctx, activeId, activeTiptap, syncCursorAfterLayout]);
+    if (!setOverflowSheetOpen || !activeId || !activeTiptap) return;
+    openingMoreRef.current = true;
+    try {
+      // Snapshot selection & lock chrome BEFORE blur so formatting applies cleanly without keyboard pop-up
+      captureSelection?.(activeTiptap);
+      setOverflowSheetOpen(true);
+      markChromeInteraction?.(900);
+      dismissMobileKeyboard(activeTiptap, toolbarContainerRef.current);
+      setMoreOpenForEditorId(activeId);
+      syncCursorAfterLayout(true);
+    } finally {
+      openingMoreRef.current = false;
+    }
+  }, [
+    captureSelection,
+    setOverflowSheetOpen,
+    markChromeInteraction,
+    activeId,
+    activeTiptap,
+    syncCursorAfterLayout,
+  ]);
 
   const closeMoreSheet = React.useCallback(() => {
     setMoreOpenForEditorId(null);
-    ctx?.setOverflowSheetOpen(false);
-    ctx?.markChromeInteraction(450);
+    setOverflowSheetOpen?.(false);
+    markChromeInteraction?.(450);
     syncCursorAfterLayout(true);
-  }, [ctx, syncCursorAfterLayout]);
+  }, [setOverflowSheetOpen, markChromeInteraction, syncCursorAfterLayout]);
 
   // Device/browser Back closes More Formatting FIRST before touching the nested field editor
   useBackNavigationLayer(Boolean(isCompactViewport && effectiveMoreOpen), () => {
@@ -173,6 +197,7 @@ export function AdaptiveEditorToolbar({
   React.useEffect(() => {
     if (!effectiveMoreOpen || !activeTiptap) return;
     const handleEditorFocus = () => {
+      if (openingMoreRef.current) return;
       closeMoreSheet();
     };
     activeTiptap.on("focus", handleEditorFocus);
@@ -198,7 +223,7 @@ export function AdaptiveEditorToolbar({
             target.tagName === "TEXTAREA" ||
             target.tagName === "SELECT")
         ) {
-          ctx?.deactivateEditor(activeId, true);
+          deactivateEditor?.(activeId, true);
         }
       }
     },
@@ -209,12 +234,16 @@ export function AdaptiveEditorToolbar({
     MOTION_DURATIONS.dismissMs
   );
 
-  // Always release overflow sheet lock on unmount
+  // Release overflow sheet lock and pending layout timer ONLY on actual unmount
   React.useEffect(() => {
     return () => {
-      ctx?.setOverflowSheetOpen(false);
+      if (cursorTimerRef.current !== null) {
+        window.clearTimeout(cursorTimerRef.current);
+        cursorTimerRef.current = null;
+      }
+      setOverflowSheetOpen?.(false);
     };
-  }, [ctx]);
+  }, [setOverflowSheetOpen]);
 
   if (!isCompactViewport || !ctx || !activeEditor) {
     return null;
@@ -559,6 +588,7 @@ export interface DesktopInlineToolbarProps {
   onOpenClozeBar: () => void;
   onToggleFindBar: () => void;
   onBeforeInteract?: () => void;
+  onPopoverOpenChange?: (open: boolean) => void;
 }
 
 export function DesktopInlineToolbar({
@@ -579,6 +609,7 @@ export function DesktopInlineToolbar({
   onOpenClozeBar,
   onToggleFindBar,
   onBeforeInteract,
+  onPopoverOpenChange,
 }: DesktopInlineToolbarProps) {
   const [popover, setPopover] = React.useState<
     null | "highlight" | "textColor" | "more"
@@ -592,9 +623,19 @@ export function DesktopInlineToolbar({
   const activeHighlight = String(editor.getAttributes("highlight")?.color ?? "");
   const highlightColor = activeHighlight || lastHighlightColor;
   const effectivePopover = visible ? popover : null;
+  const popoverOpen = Boolean(effectivePopover);
+
+  React.useEffect(() => {
+    onPopoverOpenChange?.(popoverOpen);
+    return () => {
+      if (popoverOpen) {
+        onPopoverOpenChange?.(false);
+      }
+    };
+  }, [popoverOpen, onPopoverOpenChange]);
 
   useFloatingDismiss({
-    open: Boolean(effectivePopover),
+    open: popoverOpen,
     refs: [popoverRef, highlightTriggerRef, textColorTriggerRef, moreTriggerRef],
     onDismiss: () => {
       setPopover(null);
@@ -757,7 +798,7 @@ export function DesktopInlineToolbar({
               ref={highlightTriggerRef}
               type="button"
               onPointerDown={(e) => {
-                e.preventDefault();
+                if (e.pointerType === "mouse") e.preventDefault();
                 onBeforeInteract?.();
               }}
               onMouseDown={(e) => {
@@ -785,7 +826,7 @@ export function DesktopInlineToolbar({
             ref={textColorTriggerRef}
             type="button"
             onPointerDown={(e) => {
-              e.preventDefault();
+              if (e.pointerType === "mouse") e.preventDefault();
               onBeforeInteract?.();
             }}
             onMouseDown={(e) => {
@@ -872,7 +913,7 @@ export function DesktopInlineToolbar({
           ref={moreTriggerRef}
           type="button"
           onPointerDown={(e) => {
-            e.preventDefault();
+            if (e.pointerType === "mouse") e.preventDefault();
             onBeforeInteract?.();
           }}
           onMouseDown={(e) => {

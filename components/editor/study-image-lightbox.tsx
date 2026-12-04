@@ -9,6 +9,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { useBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
+import { notifyFloatingLayerOpened } from "@/lib/ui/floating-dismiss";
 
 interface StudyImageLightboxProps {
   open: boolean;
@@ -26,11 +28,26 @@ export function StudyImageLightbox({
   caption,
 }: StudyImageLightboxProps) {
   const [zoom, setZoom] = React.useState<1 | 1.5 | 2>(1);
+  const lightboxLayerId = React.useId();
 
-  const handleOpenChange = (next: boolean) => {
-    if (!next) setZoom(1);
-    onOpenChange(next);
-  };
+  const handleOpenChange = React.useCallback(
+    (next: boolean) => {
+      if (!next) setZoom(1);
+      onOpenChange(next);
+    },
+    [onOpenChange]
+  );
+
+  React.useEffect(() => {
+    if (open) {
+      notifyFloatingLayerOpened(lightboxLayerId);
+    }
+  }, [open, lightboxLayerId]);
+
+  useBackNavigationLayer(open, () => {
+    handleOpenChange(false);
+    return "close";
+  });
 
   const cycleZoom = () => {
     setZoom((prev) => (prev === 1 ? 1.5 : prev === 1.5 ? 2 : 1));

@@ -341,6 +341,7 @@ export function ImageOcclusionEditor({
                   onPointerDown={handleStagePointerDown}
                   onPointerMove={handleStagePointerMove}
                   onPointerUp={handleStagePointerUp}
+                  onPointerCancel={() => setInteraction(null)}
                   className="relative inline-block max-w-full cursor-crosshair touch-none select-none overflow-hidden rounded-xl border border-border"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}

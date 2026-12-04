@@ -65,6 +65,16 @@ export function QuizResults({
   const [displayedPercentage, setDisplayedPercentage] = React.useState(
     summary.percentage
   );
+  const [prevTargetPercentage, setPrevTargetPercentage] = React.useState(
+    summary.percentage
+  );
+
+  if (summary.percentage !== prevTargetPercentage) {
+    setPrevTargetPercentage(summary.percentage);
+    if (summary.percentage <= 0) {
+      setDisplayedPercentage(0);
+    }
+  }
 
   React.useEffect(() => {
     if (prefersReducedMotion() || summary.percentage <= 0) {
@@ -88,6 +98,9 @@ export function QuizResults({
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
   }, [summary.percentage]);
+
+  const effectiveDisplayedPercentage =
+    summary.percentage <= 0 ? 0 : displayedPercentage;
 
   return (
     <div className={cn("mx-auto w-full max-w-[1040px]", PAGE_STACK_CLASS)}>
@@ -116,7 +129,7 @@ export function QuizResults({
                 aria-label={`${summary.percentage}%`}
                 className="text-[36px] sm:text-[42px] font-semibold leading-none tracking-tight tabular-nums text-foreground"
               >
-                {displayedPercentage}%
+                {effectiveDisplayedPercentage}%
               </span>
               <span className="text-sm font-medium text-muted-foreground tabular-nums">
                 ({summary.correctCount}/{summary.totalQuestions})

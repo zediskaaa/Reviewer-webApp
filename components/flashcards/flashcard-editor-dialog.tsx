@@ -528,15 +528,24 @@ function FlashcardEditorDialogInner({
     []
   );
 
+  const activeTiptapRef = React.useRef(activeEditorCtx?.activeEditor?.editor ?? null);
+  React.useEffect(() => {
+    activeTiptapRef.current = activeEditorCtx?.activeEditor?.editor ?? null;
+  }, [activeEditorCtx?.activeEditor?.editor]);
+
+  const setChromeModalOpen = activeEditorCtx?.setChromeModalOpen;
+  const setOverflowSheetOpen = activeEditorCtx?.setOverflowSheetOpen;
+  const deactivateEditor = activeEditorCtx?.deactivateEditor;
+
   const commitFieldSession = React.useCallback(() => {
-    const activeTiptap = activeEditorCtx?.activeEditor?.editor;
+    const activeTiptap = activeTiptapRef.current;
     fieldSessionRef.current = null;
     setFieldDiscardSession(null);
-    activeEditorCtx?.setChromeModalOpen(false);
-    activeEditorCtx?.setOverflowSheetOpen(false);
+    setChromeModalOpen?.(false);
+    setOverflowSheetOpen?.(false);
     activeTiptap?.commands.blur();
-    activeEditorCtx?.deactivateEditor(undefined, true);
-  }, [activeEditorCtx]);
+    deactivateEditor?.(undefined, true);
+  }, [setChromeModalOpen, setOverflowSheetOpen, deactivateEditor]);
 
   const requestCancelFieldSession = React.useCallback((): "close" | "stay" => {
     const session = fieldSessionRef.current;
@@ -546,13 +555,13 @@ function FlashcardEditorDialogInner({
     }
     const liveDoc = getLiveDocForField(session.field);
     if (hasFieldSessionChanges(session, liveDoc)) {
-      activeEditorCtx?.setChromeModalOpen(true);
+      setChromeModalOpen?.(true);
       setFieldDiscardSession(session);
       return "stay";
     }
     commitFieldSession();
     return "close";
-  }, [activeEditorCtx, commitFieldSession, getLiveDocForField]);
+  }, [setChromeModalOpen, commitFieldSession, getLiveDocForField]);
 
   const requestClose = React.useCallback((): "close" | "stay" => {
     if (saving) return "stay";
@@ -561,10 +570,10 @@ function FlashcardEditorDialogInner({
       return "stay";
     }
     fieldSessionRef.current = null;
-    activeEditorCtx?.deactivateEditor(undefined, true);
+    deactivateEditor?.(undefined, true);
     onOpenChange(false);
     return "close";
-  }, [saving, isDirty, activeEditorCtx, onOpenChange]);
+  }, [saving, isDirty, deactivateEditor, onOpenChange]);
 
   const insertSuggestedImage = (target: "front" | "back", imageId: string) => {
     const appendToDoc = (prev: RichTextDoc): RichTextDoc => ({

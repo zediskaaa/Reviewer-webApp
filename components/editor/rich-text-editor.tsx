@@ -132,6 +132,7 @@ export function RichTextEditor({
   const [clozeGroup, setClozeGroup] = React.useState(1);
   const [clozeHint, setClozeHint] = React.useState("");
   const [findOpen, setFindOpen] = React.useState(false);
+  const [desktopPopoverOpen, setDesktopPopoverOpen] = React.useState(false);
   const [searchTerm, setSearchTerm] = React.useState("");
   const [replaceTerm, setReplaceTerm] = React.useState("");
   const [caseSensitive, setCaseSensitive] = React.useState(false);
@@ -144,6 +145,9 @@ export function RichTextEditor({
   const clozeBarRef = React.useRef<HTMLDivElement | null>(null);
   const editorRef = React.useRef<Editor | null>(null);
   const cursorScrollRafRef = React.useRef<number | null>(null);
+  const focusTimerRef = React.useRef<number | null>(null);
+  const blurTimerRef = React.useRef<number | null>(null);
+  const pickerFocusTimerRef = React.useRef<number | null>(null);
   const lastEmittedJsonRef = React.useRef<string>("");
   const onChangeRef = React.useRef(onChange);
   const onFocusEditorRef = React.useRef(onFocusEditor);
@@ -422,13 +426,21 @@ export function RichTextEditor({
   const activeBarOpenRef = React.useRef(false);
   React.useEffect(() => {
     activeBarOpenRef.current =
-      imagePickerOpen || linkBarOpen || clozeBarOpen || findOpen;
-  }, [imagePickerOpen, linkBarOpen, clozeBarOpen, findOpen]);
+      imagePickerOpen ||
+      linkBarOpen ||
+      clozeBarOpen ||
+      findOpen ||
+      desktopPopoverOpen;
+  }, [imagePickerOpen, linkBarOpen, clozeBarOpen, findOpen, desktopPopoverOpen]);
 
   React.useEffect(() => {
     if (!editor) return;
 
     const handleFocus = () => {
+      if (blurTimerRef.current !== null) {
+        window.clearTimeout(blurTimerRef.current);
+        blurTimerRef.current = null;
+      }
       setLocalFocused(true);
       onFocusEditorRef.current?.();
       activateEditor?.(buildRegistrationRef.current(editor));
@@ -436,7 +448,13 @@ export function RichTextEditor({
       if (isCompactViewport) {
         // Keep the active line and cursor in view after the dialog resizes for the soft keyboard
         ensureCursorVisible(true);
-        window.setTimeout(() => ensureCursorVisible(true), 160);
+        if (focusTimerRef.current !== null) {
+          window.clearTimeout(focusTimerRef.current);
+        }
+        focusTimerRef.current = window.setTimeout(() => {
+          focusTimerRef.current = null;
+          ensureCursorVisible(true);
+        }, 160);
       }
     };
 
@@ -463,8 +481,13 @@ export function RichTextEditor({
 
       setLocalFocused(false);
       // Small grace window lets a tap on another editor or toolbar register first without flicker
-      window.setTimeout(() => {
+      if (blurTimerRef.current !== null) {
+        window.clearTimeout(blurTimerRef.current);
+      }
+      blurTimerRef.current = window.setTimeout(() => {
+        blurTimerRef.current = null;
         if (
+          !editor.isDestroyed &&
           !editor.isFocused &&
           !stayActiveOnBlurRef.current &&
           !activeBarOpenRef.current &&
@@ -480,6 +503,14 @@ export function RichTextEditor({
     editor.on("selectionUpdate", handleCursorFollow);
     editor.on("update", handleCursorFollow);
     return () => {
+      if (focusTimerRef.current !== null) {
+        window.clearTimeout(focusTimerRef.current);
+        focusTimerRef.current = null;
+      }
+      if (blurTimerRef.current !== null) {
+        window.clearTimeout(blurTimerRef.current);
+        blurTimerRef.current = null;
+      }
       editor.off("focus", handleFocus);
       editor.off("blur", handleBlur);
       editor.off("selectionUpdate", handleCursorFollow);
@@ -529,6 +560,10 @@ export function RichTextEditor({
   // Unregister cleanly ONLY on actual unmount (uses stable unregisterEditor callback)
   React.useEffect(() => {
     return () => {
+      if (pickerFocusTimerRef.current !== null) {
+        window.clearTimeout(pickerFocusTimerRef.current);
+        pickerFocusTimerRef.current = null;
+      }
       unregisterEditor?.(editorId);
     };
   }, [unregisterEditor, editorId]);
@@ -735,6 +770,7 @@ export function RichTextEditor({
           onOpenClozeBar={openClozePrompt}
           onToggleFindBar={toggleFindBar}
           onBeforeInteract={handleBeforeChromeInteract}
+          onPopoverOpenChange={setDesktopPopoverOpen}
         />
       ) : null}
 
@@ -979,6 +1015,20 @@ export function RichTextEditor({
             }}
             placeholder="Replace with..."
             className="h-8 w-32 sm:w-40 text-xs"
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                editor?.commands.replaceCurrentMatch();
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                setFindOpen(false);
+                setSearchTerm("");
+                setReplaceTerm("");
+                editor?.commands.clearSearch();
+                editor?.commands.focus();
+              }
+            }}
           />
           <Button
             type="button"
@@ -1028,6 +1078,7 @@ export function RichTextEditor({
           scrollContainerRef={scrollContainerRef}
           disabled={Boolean(
             activeCtx?.overflowSheetOpen ||
+              desktopPopoverOpen ||
               imagePickerOpen ||
               linkBarOpen ||
               clozeBarOpen ||
@@ -1075,7 +1126,15 @@ export function RichTextEditor({
             setImagePickerOpen(next);
             setChromeModalOpen?.(next);
             if (!next) {
-              window.setTimeout(() => editor?.commands.focus(), 60);
+              if (pickerFocusTimerRef.current !== null) {
+                window.clearTimeout(pickerFocusTimerRef.current);
+              }
+              pickerFocusTimerRef.current = window.setTimeout(() => {
+                pickerFocusTimerRef.current = null;
+                if (!editor?.isDestroyed) {
+                  editor?.commands.focus();
+                }
+              }, 60);
             }
           }}
           userId={userId}

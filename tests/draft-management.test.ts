@@ -416,6 +416,58 @@ describe("BackNavigationStack layered LIFO navigation without loops or duplicate
       fetchSpy.mockRestore();
     }
   });
+
+  it("stays synchronized when pushSentinel is blocked and unwinds nested confirmation dialogs in LIFO order", () => {
+    let popCalls = 0;
+    const blockedStack = new BackNavigationStack({
+      pushSentinel: () => false,
+      popSentinel: () => {
+        popCalls += 1;
+        return true;
+      },
+    });
+
+    blockedStack.register("sheet", () => "close");
+    expect(blockedStack.depth).toBe(1);
+    blockedStack.unregister("sheet");
+    expect(blockedStack.depth).toBe(0);
+    // Must not call popSentinel or increment pendingInternalPops for a sentinel that was never pushed
+    expect(popCalls).toBe(0);
+
+    // Nested ConfirmDialog over a field editor: Back dismisses ConfirmDialog first unless pending
+    const history = createFakeHistory();
+    let confirmPending = true;
+    let confirmOpen = true;
+    let fieldClosed = false;
+
+    history.stack.register("field-editor", () => {
+      fieldClosed = true;
+      return "close";
+    });
+    history.stack.register("confirm-dialog", () => {
+      if (confirmPending) return "stay";
+      confirmOpen = false;
+      return "close";
+    });
+
+    // While pending, Back stays on ConfirmDialog and does not close field editor
+    expect(history.simulateDeviceBack()).toBe(true);
+    expect(confirmOpen).toBe(true);
+    expect(fieldClosed).toBe(false);
+    expect(history.stack.depth).toBe(2);
+
+    // Once not pending, Back closes ONLY ConfirmDialog first
+    confirmPending = false;
+    expect(history.simulateDeviceBack()).toBe(true);
+    expect(confirmOpen).toBe(false);
+    expect(fieldClosed).toBe(false);
+    expect(history.stack.depth).toBe(1);
+
+    // Next Back closes the underlying field editor
+    expect(history.simulateDeviceBack()).toBe(true);
+    expect(fieldClosed).toBe(true);
+    expect(history.stack.depth).toBe(0);
+  });
 });
 
 describe("resolveLocalDraftStatus truthful state machine", () => {

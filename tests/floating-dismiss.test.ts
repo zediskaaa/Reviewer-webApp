@@ -5,7 +5,9 @@ import {
   createSelectionDismissGuard,
   dismissAllFloatingLayers,
   getActiveFloatingLayerCount,
+  hasChildFloatingLayer,
   isEventTargetInsideElements,
+  isTopmostFloatingLayer,
   markSelectionDismissed,
   notifyFloatingLayerOpened,
   registerFloatingLayer,
@@ -88,6 +90,51 @@ describe("centralized floating layer dismissal coordinator", () => {
 
     expect(dismissA).toHaveBeenCalledWith("route-change");
     expect(dismissB).toHaveBeenCalledWith("route-change");
+  });
+
+  it("tracks LIFO topmost layer and active parent-child hierarchy for nested Escape & outside-tap dismissal", () => {
+    expect(isTopmostFloatingLayer("any")).toBe(true);
+
+    const unsubParent = registerFloatingLayer({
+      id: "parent-toolbar",
+      onDismiss: vi.fn(),
+    });
+    expect(isTopmostFloatingLayer("parent-toolbar")).toBe(true);
+    expect(hasChildFloatingLayer("parent-toolbar")).toBe(false);
+
+    const unsubChild = registerFloatingLayer({
+      id: "child-popover",
+      parentId: "parent-toolbar",
+      onDismiss: vi.fn(),
+    });
+    expect(isTopmostFloatingLayer("parent-toolbar")).toBe(false);
+    expect(isTopmostFloatingLayer("child-popover")).toBe(true);
+    expect(hasChildFloatingLayer("parent-toolbar")).toBe(true);
+    expect(hasChildFloatingLayer("child-popover")).toBe(false);
+
+    const unsubGrandchild = registerFloatingLayer({
+      id: "grandchild-color",
+      parentId: "child-popover",
+      onDismiss: vi.fn(),
+    });
+    expect(isTopmostFloatingLayer("grandchild-color")).toBe(true);
+    expect(isTopmostFloatingLayer("child-popover")).toBe(false);
+    expect(hasChildFloatingLayer("parent-toolbar")).toBe(true);
+    expect(hasChildFloatingLayer("child-popover")).toBe(true);
+
+    // Closing grandchild restores child as topmost; parent still has child
+    unsubGrandchild();
+    expect(isTopmostFloatingLayer("child-popover")).toBe(true);
+    expect(hasChildFloatingLayer("child-popover")).toBe(false);
+    expect(hasChildFloatingLayer("parent-toolbar")).toBe(true);
+
+    // Closing child restores parent as topmost with no active children
+    unsubChild();
+    expect(isTopmostFloatingLayer("parent-toolbar")).toBe(true);
+    expect(hasChildFloatingLayer("parent-toolbar")).toBe(false);
+
+    unsubParent();
+    expect(getActiveFloatingLayerCount()).toBe(0);
   });
 });
 

@@ -84,10 +84,15 @@ export function ActiveEditorProvider({
   const [lastTextColor, setLastTextColor] = React.useState<string | null>(null);
   const [overflowSheetOpen, setOverflowSheetOpenState] = React.useState(false);
 
+  const activeEditorRef = React.useRef<ActiveEditorRegistration | null>(null);
   const chromeLockUntilRef = React.useRef<number>(0);
   const chromeModalOpenRef = React.useRef<boolean>(false);
   const overflowSheetOpenRef = React.useRef<boolean>(false);
   const savedSelectionRef = React.useRef<SavedEditorSelection | null>(null);
+
+  React.useEffect(() => {
+    activeEditorRef.current = activeEditor;
+  }, [activeEditor]);
 
   const markChromeInteraction = React.useCallback((durationMs = 350) => {
     chromeLockUntilRef.current = Date.now() + durationMs;
@@ -110,14 +115,14 @@ export function ActiveEditorProvider({
 
   const captureSelection = React.useCallback(
     (editor?: Editor | null): SavedEditorSelection | null => {
-      const target = editor ?? activeEditor?.editor ?? null;
+      const target = editor ?? activeEditorRef.current?.editor ?? null;
       if (!target || target.isDestroyed) return savedSelectionRef.current;
       const { from, to } = target.state.selection;
       const snapshot = { from, to };
       savedSelectionRef.current = snapshot;
       return snapshot;
     },
-    [activeEditor]
+    []
   );
 
   const getSavedSelection = React.useCallback(
@@ -144,13 +149,13 @@ export function ActiveEditorProvider({
 
   const activateEditor = React.useCallback(
     (registration: ActiveEditorRegistration) => {
-      setActiveEditor((prev) => {
-        if (prev && prev.id !== registration.id) {
-          overflowSheetOpenRef.current = false;
-          setOverflowSheetOpenState(false);
-        }
-        return registration;
-      });
+      const prev = activeEditorRef.current;
+      if (prev && prev.id !== registration.id) {
+        overflowSheetOpenRef.current = false;
+        setOverflowSheetOpenState(false);
+      }
+      activeEditorRef.current = registration;
+      setActiveEditor(registration);
       if (!registration.editor.isDestroyed) {
         const { from, to } = registration.editor.state.selection;
         savedSelectionRef.current = { from, to };
@@ -162,6 +167,9 @@ export function ActiveEditorProvider({
 
   const syncEditorRegistration = React.useCallback(
     (registration: ActiveEditorRegistration) => {
+      if (activeEditorRef.current?.id === registration.id) {
+        activeEditorRef.current = registration;
+      }
       setActiveEditor((prev) => {
         if (!prev || prev.id !== registration.id) return prev;
         return registration;
@@ -171,11 +179,14 @@ export function ActiveEditorProvider({
   );
 
   const unregisterEditor = React.useCallback((id: string) => {
+    if (activeEditorRef.current?.id === id) {
+      activeEditorRef.current = null;
+      overflowSheetOpenRef.current = false;
+      setOverflowSheetOpenState(false);
+      savedSelectionRef.current = null;
+    }
     setActiveEditor((prev) => {
       if (prev && prev.id === id) {
-        overflowSheetOpenRef.current = false;
-        setOverflowSheetOpenState(false);
-        savedSelectionRef.current = null;
         return null;
       }
       return prev;
@@ -185,12 +196,16 @@ export function ActiveEditorProvider({
   const deactivateEditor = React.useCallback(
     (id?: string, force = false) => {
       if (!force && isChromeInteracting()) return;
-      setActiveEditor((prev) => {
-        if (!prev) return null;
-        if (id && prev.id !== id) return prev;
+      const current = activeEditorRef.current;
+      if (current && (!id || current.id === id)) {
+        activeEditorRef.current = null;
         overflowSheetOpenRef.current = false;
         setOverflowSheetOpenState(false);
         savedSelectionRef.current = null;
+      }
+      setActiveEditor((prev) => {
+        if (!prev) return null;
+        if (id && prev.id !== id) return prev;
         return null;
       });
     },

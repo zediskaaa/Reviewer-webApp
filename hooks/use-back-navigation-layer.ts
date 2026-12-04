@@ -11,8 +11,10 @@ import * as React from "react";
 export type BackLayerOutcome = "close" | "stay" | void;
 
 export interface HistoryAdapter {
-  pushSentinel: (layerId: string) => void;
-  popSentinel: () => void;
+  /** Return `false` if history pushing was blocked so pop counters stay synchronized. */
+  pushSentinel: (layerId: string) => boolean | void;
+  /** Return `false` if history popping was blocked so pop counters stay synchronized. */
+  popSentinel: () => boolean | void;
 }
 
 interface RegisteredLayer {
@@ -43,8 +45,8 @@ export class BackNavigationStack {
       existing.onBack = onBack;
       return;
     }
-    this.layers.push({ id, onBack, hasSentinel: true });
-    this.adapter.pushSentinel(id);
+    const pushed = this.adapter.pushSentinel(id) !== false;
+    this.layers.push({ id, onBack, hasSentinel: pushed });
   }
 
   updateHandler(id: string, onBack: () => BackLayerOutcome): void {
@@ -61,7 +63,10 @@ export class BackNavigationStack {
     if (removed?.hasSentinel) {
       removed.hasSentinel = false;
       this.pendingInternalPops += 1;
-      this.adapter.popSentinel();
+      const popped = this.adapter.popSentinel() !== false;
+      if (!popped && this.pendingInternalPops > 0) {
+        this.pendingInternalPops -= 1;
+      }
     }
   }
 
@@ -87,8 +92,8 @@ export class BackNavigationStack {
       // its sentinel so a subsequent Back gesture is still intercepted cleanly.
       const stillRegistered = this.layers.find((layer) => layer.id === top.id);
       if (stillRegistered && !stillRegistered.hasSentinel) {
-        stillRegistered.hasSentinel = true;
-        this.adapter.pushSentinel(stillRegistered.id);
+        stillRegistered.hasSentinel =
+          this.adapter.pushSentinel(stillRegistered.id) !== false;
       }
     } else {
       // Layer closed cleanly — remove immediately so rapid consecutive Back gestures
@@ -121,15 +126,19 @@ function getSharedBrowserStack(): BackNavigationStack | null {
             "",
             window.location.href
           );
+          return true;
         } catch {
           // Ignore restricted history APIs (e.g. sandboxed iframes)
+          return false;
         }
       },
       popSentinel: () => {
         try {
           window.history.back();
+          return true;
         } catch {
           // Ignore restricted history APIs
+          return false;
         }
       },
     });

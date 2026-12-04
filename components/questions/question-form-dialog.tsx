@@ -569,15 +569,24 @@ function QuestionFormDialogInner({
     []
   );
 
+  const activeTiptapRef = React.useRef(activeEditorCtx?.activeEditor?.editor ?? null);
+  React.useEffect(() => {
+    activeTiptapRef.current = activeEditorCtx?.activeEditor?.editor ?? null;
+  }, [activeEditorCtx?.activeEditor?.editor]);
+
+  const setChromeModalOpen = activeEditorCtx?.setChromeModalOpen;
+  const setOverflowSheetOpen = activeEditorCtx?.setOverflowSheetOpen;
+  const deactivateEditor = activeEditorCtx?.deactivateEditor;
+
   const commitFieldSession = React.useCallback(() => {
-    const activeTiptap = activeEditorCtx?.activeEditor?.editor;
+    const activeTiptap = activeTiptapRef.current;
     fieldSessionRef.current = null;
     setFieldDiscardSession(null);
-    activeEditorCtx?.setChromeModalOpen(false);
-    activeEditorCtx?.setOverflowSheetOpen(false);
+    setChromeModalOpen?.(false);
+    setOverflowSheetOpen?.(false);
     activeTiptap?.commands.blur();
-    activeEditorCtx?.deactivateEditor(undefined, true);
-  }, [activeEditorCtx]);
+    deactivateEditor?.(undefined, true);
+  }, [setChromeModalOpen, setOverflowSheetOpen, deactivateEditor]);
 
   const requestCancelFieldSession = React.useCallback((): "close" | "stay" => {
     const session = fieldSessionRef.current;
@@ -588,13 +597,13 @@ function QuestionFormDialogInner({
     const liveDoc =
       session.field === "question" ? questionDoc : explanationDoc;
     if (hasFieldSessionChanges(session, liveDoc)) {
-      activeEditorCtx?.setChromeModalOpen(true);
+      setChromeModalOpen?.(true);
       setFieldDiscardSession(session);
       return "stay";
     }
     commitFieldSession();
     return "close";
-  }, [activeEditorCtx, commitFieldSession, questionDoc, explanationDoc]);
+  }, [setChromeModalOpen, commitFieldSession, questionDoc, explanationDoc]);
 
   const requestClose = React.useCallback((): "close" | "stay" => {
     if (saving) return "stay";
@@ -603,10 +612,10 @@ function QuestionFormDialogInner({
       return "stay";
     }
     fieldSessionRef.current = null;
-    activeEditorCtx?.deactivateEditor(undefined, true);
+    deactivateEditor?.(undefined, true);
     onOpenChange(false);
     return "close";
-  }, [saving, isDirty, activeEditorCtx, onOpenChange]);
+  }, [saving, isDirty, deactivateEditor, onOpenChange]);
 
   const buildPayload = () => {
     const derivedQuestionText = useRichMode

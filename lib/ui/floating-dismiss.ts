@@ -42,6 +42,10 @@ function isAncestorLayer(
  * Returns a cleanup unregister function that is safe to call multiple times.
  */
 export function registerFloatingLayer(entry: FloatingLayerEntry): () => void {
+  // Delete before re-inserting so re-registration always moves this layer to the top (LIFO)
+  if (activeLayers.has(entry.id)) {
+    activeLayers.delete(entry.id);
+  }
   activeLayers.set(entry.id, entry);
   return () => {
     const existing = activeLayers.get(entry.id);
@@ -49,6 +53,33 @@ export function registerFloatingLayer(entry: FloatingLayerEntry): () => void {
       activeLayers.delete(entry.id);
     }
   };
+}
+
+/**
+ * Returns true when `layerId` is currently the topmost registered floating layer
+ * (or if the registry is empty), enabling deterministic LIFO Escape handling.
+ */
+export function isTopmostFloatingLayer(layerId: string): boolean {
+  if (activeLayers.size === 0) return true;
+  let lastId: string | null = null;
+  for (const id of activeLayers.keys()) {
+    lastId = id;
+  }
+  return lastId === layerId;
+}
+
+/**
+ * Returns true when another active floating layer is currently registered as a
+ * descendant (child/grandchild) of `layerId`, so the parent yields outside-click
+ * and focus dismissal to the topmost child first.
+ */
+export function hasChildFloatingLayer(layerId: string): boolean {
+  for (const entry of activeLayers.values()) {
+    if (entry.id !== layerId && isAncestorLayer(layerId, entry.parentId)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
