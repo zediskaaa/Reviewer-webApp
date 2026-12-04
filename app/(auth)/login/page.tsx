@@ -3,7 +3,6 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Loader2 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ErrorIcon, SuccessIcon } from "@/components/icons/folion-icons";
@@ -77,8 +76,6 @@ function LoginFormContent() {
   });
 
   const isLocked = isSubmitting || phase !== "idle";
-  const isRedirecting =
-    phase === "redirecting_workspace" || phase === "redirecting_verify";
 
   const beginRedirect = React.useCallback(
     (destination: string, nextPhase: "redirecting_workspace" | "redirecting_verify") => {
@@ -165,9 +162,7 @@ function LoginFormContent() {
       const destination =
         safeNext.startsWith("/admin") && !isAdminUser(user) ? "/" : safeNext;
 
-      notifySuccess("Signed in", {
-        description: "Opening your workspace...",
-      });
+      notifySuccess("Signed in");
       beginRedirect(destination, "redirecting_workspace");
     } catch {
       submitLockRef.current = false;
@@ -199,39 +194,7 @@ function LoginFormContent() {
         </>
       }
     >
-      {isRedirecting ? (
-        <div
-          role="status"
-          aria-live="polite"
-          className="folio-panel-reveal relative overflow-hidden rounded-[16px] border border-brand/30 bg-brand-soft/65 px-4 py-3.5"
-        >
-          <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand/15 text-brand-text">
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-foreground">
-                {phase === "redirecting_verify"
-                  ? "Opening email verification..."
-                  : "Opening your workspace..."}
-              </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {phase === "redirecting_verify"
-                  ? "Please wait while we prepare verification details."
-                  : "Loading your subjects, reviewers, and study progress."}
-              </p>
-            </div>
-          </div>
-          <div
-            aria-hidden="true"
-            className="mt-3 h-1 w-full overflow-hidden rounded-full bg-brand/15"
-          >
-            <div className="h-full w-2/3 animate-pulse rounded-full bg-brand" />
-          </div>
-        </div>
-      ) : null}
-
-      {resetSuccess && !formError && !isRedirecting ? (
+      {resetSuccess && !formError && phase === "idle" ? (
         <div
           role="status"
           className="flex items-start gap-2.5 rounded-[14px] border border-success/30 bg-success-soft px-4 py-3 text-sm text-success-text"
