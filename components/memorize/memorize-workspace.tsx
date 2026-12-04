@@ -48,7 +48,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { PAGE_STACK_CLASS } from "@/components/layout/page-header";
+import {
+  PAGE_STACK_CLASS,
+  PageHeader,
+  PRIMARY_ACTION_BUTTON_CLASS,
+} from "@/components/layout/page-header";
 import { cn, formatRelativeDate } from "@/lib/utils";
 import {
   DEFAULT_MEMORIZE_CONFIG,
@@ -534,29 +538,22 @@ export function MemorizeWorkspace() {
   return (
     <div className={cn("mx-auto w-full max-w-4xl", PAGE_STACK_CLASS)}>
       {/* Minimal Header + Single Primary CTA */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1">
-          <h1 className="text-[22px] sm:text-[28px] font-semibold leading-tight tracking-[-0.025em] text-foreground">
-            Memorize
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Gradually memorize and recall definitions, sequences, and passages
-            from your notes.
-          </p>
-        </div>
-
-        <Button
-          type="button"
-          onClick={() => {
-            setConfigPreset(null);
-            setConfigOpen(true);
-          }}
-          className="h-11 sm:h-10 shrink-0 rounded-full px-5"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Start memorizing
-        </Button>
-      </div>
+      <PageHeader
+        title="Memorize"
+        actions={
+          <Button
+            type="button"
+            onClick={() => {
+              setConfigPreset(null);
+              setConfigOpen(true);
+            }}
+            className={cn(PRIMARY_ACTION_BUTTON_CLASS, "shrink-0 rounded-full px-5")}
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Start memorizing
+          </Button>
+        }
+      />
 
       {/* Unfinished Session Resume Banner */}
       {activeSession ? (

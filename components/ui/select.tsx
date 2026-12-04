@@ -42,7 +42,7 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "group flex h-10 w-full items-center justify-between gap-2 rounded-[12px] border border-input bg-card px-3.5 py-2 text-sm text-foreground placeholder:text-subtle-foreground transition-[color,border-color,background-color] duration-150 enabled:hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer [&>span]:line-clamp-1",
+      "group flex h-10 w-full items-center justify-between gap-2 rounded-[12px] border border-input bg-card px-3.5 py-2 text-left text-sm text-foreground placeholder:text-subtle-foreground transition-[color,border-color,background-color] duration-150 enabled:hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer [&>span]:min-w-0 [&>span]:line-clamp-1 [&>span]:text-left",
       className
     )}
     {...props}
@@ -61,23 +61,24 @@ SelectTrigger.displayName = SelectPrimitive.Trigger.displayName;
 const SelectContent = React.forwardRef<
   React.ComponentRef<typeof SelectPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Content>
->(({ className, children, position = "popper", ...props }, ref) => (
+>(({ className, children, position = "popper", collisionPadding = 12, ...props }, ref) => (
   <SelectPrimitive.Portal>
     <SelectPrimitive.Content
       ref={ref}
       position={position}
+      collisionPadding={collisionPadding}
       className={cn(
-        "folio-popover relative z-50 max-h-80 min-w-[8rem] overflow-hidden rounded-[16px] border border-border bg-popover text-popover-foreground shadow-md",
-        position === "popper" && "translate-y-1",
+        "folio-popover relative z-50 max-h-[min(20rem,var(--radix-select-content-available-height,20rem))] min-w-[8rem] max-w-[calc(100vw-24px)] overflow-hidden rounded-[16px] border border-border bg-popover text-popover-foreground shadow-lg",
+        position === "popper" &&
+          "w-[var(--radix-select-trigger-width)] translate-y-1",
         className
       )}
       {...props}
     >
       <SelectPrimitive.Viewport
         className={cn(
-          "p-1.5",
-          position === "popper" &&
-            "h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)]"
+          "w-full p-1.5",
+          position === "popper" && "min-w-[var(--radix-select-trigger-width)]"
         )}
       >
         {children}
@@ -94,12 +95,12 @@ const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex w-full cursor-pointer select-none items-center rounded-[10px] py-2 pl-3 pr-8 text-sm outline-none transition-colors duration-150 focus:bg-surface-subtle data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      "relative flex w-full cursor-pointer select-none items-start rounded-[10px] py-2 pl-3 pr-8 text-sm leading-snug whitespace-normal break-words outline-none transition-colors duration-150 focus:bg-surface-subtle data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
       className
     )}
     {...props}
   >
-    <span className="absolute right-2.5 flex h-4 w-4 items-center justify-center">
+    <span className="absolute right-2.5 top-2.5 flex h-4 w-4 items-center justify-center">
       <SelectPrimitive.ItemIndicator>
         <Check className="h-4 w-4 text-brand-text" aria-hidden="true" />
       </SelectPrimitive.ItemIndicator>

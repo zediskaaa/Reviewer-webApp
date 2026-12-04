@@ -5,6 +5,7 @@ import {
   Eye,
   Replace,
   SquareDashedMousePointer,
+  X,
 } from "lucide-react";
 import { DeleteIcon, EditIcon, UploadIcon } from "@/components/icons/folion-icons";
 import { ImagePickerDialog } from "@/components/editor/image-picker-dialog";
@@ -82,7 +83,22 @@ export function ImageOcclusionEditor({
   );
 
   const stageRef = React.useRef<HTMLDivElement | null>(null);
+  const stageWrapperRef = React.useRef<HTMLDivElement | null>(null);
+  const maskListRef = React.useRef<HTMLDivElement | null>(null);
+  const maskRowRefs = React.useRef<Map<string, HTMLDivElement>>(new Map());
+  const prevMaskCountRef = React.useRef<number>(masks.length);
+  const lastScrolledImageKeyRef = React.useRef<string>("");
   const imageKey = `${userId}:${imageId}`;
+
+  const getScrollBehavior = React.useCallback((): ScrollBehavior => {
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return "auto";
+    }
+    return "smooth";
+  }, []);
 
   React.useEffect(() => {
     if (!userId || !imageId) return;
@@ -98,6 +114,60 @@ export function ImageOcclusionEditor({
   }, [userId, imageId, imageKey]);
 
   const resolved = loadedImage.key === imageKey ? loadedImage.resolved : null;
+
+  // Auto-scroll smoothly to frame the occlusion canvas, mode options, and mask list
+  // as soon as an image loads (keeps the editing workspace aligned cleanly in view).
+  React.useEffect(() => {
+    if (!resolved || !imageId) return;
+    if (lastScrolledImageKeyRef.current === imageKey) return;
+    lastScrolledImageKeyRef.current = imageKey;
+
+    const rafId = window.requestAnimationFrame(() => {
+      stageWrapperRef.current?.scrollIntoView({
+        block: "start",
+        behavior: getScrollBehavior(),
+      });
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [resolved, imageId, imageKey, getScrollBehavior]);
+
+  // Auto-scroll the mask list smoothly to the bottom whenever a new mask is drawn,
+  // and frame the stage + mask list together without scrolling the canvas out of view.
+  React.useEffect(() => {
+    const prevCount = prevMaskCountRef.current;
+    prevMaskCountRef.current = masks.length;
+    if (masks.length <= prevCount) return;
+
+    const behavior = getScrollBehavior();
+    const rafId = window.requestAnimationFrame(() => {
+      const listEl = maskListRef.current;
+      if (listEl) {
+        listEl.scrollTo({
+          top: listEl.scrollHeight,
+          behavior,
+        });
+      }
+      if (prevCount === 0) {
+        stageWrapperRef.current?.scrollIntoView({
+          block: "start",
+          behavior,
+        });
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [masks.length, getScrollBehavior]);
+
+  const scrollMaskRowIntoView = React.useCallback(
+    (maskId: string) => {
+      const row = maskRowRefs.current.get(maskId);
+      if (!row) return;
+      row.scrollIntoView({
+        block: "nearest",
+        behavior: getScrollBehavior(),
+      });
+    },
+    [getScrollBehavior]
+  );
 
   const getNormalizedPoint = (
     e: React.PointerEvent
@@ -137,6 +207,7 @@ export function ImageOcclusionEditor({
     const pt = getNormalizedPoint(e);
     if (!pt) return;
     setSelectedMaskId(mask.id);
+    scrollMaskRowIntoView(mask.id);
     stageRef.current?.setPointerCapture(e.pointerId);
 
     if (kind === "move") {
@@ -275,8 +346,8 @@ export function ImageOcclusionEditor({
               />
               <span>
                 {previewMode
-                  ? "Click any mask to test reveal behavior."
-                  : "Click and drag on the image to draw occlusion boxes. Drag boxes to move or use the corner handle to resize."}
+                  ? "Tap any mask to test reveal behavior."
+                  : "Drag on the image to draw boxes, drag to move, use the corner dot to resize, or tap × to remove."}
               </span>
             </div>
             <div className="flex items-center gap-1.5">
@@ -334,7 +405,10 @@ export function ImageOcclusionEditor({
               }}
             />
           ) : (
-            <div className="rounded-2xl border border-border bg-surface-subtle p-3 flex justify-center">
+            <div
+              ref={stageWrapperRef}
+              className="scroll-mt-2 rounded-2xl border border-border bg-surface-subtle p-3 flex justify-center"
+            >
               {resolved ? (
                 <div
                   ref={stageRef}
@@ -357,6 +431,11 @@ export function ImageOcclusionEditor({
                   {/* Existing masks */}
                   {masks.map((mask, index) => {
                     const isSelected = mask.id === selectedMaskId;
+                    const nearTopEdge = mask.y < 0.08;
+                    const nearRightEdge = mask.x + mask.width > 0.92;
+                    const nearLeftEdge = mask.x < 0.08;
+                    const nearBottomEdge = mask.y + mask.height > 0.92;
+                    const isThinStrip = mask.height < 0.14;
                     return (
                       <div
                         key={mask.id}
@@ -380,13 +459,42 @@ export function ImageOcclusionEditor({
                           #{index + 1}
                         </span>
 
+                        {/* Quick-remove × button on every mask box */}
+                        <button
+                          type="button"
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removeMask(mask.id);
+                          }}
+                          aria-label={`Remove mask ${index + 1}`}
+                          title={`Remove mask ${index + 1}`}
+                          className={cn(
+                            "absolute z-10 inline-flex h-5 w-5 items-center justify-center rounded-full border border-white/90 bg-destructive text-white shadow-sm transition-transform hover:scale-110 active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring before:absolute before:-inset-1 before:content-['']",
+                            nearTopEdge ? "top-0.5" : "-top-2.5",
+                            isThinStrip
+                              ? nearLeftEdge
+                                ? "left-0.5"
+                                : "-left-2.5"
+                              : nearRightEdge
+                                ? "right-0.5"
+                                : "-right-2.5"
+                          )}
+                        >
+                          <X className="h-3 w-3 stroke-[2.75]" aria-hidden="true" />
+                        </button>
+
                         {/* Bottom-right resize handle */}
                         <div
                           onPointerDown={(e) =>
                             handleMaskPointerDown(e, mask, "resize")
                           }
                           aria-label={`Resize mask ${index + 1}`}
-                          className="absolute -bottom-1.5 -right-1.5 h-3.5 w-3.5 cursor-nwse-resize rounded-full border-2 border-brand bg-white"
+                          className={cn(
+                            "absolute h-3.5 w-3.5 cursor-nwse-resize rounded-full border-2 border-brand bg-white",
+                            nearBottomEdge ? "bottom-0.5" : "-bottom-1.5",
+                            nearRightEdge ? "right-0.5" : "-right-1.5"
+                          )}
                         />
                       </div>
                     );
@@ -455,10 +563,20 @@ export function ImageOcclusionEditor({
               <Label className="text-xs text-muted-foreground">
                 Occlusion masks ({masks.length}) — optional hint label & expected answer
               </Label>
-              <div className="max-h-48 space-y-2 overflow-y-auto pr-1">
+              <div
+                ref={maskListRef}
+                className="max-h-48 space-y-2 overflow-y-auto overscroll-contain pr-1"
+              >
                 {masks.map((mask, idx) => (
                   <div
                     key={mask.id}
+                    ref={(el) => {
+                      if (el) {
+                        maskRowRefs.current.set(mask.id, el);
+                      } else {
+                        maskRowRefs.current.delete(mask.id);
+                      }
+                    }}
                     onClick={() => setSelectedMaskId(mask.id)}
                     className={cn(
                       "grid grid-cols-[auto_1fr_1fr_auto] items-center gap-2 rounded-xl border p-2 transition-colors",
