@@ -62,10 +62,7 @@ import {
 } from "@/components/editor/active-editor-context";
 import { AdaptiveEditorToolbar } from "@/components/editor/adaptive-editor-toolbar";
 import { CollapsibleEditorOptions } from "@/components/editor/collapsible-editor-options";
-import {
-  DraftStatusIndicator,
-  EditorActionBar,
-} from "@/components/editor/editor-action-bar";
+import { DraftStatusIndicator } from "@/components/editor/editor-action-bar";
 import { LazyRichTextEditor } from "@/components/editor/lazy-rich-text-editor";
 import { RichTextViewer } from "@/components/editor/rich-text-viewer";
 import { ImageOcclusionEditor } from "@/components/flashcards/image-occlusion-editor";
@@ -80,6 +77,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { ModalActionFooter } from "@/components/ui/modal-action-footer";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -939,9 +937,8 @@ function FlashcardEditorDialogInner({
               }}
               className={cn(isCompactWriting && "flex min-h-0 flex-1 flex-col")}
             >
-              <EditorActionBar
-                hidden={isCompactWriting}
-                left={
+              {!isCompactWriting ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
                   <TabsList className="grid w-full grid-cols-2 sm:inline-flex sm:w-auto p-1">
                     <TabsTrigger
                       value="edit"
@@ -957,13 +954,9 @@ function FlashcardEditorDialogInner({
                       Preview
                     </TabsTrigger>
                   </TabsList>
-                }
-                center={<DraftStatusIndicator status={draftStatus} />}
-                onCancel={requestClose}
-                submitLabel={editingCard ? "Save flashcard" : "Create flashcard"}
-                submitLoadingText={editingCard ? "Saving..." : "Creating..."}
-                submitting={saving}
-              />
+                  <DraftStatusIndicator status={draftStatus} />
+                </div>
+              ) : null}
 
               <TabsContent
                 value="edit"
@@ -1633,6 +1626,29 @@ function FlashcardEditorDialogInner({
                 </div>
               </TabsContent>
             </Tabs>
+
+            {!isCompactWriting ? (
+              <div className="border-t border-border/75 pt-3.5">
+                <ModalActionFooter>
+                  <Button
+                    type="button"
+                    variant="cancel"
+                    disabled={saving}
+                    onClick={requestClose}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    loading={saving}
+                    loadingText={editingCard ? "Saving..." : "Creating..."}
+                    disabled={saving}
+                  >
+                    {editingCard ? "Save flashcard" : "Create flashcard"}
+                  </Button>
+                </ModalActionFooter>
+              </div>
+            ) : null}
           </form>
 
           {/* Single Shared Docked Mobile / Tablet / iPad Toolbar */}
