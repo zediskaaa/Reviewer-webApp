@@ -18,8 +18,13 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
+/**
+ * Keeps the cover image at 100% opacity while applying a ~78%-weighted dark scrim
+ * (60% top -> 72% upper-mid -> 84% text/pill zone -> 94% bottom footer) so white
+ * foreground text and controls stay WCAG AA readable over both bright and dark photos.
+ */
 export const SUBJECT_COVER_GRADIENT =
-  "linear-gradient(180deg, rgba(12, 12, 18, 0.34) 0%, rgba(12, 12, 18, 0.24) 30%, rgba(12, 12, 18, 0.68) 64%, rgba(12, 12, 18, 0.90) 100%)";
+  "linear-gradient(180deg, rgba(11, 11, 16, 0.60) 0%, rgba(11, 11, 16, 0.72) 38%, rgba(11, 11, 16, 0.84) 68%, rgba(11, 11, 16, 0.94) 100%)";
 
 export interface SubjectCoverDraft {
   existingImageId: string | null;

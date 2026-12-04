@@ -109,7 +109,7 @@ export function SubjectCard({
               className={cn(
                 "mr-1 tabular-nums",
                 hasCover &&
-                  "border border-white/15 bg-black/45 text-white/95 backdrop-blur-md"
+                  "border border-white/15 bg-black/55 text-white/95 backdrop-blur-md"
               )}
             >
               {topics.length} {topics.length === 1 ? "topic" : "topics"}
@@ -121,7 +121,7 @@ export function SubjectCard({
                 className={cn(
                   "relative z-10",
                   hasCover &&
-                    "bg-black/25 text-white/85 backdrop-blur-sm hover:bg-black/50 hover:text-white"
+                    "bg-black/30 text-white/90 backdrop-blur-sm hover:bg-black/55 hover:text-white"
                 )}
                 aria-label={`Edit ${subject.name}`}
                 onClick={onEdit}
@@ -142,7 +142,7 @@ export function SubjectCard({
                 className={cn(
                   "relative z-10",
                   hasCover
-                    ? "bg-black/25 text-rose-300 backdrop-blur-sm hover:bg-rose-500/25 hover:text-rose-200"
+                    ? "bg-black/30 text-rose-300 backdrop-blur-sm hover:bg-rose-500/30 hover:text-rose-200"
                     : "text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
                 )}
                 aria-label={`Delete ${subject.name}`}
@@ -160,7 +160,7 @@ export function SubjectCard({
         <CardTitle
           className={cn(
             "text-lg font-semibold leading-snug",
-            hasCover && "text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.4)]"
+            hasCover && "text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.65)]"
           )}
         >
           <Link
@@ -180,7 +180,9 @@ export function SubjectCard({
           <p
             className={cn(
               "mt-1 line-clamp-2 text-sm leading-relaxed",
-              hasCover ? "text-white/80" : "text-muted-foreground"
+              hasCover
+                ? "text-white/85 drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]"
+                : "text-muted-foreground"
             )}
           >
             {subject.description}
@@ -199,7 +201,7 @@ export function SubjectCard({
                 className={cn(
                   "relative z-10 max-w-[180px] truncate rounded-full border px-2.5 py-1 text-xs transition-colors",
                   hasCover
-                    ? "border-white/15 bg-black/40 text-white/90 backdrop-blur-md hover:border-white/30 hover:bg-black/60 hover:text-white"
+                    ? "border-white/15 bg-black/55 text-white/95 backdrop-blur-md hover:border-white/30 hover:bg-black/70 hover:text-white"
                     : "border-border bg-surface-subtle text-muted-foreground hover:border-border-strong hover:text-foreground"
                 )}
               >
@@ -210,7 +212,7 @@ export function SubjectCard({
               <span
                 className={cn(
                   "rounded-full px-2 py-1 text-xs",
-                  hasCover ? "text-white/70" : "text-subtle-foreground"
+                  hasCover ? "text-white/75" : "text-subtle-foreground"
                 )}
               >
                 +{topics.length - 3} more
@@ -228,7 +230,7 @@ export function SubjectCard({
           <div
             className={cn(
               "flex items-center gap-3.5 text-xs tabular-nums",
-              hasCover ? "text-white/80" : "text-muted-foreground"
+              hasCover ? "text-white/85" : "text-muted-foreground"
             )}
           >
             <span className="inline-flex items-center gap-1">
@@ -283,7 +285,7 @@ export function SubjectCard({
               className={cn(
                 "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors",
                 hasCover
-                  ? "border-white/20 bg-black/45 text-white backdrop-blur-md group-hover:border-white/35 group-hover:bg-black/65"
+                  ? "border-white/25 bg-black/55 text-white backdrop-blur-md group-hover:border-white/40 group-hover:bg-black/75"
                   : "border-border bg-card text-foreground group-hover:border-border-strong group-hover:bg-surface-subtle"
               )}
             >
