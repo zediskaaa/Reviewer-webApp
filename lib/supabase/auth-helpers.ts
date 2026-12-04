@@ -10,6 +10,8 @@ const ALLOWED_REDIRECT_PREFIXES = [
   "/bookmarks",
   "/settings",
   "/reset-password",
+  "/terms",
+  "/privacy",
   "/admin",
 ] as const;
 

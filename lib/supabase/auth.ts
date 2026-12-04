@@ -6,6 +6,10 @@ import {
   isUserSuspended,
   sanitizeRedirectPath,
 } from "@/lib/supabase/auth-helpers";
+import {
+  parseLegalConsent,
+  type LegalConsentRecord,
+} from "@/lib/legal/policies";
 
 export {
   isAdminUser,
@@ -26,6 +30,7 @@ export interface VerifiedAuthState {
   userId: string | null;
   email: string | null;
   isAdmin: boolean;
+  legalConsent: LegalConsentRecord | null;
 }
 
 /**
@@ -43,11 +48,15 @@ export async function getVerifiedAuthState(): Promise<VerifiedAuthState> {
       userId: null,
       email: null,
       isAdmin: false,
+      legalConsent: null,
     };
   }
 
   const user = data.user;
   const admin = isAdminUser(user);
+  const legalConsent = parseLegalConsent(
+    user.user_metadata as Record<string, unknown> | undefined
+  );
 
   if (isUserSuspended(user)) {
     return {
@@ -56,6 +65,7 @@ export async function getVerifiedAuthState(): Promise<VerifiedAuthState> {
       userId: user.id,
       email: user.email ?? null,
       isAdmin: false,
+      legalConsent,
     };
   }
 
@@ -66,6 +76,7 @@ export async function getVerifiedAuthState(): Promise<VerifiedAuthState> {
       userId: user.id,
       email: user.email ?? null,
       isAdmin: false,
+      legalConsent,
     };
   }
 
@@ -75,6 +86,7 @@ export async function getVerifiedAuthState(): Promise<VerifiedAuthState> {
     userId: user.id,
     email: user.email ?? null,
     isAdmin: admin,
+    legalConsent,
   };
 }
 

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import {
+  ArrowRight,
   Database,
   Download,
   History,
@@ -14,11 +15,22 @@ import {
 } from "lucide-react";
 import {
   DeleteIcon,
+  LegalDocumentIcon,
+  PrivacyDocIcon,
   UploadIcon,
   WarningIcon,
 } from "@/components/icons/folion-icons";
 import { useTheme } from "@/components/providers/theme-provider";
-import { useCatalog } from "@/components/providers/workspace-provider";
+import {
+  useCatalog,
+  useWorkspaceAuth,
+} from "@/components/providers/workspace-provider";
+import { LegalCenterDialog } from "@/components/legal/legal-center-dialog";
+import {
+  LEGAL_DATES,
+  LEGAL_VERSIONS,
+  type LegalDocId,
+} from "@/lib/legal/policies";
 import { useLocalStudy } from "@/hooks/use-local-study";
 import {
   clearAllContentCache,
@@ -87,7 +99,15 @@ const THEME_OPTIONS: Array<{
 export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
   const { userId, refreshCatalog } = useCatalog();
+  const { legalConsent } = useWorkspaceAuth();
   const study = useLocalStudy();
+  const [legalOpen, setLegalOpen] = React.useState(false);
+  const [legalDoc, setLegalDoc] = React.useState<LegalDocId>("terms");
+
+  const openLegal = (doc: LegalDocId) => {
+    setLegalDoc(doc);
+    setLegalOpen(true);
+  };
 
   const prefs = study.quizPreferences;
   const [cacheStats, setCacheStats] = React.useState<CacheStats | null>(null);
@@ -576,6 +596,89 @@ export default function SettingsPage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Legal & Privacy */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle>Legal &amp; privacy</CardTitle>
+          <CardDescription>
+            Review Folion&apos;s current policies (v{LEGAL_VERSIONS.terms} · Effective{" "}
+            {LEGAL_DATES.effectiveDate}).
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => openLegal("terms")}
+              className="group flex items-center justify-between gap-3 rounded-[16px] border border-border bg-surface-subtle/60 px-4 py-3.5 text-left transition-colors hover:border-border-strong hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <LegalDocumentIcon
+                  className="h-5 w-5 shrink-0 text-brand-text"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-foreground">
+                    Terms &amp; Conditions
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Usage rules &amp; content ownership
+                  </p>
+                </div>
+              </div>
+              <ArrowRight
+                className="h-4 w-4 shrink-0 text-subtle-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
+                aria-hidden="true"
+              />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openLegal("privacy")}
+              className="group flex items-center justify-between gap-3 rounded-[16px] border border-border bg-surface-subtle/60 px-4 py-3.5 text-left transition-colors hover:border-border-strong hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <PrivacyDocIcon
+                  className="h-5 w-5 shrink-0 text-brand-text"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-foreground">
+                    Privacy Policy
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Data storage, cookies &amp; privacy rights
+                  </p>
+                </div>
+              </div>
+              <ArrowRight
+                className="h-4 w-4 shrink-0 text-subtle-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
+                aria-hidden="true"
+              />
+            </button>
+          </div>
+
+          {legalConsent ? (
+            <p className="text-xs text-subtle-foreground tabular-nums">
+              Recorded acceptance: Terms v{legalConsent.termsVersion} &amp; Privacy v
+              {legalConsent.privacyVersion} on{" "}
+              {new Date(legalConsent.acceptedAt).toLocaleDateString(undefined, {
+                year: "numeric",
+                month: "short",
+                day: "numeric",
+              })}
+              .
+            </p>
+          ) : null}
+        </CardContent>
+      </Card>
+
+      <LegalCenterDialog
+        open={legalOpen}
+        onOpenChange={setLegalOpen}
+        initialDoc={legalDoc}
+      />
 
       {/* Replace Data on Import Confirmation */}
       <ConfirmDialog

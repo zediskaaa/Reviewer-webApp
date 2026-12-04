@@ -22,6 +22,7 @@ import {
   forgotPasswordSchema,
   registerSchema,
 } from "@/lib/validation/schemas";
+import { LEGAL_VERSIONS } from "@/lib/legal/policies";
 
 export interface AuthEmailActionResult {
   ok: boolean;
@@ -110,6 +111,7 @@ export async function registerAccountAction(input: {
   email: string;
   password: string;
   confirmPassword: string;
+  acceptedLegal: boolean;
 }): Promise<AuthEmailActionResult> {
   const parsed = registerSchema.safeParse(input);
   if (!parsed.success) {
@@ -148,11 +150,19 @@ export async function registerAccountAction(input: {
 
   const siteUrl = await resolveServerSiteUrl();
   const adminClient = createAdminSupabaseClient();
+  const acceptedAt = new Date().toISOString();
   const { data, error } = await adminClient.auth.admin.generateLink({
     type: "signup",
     email,
     password,
     options: {
+      data: {
+        legal_consent: {
+          terms_version: LEGAL_VERSIONS.terms,
+          privacy_version: LEGAL_VERSIONS.privacy,
+          accepted_at: acceptedAt,
+        },
+      },
       redirectTo: `${siteUrl}/auth/confirm?type=signup`,
     },
   });

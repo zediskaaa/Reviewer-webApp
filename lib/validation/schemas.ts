@@ -98,6 +98,10 @@ export const registerSchema = z
     email: z.string().trim().email("Enter a valid email address"),
     password: strongPasswordSchema,
     confirmPassword: z.string().min(1, "Please confirm your password"),
+    acceptedLegal: z.boolean().refine((val) => val === true, {
+      message:
+        "You must agree to the Terms and Conditions and acknowledge the Privacy Policy.",
+    }),
   })
   .refine((data) => data.password === data.confirmPassword, {
     path: ["confirmPassword"],

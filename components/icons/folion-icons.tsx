@@ -794,3 +794,51 @@ export function KeyIcon({ className, ...props }: FolionIconProps) {
     </svg>
   );
 }
+
+/**
+ * LegalDocument — Minimalist architectural folio with subtle clause lines and soft corner seal.
+ */
+export function LegalDocumentIcon({ className, ...props }: FolionIconProps) {
+  return (
+    <svg
+      {...SHARED_SVG_ATTRS}
+      className={cn(BASE_SVG_CLASS, className)}
+      {...props}
+    >
+      <path
+        d="M6.75 3.5 H14.5 L19 8 V18.25 C19 19.49 17.99 20.5 16.75 20.5 H6.75 C5.51 20.5 4.5 19.49 4.5 18.25 V5.75 C4.5 4.51 5.51 3.5 6.75 3.5 Z"
+        fill="currentColor"
+        fillOpacity="0.14"
+      />
+      <path d="M8 9.25 H13.5" />
+      <path d="M8 12.75 H15.5" strokeOpacity="0.72" />
+      <path d="M8 16.25 L9.5 17.5 L12.25 14.75" />
+    </svg>
+  );
+}
+
+/**
+ * PrivacyDoc — Sleek rounded privacy aperture with soft duotone lock core (borderless, non-shield).
+ */
+export function PrivacyDocIcon({ className, ...props }: FolionIconProps) {
+  return (
+    <svg
+      {...SHARED_SVG_ATTRS}
+      className={cn(BASE_SVG_CLASS, className)}
+      {...props}
+    >
+      <rect
+        x="4.5"
+        y="9.75"
+        width="15"
+        height="10.5"
+        rx="3.5"
+        fill="currentColor"
+        fillOpacity="0.15"
+      />
+      <path d="M8.5 9.75 V7.25 C8.5 5.32 10.07 3.75 12 3.75 C13.93 3.75 15.5 5.32 15.5 7.25 V9.75" />
+      <circle cx="12" cy="14.4" r="1.25" fill="currentColor" stroke="none" />
+      <path d="M12 15.65 V17.25" strokeOpacity="0.75" />
+    </svg>
+  );
+}

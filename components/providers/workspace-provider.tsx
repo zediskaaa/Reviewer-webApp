@@ -7,6 +7,7 @@ import { revokeAllStudyImageObjectUrls } from "@/lib/images/storage";
 import { getSoundPreferences, STUDY_STORE_EVENT } from "@/lib/storage/local-store";
 import { soundEngine } from "@/lib/audio/sound-engine";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
+import type { LegalConsentRecord } from "@/lib/legal/policies";
 import type { CatalogSnapshot } from "@/types/database";
 
 export interface HeaderActionConfig {
@@ -17,6 +18,7 @@ export interface HeaderActionConfig {
 interface WorkspaceAuthContextValue {
   userId: string;
   isAdmin: boolean;
+  legalConsent: LegalConsentRecord | null;
   signOutClientCleanup: () => Promise<void>;
 }
 
@@ -57,10 +59,12 @@ const HeaderActionContext =
 export function WorkspaceProvider({
   userId,
   isAdmin,
+  legalConsent = null,
   children,
 }: {
   userId: string;
   isAdmin: boolean;
+  legalConsent?: LegalConsentRecord | null;
   children: React.ReactNode;
 }) {
   const [catalog, setCatalog] = React.useState<CatalogSnapshot | null>(null);
@@ -233,8 +237,8 @@ export function WorkspaceProvider({
   }, [catalog]);
 
   const authValue = React.useMemo(
-    () => ({ userId, isAdmin, signOutClientCleanup }),
-    [userId, isAdmin, signOutClientCleanup]
+    () => ({ userId, isAdmin, legalConsent, signOutClientCleanup }),
+    [userId, isAdmin, legalConsent, signOutClientCleanup]
   );
 
   const catalogValue = React.useMemo<CatalogContextValue>(

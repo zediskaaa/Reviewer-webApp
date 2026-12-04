@@ -8,6 +8,8 @@ import {
   sanitizeRedirectPath,
 } from "@/lib/supabase/auth-helpers";
 
+const PUBLIC_LEGAL_ROUTES = new Set(["/terms", "/privacy"]);
+
 const PUBLIC_AUTH_ROUTES = new Set([
   "/login",
   "/register",
@@ -49,8 +51,8 @@ export async function updateAppSession(request: NextRequest) {
 
   const pathname = request.nextUrl.pathname;
 
-  // Allow auth confirmation & signout handlers directly
-  if (pathname.startsWith("/auth/")) {
+  // Allow auth confirmation, signout handlers, and public legal policy pages directly
+  if (pathname.startsWith("/auth/") || PUBLIC_LEGAL_ROUTES.has(pathname)) {
     return supabaseResponse;
   }
 

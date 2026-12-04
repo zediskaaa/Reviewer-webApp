@@ -26,7 +26,11 @@ export default async function WorkspaceLayout({
   }
 
   return (
-    <WorkspaceProvider userId={auth.userId} isAdmin={auth.isAdmin}>
+    <WorkspaceProvider
+      userId={auth.userId}
+      isAdmin={auth.isAdmin}
+      legalConsent={auth.legalConsent}
+    >
       <AppShell>{children}</AppShell>
     </WorkspaceProvider>
   );

@@ -18,6 +18,8 @@ import { notifySuccess } from "@/lib/ui/toast";
 import type { z } from "zod";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { PasswordInput } from "@/components/auth/password-input";
+import { LegalCenterDialog } from "@/components/legal/legal-center-dialog";
+import type { LegalDocId } from "@/lib/legal/policies";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -40,6 +42,13 @@ function LoginFormContent() {
         : null;
 
   const [formError, setFormError] = React.useState<string | null>(initialBannerError);
+  const [legalOpen, setLegalOpen] = React.useState(false);
+  const [legalDoc, setLegalDoc] = React.useState<LegalDocId>("terms");
+
+  const openLegal = (doc: LegalDocId) => {
+    setLegalDoc(doc);
+    setLegalOpen(true);
+  };
 
   const {
     register,
@@ -200,7 +209,43 @@ function LoginFormContent() {
         >
           Sign in
         </Button>
+
+        <p className="pt-0.5 text-center text-xs text-muted-foreground">
+          <a
+            href="/terms"
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                openLegal("terms");
+              }
+            }}
+            className="rounded-sm transition-colors hover:text-foreground hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Terms &amp; Conditions
+          </a>
+          <span className="mx-2 text-subtle-foreground" aria-hidden="true">
+            ·
+          </span>
+          <a
+            href="/privacy"
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                openLegal("privacy");
+              }
+            }}
+            className="rounded-sm transition-colors hover:text-foreground hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Privacy Policy
+          </a>
+        </p>
       </form>
+
+      <LegalCenterDialog
+        open={legalOpen}
+        onOpenChange={setLegalOpen}
+        initialDoc={legalDoc}
+      />
     </AuthShell>
   );
 }

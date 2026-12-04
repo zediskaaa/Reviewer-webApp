@@ -8,6 +8,10 @@ import {
 import { deriveAdminAccountStatus } from "@/lib/supabase/admin-users";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
 import {
+  LEGAL_DOCUMENTS,
+  parseLegalConsent,
+} from "@/lib/legal/policies";
+import {
   questionInputSchema,
   registerSchema,
   resetPasswordSchema,
@@ -102,6 +106,8 @@ describe("Open-redirect prevention (sanitizeRedirectPath)", () => {
       "/subjects/123?tab=topics"
     );
     expect(sanitizeRedirectPath("/reset-password")).toBe("/reset-password");
+    expect(sanitizeRedirectPath("/terms")).toBe("/terms");
+    expect(sanitizeRedirectPath("/privacy")).toBe("/privacy");
     expect(sanitizeRedirectPath("/admin/users?page=2")).toBe(
       "/admin/users?page=2"
     );
@@ -119,21 +125,32 @@ describe("Open-redirect prevention (sanitizeRedirectPath)", () => {
   });
 });
 
-describe("Authentication schemas", () => {
-  it("enforces strong passwords and matching confirmation on registration and reset", () => {
+describe("Authentication schemas & legal policy records", () => {
+  it("enforces strong passwords, matching confirmation, and explicit legal consent on registration", () => {
     expect(
       registerSchema.safeParse({
         email: "student@example.com",
         password: "Password123",
         confirmPassword: "Password123",
+        acceptedLegal: true,
       }).success
     ).toBe(true);
 
     expect(
       registerSchema.safeParse({
         email: "student@example.com",
+        password: "Password123",
+        confirmPassword: "Password123",
+        acceptedLegal: false,
+      }).success
+    ).toBe(false);
+
+    expect(
+      registerSchema.safeParse({
+        email: "student@example.com",
         password: "weak",
         confirmPassword: "weak",
+        acceptedLegal: true,
       }).success
     ).toBe(false);
 
@@ -143,6 +160,32 @@ describe("Authentication schemas", () => {
         confirmPassword: "DifferentPassword1",
       }).success
     ).toBe(false);
+  });
+
+  it("parses recorded legal consent metadata safely and validates centralized policy structure", () => {
+    expect(
+      parseLegalConsent({
+        legal_consent: {
+          terms_version: "1.0",
+          privacy_version: "1.0",
+          accepted_at: "2026-12-04T04:00:00.000Z",
+        },
+      })
+    ).toEqual({
+      termsVersion: "1.0",
+      privacyVersion: "1.0",
+      acceptedAt: "2026-12-04T04:00:00.000Z",
+    });
+
+    expect(parseLegalConsent(null)).toBeNull();
+    expect(parseLegalConsent({ legal_consent: { terms_version: "1.0" } })).toBeNull();
+
+    for (const doc of [LEGAL_DOCUMENTS.terms, LEGAL_DOCUMENTS.privacy]) {
+      expect(doc.version.length).toBeGreaterThan(0);
+      expect(doc.sections.length).toBeGreaterThanOrEqual(10);
+      const ids = new Set(doc.sections.map((s) => s.id));
+      expect(ids.size).toBe(doc.sections.length);
+    }
   });
 });
 
