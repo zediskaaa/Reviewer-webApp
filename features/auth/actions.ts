@@ -488,6 +488,14 @@ export async function deleteOwnAccountAction(input: {
     };
   }
 
+  if (auth.isAdmin) {
+    return {
+      ok: false,
+      error:
+        "Administrator accounts do not have a study workspace and cannot be self-deleted here.",
+    };
+  }
+
   const rate = checkEmailRateLimit(`delete-account:${auth.userId}`, {
     maxAttempts: 5,
     windowMs: 15 * 60 * 1000,

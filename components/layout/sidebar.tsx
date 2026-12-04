@@ -9,7 +9,6 @@ import {
   PanelLeftOpen,
 } from "lucide-react";
 import {
-  AdminIcon,
   BookmarksIcon,
   FlashcardsIcon,
   LogoutIcon,
@@ -64,7 +63,7 @@ export function SidebarNavigation({
   showCollapseButton = false,
 }: SidebarContentProps) {
   const pathname = usePathname();
-  const { isAdmin, signOutClientCleanup } = useWorkspaceAuth();
+  const { signOutClientCleanup } = useWorkspaceAuth();
   const [signingOut, setSigningOut] = React.useState(false);
 
   const isActive = (item: NavItem) => {
@@ -235,37 +234,6 @@ export function SidebarNavigation({
             >
               <PanelLeftOpen className="h-[18px] w-[18px]" aria-hidden="true" />
             </button>
-          </IconTooltip>
-        ) : null}
-
-        {isAdmin ? (
-          <IconTooltip label="Admin Console" side="right" disabled={!collapsed}>
-            <Link
-              href="/admin"
-              prefetch={false}
-              onClick={onNavigate}
-              className={cn(
-                "group flex items-center rounded-[14px] py-2.5 text-sm font-medium text-muted-foreground hover:bg-surface-subtle hover:text-foreground transition-[color,background-color,padding,gap] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] min-h-[44px]",
-                collapsed ? "gap-0 px-2" : "gap-3 px-3"
-              )}
-            >
-              <AdminIcon
-                className="h-[19px] w-[19px] shrink-0 text-subtle-foreground transition-colors group-hover:text-foreground"
-                aria-hidden="true"
-              />
-              <span
-                className={cn(
-                  "overflow-hidden whitespace-nowrap transition-[max-width,opacity,transform] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
-                  collapsed
-                    ? "max-w-0 -translate-x-1 opacity-0"
-                    : "max-w-[168px] translate-x-0 opacity-100"
-                )}
-                aria-hidden={collapsed || undefined}
-              >
-                Admin
-              </span>
-              {collapsed ? <span className="sr-only">Admin</span> : null}
-            </Link>
           </IconTooltip>
         ) : null}
 

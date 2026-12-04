@@ -46,6 +46,11 @@ export function sanitizeRedirectPath(
   return allowed ? trimmed : fallback;
 }
 
+export function isAdminRoutePath(pathname: string): boolean {
+  const cleanPath = pathname.split("?")[0]?.split("#")[0] ?? "";
+  return cleanPath === "/admin" || cleanPath.startsWith("/admin/");
+}
+
 /**
  * Checks trusted server-managed app_metadata.role === 'admin'.
  * Never inspects user-editable user_metadata.
@@ -57,6 +62,24 @@ export function isAdminUser(
   const appMeta = (user as Record<string, unknown>).app_metadata;
   if (!appMeta || typeof appMeta !== "object") return false;
   return (appMeta as Record<string, unknown>).role === "admin";
+}
+
+/**
+ * Resolves the post-authentication destination strictly by account role:
+ * - Administrator accounts have no personal study workspace and always land in `/admin`.
+ * - Standard user accounts land in the study workspace and never inside `/admin`.
+ */
+export function resolveAuthenticatedDestination(
+  user: Pick<User, "app_metadata"> | Record<string, unknown> | null | undefined,
+  requestedNext?: string | null
+): string {
+  if (isAdminUser(user)) {
+    const safeAdminNext = sanitizeRedirectPath(requestedNext, "/admin");
+    return isAdminRoutePath(safeAdminNext) ? safeAdminNext : "/admin";
+  }
+
+  const safeWorkspaceNext = sanitizeRedirectPath(requestedNext, "/");
+  return isAdminRoutePath(safeWorkspaceNext) ? "/" : safeWorkspaceNext;
 }
 
 export function isUserSuspended(

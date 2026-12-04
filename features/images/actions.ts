@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { requireVerifiedUser } from "@/lib/supabase/auth";
+import { requireWorkspaceUser } from "@/lib/supabase/auth";
 import { getUserImageQuotaBytes } from "@/lib/images/config";
 import { isOwnedR2ObjectKey, isR2Configured } from "@/lib/r2/config";
 import { deleteR2Object, deleteR2Objects } from "@/lib/r2/client";
@@ -40,7 +40,7 @@ export async function getMyStorageUsageAction(): Promise<
   ImageActionResult<StorageUsageSummary>
 > {
   try {
-    await requireVerifiedUser();
+    await requireWorkspaceUser();
   } catch (err) {
     return {
       ok: false,
@@ -74,7 +74,7 @@ export async function listMyStudyImagesAction(): Promise<
 > {
   let userId: string;
   try {
-    const auth = await requireVerifiedUser();
+    const auth = await requireWorkspaceUser();
     userId = auth.userId;
   } catch (err) {
     return {
@@ -139,7 +139,7 @@ export async function deleteStudyImageAction(
 ): Promise<ImageActionResult<{ deletedId: string; freedBytes: number }>> {
   let userId: string;
   try {
-    const auth = await requireVerifiedUser();
+    const auth = await requireWorkspaceUser();
     userId = auth.userId;
   } catch (err) {
     return {
@@ -245,7 +245,7 @@ export async function cleanupOrphanedImagesAction(
 ): Promise<ImageActionResult<{ removedCount: number; freedBytes: number }>> {
   let userId: string;
   try {
-    const auth = await requireVerifiedUser();
+    const auth = await requireWorkspaceUser();
     userId = auth.userId;
   } catch (err) {
     return {

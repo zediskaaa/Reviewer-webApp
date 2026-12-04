@@ -68,10 +68,13 @@ export default async function RootPage({
   }
 
   if (auth.status === "verified" && auth.userId) {
+    if (auth.isAdmin) {
+      redirect("/admin");
+    }
+
     return (
       <WorkspaceProvider
         userId={auth.userId}
-        isAdmin={auth.isAdmin}
         legalConsent={auth.legalConsent}
       >
         <AppShell>

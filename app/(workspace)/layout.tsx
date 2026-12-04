@@ -24,11 +24,13 @@ export default async function WorkspaceLayout({
   if (auth.status !== "verified" || !auth.userId) {
     redirect("/login");
   }
+  if (auth.isAdmin) {
+    redirect("/admin");
+  }
 
   return (
     <WorkspaceProvider
       userId={auth.userId}
-      isAdmin={auth.isAdmin}
       legalConsent={auth.legalConsent}
     >
       <AppShell>{children}</AppShell>

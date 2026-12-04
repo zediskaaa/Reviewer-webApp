@@ -11,7 +11,7 @@ import {
   isAdminUser,
   isUserEmailVerified,
   isUserSuspended,
-  sanitizeRedirectPath,
+  resolveAuthenticatedDestination,
 } from "@/lib/supabase/auth-helpers";
 import { loginSchema } from "@/lib/validation/schemas";
 import { notifySuccess } from "@/lib/ui/toast";
@@ -29,7 +29,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 type LoginValues = z.infer<typeof loginSchema>;
-type LoginPhase = "idle" | "authenticating" | "redirecting_workspace" | "redirecting_verify";
+type LoginPhase =
+  | "idle"
+  | "authenticating"
+  | "redirecting_workspace"
+  | "redirecting_admin"
+  | "redirecting_verify";
 
 function LoginFormContent() {
   const router = useRouter();
@@ -87,7 +92,10 @@ function LoginFormContent() {
   const beginRedirect = React.useCallback(
     (
       destination: string,
-      nextPhase: "redirecting_workspace" | "redirecting_verify",
+      nextPhase:
+        | "redirecting_workspace"
+        | "redirecting_admin"
+        | "redirecting_verify",
       options?: { hardNavigation?: boolean }
     ) => {
       setPhase(nextPhase);
@@ -167,12 +175,14 @@ function LoginFormContent() {
         return;
       }
 
-      const safeNext = sanitizeRedirectPath(nextParam, "/");
-      const destination =
-        safeNext.startsWith("/admin") && !isAdminUser(user) ? "/" : safeNext;
+      const adminAccount = isAdminUser(user);
+      const destination = resolveAuthenticatedDestination(user, nextParam);
 
       notifySuccess("Signed in");
-      beginRedirect(destination, "redirecting_workspace");
+      beginRedirect(
+        destination,
+        adminAccount ? "redirecting_admin" : "redirecting_workspace"
+      );
     } catch {
       submitLockRef.current = false;
       setPhase("idle");
@@ -311,11 +321,13 @@ function LoginFormContent() {
           disabled={isLocked}
           loading={isLocked}
           loadingText={
-            phase === "redirecting_workspace"
-              ? "Opening workspace..."
-              : phase === "redirecting_verify"
-                ? "Redirecting..."
-                : "Signing in..."
+            phase === "redirecting_admin"
+              ? "Opening admin console..."
+              : phase === "redirecting_workspace"
+                ? "Opening workspace..."
+                : phase === "redirecting_verify"
+                  ? "Redirecting..."
+                  : "Signing in..."
           }
           className="w-full min-h-[44px]"
         >

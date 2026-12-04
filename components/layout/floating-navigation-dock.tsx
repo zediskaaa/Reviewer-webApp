@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import {
-  AdminIcon,
   BookmarksIcon,
   FlashcardsIcon,
   LegalDocumentIcon,
@@ -127,7 +126,7 @@ function isRouteMatch(pathname: string, href: string, exact = false): boolean {
 
 export function FloatingNavigationDock() {
   const pathname = usePathname();
-  const { isAdmin, signOutClientCleanup } = useWorkspaceAuth();
+  const { signOutClientCleanup } = useWorkspaceAuth();
   const { suppressed } = useFloatingDockState();
 
   const isCoarsePointer = React.useSyncExternalStore(
@@ -302,7 +301,6 @@ export function FloatingNavigationDock() {
     isRouteMatch(pathname, "/mistakes") ||
     isRouteMatch(pathname, "/bookmarks") ||
     isRouteMatch(pathname, "/settings") ||
-    isRouteMatch(pathname, "/admin") ||
     isRouteMatch(pathname, "/terms") ||
     isRouteMatch(pathname, "/privacy");
 
@@ -416,42 +414,6 @@ export function FloatingNavigationDock() {
 
             {/* Account & Workspace Preferences */}
             <div className="space-y-0.5">
-              {isAdmin ? (
-                <Link
-                  href="/admin"
-                  prefetch={false}
-                  role="menuitem"
-                  tabIndex={menuVisible ? 0 : -1}
-                  aria-current={isRouteMatch(pathname, "/admin") ? "page" : undefined}
-                  onClick={() => handleRouteLinkClick("/admin")}
-                  className={cn(
-                    "group flex min-h-[42px] w-full items-center justify-between gap-3 rounded-[13px] px-3 py-2 text-[13.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    isRouteMatch(pathname, "/admin")
-                      ? "bg-brand-soft text-brand-text"
-                      : "text-foreground/85 hover:bg-surface-subtle hover:text-foreground"
-                  )}
-                >
-                  <span className="flex items-center gap-3 min-w-0">
-                    <AdminIcon
-                      className={cn(
-                        "h-[18px] w-[18px] shrink-0 transition-colors",
-                        isRouteMatch(pathname, "/admin")
-                          ? "text-brand"
-                          : "text-subtle-foreground group-hover:text-foreground"
-                      )}
-                      aria-hidden="true"
-                    />
-                    <span className="truncate">Admin</span>
-                  </span>
-                  {isRouteMatch(pathname, "/admin") ? (
-                    <span
-                      aria-hidden="true"
-                      className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand"
-                    />
-                  ) : null}
-                </Link>
-              ) : null}
-
               <Link
                 href="/settings"
                 prefetch={false}

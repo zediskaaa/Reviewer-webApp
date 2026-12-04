@@ -15,6 +15,7 @@ export const metadata: Metadata = {
 export default async function DeleteAccountPage() {
   const auth = await getVerifiedAuthState();
   const isSignedIn = auth.status === "verified";
+  const isAdmin = isSignedIn && auth.isAdmin;
   const settingsDeleteHref = isSignedIn
     ? "/settings?deleteAccount=1"
     : "/login?next=%2Fsettings%3FdeleteAccount%3D1";
@@ -24,7 +25,7 @@ export default async function DeleteAccountPage() {
       <header className="folio-app-header folio-safe-x sticky top-0 z-20 border-b border-border/80 bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-5 py-3.5 sm:px-6">
           <Link
-            href={isSignedIn ? "/" : "/login"}
+            href={isAdmin ? "/admin" : isSignedIn ? "/" : "/login"}
             prefetch={false}
             className="inline-flex items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
@@ -36,12 +37,16 @@ export default async function DeleteAccountPage() {
 
           <div className="flex items-center gap-2">
             <Link
-              href={isSignedIn ? "/settings" : "/login"}
+              href={isAdmin ? "/admin" : isSignedIn ? "/settings" : "/login"}
               prefetch={false}
               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-medium text-foreground transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              {isSignedIn ? "Back to Settings" : "Back to Sign in"}
+              {isAdmin
+                ? "Back to Admin Console"
+                : isSignedIn
+                  ? "Back to Settings"
+                  : "Back to Sign in"}
             </Link>
             <ThemeToggleButton />
           </div>
@@ -114,26 +119,36 @@ export default async function DeleteAccountPage() {
           </ol>
 
           <div className="mt-6 flex flex-wrap items-center gap-3">
-            <Link
-              href={settingsDeleteHref}
-              prefetch={false}
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-destructive px-5 py-2.5 text-sm font-medium text-destructive-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Trash2 className="h-4 w-4" aria-hidden="true" />
-              {isSignedIn
-                ? "Open Delete Account in Settings"
-                : "Sign in to delete account"}
-            </Link>
+            {isAdmin ? (
+              <p className="text-sm text-muted-foreground">
+                You are currently signed in to an administrator account.
+                Administrator accounts do not have a personal study workspace
+                and cannot be self-deleted from workspace Settings.
+              </p>
+            ) : (
+              <>
+                <Link
+                  href={settingsDeleteHref}
+                  prefetch={false}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-destructive px-5 py-2.5 text-sm font-medium text-destructive-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  {isSignedIn
+                    ? "Open Delete Account in Settings"
+                    : "Sign in to delete account"}
+                </Link>
 
-            {!isSignedIn ? (
-              <Link
-                href="/forgot-password"
-                prefetch={false}
-                className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-border bg-surface-subtle/60 px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                Forgot password? Reset first
-              </Link>
-            ) : null}
+                {!isSignedIn ? (
+                  <Link
+                    href="/forgot-password"
+                    prefetch={false}
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-border bg-surface-subtle/60 px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    Forgot password? Reset first
+                  </Link>
+                ) : null}
+              </>
+            )}
           </div>
         </section>
 

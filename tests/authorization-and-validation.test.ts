@@ -1,8 +1,12 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  isAdminRoutePath,
   isAdminUser,
   isUserEmailVerified,
   isUserSuspended,
+  resolveAuthenticatedDestination,
   sanitizeRedirectPath,
 } from "@/lib/supabase/auth-helpers";
 import { deriveAdminAccountStatus } from "@/lib/supabase/admin-users";
@@ -122,6 +126,86 @@ describe("Open-redirect prevention (sanitizeRedirectPath)", () => {
     );
     expect(sanitizeRedirectPath("/unknown-route")).toBe("/");
     expect(sanitizeRedirectPath(null, "/login")).toBe("/login");
+  });
+});
+
+describe("Role-isolated authentication routing (admin accounts have no workspace)", () => {
+  const adminUser = { app_metadata: { role: "admin" } };
+  const standardUser = { app_metadata: { role: "student" } };
+
+  it("identifies admin route paths accurately", () => {
+    expect(isAdminRoutePath("/admin")).toBe(true);
+    expect(isAdminRoutePath("/admin/users")).toBe(true);
+    expect(isAdminRoutePath("/admin/users?page=2")).toBe(true);
+    expect(isAdminRoutePath("/")).toBe(false);
+    expect(isAdminRoutePath("/subjects")).toBe(false);
+    expect(isAdminRoutePath("/administrator")).toBe(false);
+  });
+
+  it("always routes administrator accounts into /admin and blocks workspace destinations", () => {
+    expect(resolveAuthenticatedDestination(adminUser, null)).toBe("/admin");
+    expect(resolveAuthenticatedDestination(adminUser, "/")).toBe("/admin");
+    expect(resolveAuthenticatedDestination(adminUser, "/subjects")).toBe("/admin");
+    expect(resolveAuthenticatedDestination(adminUser, "/reviewers/abc")).toBe(
+      "/admin"
+    );
+    expect(
+      resolveAuthenticatedDestination(adminUser, "/settings?deleteAccount=1")
+    ).toBe("/admin");
+    expect(resolveAuthenticatedDestination(adminUser, "/quiz")).toBe("/admin");
+    expect(
+      resolveAuthenticatedDestination(adminUser, "https://evil.example/phish")
+    ).toBe("/admin");
+    expect(resolveAuthenticatedDestination(adminUser, "/admin")).toBe("/admin");
+    expect(
+      resolveAuthenticatedDestination(adminUser, "/admin/users?page=2")
+    ).toBe("/admin/users?page=2");
+  });
+
+  it("routes standard accounts into the workspace and blocks /admin destinations", () => {
+    expect(resolveAuthenticatedDestination(standardUser, null)).toBe("/");
+    expect(resolveAuthenticatedDestination(standardUser, "/admin")).toBe("/");
+    expect(
+      resolveAuthenticatedDestination(standardUser, "/admin/users?page=2")
+    ).toBe("/");
+    expect(
+      resolveAuthenticatedDestination(standardUser, "/subjects/123?tab=topics")
+    ).toBe("/subjects/123?tab=topics");
+    expect(
+      resolveAuthenticatedDestination(standardUser, "//evil.example")
+    ).toBe("/");
+  });
+
+  it("removes workspace links from AdminShell and enforces admin redirects across workspace entrypoints", () => {
+    const readRepoFile = (relPath: string) =>
+      fs.readFileSync(path.resolve(process.cwd(), relPath), "utf8");
+
+    const adminShell = readRepoFile("components/admin/admin-shell.tsx");
+    expect(adminShell).not.toContain("My Workspace");
+    expect(adminShell).not.toContain('href="/"');
+
+    const rootPage = readRepoFile("app/page.tsx");
+    expect(rootPage).toContain("if (auth.isAdmin)");
+    expect(rootPage).toContain('redirect("/admin")');
+
+    const workspaceLayout = readRepoFile("app/(workspace)/layout.tsx");
+    expect(workspaceLayout).toContain("if (auth.isAdmin)");
+    expect(workspaceLayout).toContain('redirect("/admin")');
+
+    const proxy = readRepoFile("lib/supabase/proxy.ts");
+    expect(proxy).toContain("isAdminUser(user) && !isAdminRoute");
+
+    const sidebar = readRepoFile("components/layout/sidebar.tsx");
+    const dock = readRepoFile("components/layout/floating-navigation-dock.tsx");
+    expect(sidebar).not.toContain('href="/admin"');
+    expect(dock).not.toContain('href="/admin"');
+
+    const studyActions = readRepoFile("features/study/actions.ts");
+    const imageActions = readRepoFile("features/images/actions.ts");
+    expect(studyActions).toContain("requireWorkspaceUser");
+    expect(studyActions).not.toContain("requireVerifiedUser");
+    expect(imageActions).toContain("requireWorkspaceUser");
+    expect(imageActions).not.toContain("requireVerifiedUser");
   });
 });
 

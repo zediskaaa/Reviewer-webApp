@@ -50,11 +50,20 @@ export async function requireApiVerifiedUser(): Promise<
       ),
     };
   }
+  if (auth.isAdmin) {
+    return {
+      ok: false,
+      response: jsonNoStore(
+        { error: "Administrator accounts do not have a study workspace." },
+        { status: 403 }
+      ),
+    };
+  }
 
   return {
     ok: true,
     userId: auth.userId,
     email: auth.email,
-    isAdmin: auth.isAdmin,
+    isAdmin: false,
   };
 }

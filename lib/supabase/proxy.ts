@@ -2,9 +2,11 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import {
+  isAdminRoutePath,
   isAdminUser,
   isUserEmailVerified,
   isUserSuspended,
+  resolveAuthenticatedDestination,
   sanitizeRedirectPath,
 } from "@/lib/supabase/auth-helpers";
 import {
@@ -87,7 +89,7 @@ export async function updateAppSession(request: NextRequest) {
 
   const isApiRoute = pathname.startsWith("/api/");
   const isAuthPage = PUBLIC_AUTH_ROUTES.has(pathname);
-  const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
+  const isAdminRoute = isAdminRoutePath(pathname);
 
   // 1. Suspended user: revoke cookies and redirect (or return 403 JSON for API routes)
   if (user && isUserSuspended(user)) {
@@ -168,7 +170,7 @@ export async function updateAppSession(request: NextRequest) {
     return createNoStoreRedirect(supabaseResponse, target);
   }
 
-  // 4. Verified user visiting login / register / forgot-password -> send to workspace
+  // 4. Verified user visiting login / register / forgot-password -> send to role home
   if (
     pathname === "/login" ||
     pathname === "/register" ||
@@ -176,20 +178,27 @@ export async function updateAppSession(request: NextRequest) {
     pathname === "/verify-email"
   ) {
     const requestedNext = request.nextUrl.searchParams.get("next");
-    const safeNext = sanitizeRedirectPath(requestedNext, "/");
-    const destination =
-      safeNext.startsWith("/admin") && !isAdminUser(user) ? "/" : safeNext;
+    const destination = resolveAuthenticatedDestination(user, requestedNext);
     const target = request.nextUrl.clone();
     const [destPath, destQuery] = destination.split("?");
-    target.pathname = destPath || "/";
+    target.pathname = destPath || (isAdminUser(user) ? "/admin" : "/");
     target.search = destQuery ? `?${destQuery}` : "";
     return createNoStoreRedirect(supabaseResponse, target);
   }
 
-  // 5. Protected administrator routes
+  // 5. Role-separated routes:
+  //    - Standard users cannot enter `/admin` routes.
+  //    - Administrator accounts have no personal study workspace and stay inside `/admin`.
   if (isAdminRoute && !isAdminUser(user)) {
     const target = request.nextUrl.clone();
     target.pathname = "/";
+    target.search = "";
+    return createNoStoreRedirect(supabaseResponse, target);
+  }
+
+  if (isAdminUser(user) && !isAdminRoute && pathname !== "/reset-password") {
+    const target = request.nextUrl.clone();
+    target.pathname = "/admin";
     target.search = "";
     return createNoStoreRedirect(supabaseResponse, target);
   }

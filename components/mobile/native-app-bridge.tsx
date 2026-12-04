@@ -153,9 +153,10 @@ export function NativeAppBridge() {
             return;
           }
 
-          // 3. Navigate back in SPA history when not on root workspace/login
+          // 3. Navigate back in SPA history when not on root workspace/admin/login
           const path = window.location.pathname;
-          const isRootLandingOrHome = path === "/" || path === "/login";
+          const isRootLandingOrHome =
+            path === "/" || path === "/login" || path === "/admin";
           if (canGoBack && !isRootLandingOrHome && window.history.length > 1) {
             window.history.back();
             return;

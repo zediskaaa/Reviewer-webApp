@@ -18,7 +18,6 @@ export interface HeaderActionConfig {
 
 interface WorkspaceAuthContextValue {
   userId: string;
-  isAdmin: boolean;
   legalConsent: LegalConsentRecord | null;
   signOutClientCleanup: () => Promise<void>;
 }
@@ -66,12 +65,10 @@ const FloatingDockContext =
 
 export function WorkspaceProvider({
   userId,
-  isAdmin,
   legalConsent = null,
   children,
 }: {
   userId: string;
-  isAdmin: boolean;
   legalConsent?: LegalConsentRecord | null;
   children: React.ReactNode;
 }) {
@@ -263,8 +260,8 @@ export function WorkspaceProvider({
   }, [catalog]);
 
   const authValue = React.useMemo(
-    () => ({ userId, isAdmin, legalConsent, signOutClientCleanup }),
-    [userId, isAdmin, legalConsent, signOutClientCleanup]
+    () => ({ userId, legalConsent, signOutClientCleanup }),
+    [userId, legalConsent, signOutClientCleanup]
   );
 
   const catalogValue = React.useMemo<CatalogContextValue>(

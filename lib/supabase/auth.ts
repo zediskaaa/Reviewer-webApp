@@ -1,9 +1,11 @@
 import type { User } from "@supabase/supabase-js";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import {
+  isAdminRoutePath,
   isAdminUser,
   isUserEmailVerified,
   isUserSuspended,
+  resolveAuthenticatedDestination,
   sanitizeRedirectPath,
 } from "@/lib/supabase/auth-helpers";
 import {
@@ -12,9 +14,11 @@ import {
 } from "@/lib/legal/policies";
 
 export {
+  isAdminRoutePath,
   isAdminUser,
   isUserEmailVerified,
   isUserSuspended,
+  resolveAuthenticatedDestination,
   sanitizeRedirectPath,
 };
 
@@ -110,6 +114,17 @@ export async function requireVerifiedUser(): Promise<{
     email: auth.email,
     isAdmin: auth.isAdmin,
   };
+}
+
+export async function requireWorkspaceUser(): Promise<{
+  userId: string;
+  email: string | null;
+}> {
+  const auth = await requireVerifiedUser();
+  if (auth.isAdmin) {
+    throw new Error("Administrator accounts do not have a study workspace.");
+  }
+  return { userId: auth.userId, email: auth.email };
 }
 
 export async function requireAdminUser(): Promise<{

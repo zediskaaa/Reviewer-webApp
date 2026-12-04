@@ -156,14 +156,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              <Button asChild variant="outline" size="sm" className="h-11 lg:h-10">
-                <Link href="/" prefetch={false}>
-                  <OverviewIcon className="h-4 w-4" aria-hidden="true" />
-                  <span className="hidden sm:inline">My Workspace</span>
-                  <span className="sm:hidden">Workspace</span>
-                </Link>
-              </Button>
-
               <ThemeToggleButton
                 withTooltip
                 tooltipSide="bottom"

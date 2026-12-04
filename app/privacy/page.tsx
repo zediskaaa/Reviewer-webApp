@@ -10,9 +10,13 @@ export const metadata: Metadata = {
 
 export default async function PrivacyPage() {
   const auth = await getVerifiedAuthState();
-  const backHref = auth.status === "verified" ? "/" : "/login";
-  const backLabel =
-    auth.status === "verified" ? "Go to workspace" : "Go to sign in";
+  const isAdmin = auth.status === "verified" && auth.isAdmin;
+  const backHref = isAdmin ? "/admin" : auth.status === "verified" ? "/" : "/login";
+  const backLabel = isAdmin
+    ? "Go to admin console"
+    : auth.status === "verified"
+      ? "Go to workspace"
+      : "Go to sign in";
 
   return (
     <LegalStandalonePage

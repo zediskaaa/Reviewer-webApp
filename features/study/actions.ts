@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { requireVerifiedUser } from "@/lib/supabase/auth";
+import { requireWorkspaceUser } from "@/lib/supabase/auth";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
 import {
   bulkQuestionArraySchema,
@@ -86,7 +86,7 @@ export async function createSubjectAction(
   input: unknown
 ): Promise<ActionResult<{ id: string }>> {
   try {
-    const { userId } = await requireVerifiedUser();
+    const { userId } = await requireWorkspaceUser();
     const parsed = subjectInputSchema.safeParse(input);
     if (!parsed.success) {
       return { ok: false, error: formatZodError(parsed.error.issues) };
@@ -169,7 +169,7 @@ export async function updateSubjectAction(
   input: unknown
 ): Promise<ActionResult> {
   try {
-    const { userId } = await requireVerifiedUser();
+    const { userId } = await requireWorkspaceUser();
     const validId = uuidSchema.safeParse(id);
     if (!validId.success) return { ok: false, error: "Invalid subject ID." };
 
@@ -254,7 +254,7 @@ export async function updateSubjectAction(
 
 export async function deleteSubjectAction(id: string): Promise<ActionResult> {
   try {
-    const { userId } = await requireVerifiedUser();
+    const { userId } = await requireWorkspaceUser();
     const validId = uuidSchema.safeParse(id);
     if (!validId.success) return { ok: false, error: "Invalid subject ID." };
 
@@ -289,7 +289,7 @@ export async function createTopicAction(
   input: unknown
 ): Promise<ActionResult<{ id: string }>> {
   try {
-    const { userId } = await requireVerifiedUser();
+    const { userId } = await requireWorkspaceUser();
     const parsed = topicInputSchema.safeParse(input);
     if (!parsed.success) {
       return { ok: false, error: formatZodError(parsed.error.issues) };
@@ -338,7 +338,7 @@ export async function updateTopicAction(
   input: unknown
 ): Promise<ActionResult> {
   try {
-    const { userId } = await requireVerifiedUser();
+    const { userId } = await requireWorkspaceUser();
     const validId = uuidSchema.safeParse(id);
     if (!validId.success) return { ok: false, error: "Invalid topic ID." };
 
@@ -396,7 +396,7 @@ export async function updateTopicAction(
 
 export async function deleteTopicAction(id: string): Promise<ActionResult> {
   try {
-    const { userId } = await requireVerifiedUser();
+    const { userId } = await requireWorkspaceUser();
     const validId = uuidSchema.safeParse(id);
     if (!validId.success) return { ok: false, error: "Invalid topic ID." };
 
@@ -431,7 +431,7 @@ export async function createReviewerAction(
   input: unknown
 ): Promise<ActionResult<{ id: string }>> {
   try {
-    const { userId } = await requireVerifiedUser();
+    const { userId } = await requireWorkspaceUser();
     const parsed = reviewerInputSchema.safeParse(input);
     if (!parsed.success) {
       return { ok: false, error: formatZodError(parsed.error.issues) };
@@ -484,7 +484,7 @@ export async function updateReviewerAction(
   input: unknown
 ): Promise<ActionResult> {
   try {
-    const { userId } = await requireVerifiedUser();
+    const { userId } = await requireWorkspaceUser();
     const validId = uuidSchema.safeParse(id);
     if (!validId.success) return { ok: false, error: "Invalid reviewer ID." };
 
@@ -539,7 +539,7 @@ export async function updateReviewerAction(
 
 export async function deleteReviewerAction(id: string): Promise<ActionResult> {
   try {
-    const { userId } = await requireVerifiedUser();
+    const { userId } = await requireWorkspaceUser();
     const validId = uuidSchema.safeParse(id);
     if (!validId.success) return { ok: false, error: "Invalid reviewer ID." };
 
@@ -574,7 +574,7 @@ export async function createQuestionAction(
   input: unknown
 ): Promise<ActionResult<{ id: string }>> {
   try {
-    const { userId } = await requireVerifiedUser();
+    const { userId } = await requireWorkspaceUser();
     const parsed = questionInputSchema.safeParse(input);
     if (!parsed.success) {
       return { ok: false, error: formatZodError(parsed.error.issues) };
@@ -649,7 +649,7 @@ export async function updateQuestionAction(
   input: unknown
 ): Promise<ActionResult> {
   try {
-    const { userId } = await requireVerifiedUser();
+    const { userId } = await requireWorkspaceUser();
     const validId = uuidSchema.safeParse(id);
     if (!validId.success) return { ok: false, error: "Invalid question ID." };
 
@@ -727,7 +727,7 @@ export async function duplicateQuestionAction(
   id: string
 ): Promise<ActionResult<{ id: string }>> {
   try {
-    const { userId } = await requireVerifiedUser();
+    const { userId } = await requireWorkspaceUser();
     const validId = uuidSchema.safeParse(id);
     if (!validId.success) return { ok: false, error: "Invalid question ID." };
 
@@ -794,7 +794,7 @@ export async function duplicateQuestionAction(
 
 export async function deleteQuestionAction(id: string): Promise<ActionResult> {
   try {
-    const { userId } = await requireVerifiedUser();
+    const { userId } = await requireWorkspaceUser();
     const validId = uuidSchema.safeParse(id);
     if (!validId.success) return { ok: false, error: "Invalid question ID." };
 
@@ -824,7 +824,7 @@ export async function bulkDeleteQuestionsAction(
   ids: unknown
 ): Promise<ActionResult<{ deletedCount: number }>> {
   try {
-    const { userId } = await requireVerifiedUser();
+    const { userId } = await requireWorkspaceUser();
     const parsed = bulkDeleteIdsSchema.safeParse(ids);
     if (!parsed.success) {
       return { ok: false, error: formatZodError(parsed.error.issues) };
@@ -867,7 +867,7 @@ export async function bulkImportQuestionsAction(
   items: unknown
 ): Promise<ActionResult<{ insertedCount: number }>> {
   try {
-    const { userId } = await requireVerifiedUser();
+    const { userId } = await requireWorkspaceUser();
     const parsed = bulkQuestionArraySchema.safeParse(items);
     if (!parsed.success) {
       return { ok: false, error: formatZodError(parsed.error.issues) };
@@ -958,7 +958,7 @@ export async function createFlashcardAction(
   input: unknown
 ): Promise<ActionResult<{ id: string }>> {
   try {
-    const { userId } = await requireVerifiedUser();
+    const { userId } = await requireWorkspaceUser();
     const parsed = flashcardInputSchema.safeParse(input);
     if (!parsed.success) {
       return { ok: false, error: formatZodError(parsed.error.issues) };
@@ -1035,7 +1035,7 @@ export async function updateFlashcardAction(
   input: unknown
 ): Promise<ActionResult> {
   try {
-    const { userId } = await requireVerifiedUser();
+    const { userId } = await requireWorkspaceUser();
     const validId = uuidSchema.safeParse(id);
     if (!validId.success) return { ok: false, error: "Invalid flashcard ID." };
 
