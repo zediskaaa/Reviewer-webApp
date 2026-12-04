@@ -11,7 +11,12 @@ import {
   compressStudyImage,
   type CompressedImageResult,
 } from "@/lib/images/compress";
-import { formatBytes, MAX_RAW_UPLOAD_BYTES } from "@/lib/images/config";
+import {
+  DEFAULT_MAX_STORED_IMAGE_BYTES,
+  MAX_RAW_UPLOAD_BYTES,
+  formatBytes,
+  formatLimitBytes,
+} from "@/lib/images/config";
 import { useResolvedStudyImage } from "@/hooks/use-resolved-study-image";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -322,7 +327,10 @@ export function SubjectCoverField({
                 Upload cover image
               </span>
               <span className="text-xs text-muted-foreground">
-                JPG, PNG, WebP · Up to {formatBytes(MAX_RAW_UPLOAD_BYTES)} (auto-compressed)
+                JPG, PNG, WebP · Max {formatLimitBytes(MAX_RAW_UPLOAD_BYTES)}{" "}
+                file · Saved up to{" "}
+                {formatLimitBytes(DEFAULT_MAX_STORED_IMAGE_BYTES)}{" "}
+                (auto-compressed)
               </span>
             </>
           )}

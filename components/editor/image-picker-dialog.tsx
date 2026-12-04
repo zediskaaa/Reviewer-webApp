@@ -42,6 +42,7 @@ import {
   HIGH_DETAIL_MAX_STORED_IMAGE_BYTES,
   MAX_RAW_UPLOAD_BYTES,
   formatBytes,
+  formatLimitBytes,
   getUserImageQuotaBytes,
 } from "@/lib/images/config";
 import { useBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
@@ -631,6 +632,9 @@ export function ImagePickerDialog({
   const quotaBytes = usage?.quotaBytes ?? getUserImageQuotaBytes();
   const usedBytes = usage?.usedBytes ?? 0;
   const usedPct = Math.min(100, Math.round((usedBytes / quotaBytes) * 100));
+  const activeMaxStoredBytes = highDetail
+    ? HIGH_DETAIL_MAX_STORED_IMAGE_BYTES
+    : DEFAULT_MAX_STORED_IMAGE_BYTES;
 
   const doneCount = queue.filter((q) => q.status === "done").length;
   const pendingOrRetryCount = queue.filter((q) => q.status !== "done").length;
@@ -745,8 +749,9 @@ export function ImagePickerDialog({
                     : "Drop an image here or click to browse"}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  JPG, PNG, or WebP · Up to {formatBytes(MAX_RAW_UPLOAD_BYTES)}{" "}
-                  (auto-compressed)
+                  JPG, PNG, or WebP · Max {formatLimitBytes(MAX_RAW_UPLOAD_BYTES)}{" "}
+                  file · Saved up to {formatLimitBytes(activeMaxStoredBytes)}
+                  {highDetail ? " (high-detail)" : " (auto-compressed)"}
                   {allowMultiple
                     ? ` · Up to ${effectiveMax} remaining slot${effectiveMax === 1 ? "" : "s"}`
                     : ""}
@@ -846,13 +851,8 @@ export function ImagePickerDialog({
                           </p>
                         ) : (
                           <p className="mt-1 text-[11px] text-muted-foreground">
-                            Queued · Auto-compresses under{" "}
-                            {formatBytes(
-                              highDetail
-                                ? HIGH_DETAIL_MAX_STORED_IMAGE_BYTES
-                                : DEFAULT_MAX_STORED_IMAGE_BYTES
-                            )}{" "}
-                            on upload
+                            Queued · Auto-compresses to under{" "}
+                            {formatLimitBytes(activeMaxStoredBytes)} on upload
                           </p>
                         )}
                       </div>
@@ -937,9 +937,10 @@ export function ImagePickerDialog({
                     High-detail scientific diagram mode
                   </p>
                   <p className="text-[11px] text-muted-foreground">
-                    Preserves sharper labels for dense anatomy, histology, or
-                    charts (up to{" "}
-                    {formatBytes(HIGH_DETAIL_MAX_STORED_IMAGE_BYTES)}).
+                    Uses higher resolution &amp; a larger saved limit (up to{" "}
+                    {formatLimitBytes(HIGH_DETAIL_MAX_STORED_IMAGE_BYTES)} vs{" "}
+                    {formatLimitBytes(DEFAULT_MAX_STORED_IMAGE_BYTES)} standard)
+                    to keep dense anatomy, histology, or chart labels sharp.
                   </p>
                 </div>
                 <Switch

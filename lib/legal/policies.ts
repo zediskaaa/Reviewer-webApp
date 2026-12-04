@@ -274,7 +274,7 @@ export const TERMS_DOCUMENT: LegalDocument = {
           items: [
             {
               lead: "Client-side optimization & file verification:",
-              text: "Uploaded images (up to 25 MB pre-compression) are automatically resized and compressed in your browser before upload to meet per-image storage limits (up to 1 MB standard or 1.5 MB for high-detail diagrams, subject to a 2 MB hard ceiling). Binary file signatures are verified to block unsupported or disguised file types.",
+              text: "Uploaded images (up to 10 MB original file size) are automatically resized and compressed in your browser before upload to meet per-image stored limits (up to 1 MB standard or 2 MB in high-detail diagram mode). Binary file signatures are verified to block unsupported or disguised file types.",
             },
             {
               lead: "Storage quotas & limits:",

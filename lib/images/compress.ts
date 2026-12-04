@@ -3,6 +3,7 @@ import {
   MAX_RAW_UPLOAD_BYTES,
   detectImageMimeFromMagicBytes,
   formatBytes,
+  formatLimitBytes,
   type AllowedImageMimeType,
 } from "@/lib/images/config";
 
@@ -118,7 +119,7 @@ function fitDimensions(
  * Validates binary magic bytes (JPEG, PNG, WebP only), strips EXIF/camera metadata
  * by rendering through HTML Canvas, converts to WebP (~80% quality) when supported,
  * never upscales low-res images, and enforces per-image storage ceilings (1 MB standard,
- * 1.5 MB high-detail scientific diagram exception).
+ * 2 MB high-detail scientific diagram exception).
  */
 export async function compressStudyImage(
   file: File | Blob,
@@ -130,7 +131,7 @@ export async function compressStudyImage(
 
   if (file.size > MAX_RAW_UPLOAD_BYTES) {
     throw new Error(
-      `Image is too large (${formatBytes(file.size)}). Please choose an image under ${formatBytes(
+      `Image is too large (${formatBytes(file.size)}). Please choose an image under ${formatLimitBytes(
         MAX_RAW_UPLOAD_BYTES
       )}.`
     );

@@ -3,6 +3,7 @@ import {
   IMAGE_CONTEXT_LIMITS,
   detectImageMimeFromMagicBytes,
   formatBytes,
+  formatLimitBytes,
 } from "@/lib/images/config";
 import {
   flashcardInputSchema,
@@ -84,6 +85,10 @@ describe("image magic-byte validation and limits", () => {
     expect(formatBytes(0)).toBe("0 B");
     expect(formatBytes(153600)).toBe("150 KB");
     expect(formatBytes(5 * 1024 * 1024)).toBe("5.00 MB");
+    expect(formatLimitBytes(1 * 1024 * 1024)).toBe("1 MB");
+    expect(formatLimitBytes(2 * 1024 * 1024)).toBe("2 MB");
+    expect(formatLimitBytes(10 * 1024 * 1024)).toBe("10 MB");
+    expect(formatLimitBytes(Math.round(1.5 * 1024 * 1024))).toBe("1.5 MB");
   });
 });
 

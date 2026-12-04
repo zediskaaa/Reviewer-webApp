@@ -49,9 +49,9 @@ export function getGlobalStorageSoftLimitBytes(): number {
   return DEFAULT_GLOBAL_STORAGE_SOFT_LIMIT_BYTES;
 }
 
-export const MAX_RAW_UPLOAD_BYTES = 25 * 1024 * 1024; // 25 MB pre-compression ceiling (auto-compressed client-side)
-export const DEFAULT_MAX_STORED_IMAGE_BYTES = 1 * 1024 * 1024; // 1 MB standard stored limit
-export const HIGH_DETAIL_MAX_STORED_IMAGE_BYTES = Math.round(1.5 * 1024 * 1024); // 1.5 MB scientific diagram exception
+export const MAX_RAW_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB original file ceiling before client-side compression
+export const DEFAULT_MAX_STORED_IMAGE_BYTES = 1 * 1024 * 1024; // 1 MB standard compressed stored limit
+export const HIGH_DETAIL_MAX_STORED_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB high-detail scientific diagram stored limit
 export const MAX_COMPRESSED_UPLOAD_BYTES = 2 * 1024 * 1024; // 2 MB hard DB constraint ceiling
 
 export interface CompressionProfile {
@@ -76,12 +76,12 @@ export const COMPRESSION_PROFILES: Record<"standard" | "diagram", CompressionPro
   },
   diagram: {
     label: "High-detail diagram (anatomy / histology / charts)",
-    targetBytes: 500 * 1024,
-    maxBytes: 950 * 1024,
+    targetBytes: 750 * 1024,
+    maxBytes: 1500 * 1024,
     maxStoredBytes: HIGH_DETAIL_MAX_STORED_IMAGE_BYTES,
-    maxDimension: 2200,
+    maxDimension: 2400,
     initialQuality: 0.9,
-    minQuality: 0.62,
+    minQuality: 0.65,
   },
 };
 
@@ -151,4 +151,21 @@ export function formatBytes(bytes: number): string {
   if (mb < 1024) return `${mb.toFixed(2)} MB`;
   const gb = mb / 1024;
   return `${gb.toFixed(2)} GB`;
+}
+
+/**
+ * Clean human-readable limit formatter (e.g. "10 MB", "2 MB", "1 MB", "1.5 MB")
+ * without trailing `.00` decimals for upload cap labels.
+ */
+export function formatLimitBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  if (bytes < 1024) return `${Math.round(bytes)} B`;
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${Math.round(kb)} KB`;
+  const mb = kb / 1024;
+  if (mb < 1024) {
+    return `${Number(mb.toFixed(mb % 1 === 0 ? 0 : 1))} MB`;
+  }
+  const gb = mb / 1024;
+  return `${Number(gb.toFixed(gb % 1 === 0 ? 0 : 1))} GB`;
 }

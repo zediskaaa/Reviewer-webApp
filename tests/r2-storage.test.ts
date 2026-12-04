@@ -6,6 +6,8 @@ import {
   DEFAULT_USER_IMAGE_QUOTA_BYTES,
   HIGH_DETAIL_MAX_STORED_IMAGE_BYTES,
   IMAGE_CONTEXT_LIMITS,
+  MAX_COMPRESSED_UPLOAD_BYTES,
+  MAX_RAW_UPLOAD_BYTES,
   formatBytes,
 } from "@/lib/images/config";
 import {
@@ -113,9 +115,17 @@ describe("R2 storage quotas and per-context image limits", () => {
     expect(IMAGE_CONTEXT_LIMITS.explanation).toBe(3);
 
     expect(DEFAULT_USER_IMAGE_QUOTA_BYTES).toBe(20 * 1024 * 1024);
+    expect(MAX_RAW_UPLOAD_BYTES).toBe(10 * 1024 * 1024);
+    expect(MAX_RAW_UPLOAD_BYTES).toBeLessThan(DEFAULT_USER_IMAGE_QUOTA_BYTES);
     expect(DEFAULT_GLOBAL_STORAGE_SOFT_LIMIT_BYTES).toBe(8 * 1024 * 1024 * 1024);
     expect(DEFAULT_MAX_STORED_IMAGE_BYTES).toBe(1 * 1024 * 1024);
-    expect(HIGH_DETAIL_MAX_STORED_IMAGE_BYTES).toBe(Math.round(1.5 * 1024 * 1024));
+    expect(HIGH_DETAIL_MAX_STORED_IMAGE_BYTES).toBe(2 * 1024 * 1024);
+    expect(HIGH_DETAIL_MAX_STORED_IMAGE_BYTES).toBeGreaterThan(
+      DEFAULT_MAX_STORED_IMAGE_BYTES
+    );
+    expect(HIGH_DETAIL_MAX_STORED_IMAGE_BYTES).toBeLessThanOrEqual(
+      MAX_COMPRESSED_UPLOAD_BYTES
+    );
     expect(formatBytes(8 * 1024 * 1024 * 1024)).toBe("8.00 GB");
   });
 });
