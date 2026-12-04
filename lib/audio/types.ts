@@ -17,6 +17,7 @@ export type SoundEvent =
   | "memorizeLetterComplete"
   | "memorizeConceal"
   | "memorizeDifficultyStep"
+  | "memorizeShuffle"
   | "sequencePickup"
   | "sequenceShift"
   | "sequenceDrop"
@@ -191,6 +192,14 @@ export const SOUND_SPECS: Record<SoundEvent, SoundSpec> = {
     durationMs: 165,
     label: "Difficulty progression",
     description: "Short ascending progression",
+  },
+  memorizeShuffle: {
+    category: "study",
+    priority: "low",
+    cooldownMs: 90,
+    durationMs: 125,
+    label: "Smart shuffle",
+    description: "Subtle crystalline pattern ripple",
   },
   sequencePickup: {
     category: "study",

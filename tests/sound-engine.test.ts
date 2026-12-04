@@ -371,12 +371,13 @@ describe("SoundEngine playback, autoplay, deduplication, priority, and fault tol
     const dest = mockCtx.destination;
 
     const allEvents = Object.keys(SOUND_SPECS) as SoundEvent[];
-    expect(allEvents.length).toBe(29);
+    expect(allEvents.length).toBe(30);
     expect(allEvents).toContain("appIntro");
     expect(allEvents).toContain("themeSwitch");
     expect(allEvents).toContain("navTap");
     expect(allEvents).toContain("memorizeWordReveal");
     expect(allEvents).toContain("memorizeLetterComplete");
+    expect(allEvents).toContain("memorizeShuffle");
     expect(allEvents).toContain("sequencePickup");
     expect(allEvents).toContain("sequenceDrop");
 

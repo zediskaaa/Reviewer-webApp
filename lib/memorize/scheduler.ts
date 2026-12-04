@@ -1,9 +1,11 @@
 import type {
   MemorizeConfig,
+  MemorizeEvaluationKind,
   MemorizeItem,
   MemorizeLearningState,
   MemorizeProgressRecord,
   MemorizeRecallOutcome,
+  MemorizeSession,
   MemorizeSessionStrategy,
   ProgressiveHideLevel,
 } from "@/types/memorize";
@@ -87,14 +89,110 @@ export function reconcileMemorizeProgressWithSource(
   };
 }
 
+const MAX_TRACKED_STRUGGLED_WORDS = 40;
+
+function mergeStruggledWords(
+  existing: Record<string, number> | undefined,
+  struggledKeys: readonly string[] | undefined,
+  recalledKeys: readonly string[] | undefined,
+  decayAllOnCleanRecall: boolean
+): Record<string, number> | undefined {
+  const map: Record<string, number> = { ...(existing ?? {}) };
+
+  if (decayAllOnCleanRecall) {
+    for (const key of Object.keys(map)) {
+      const nextVal = Math.floor((map[key] ?? 0) * 0.5);
+      if (nextVal <= 0) delete map[key];
+      else map[key] = nextVal;
+    }
+  }
+
+  if (recalledKeys) {
+    for (const raw of recalledKeys) {
+      const key = raw.trim().toLowerCase();
+      if (!key || !(key in map)) continue;
+      const nextVal = (map[key] ?? 0) - 1;
+      if (nextVal <= 0) delete map[key];
+      else map[key] = nextVal;
+    }
+  }
+
+  if (struggledKeys) {
+    for (const raw of struggledKeys) {
+      const key = raw.trim().toLowerCase();
+      if (!key) continue;
+      map[key] = Math.min(8, (map[key] ?? 0) + 1);
+    }
+  }
+
+  const entries = Object.entries(map);
+  if (entries.length === 0) return undefined;
+  if (entries.length <= MAX_TRACKED_STRUGGLED_WORDS) return map;
+
+  entries.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  return Object.fromEntries(entries.slice(0, MAX_TRACKED_STRUGGLED_WORDS));
+}
+
+function inferEvaluationKind(
+  outcome: MemorizeRecallOutcome
+): MemorizeEvaluationKind {
+  if (outcome.evaluationKind) return outcome.evaluationKind;
+  return outcome.mode === "type_memory" || outcome.mode === "sequence"
+    ? "evaluated"
+    : "self_reported";
+}
+
+/**
+ * Safely reconciles a persisted memorization session against updated source items.
+ * - If the active item's content hash is unchanged, preserves `liveState` (including
+ *   the exact hidden-word indices and drafts) without regenerating patterns.
+ * - If the source reviewer content changed, updates the item and invalidates only
+ *   the stale `liveState` pattern so out-of-bounds indices are never applied.
+ */
+export function reconcileMemorizeSessionWithSource(
+  session: MemorizeSession,
+  freshItemsById: ReadonlyMap<string, MemorizeItem>
+): MemorizeSession {
+  let anyItemChanged = false;
+  const nextItems = session.items.map((item) => {
+    const fresh = freshItemsById.get(item.id);
+    if (!fresh) return item;
+    if (fresh.contentHash !== item.contentHash) {
+      anyItemChanged = true;
+      return fresh;
+    }
+    return item;
+  });
+
+  const activeItem = nextItems[session.currentIndex] ?? nextItems[0];
+  const liveStateValid =
+    Boolean(session.liveState) &&
+    Boolean(activeItem) &&
+    session.liveState!.itemId === activeItem!.id &&
+    session.liveState!.itemContentHash === activeItem!.contentHash;
+
+  if (!anyItemChanged && (!session.liveState || liveStateValid)) {
+    return session;
+  }
+
+  return {
+    ...session,
+    items: nextItems,
+    liveState: liveStateValid ? session.liveState : undefined,
+    updatedAt: Date.now(),
+  };
+}
+
 /**
  * Computes updated adaptive difficulty, spaced review interval, and honest
  * learning state from a completed memorization attempt.
  *
  * Key integrity rules:
+ * - Focused mistake-practice drills (`isFocusedPractice === true`) NEVER inflate
+ *   independent recall counts, never advance difficulty, and never grant Mastered status.
  * - Passive full reveals (`wasPassiveReveal === true`) NEVER increment independent
  *   recall, NEVER advance difficulty, and NEVER grant Mastered status.
- * - Assisted recall (hints used) schedules a shorter interval (tomorrow) and caps
+ * - Assisted recall (hints used or Answer Bank) schedules a shorter interval and caps
  *   state below Mastered.
  * - `mastered` strictly requires >= 2 consecutive independent recalls (0 hints, >= 90%
  *   accuracy) with delayed reinforcement (>= 12h after prior independent recall) OR
@@ -118,10 +216,43 @@ export function recordMemorizeOutcome(
   const hintsUsed = Math.max(0, Math.floor(outcome.hintsUsed));
   const currentHideLevel: ProgressiveHideLevel =
     outcome.hideLevel ?? base.recommendedHideLevel;
+  const evaluationKind = inferEvaluationKind(outcome);
+
+  // Focused mistake practice: strictly separate from full independent recall & mastery
+  if (outcome.isFocusedPractice) {
+    const updatedStruggled = mergeStruggledWords(
+      base.struggledWords,
+      outcome.struggledWordKeys,
+      clampedAccuracy >= 80 ? outcome.recalledWordKeys : undefined,
+      false
+    );
+    return {
+      record: {
+        ...base,
+        title: item.title,
+        contentHash: item.contentHash,
+        contentChanged: false,
+        focusedPracticeCount: (base.focusedPracticeCount ?? 0) + 1,
+        struggledWords: updatedStruggled,
+        lastReviewedAt: now,
+      },
+      shouldRepeatInSession: false,
+      nextRecommendedAction:
+        clampedAccuracy >= 85
+          ? "Focused drill complete. Retry the full material to verify independent recall."
+          : "Focused mistakes updated. Practice once more or retry the complete material.",
+    };
+  }
 
   // Passive full reveal: record study touch without inflating recall or mastery
   if (outcome.wasPassiveReveal) {
     const nextLevel = getPreviousProgressiveLevel(currentHideLevel) ?? 25;
+    const updatedStruggled = mergeStruggledWords(
+      base.struggledWords,
+      outcome.struggledWordKeys,
+      undefined,
+      false
+    );
     return {
       record: {
         ...base,
@@ -129,6 +260,9 @@ export function recordMemorizeOutcome(
         contentHash: item.contentHash,
         contentChanged: false,
         lastMode: outcome.mode,
+        lastEvaluationKind: evaluationKind,
+        lastRecallWasAssisted: true,
+        struggledWords: updatedStruggled,
         attempts: base.attempts + 1,
         totalHintsUsed: base.totalHintsUsed + hintsUsed,
         recommendedHideLevel: nextLevel === 0 ? 25 : nextLevel,
@@ -181,7 +315,7 @@ export function recordMemorizeOutcome(
   } else if (isAssistedSuccess) {
     assistedRecalls += 1;
     consecutiveIndependent = 0;
-    // Keep same hiding level when hints were still needed
+    // Keep same hiding level when hints or assisted answer bank were used
     recommendedHideLevel = currentHideLevel;
     intervalDays = MEMORIZE_REVIEW_INTERVALS.correctWithHintsDays;
     nextReviewAt = now + intervalDays * DAY_MS;
@@ -229,12 +363,22 @@ export function recordMemorizeOutcome(
       : `Independent recall recorded. Next review in ${intervalDays} days.`;
   }
 
+  const updatedStruggled = mergeStruggledWords(
+    base.struggledWords,
+    outcome.struggledWordKeys,
+    outcome.recalledWordKeys,
+    isCleanIndependent
+  );
+
   const updated: MemorizeProgressRecord = {
     ...base,
     title: item.title,
     contentHash: item.contentHash,
     contentChanged: false,
     lastMode: outcome.mode,
+    lastEvaluationKind: evaluationKind,
+    lastRecallWasAssisted: !isCleanIndependent,
+    struggledWords: updatedStruggled,
     recommendedHideLevel,
     attempts: base.attempts + 1,
     independentRecalls,

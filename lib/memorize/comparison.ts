@@ -436,3 +436,230 @@ export function evaluateTypeFromMemory(
   }
   return evaluateExactWording(originalText, userInput, opts);
 }
+
+export interface FocusedMistakeSegment {
+  id: string;
+  /** Original contextual snippet (±2–3 surrounding words) so isolated errors stay meaningful */
+  contextText: string;
+  /** Specific missed, incorrect, or out-of-order words inside this snippet */
+  targetWords: string[];
+  startWordIndex: number;
+  endWordIndex: number;
+  hasLeadingEllipsis: boolean;
+  hasTrailingEllipsis: boolean;
+}
+
+export interface FocusedMistakeExercise {
+  segments: FocusedMistakeSegment[];
+  /** Combined contextual passage used for the focused mistake-practice drill */
+  combinedText: string;
+  /** Distinct target words/keywords the learner missed */
+  missedTerms: string[];
+  totalMistakes: number;
+}
+
+/**
+ * Extracts normalized struggled and cleanly-recalled word keys from a written
+ * evaluation so Adaptive masking can prioritize weak terms without over-targeting.
+ */
+export function extractStruggledAndRecalledWordKeys(
+  evaluation: TypeMemoryEvaluationResult
+): { struggled: string[]; recalled: string[] } {
+  const struggled = new Set<string>();
+  const recalled = new Set<string>();
+
+  if (evaluation.method === "keywords" && evaluation.keywordDetails) {
+    for (const detail of evaluation.keywordDetails) {
+      const toks = tokenizeMemorizeText(detail.keyword).filter(
+        (t) => t.eligible && t.normalized
+      );
+      for (const tok of toks) {
+        if (detail.matched) recalled.add(tok.normalized);
+        else struggled.add(tok.normalized);
+      }
+    }
+    return {
+      struggled: Array.from(struggled),
+      recalled: Array.from(recalled).filter((k) => !struggled.has(k)),
+    };
+  }
+
+  for (const seg of evaluation.segments) {
+    if (!seg.expected) continue;
+    const norm = normalizeWordForCompare(seg.expected);
+    if (!norm) continue;
+    if (
+      seg.status === "missing" ||
+      seg.status === "incorrect" ||
+      seg.status === "out_of_order"
+    ) {
+      struggled.add(norm);
+    } else if (seg.status === "correct") {
+      recalled.add(norm);
+    }
+  }
+
+  return {
+    struggled: Array.from(struggled),
+    recalled: Array.from(recalled).filter((k) => !struggled.has(k)),
+  };
+}
+
+/**
+ * Builds a contextual **Practice mistakes** exercise from an evaluated Type-from-Memory
+ * attempt. Rather than drilling isolated single words out of context, expands each
+ * missed/incorrect/out-of-order word by ±3 surrounding words and merges overlapping
+ * spans into coherent, meaningful study phrases.
+ *
+ * Returns `null` when there are no mistakes to drill.
+ */
+export function buildFocusedMistakePractice(
+  originalText: string,
+  evaluation: TypeMemoryEvaluationResult,
+  contextRadius = 3
+): FocusedMistakeExercise | null {
+  const tokens = tokenizeMemorizeText(originalText);
+  const eligibleWords = tokens.filter((t) => t.eligible && t.kind === "word");
+  if (eligibleWords.length === 0) return null;
+
+  const mistakeWordIndices = new Set<number>();
+  const missedTermsList: string[] = [];
+  const seenMissedNorm = new Set<string>();
+
+  const recordMissedTerm = (term: string) => {
+    const cleaned = term.trim();
+    const norm = normalizeWordForCompare(cleaned);
+    if (!cleaned || !norm || seenMissedNorm.has(norm)) return;
+    seenMissedNorm.add(norm);
+    missedTermsList.push(cleaned);
+  };
+
+  if (evaluation.method === "keywords" && evaluation.keywordDetails) {
+    const missedKeywords = evaluation.keywordDetails
+      .filter((d) => !d.matched)
+      .map((d) => d.keyword);
+    if (missedKeywords.length === 0) return null;
+
+    for (const kw of missedKeywords) {
+      recordMissedTerm(kw);
+      const kwNorms = tokenizeMemorizeText(kw)
+        .filter((t) => t.eligible && t.normalized)
+        .map((t) => t.normalized);
+      if (kwNorms.length === 0) continue;
+
+      for (let i = 0; i <= eligibleWords.length - kwNorms.length; i += 1) {
+        let allMatch = true;
+        for (let k = 0; k < kwNorms.length; k += 1) {
+          if (eligibleWords[i + k]?.normalized !== kwNorms[k]) {
+            allMatch = false;
+            break;
+          }
+        }
+        if (allMatch) {
+          for (let k = 0; k < kwNorms.length; k += 1) {
+            mistakeWordIndices.add(i + k);
+          }
+        }
+      }
+    }
+  } else {
+    // Map expected segments back onto original eligible word positions in order
+    let wordCursor = 0;
+    for (const seg of evaluation.segments) {
+      if (seg.status === "extra") continue;
+      if (!seg.expected) continue;
+      const expNorm = normalizeWordForCompare(seg.expected);
+      if (!expNorm) continue;
+
+      // Advance cursor to matching word (handles punctuation tokens cleanly)
+      let matchedPos = -1;
+      for (
+        let scan = wordCursor;
+        scan < Math.min(eligibleWords.length, wordCursor + 8);
+        scan += 1
+      ) {
+        if (eligibleWords[scan]?.normalized === expNorm) {
+          matchedPos = scan;
+          wordCursor = scan + 1;
+          break;
+        }
+      }
+
+      if (
+        seg.status === "missing" ||
+        seg.status === "incorrect" ||
+        seg.status === "out_of_order"
+      ) {
+        recordMissedTerm(seg.expected);
+        if (matchedPos >= 0) {
+          mistakeWordIndices.add(matchedPos);
+        } else {
+          // Fallback scan across full text for out-of-order terms
+          const anyPos = eligibleWords.findIndex((w) => w.normalized === expNorm);
+          if (anyPos >= 0) mistakeWordIndices.add(anyPos);
+        }
+      }
+    }
+  }
+
+  if (mistakeWordIndices.size === 0) return null;
+
+  const sortedMistakes = Array.from(mistakeWordIndices).sort((a, b) => a - b);
+  const ranges: Array<{ start: number; end: number; targets: number[] }> = [];
+
+  for (const pos of sortedMistakes) {
+    const start = Math.max(0, pos - contextRadius);
+    const end = Math.min(eligibleWords.length - 1, pos + contextRadius);
+    const prev = ranges[ranges.length - 1];
+    // Merge overlapping or tightly adjacent windows (gap <= 2 words)
+    if (prev && start <= prev.end + 2) {
+      prev.end = Math.max(prev.end, end);
+      prev.targets.push(pos);
+    } else {
+      ranges.push({ start, end, targets: [pos] });
+    }
+  }
+
+  const segments: FocusedMistakeSegment[] = ranges.map((range, idx) => {
+    const startToken = eligibleWords[range.start]!;
+    const endToken = eligibleWords[range.end]!;
+    // Include immediately trailing punctuation attached to the last word of the window
+    let endTokenIdx = endToken.index;
+    const afterEnd = tokens[endTokenIdx + 1];
+    if (afterEnd && afterEnd.kind === "punctuation" && /[.,;:!?)]/.test(afterEnd.raw)) {
+      endTokenIdx += 1;
+    }
+
+    const contextText = tokens
+      .slice(startToken.index, endTokenIdx + 1)
+      .map((t) => t.raw)
+      .join("")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    const targetWords = Array.from(
+      new Set(
+        range.targets
+          .map((wIdx) => eligibleWords[wIdx]?.raw)
+          .filter((w): w is string => Boolean(w))
+      )
+    );
+
+    return {
+      id: `focus_${idx}_${range.start}_${range.end}`,
+      contextText,
+      targetWords,
+      startWordIndex: range.start,
+      endWordIndex: range.end,
+      hasLeadingEllipsis: range.start > 0,
+      hasTrailingEllipsis: range.end < eligibleWords.length - 1,
+    };
+  });
+
+  return {
+    segments,
+    combinedText: segments.map((s) => s.contextText).join("\n"),
+    missedTerms: missedTermsList,
+    totalMistakes: sortedMistakes.length,
+  };
+}

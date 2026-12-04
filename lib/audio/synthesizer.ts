@@ -775,6 +775,32 @@ export function synthesizeSoundEvent(
       break;
     }
 
+    case "memorizeShuffle": {
+      // Single subtle crystalline ripple on pattern reshuffle (~120ms, never per-word)
+      scheduleAirSweep(
+        ctx,
+        voiceGain,
+        now,
+        { duration: 0.095, startFreq: 1600, endFreq: 3200, gain: 0.11, q: 1.9 },
+        nodes
+      );
+      scheduleBellNote(
+        ctx,
+        voiceGain,
+        now,
+        { freq: NOTE.E5, startOffset: 0, duration: 0.075, gain: 0.25, brightness: 3400 },
+        nodes
+      );
+      scheduleBellNote(
+        ctx,
+        voiceGain,
+        now,
+        { freq: NOTE.A5, startOffset: 0.038, duration: 0.088, gain: 0.28, brightness: 3900, shimmer: 0.18 },
+        nodes
+      );
+      break;
+    }
+
     case "sequencePickup": {
       // Light tactile pop on sequence drag pickup (~65ms)
       scheduleTone(

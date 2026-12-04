@@ -431,3 +431,186 @@ export function evaluateUnorderedEnumerationRecall(
     passed,
   };
 }
+
+export interface AssistedBankOption {
+  id: string;
+  text: string;
+  isCanonical: boolean;
+}
+
+export interface AssistedEnumerationBank {
+  options: AssistedBankOption[];
+  canonicalCount: number;
+  distractorCount: number;
+}
+
+export interface AssistedEnumerationEvaluationResult {
+  accuracy: number;
+  matchedCount: number;
+  totalCount: number;
+  matchedItems: string[];
+  missingItems: string[];
+  falsePositives: string[];
+  passed: boolean;
+}
+
+function createDeterministicRng(seedStr: string): () => number {
+  let hash = 2166136261;
+  for (let i = 0; i < seedStr.length; i += 1) {
+    hash ^= seedStr.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  let state = hash >>> 0 || 1;
+  return () => {
+    state = (Math.imul(1664525, state) + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+}
+
+/**
+ * Builds an optional **Assisted Answer Bank** for Any-order enumeration recall,
+ * combining all valid canonical items with plausible non-matching distractors
+ * drawn from sibling study items/topics.
+ *
+ * Clearly separated from independent recall: starts with 0 selected items and
+ * mixes valid items with distractors so users cannot pass passively.
+ */
+export function buildAssistedEnumerationBank(
+  canonicalItems: readonly string[],
+  distractorCandidates: readonly string[],
+  seed: string
+): AssistedEnumerationBank {
+  const canonicalNorms = new Set(
+    canonicalItems.map((item) => normalizeEnumerationPhrase(item)).filter(Boolean)
+  );
+  const seenDistractorNorms = new Set<string>();
+  const cleanDistractors: string[] = [];
+
+  for (const raw of distractorCandidates) {
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.length < 2 || trimmed.length > 90) continue;
+    const norm = normalizeEnumerationPhrase(trimmed);
+    if (!norm || canonicalNorms.has(norm) || seenDistractorNorms.has(norm)) {
+      continue;
+    }
+    // Avoid distractors that match a canonical head term
+    const collides = canonicalItems.some((canon) =>
+      matchesCanonicalEnumerationItem(canon, trimmed, false)
+    );
+    if (collides) continue;
+    seenDistractorNorms.add(norm);
+    cleanDistractors.push(trimmed);
+  }
+
+  const rng = createDeterministicRng(`bank:${seed}`);
+
+  // Shuffle distractors and pick 2..4 proportional to canonical count
+  const shuffledDistractors = [...cleanDistractors];
+  for (let i = shuffledDistractors.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = shuffledDistractors[i]!;
+    shuffledDistractors[i] = shuffledDistractors[j]!;
+    shuffledDistractors[j] = tmp;
+  }
+
+  const desiredDistractors = Math.min(
+    4,
+    Math.max(2, Math.ceil(canonicalItems.length * 0.6))
+  );
+  const pickedDistractors = shuffledDistractors.slice(0, desiredDistractors);
+
+  const combined: AssistedBankOption[] = [
+    ...canonicalItems.map((text, idx) => ({
+      id: `canon_${idx}`,
+      text,
+      isCanonical: true,
+    })),
+    ...pickedDistractors.map((text, idx) => ({
+      id: `dist_${idx}`,
+      text,
+      isCanonical: false,
+    })),
+  ];
+
+  for (let i = combined.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = combined[i]!;
+    combined[i] = combined[j]!;
+    combined[j] = tmp;
+  }
+
+  return {
+    options: combined,
+    canonicalCount: canonicalItems.length,
+    distractorCount: pickedDistractors.length,
+  };
+}
+
+/**
+ * Evaluates selections made from the Assisted Answer Bank.
+ * Selecting distractors (false positives) reduces accuracy and prevents passing.
+ */
+export function evaluateAssistedEnumerationBank(
+  canonicalItems: readonly string[],
+  selectedTexts: readonly string[]
+): AssistedEnumerationEvaluationResult {
+  const totalCount = canonicalItems.length;
+  if (totalCount === 0) {
+    return {
+      accuracy: 100,
+      matchedCount: 0,
+      totalCount: 0,
+      matchedItems: [],
+      missingItems: [],
+      falsePositives: [],
+      passed: true,
+    };
+  }
+
+  const matchedIdx = new Set<number>();
+  const falsePositives: string[] = [];
+  const seenSelected = new Set<string>();
+
+  for (const raw of selectedTexts) {
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const norm = normalizeEnumerationPhrase(trimmed);
+    if (!norm || seenSelected.has(norm)) continue;
+    seenSelected.add(norm);
+
+    const found = canonicalItems.findIndex(
+      (canon, idx) =>
+        !matchedIdx.has(idx) && matchesCanonicalEnumerationItem(canon, trimmed, false)
+    );
+    if (found >= 0) {
+      matchedIdx.add(found);
+    } else {
+      falsePositives.push(trimmed);
+    }
+  }
+
+  const matchedItems: string[] = [];
+  const missingItems: string[] = [];
+  canonicalItems.forEach((canon, idx) => {
+    if (matchedIdx.has(idx)) matchedItems.push(canon);
+    else missingItems.push(canon);
+  });
+
+  const matchedCount = matchedItems.length;
+  const denom = totalCount + falsePositives.length;
+  const accuracy = Math.max(
+    0,
+    Math.min(100, Math.round((matchedCount / Math.max(1, denom)) * 100))
+  );
+  const passed = matchedCount === totalCount && falsePositives.length === 0;
+
+  return {
+    accuracy,
+    matchedCount,
+    totalCount,
+    matchedItems,
+    missingItems,
+    falsePositives,
+    passed,
+  };
+}

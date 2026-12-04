@@ -10,6 +10,7 @@ import {
   getBookmarkedReviewers,
   getFlashcardProgress,
   getMemorizeCustomItems,
+  getMemorizePreferences,
   getMemorizeProgress,
   getMistakes,
   getQuestionHistory,
@@ -23,10 +24,12 @@ import {
 } from "@/lib/storage/local-store";
 import { useWorkspaceAuth } from "@/components/providers/workspace-provider";
 import type { ActiveQuizSession, QuizResultSummary } from "@/types/quiz";
-import type {
-  MemorizeCustomItem,
-  MemorizeProgressRecord,
-  MemorizeSession,
+import {
+  DEFAULT_MEMORIZE_PREFERENCES,
+  type MemorizeCustomItem,
+  type MemorizePreferences,
+  type MemorizeProgressRecord,
+  type MemorizeSession,
 } from "@/types/memorize";
 import type {
   BookmarkQuestionEntry,
@@ -46,6 +49,7 @@ export interface LocalStudySnapshot {
   userId: string;
   quizPreferences: QuizPreferences;
   soundPreferences: SoundPreferences;
+  memorizePreferences: MemorizePreferences;
   bookmarkedReviewers: BookmarkReviewerEntry[];
   bookmarkedQuestions: BookmarkQuestionEntry[];
   mistakes: MistakeEntry[];
@@ -66,6 +70,7 @@ const SERVER_SNAPSHOT: LocalStudySnapshot = {
   userId: "",
   quizPreferences: DEFAULT_QUIZ_PREFERENCES,
   soundPreferences: DEFAULT_SOUND_PREFERENCES,
+  memorizePreferences: DEFAULT_MEMORIZE_PREFERENCES,
   bookmarkedReviewers: [],
   bookmarkedQuestions: [],
   mistakes: [],
@@ -89,6 +94,7 @@ function buildClientSnapshot(userId: string): LocalStudySnapshot {
     userId,
     quizPreferences: getQuizPreferences(userId),
     soundPreferences: getSoundPreferences(userId),
+    memorizePreferences: getMemorizePreferences(userId),
     bookmarkedReviewers: getBookmarkedReviewers(userId),
     bookmarkedQuestions: getBookmarkedQuestions(userId),
     mistakes: getMistakes(userId),

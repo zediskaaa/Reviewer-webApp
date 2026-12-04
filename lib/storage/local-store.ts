@@ -1,11 +1,13 @@
 import type { ActiveQuizSession, QuizResultSummary } from "@/types/quiz";
-import type {
-  MemorizeCustomItem,
-  MemorizeItem,
-  MemorizePendingLaunch,
-  MemorizeProgressRecord,
-  MemorizeRecallOutcome,
-  MemorizeSession,
+import {
+  DEFAULT_MEMORIZE_PREFERENCES,
+  type MemorizeCustomItem,
+  type MemorizeItem,
+  type MemorizePendingLaunch,
+  type MemorizePreferences,
+  type MemorizeProgressRecord,
+  type MemorizeRecallOutcome,
+  type MemorizeSession,
 } from "@/types/memorize";
 import { recordMemorizeOutcome } from "@/lib/memorize/scheduler";
 import type {
@@ -39,6 +41,7 @@ export function getUserStorageKeys(userId: string) {
   return {
     quizPreferences: `${p}quiz_preferences`,
     soundPreferences: `${p}sound_preferences`,
+    memorizePreferences: `${p}memorize_preferences`,
     bookmarkedReviewers: `${p}bookmarked_reviewers`,
     bookmarkedQuestions: `${p}bookmarked_questions`,
     mistakes: `${p}mistakes`,
@@ -618,6 +621,54 @@ export function saveActiveQuizSession(
 const PENDING_MEMORIZE_LAUNCH_KEY = "folionz:pending_memorize_launch";
 export const MAX_MEMORIZE_CUSTOM_ITEMS = 120;
 
+export function sanitizeMemorizePreferences(
+  raw: Partial<MemorizePreferences> | null | undefined
+): MemorizePreferences {
+  const src = raw ?? {};
+  const validStrategy =
+    src.maskStrategy === "random" ||
+    src.maskStrategy === "keywords" ||
+    src.maskStrategy === "adaptive"
+      ? src.maskStrategy
+      : DEFAULT_MEMORIZE_PREFERENCES.maskStrategy;
+
+  return {
+    smartShuffle:
+      typeof src.smartShuffle === "boolean"
+        ? src.smartShuffle
+        : DEFAULT_MEMORIZE_PREFERENCES.smartShuffle,
+    maskStrategy: validStrategy,
+    adaptiveFirstLetter:
+      typeof src.adaptiveFirstLetter === "boolean"
+        ? src.adaptiveFirstLetter
+        : DEFAULT_MEMORIZE_PREFERENCES.adaptiveFirstLetter,
+    guidedAutoAdjust:
+      typeof src.guidedAutoAdjust === "boolean"
+        ? src.guidedAutoAdjust
+        : DEFAULT_MEMORIZE_PREFERENCES.guidedAutoAdjust,
+  };
+}
+
+export function getMemorizePreferences(userId: string): MemorizePreferences {
+  const stored = readStorageJson<Partial<MemorizePreferences>>(
+    getUserStorageKeys(userId).memorizePreferences,
+    DEFAULT_MEMORIZE_PREFERENCES
+  );
+  return sanitizeMemorizePreferences(stored);
+}
+
+export function setMemorizePreferences(
+  userId: string,
+  prefs: Partial<MemorizePreferences>
+): MemorizePreferences {
+  const merged = sanitizeMemorizePreferences({
+    ...getMemorizePreferences(userId),
+    ...prefs,
+  });
+  writeStorageJson(getUserStorageKeys(userId).memorizePreferences, merged);
+  return merged;
+}
+
 export function getMemorizeProgress(
   userId: string
 ): Record<string, MemorizeProgressRecord> {
@@ -758,6 +809,7 @@ export function exportLocalStudyData(userId: string): LocalStudyExportPayload {
     theme: getThemePreference(),
     quizPreferences: getQuizPreferences(userId),
     soundPreferences: getSoundPreferences(userId),
+    memorizePreferences: getMemorizePreferences(userId),
     bookmarkedReviewers: getBookmarkedReviewers(userId),
     bookmarkedQuestions: getBookmarkedQuestions(userId),
     mistakes: getMistakes(userId),
@@ -806,6 +858,9 @@ export function applyImportedLocalStudyData(
   setQuizPreferences(userId, data.quizPreferences);
   if (data.soundPreferences) {
     setSoundPreferences(userId, data.soundPreferences);
+  }
+  if (data.memorizePreferences) {
+    setMemorizePreferences(userId, data.memorizePreferences);
   }
   writeStorageJson(keys.bookmarkedReviewers, data.bookmarkedReviewers);
   writeStorageJson(keys.bookmarkedQuestions, data.bookmarkedQuestions);

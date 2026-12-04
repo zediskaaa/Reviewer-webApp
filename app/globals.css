@@ -2600,6 +2600,19 @@ html[data-folion-shell="android"] .folio-app-header {
   border-color: var(--memorize-mask-revealed-border);
 }
 
+@keyframes folio-mem-mask-settle {
+  0% {
+    opacity: 0.62;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.folio-mem-mask-fresh {
+  animation: folio-mem-mask-settle 190ms var(--ease-standard) both;
+}
+
 .folio-mem-mask-text {
   grid-column: 1;
   grid-row: 1;
@@ -2740,10 +2753,12 @@ html[data-folion-shell="android"] .folio-app-header {
 
 @media (prefers-reduced-motion: reduce) {
   .folio-mem-mask,
+  .folio-mem-mask-fresh,
   .folio-mem-mask-text,
   .folio-mem-mask-bar,
   .folio-fl-word,
   .folio-fl-underline {
+    animation: none !important;
     transition-duration: 1ms !important;
     transform: none !important;
   }

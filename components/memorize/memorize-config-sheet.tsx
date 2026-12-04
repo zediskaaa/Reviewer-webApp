@@ -28,7 +28,10 @@ import {
 } from "@/lib/memorize/extractor";
 import { PROGRESSIVE_LEVELS } from "@/lib/memorize/progressive";
 import { selectMemorizeSessionItems } from "@/lib/memorize/scheduler";
-import { saveMemorizeCustomItem } from "@/lib/storage/local-store";
+import {
+  saveMemorizeCustomItem,
+  setMemorizePreferences,
+} from "@/lib/storage/local-store";
 import {
   resolveSelectedIds,
   selectAllItems,
@@ -48,13 +51,16 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import {
   DEFAULT_MEMORIZE_CONFIG,
+  DEFAULT_MEMORIZE_PREFERENCES,
   MEMORIZE_MODE_LABELS,
   type FirstLetterClueLevel,
   type MemorizeConfig,
   type MemorizeCustomItem,
   type MemorizeDifficultySetting,
   type MemorizeItem,
+  type MemorizeMaskStrategy,
   type MemorizeMode,
+  type MemorizePreferences,
   type MemorizeProgressRecord,
   type MemorizeSessionStrategy,
 } from "@/types/memorize";
@@ -79,6 +85,7 @@ export interface MemorizeConfigSheetProps {
   preset?: MemorizeConfigPreset | null;
   progressMap: Record<string, MemorizeProgressRecord>;
   customItems: MemorizeCustomItem[];
+  memorizePreferences?: MemorizePreferences;
   onStartSession: (payload: {
     items: MemorizeItem[];
     config: MemorizeConfig;
@@ -147,6 +154,12 @@ const CLUE_LEVEL_LABELS: Record<FirstLetterClueLevel, string> = {
   minimal: "Minimal clues",
 };
 
+const MASK_STRATEGY_LABELS: Record<MemorizeMaskStrategy, string> = {
+  adaptive: "Adaptive",
+  keywords: "Keywords",
+  random: "Random",
+};
+
 const SESSION_SIZES = [3, 5, 10, 15, 20] as const;
 
 export function MemorizeConfigSheet({
@@ -155,14 +168,20 @@ export function MemorizeConfigSheet({
   preset,
   progressMap,
   customItems,
+  memorizePreferences = DEFAULT_MEMORIZE_PREFERENCES,
   onStartSession,
 }: MemorizeConfigSheetProps) {
   const { userId, catalog, subjectById, topicById, reviewerById } = useCatalog();
 
   const [subView, setSubView] = React.useState<ConfigSubView>("main");
-  const [config, setConfig] = React.useState<MemorizeConfig>(
-    DEFAULT_MEMORIZE_CONFIG
-  );
+  const [config, setConfig] = React.useState<MemorizeConfig>(() => ({
+    ...DEFAULT_MEMORIZE_CONFIG,
+    smartShuffle: memorizePreferences.smartShuffle,
+    maskStrategy: memorizePreferences.maskStrategy,
+    keywordPriorityHiding: memorizePreferences.maskStrategy === "keywords",
+    adaptiveFirstLetter: memorizePreferences.adaptiveFirstLetter,
+    guidedAutoAdjust: memorizePreferences.guidedAutoAdjust,
+  }));
 
   // Source state
   const [sourceTab, setSourceTab] = React.useState<MemorizeSourceTab>("library");
@@ -231,12 +250,16 @@ export function MemorizeConfigSheet({
     setSubView("main");
     setCustomKeywordsInput("");
 
-    if (preset?.preferredMode) {
-      setConfig((prev) => ({ ...prev, mode: preset.preferredMode! }));
-    }
-    if (preset?.strategy) {
-      setConfig((prev) => ({ ...prev, strategy: preset.strategy! }));
-    }
+    setConfig((prev) => ({
+      ...prev,
+      smartShuffle: memorizePreferences.smartShuffle,
+      maskStrategy: memorizePreferences.maskStrategy,
+      keywordPriorityHiding: memorizePreferences.maskStrategy === "keywords",
+      adaptiveFirstLetter: memorizePreferences.adaptiveFirstLetter,
+      guidedAutoAdjust: memorizePreferences.guidedAutoAdjust,
+      ...(preset?.preferredMode ? { mode: preset.preferredMode } : {}),
+      ...(preset?.strategy ? { strategy: preset.strategy } : {}),
+    }));
 
     if (preset?.sourceTab === "selection" && preset.selectedText?.trim()) {
       setSourceTab("selection");
@@ -463,8 +486,8 @@ export function MemorizeConfigSheet({
 
   const difficultySummary =
     config.difficulty === "adaptive"
-      ? "Adaptive"
-      : `${config.difficulty}% hidden`;
+      ? `Adaptive · ${config.smartShuffle !== false ? "Smart Shuffle" : "Stable"}`
+      : `${config.difficulty}% · ${config.smartShuffle !== false ? "Smart Shuffle" : "Stable"}`;
 
   const checkingSummary =
     config.checking.method === "exact" ? "Exact wording" : "Keywords only";
@@ -492,12 +515,28 @@ export function MemorizeConfigSheet({
 
       const finalConfig: MemorizeConfig = {
         ...config,
+        smartShuffle: config.smartShuffle ?? memorizePreferences.smartShuffle,
+        maskStrategy: config.maskStrategy ?? memorizePreferences.maskStrategy,
+        keywordPriorityHiding:
+          (config.maskStrategy ?? memorizePreferences.maskStrategy) ===
+          "keywords",
+        adaptiveFirstLetter:
+          config.adaptiveFirstLetter ?? memorizePreferences.adaptiveFirstLetter,
+        guidedAutoAdjust:
+          config.guidedAutoAdjust ?? memorizePreferences.guidedAutoAdjust,
         checking: {
           ...config.checking,
           customKeywords:
             parsedCustomKeywords.length > 0 ? parsedCustomKeywords : undefined,
         },
       };
+
+      setMemorizePreferences(userId, {
+        smartShuffle: finalConfig.smartShuffle,
+        maskStrategy: finalConfig.maskStrategy,
+        adaptiveFirstLetter: finalConfig.adaptiveFirstLetter,
+        guidedAutoAdjust: finalConfig.guidedAutoAdjust,
+      });
 
       let candidateItems: MemorizeItem[] = [];
       let sourceLabel = "Memorize session";
@@ -1299,25 +1338,60 @@ export function MemorizeConfigSheet({
 
               <label className="flex min-h-[48px] items-center justify-between gap-3 rounded-[14px] border border-border px-3.5 py-2.5 text-xs cursor-pointer">
                 <div>
-                  <p className="font-medium text-foreground">
-                    Prioritize key terms &amp; formulas
-                  </p>
+                  <p className="font-medium text-foreground">Smart Shuffle</p>
                   <p className="mt-0.5 text-[11px] text-muted-foreground">
-                    Hide important terminology before filler words.
+                    Generate a fresh hidden-word pattern on each difficulty
+                    change (recommended).
                   </p>
                 </div>
                 <input
                   type="checkbox"
-                  checked={config.keywordPriorityHiding}
+                  checked={config.smartShuffle !== false}
                   onChange={(e) =>
                     setConfig((prev) => ({
                       ...prev,
-                      keywordPriorityHiding: e.target.checked,
+                      smartShuffle: e.target.checked,
                     }))
                   }
                   className="h-4 w-4 shrink-0 accent-[var(--brand)]"
                 />
               </label>
+
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-muted-foreground">
+                  Word masking strategy
+                </p>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(["adaptive", "keywords", "random"] as const).map((strat) => {
+                    const active = (config.maskStrategy ?? "adaptive") === strat;
+                    return (
+                      <button
+                        key={strat}
+                        type="button"
+                        onClick={() =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            maskStrategy: strat,
+                            keywordPriorityHiding: strat === "keywords",
+                          }))
+                        }
+                        className={cn(
+                          "min-h-[40px] rounded-[12px] border px-2.5 text-xs font-medium transition-colors cursor-pointer",
+                          active
+                            ? "border-brand bg-brand-soft text-brand-text"
+                            : "border-border text-muted-foreground hover:text-foreground"
+                        )}
+                      >
+                        {MASK_STRATEGY_LABELS[strat]}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] text-subtle-foreground">
+                  Adaptive focuses on words you previously missed or hinted and
+                  falls back to random when no history exists.
+                </p>
+              </div>
 
               <div className="space-y-2">
                 <p className="text-xs font-medium text-muted-foreground">
@@ -1348,6 +1422,27 @@ export function MemorizeConfigSheet({
                     );
                   })}
                 </div>
+                <label className="flex min-h-[44px] items-center justify-between gap-3 rounded-[14px] border border-border px-3.5 py-2 text-xs cursor-pointer">
+                  <div>
+                    <p className="font-medium text-foreground">
+                      Adaptive clue reduction
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      Reduce first-letter clues automatically as recall improves.
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={config.adaptiveFirstLetter !== false}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        adaptiveFirstLetter: e.target.checked,
+                      }))
+                    }
+                    className="h-4 w-4 shrink-0 accent-[var(--brand)]"
+                  />
+                </label>
               </div>
             </div>
           ) : null}

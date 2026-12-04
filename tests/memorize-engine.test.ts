@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   computeMemorizeContentHash,
   extractKeywordsFromText,
@@ -12,20 +12,28 @@ import {
   extractMemorizeItemsFromReviewer,
 } from "@/lib/memorize/extractor";
 import {
+  canReshuffleProgressivePattern,
   computeHiddenWordIndices,
+  computeTargetHiddenCount,
   getNextProgressiveLevel,
   getPreviousProgressiveLevel,
+  selectProgressiveHiddenIndices,
 } from "@/lib/memorize/progressive";
 import {
   buildFirstLetterTokens,
   formatFirstLetterPlain,
+  resolveAdaptiveFirstLetterClueLevel,
 } from "@/lib/memorize/first-letter";
 import {
+  buildFocusedMistakePractice,
   evaluateExactWording,
   evaluateTypeFromMemory,
+  extractStruggledAndRecalledWordKeys,
 } from "@/lib/memorize/comparison";
 import {
+  buildAssistedEnumerationBank,
   buildShuffledSequenceOrder,
+  evaluateAssistedEnumerationBank,
   evaluateSequenceOrder,
   evaluateUnorderedEnumerationRecall,
   reorderSequenceIndices,
@@ -35,11 +43,22 @@ import {
   createInitialMemorizeProgress,
   isMemorizeItemDue,
   reconcileMemorizeProgressWithSource,
+  reconcileMemorizeSessionWithSource,
   recordMemorizeOutcome,
   resolveEffectiveHideLevel,
   selectMemorizeSessionItems,
 } from "@/lib/memorize/scheduler";
-import { DEFAULT_MEMORIZE_CONFIG } from "@/types/memorize";
+import {
+  exportLocalStudyData,
+  getMemorizePreferences,
+  importLocalStudyData,
+  setMemorizePreferences,
+} from "@/lib/storage/local-store";
+import {
+  DEFAULT_MEMORIZE_CONFIG,
+  DEFAULT_MEMORIZE_PREFERENCES,
+  type MemorizeSession,
+} from "@/types/memorize";
 import type { RichTextDoc } from "@/types/database";
 
 describe("Memorize tokenizer & extractor", () => {
@@ -654,5 +673,466 @@ describe("Adaptive difficulty, spaced scheduling, honest mastery & source hash r
       now
     );
     expect(selected[0]?.id).toBe(itemB.id);
+  });
+});
+
+describe("Smart Shuffle, Manual Reshuffle & Intelligent Masking Strategies", () => {
+  const sampleText =
+    "A computer network is a collection of interconnected devices that communicate and share resources through protocols like TCP and IP.";
+  const tokens = tokenizeMemorizeText(sampleText);
+  const seed = computeMemorizeContentHash(sampleText);
+
+  it("handles short, single-word, and multi-word counts accurately across all difficulty levels", () => {
+    expect(computeTargetHiddenCount(1, 0)).toBe(0);
+    expect(computeTargetHiddenCount(1, 25)).toBe(1);
+    expect(computeTargetHiddenCount(1, 100)).toBe(1);
+    expect(computeTargetHiddenCount(2, 50)).toBe(1);
+    expect(computeTargetHiddenCount(2, 75)).toBe(1); // never prematurely collapses 75% into 100%
+    expect(computeTargetHiddenCount(2, 100)).toBe(2);
+
+    const singleWordTokens = tokenizeMemorizeText("Homeostasis");
+    expect(canReshuffleProgressivePattern(singleWordTokens, 50)).toBe(false);
+    expect(canReshuffleProgressivePattern(tokens, 0)).toBe(false);
+    expect(canReshuffleProgressivePattern(tokens, 100)).toBe(false);
+    expect(canReshuffleProgressivePattern(tokens, 25)).toBe(true);
+    expect(canReshuffleProgressivePattern(tokens, 50)).toBe(true);
+    expect(canReshuffleProgressivePattern(tokens, 75)).toBe(true);
+  });
+
+  it("generates varied non-repeating patterns when Smart Shuffle is ON without ever reordering text", () => {
+    const first50 = selectProgressiveHiddenIndices({
+      tokens,
+      level: 50,
+      seed,
+      smartShuffle: true,
+      strategy: "random",
+      shuffleNonce: 0,
+    });
+    const reshuffled50 = selectProgressiveHiddenIndices({
+      tokens,
+      level: 50,
+      seed,
+      smartShuffle: true,
+      strategy: "random",
+      shuffleNonce: 1,
+      previousHidden: first50,
+    });
+    const reshuffledAgain50 = selectProgressiveHiddenIndices({
+      tokens,
+      level: 50,
+      seed,
+      smartShuffle: true,
+      strategy: "random",
+      shuffleNonce: 2,
+      previousHidden: reshuffled50,
+    });
+
+    const eligibleCount = tokens.filter((t) => t.eligible).length;
+    const expected50 = computeTargetHiddenCount(eligibleCount, 50);
+    expect(first50.size).toBe(expected50);
+    expect(reshuffled50.size).toBe(expected50);
+    expect(reshuffledAgain50.size).toBe(expected50);
+
+    // Consecutive shuffles MUST differ when alternative patterns exist
+    expect(Array.from(reshuffled50).sort((a, b) => a - b)).not.toEqual(
+      Array.from(first50).sort((a, b) => a - b)
+    );
+    expect(Array.from(reshuffledAgain50).sort((a, b) => a - b)).not.toEqual(
+      Array.from(reshuffled50).sort((a, b) => a - b)
+    );
+
+    // Original text tokens remain untouched in exact original order
+    expect(tokens.map((t) => t.raw).join("")).toBe(sampleText);
+  });
+
+  it("maintains strict progressive subset stability when Smart Shuffle is OFF (25% ⊂ 50% ⊂ 75% ⊂ 100%)", () => {
+    const s25 = selectProgressiveHiddenIndices({
+      tokens,
+      level: 25,
+      seed,
+      smartShuffle: false,
+      strategy: "keywords",
+      shuffleNonce: 0,
+    });
+    const s50 = selectProgressiveHiddenIndices({
+      tokens,
+      level: 50,
+      seed,
+      smartShuffle: false,
+      strategy: "keywords",
+      shuffleNonce: 0,
+    });
+    const s75 = selectProgressiveHiddenIndices({
+      tokens,
+      level: 75,
+      seed,
+      smartShuffle: false,
+      strategy: "keywords",
+      shuffleNonce: 0,
+    });
+    const s100 = selectProgressiveHiddenIndices({
+      tokens,
+      level: 100,
+      seed,
+      smartShuffle: false,
+      strategy: "keywords",
+      shuffleNonce: 0,
+    });
+
+    for (const idx of s25) expect(s50.has(idx)).toBe(true);
+    for (const idx of s50) expect(s75.has(idx)).toBe(true);
+    for (const idx of s75) expect(s100.has(idx)).toBe(true);
+
+    // Decreasing back to 25% restores the exact original 25% set
+    const s25Restored = selectProgressiveHiddenIndices({
+      tokens,
+      level: 25,
+      seed,
+      smartShuffle: false,
+      strategy: "keywords",
+      shuffleNonce: 0,
+    });
+    expect(Array.from(s25Restored)).toEqual(Array.from(s25));
+
+    // Explicit manual reshuffle (shuffleNonce > 0) produces a fresh pattern even when Smart Shuffle is OFF
+    const manualReshuffled = selectProgressiveHiddenIndices({
+      tokens,
+      level: 50,
+      seed,
+      smartShuffle: false,
+      strategy: "keywords",
+      shuffleNonce: 1,
+      previousHidden: s50,
+    });
+    expect(manualReshuffled.size).toBe(s50.size);
+    expect(Array.from(manualReshuffled).sort((a, b) => a - b)).not.toEqual(
+      Array.from(s50).sort((a, b) => a - b)
+    );
+  });
+
+  it("prioritizes struggled words in Adaptive mode with balanced coverage and falls back cleanly when no history exists", () => {
+    const struggledWords = { interconnected: 5, protocols: 5, communicate: 4 };
+    const struggledIndices = tokens
+      .filter((t) => t.eligible && t.normalized in struggledWords)
+      .map((t) => t.wordIndex);
+
+    let struggledHits = 0;
+    let prev: Set<number> | undefined;
+    for (let nonce = 0; nonce < 6; nonce += 1) {
+      const hidden = selectProgressiveHiddenIndices({
+        tokens,
+        level: 25,
+        seed,
+        smartShuffle: true,
+        strategy: "adaptive",
+        shuffleNonce: nonce,
+        previousHidden: prev,
+        struggledWords,
+      });
+      for (const sIdx of struggledIndices) {
+        if (hidden.has(sIdx)) struggledHits += 1;
+      }
+      prev = hidden;
+    }
+    expect(struggledHits).toBeGreaterThanOrEqual(4);
+
+    // Without history, Adaptive falls back cleanly to random selection with exact count
+    const fallbackHidden = selectProgressiveHiddenIndices({
+      tokens,
+      level: 25,
+      seed,
+      smartShuffle: true,
+      strategy: "adaptive",
+      shuffleNonce: 0,
+      struggledWords: undefined,
+    });
+    expect(fallbackHidden.size).toBe(
+      computeTargetHiddenCount(tokens.filter((t) => t.eligible).length, 25)
+    );
+  });
+});
+
+describe("Adaptive First Letter, Focused Mistake Practice, Assisted Bank & Session Recovery", () => {
+  const sampleItem = buildMemorizeItemFromSelection({
+    text: "A computer network is a collection of interconnected devices that communicate and share resources across links.",
+    title: "Computer Network",
+  })!;
+
+  it("adaptively reduces First Letter clue density on strong recall and restores Full clues if difficult", () => {
+    const base = createInitialMemorizeProgress(sampleItem, 1_700_000_000_000);
+
+    // No attempts yet -> stays at base
+    expect(
+      resolveAdaptiveFirstLetterClueLevel("full", true, base).level
+    ).toBe("full");
+
+    // 1 strong independent recall -> steps down to keywords
+    const strongOnce = {
+      ...base,
+      attempts: 1,
+      independentRecalls: 1,
+      lastAccuracy: 92,
+      bestAccuracy: 92,
+      state: "reviewing" as const,
+    };
+    const rKeywords = resolveAdaptiveFirstLetterClueLevel("full", true, strongOnce);
+    expect(rKeywords.level).toBe("keywords");
+    expect(rKeywords.adapted).toBe(true);
+
+    // Mastered / 2+ independent recalls -> steps down to minimal
+    const masteredRec = {
+      ...strongOnce,
+      independentRecalls: 2,
+      state: "mastered" as const,
+    };
+    expect(
+      resolveAdaptiveFirstLetterClueLevel("full", true, masteredRec).level
+    ).toBe("minimal");
+
+    // Difficult item -> expands clues back to full
+    const difficultRec = {
+      ...base,
+      attempts: 2,
+      lastAccuracy: 52,
+      state: "difficult" as const,
+    };
+    expect(
+      resolveAdaptiveFirstLetterClueLevel("minimal", true, difficultRec).level
+    ).toBe("full");
+  });
+
+  it("builds contextual focused mistake drills and keeps focused practice strictly separate from independent mastery", () => {
+    const original = sampleItem.text;
+    const typedWithMistake =
+      "A computer network is a group of devices that communicate and share resources across links.";
+    const evalRes = evaluateExactWording(
+      original,
+      typedWithMistake,
+      DEFAULT_MEMORIZE_CONFIG.checking
+    );
+
+    const focused = buildFocusedMistakePractice(original, evalRes);
+    expect(focused).not.toBeNull();
+    expect(focused!.segments.length).toBeGreaterThanOrEqual(1);
+    // Contextual snippet includes surrounding words around "collection" and "interconnected"
+    expect(focused!.combinedText).toContain("collection");
+    expect(focused!.combinedText).toContain("interconnected");
+    expect(focused!.combinedText.split(/\s+/).length).toBeGreaterThan(4);
+
+    // Clean 100% attempt produces no mistake exercise
+    const cleanEval = evaluateExactWording(
+      original,
+      original,
+      DEFAULT_MEMORIZE_CONFIG.checking
+    );
+    expect(buildFocusedMistakePractice(original, cleanEval)).toBeNull();
+
+    // Focused practice MUST NOT inflate independentRecalls or grant mastery
+    const now = 1_700_000_000_000;
+    const { struggled, recalled } = extractStruggledAndRecalledWordKeys(evalRes);
+    expect(struggled).toContain("collection");
+    expect(recalled).toContain("computer");
+
+    const afterMiss = recordMemorizeOutcome(
+      undefined,
+      sampleItem,
+      {
+        mode: "type_memory",
+        accuracy: evalRes.accuracy,
+        hintsUsed: 0,
+        wasIndependent: false,
+        evaluationKind: "evaluated",
+        struggledWordKeys: struggled,
+        recalledWordKeys: recalled,
+      },
+      now
+    );
+    expect(afterMiss.record.struggledWords?.collection).toBe(1);
+    expect(afterMiss.record.lastEvaluationKind).toBe("evaluated");
+
+    const afterFocused = recordMemorizeOutcome(
+      afterMiss.record,
+      sampleItem,
+      {
+        mode: "type_memory",
+        accuracy: 100,
+        hintsUsed: 0,
+        wasIndependent: false,
+        isFocusedPractice: true,
+        evaluationKind: "evaluated",
+        recalledWordKeys: ["collection", "interconnected"],
+      },
+      now + 30_000
+    );
+    expect(afterFocused.record.focusedPracticeCount).toBe(1);
+    expect(afterFocused.record.independentRecalls).toBe(0);
+    expect(afterFocused.record.consecutiveIndependent).toBe(0);
+    expect(afterFocused.record.state).not.toBe("mastered");
+    expect(afterFocused.record.struggledWords?.collection).toBeUndefined();
+  });
+
+  it("builds an Assisted Answer Bank with non-colliding distractors and penalizes false positives", () => {
+    const canonical = ["HTTP", "DNS", "SMTP"];
+    const pool = ["HTTP", "TCP", "UDP", "ARP", "DNS", "ICMP"];
+    const bank = buildAssistedEnumerationBank(canonical, pool, "seed-1");
+
+    expect(bank.canonicalCount).toBe(3);
+    expect(bank.distractorCount).toBeGreaterThanOrEqual(2);
+    expect(bank.options.length).toBe(3 + bank.distractorCount);
+
+    // Selecting all valid items and zero distractors passes assisted check
+    const goodSel = evaluateAssistedEnumerationBank(canonical, [
+      "SMTP",
+      "HTTP",
+      "DNS",
+    ]);
+    expect(goodSel.passed).toBe(true);
+    expect(goodSel.accuracy).toBe(100);
+    expect(goodSel.falsePositives).toEqual([]);
+
+    // Selecting every option (including distractors) MUST NOT pass
+    const spamAll = evaluateAssistedEnumerationBank(
+      canonical,
+      bank.options.map((o) => o.text)
+    );
+    expect(spamAll.passed).toBe(false);
+    expect(spamAll.falsePositives.length).toBe(bank.distractorCount);
+    expect(spamAll.accuracy).toBeLessThan(70);
+  });
+
+  it("preserves exact liveState hidden pattern on session recovery and invalidates safely on source edit", () => {
+    const savedPattern = [1, 4, 7, 10];
+    const baseSession: MemorizeSession = {
+      id: "mem_test_1",
+      startedAt: 1_700_000_000_000,
+      updatedAt: 1_700_000_000_000,
+      config: DEFAULT_MEMORIZE_CONFIG,
+      sourceLabel: "Computer Network",
+      items: [sampleItem],
+      currentIndex: 0,
+      completedItemIds: [],
+      requeueCounts: {},
+      guidedStage: "progressive_50",
+      liveState: {
+        itemId: sampleItem.id,
+        itemContentHash: sampleItem.contentHash,
+        activeMode: "progressive",
+        hideLevel: 50,
+        smartShuffle: true,
+        maskStrategy: "adaptive",
+        hiddenWordIndices: savedPattern,
+        revealedWordHints: [4],
+        revealAll: false,
+        usedRevealAll: false,
+        hintsUsed: 1,
+        shuffleNonce: 2,
+        clueLevel: "full",
+        adaptiveFirstLetter: true,
+        firstLetterHints: [],
+        typePhase: "recall",
+        typedDraft: "A computer network is",
+        typeCheckMethod: "exact",
+        editableKeywords: sampleItem.keywords,
+        orderRequired: true,
+        sequenceInputStyle: "drag",
+        sequenceOrder: [],
+        initialSequenceOrder: [],
+        tapPlacedSlots: [],
+        enumRecallMode: "independent",
+        enumEntries: [],
+        enumBankSelected: [],
+        enumRevealedHints: [],
+      },
+    };
+
+    // Unchanged source -> exact same session & exact hiddenWordIndices preserved!
+    const unchangedMap = new Map([[sampleItem.id, sampleItem]]);
+    const restoredSame = reconcileMemorizeSessionWithSource(
+      baseSession,
+      unchangedMap
+    );
+    expect(restoredSame).toBe(baseSession);
+    expect(restoredSame.liveState?.hiddenWordIndices).toEqual(savedPattern);
+    expect(restoredSame.liveState?.typedDraft).toBe("A computer network is");
+
+    // Source content edited -> item updated and stale liveState safely invalidated!
+    const editedItem = {
+      ...sampleItem,
+      text: "A computer network links autonomous nodes to exchange packets.",
+      contentHash: computeMemorizeContentHash(
+        "A computer network links autonomous nodes to exchange packets."
+      ),
+    };
+    const editedMap = new Map([[editedItem.id, editedItem]]);
+    const reconciledEdited = reconcileMemorizeSessionWithSource(
+      baseSession,
+      editedMap
+    );
+    expect(reconciledEdited.items[0]?.contentHash).toBe(editedItem.contentHash);
+    expect(reconciledEdited.liveState).toBeUndefined();
+  });
+
+  it("persists Memorize preferences per user with Smart Shuffle ON by default and round-trips export/import", () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("window", {
+      localStorage: {
+        get length() {
+          return store.size;
+        },
+        clear: () => store.clear(),
+        getItem: (k: string) => store.get(k) ?? null,
+        key: (i: number) => Array.from(store.keys())[i] ?? null,
+        removeItem: (k: string) => {
+          store.delete(k);
+        },
+        setItem: (k: string, v: string) => {
+          store.set(k, v);
+        },
+      },
+      dispatchEvent: vi.fn(),
+    });
+
+    const userA = "11111111-1111-4111-8111-111111111111";
+    const userB = "22222222-2222-4222-8222-222222222222";
+
+    expect(getMemorizePreferences(userA)).toEqual(DEFAULT_MEMORIZE_PREFERENCES);
+    expect(DEFAULT_MEMORIZE_PREFERENCES.smartShuffle).toBe(true);
+
+    setMemorizePreferences(userA, {
+      smartShuffle: false,
+      maskStrategy: "keywords",
+      adaptiveFirstLetter: false,
+    });
+    expect(getMemorizePreferences(userA)).toEqual({
+      smartShuffle: false,
+      maskStrategy: "keywords",
+      adaptiveFirstLetter: false,
+      guidedAutoAdjust: true,
+    });
+    expect(getMemorizePreferences(userB)).toEqual(DEFAULT_MEMORIZE_PREFERENCES);
+
+    const exported = JSON.stringify(exportLocalStudyData(userA));
+    const imported = importLocalStudyData(userB, exported);
+    expect(imported.ok).toBe(true);
+    expect(getMemorizePreferences(userB)).toEqual(getMemorizePreferences(userA));
+  });
+
+  it("exposes Smart Shuffle, Manual Reshuffle, Focused Mistake Practice, Assisted Bank & zero network calls in Studio source", () => {
+    const root = path.resolve(__dirname, "..");
+    const studioSrc = fs.readFileSync(
+      path.join(root, "components/memorize/memorize-studio.tsx"),
+      "utf8"
+    );
+
+    expect(studioSrc).toContain("Smart Shuffle");
+    expect(studioSrc).toContain("Reshuffle hidden words");
+    expect(studioSrc).toContain("Retry everything");
+    expect(studioSrc).toContain("Practice mistakes");
+    expect(studioSrc).toContain("Assisted bank");
+    expect(studioSrc).toContain("Step back to 50%");
+    expect(studioSrc).toContain("memorizeShuffle");
+    // Client-side zero-egress guarantee inside studio interactions
+    expect(studioSrc).not.toContain("fetch(");
+    expect(studioSrc).not.toContain("supabase");
   });
 });

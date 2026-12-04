@@ -1,6 +1,7 @@
 import type { ActiveQuizSession, QuizMode, QuizResultSummary } from "@/types/quiz";
 import type {
   MemorizeCustomItem,
+  MemorizePreferences,
   MemorizeProgressRecord,
   MemorizeSession,
 } from "@/types/memorize";
@@ -98,6 +99,7 @@ export interface LocalStudyExportPayload {
   theme: ThemePreference;
   quizPreferences: QuizPreferences;
   soundPreferences?: SoundPreferences;
+  memorizePreferences?: MemorizePreferences;
   bookmarkedReviewers: BookmarkReviewerEntry[];
   bookmarkedQuestions: BookmarkQuestionEntry[];
   mistakes: MistakeEntry[];

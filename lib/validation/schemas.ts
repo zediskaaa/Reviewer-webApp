@@ -643,6 +643,13 @@ export const soundPreferencesSchema = z.object({
   timerWarnings: z.boolean(),
 });
 
+export const memorizePreferencesSchema = z.object({
+  smartShuffle: z.boolean(),
+  maskStrategy: z.enum(["random", "keywords", "adaptive"]),
+  adaptiveFirstLetter: z.boolean(),
+  guidedAutoAdjust: z.boolean(),
+});
+
 export const questionAnswerHistoryEntrySchema = z.object({
   topicId: uuidSchema,
   subjectId: z.string(),
@@ -665,6 +672,7 @@ export const localStudyExportSchema = z.object({
     defaultTimeLimitMinutes: z.number().int().min(1).max(180).nullable(),
   }),
   soundPreferences: soundPreferencesSchema.optional(),
+  memorizePreferences: memorizePreferencesSchema.optional(),
   bookmarkedReviewers: z.array(
     z.object({
       reviewerId: uuidSchema,

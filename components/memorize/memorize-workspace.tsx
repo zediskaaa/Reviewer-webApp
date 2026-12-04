@@ -30,6 +30,7 @@ import {
   computeMemorizeProgressPercent,
   formatNextReviewLabel,
   isMemorizeItemDue,
+  reconcileMemorizeSessionWithSource,
 } from "@/lib/memorize/scheduler";
 import {
   consumePendingMemorizeLaunch,
@@ -199,6 +200,7 @@ export function MemorizeWorkspace() {
   const stats = React.useMemo(() => {
     let learning = 0;
     let due = 0;
+    let difficult = 0;
     let mastered = 0;
 
     for (const rec of progressRecords) {
@@ -207,12 +209,15 @@ export function MemorizeWorkspace() {
       } else if (rec.state !== "new") {
         learning += 1;
       }
+      if (rec.state === "difficult" || rec.incorrectAttempts > 0) {
+        difficult += 1;
+      }
       if (isMemorizeItemDue(rec, nowMs)) {
         due += 1;
       }
     }
 
-    return { learning, due, mastered };
+    return { learning, due, difficult, mastered };
   }, [progressRecords, nowMs]);
 
   // Sort tracked items: due first, then difficult, then most recently practiced
@@ -272,6 +277,60 @@ export function MemorizeWorkspace() {
     [userId]
   );
 
+  const handleResumeActiveSession = React.useCallback(async () => {
+    if (!activeSession) return;
+    // Safely reconcile active item against cached reviewer content (zero extra network calls)
+    const activeItem =
+      activeSession.items[activeSession.currentIndex] ?? activeSession.items[0];
+    if (activeItem?.reviewerId) {
+      try {
+        const meta = reviewerById.get(activeItem.reviewerId);
+        const res = await loadReviewerContent(
+          userId,
+          activeItem.reviewerId,
+          meta?.updated_at,
+          false
+        );
+        if (res.reviewer) {
+          const topic = topicById.get(res.reviewer.topic_id);
+          const subject = topic ? subjectById.get(topic.subject_id) : undefined;
+          const freshItems = extractMemorizeItemsFromReviewer({
+            reviewerId: res.reviewer.id,
+            reviewerTitle: res.reviewer.title,
+            topicId: res.reviewer.topic_id,
+            topicName: topic?.name,
+            subjectId: subject?.id,
+            subjectName: subject?.name,
+            content: res.reviewer.content,
+            content_json: res.reviewer.content_json,
+          });
+          const freshMap = new Map(freshItems.map((i) => [i.id, i]));
+          const reconciled = reconcileMemorizeSessionWithSource(
+            activeSession,
+            freshMap
+          );
+          if (reconciled !== activeSession) {
+            handleUpdateSession(reconciled);
+            notifyInfo("Source note updated", {
+              description:
+                "Memorize pattern was safely refreshed to match your latest note.",
+            });
+          }
+        }
+      } catch {
+        // Offline / cache miss: resume cleanly with stored session snapshot
+      }
+    }
+    setInStudio(true);
+  }, [
+    activeSession,
+    reviewerById,
+    userId,
+    topicById,
+    subjectById,
+    handleUpdateSession,
+  ]);
+
   const handleStartSession = React.useCallback(
     (payload: {
       items: MemorizeItem[];
@@ -319,6 +378,12 @@ export function MemorizeWorkspace() {
           items: [item],
           config: {
             ...DEFAULT_MEMORIZE_CONFIG,
+            smartShuffle: study.memorizePreferences.smartShuffle,
+            maskStrategy: study.memorizePreferences.maskStrategy,
+            keywordPriorityHiding:
+              study.memorizePreferences.maskStrategy === "keywords",
+            adaptiveFirstLetter: study.memorizePreferences.adaptiveFirstLetter,
+            guidedAutoAdjust: study.memorizePreferences.guidedAutoAdjust,
             mode: rec.lastMode,
           },
           sourceLabel: item.title,
@@ -355,6 +420,13 @@ export function MemorizeWorkspace() {
               items: [matched],
               config: {
                 ...DEFAULT_MEMORIZE_CONFIG,
+                smartShuffle: study.memorizePreferences.smartShuffle,
+                maskStrategy: study.memorizePreferences.maskStrategy,
+                keywordPriorityHiding:
+                  study.memorizePreferences.maskStrategy === "keywords",
+                adaptiveFirstLetter:
+                  study.memorizePreferences.adaptiveFirstLetter,
+                guidedAutoAdjust: study.memorizePreferences.guidedAutoAdjust,
                 mode: rec.lastMode,
               },
               sourceLabel: matched.title,
@@ -403,6 +475,12 @@ export function MemorizeWorkspace() {
       items: [item],
       config: {
         ...DEFAULT_MEMORIZE_CONFIG,
+        smartShuffle: study.memorizePreferences.smartShuffle,
+        maskStrategy: study.memorizePreferences.maskStrategy,
+        keywordPriorityHiding:
+          study.memorizePreferences.maskStrategy === "keywords",
+        adaptiveFirstLetter: study.memorizePreferences.adaptiveFirstLetter,
+        guidedAutoAdjust: study.memorizePreferences.guidedAutoAdjust,
         mode: item.kind === "sequence" ? "sequence" : "progressive",
       },
       sourceLabel: item.title,
@@ -424,6 +502,7 @@ export function MemorizeWorkspace() {
           userId={userId}
           session={activeSession}
           progressMap={study.memorizeProgress}
+          memorizePreferences={study.memorizePreferences}
           onUpdateSession={handleUpdateSession}
           onExit={() => setInStudio(false)}
           onPracticeAgain={(retryItems) => {
@@ -445,6 +524,7 @@ export function MemorizeWorkspace() {
           preset={configPreset}
           progressMap={study.memorizeProgress}
           customItems={study.memorizeCustomItems}
+          memorizePreferences={study.memorizePreferences}
           onStartSession={handleStartSession}
         />
       </>
@@ -493,13 +573,21 @@ export function MemorizeWorkspace() {
                 Item {activeSession.currentIndex + 1} of{" "}
                 {activeSession.items.length} ·{" "}
                 {activeSession.completedItemIds.length} practiced
+                {activeSession.liveState
+                  ? activeSession.liveState.activeMode === "progressive"
+                    ? ` · ${activeSession.liveState.hideLevel}% hidden saved`
+                    : activeSession.liveState.activeMode === "type_memory" &&
+                        activeSession.liveState.typedDraft.trim().length > 0
+                      ? " · Draft saved"
+                      : " · Progress saved"
+                  : ""}
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <Button
                 type="button"
                 size="sm"
-                onClick={() => setInStudio(true)}
+                onClick={() => void handleResumeActiveSession()}
                 className="rounded-full px-4"
               >
                 <Play className="h-3.5 w-3.5" aria-hidden="true" />
@@ -669,23 +757,37 @@ export function MemorizeWorkspace() {
 
       {/* Memorization Modes */}
       <section aria-label="Memorization modes" className="space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-foreground">
             Memorization modes
           </h2>
-          {stats.due > 0 ? (
-            <button
-              type="button"
-              onClick={() => {
-                setConfigPreset({ strategy: "due" });
-                setConfigOpen(true);
-              }}
-              className="inline-flex items-center gap-1 text-xs font-medium text-brand-text hover:underline cursor-pointer"
-            >
-              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-              Review {stats.due} due
-            </button>
-          ) : null}
+          <div className="flex items-center gap-3">
+            {stats.difficult > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setConfigPreset({ strategy: "difficult" });
+                  setConfigOpen(true);
+                }}
+                className="inline-flex items-center gap-1 text-xs font-medium text-highlight-text hover:underline cursor-pointer"
+              >
+                Practice difficult ({stats.difficult})
+              </button>
+            ) : null}
+            {stats.due > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setConfigPreset({ strategy: "due" });
+                  setConfigOpen(true);
+                }}
+                className="inline-flex items-center gap-1 text-xs font-medium text-brand-text hover:underline cursor-pointer"
+              >
+                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                Review {stats.due} due
+              </button>
+            ) : null}
+          </div>
         </div>
 
         {/* Guided Flow Highlight Card */}
@@ -762,6 +864,7 @@ export function MemorizeWorkspace() {
         preset={configPreset}
         progressMap={study.memorizeProgress}
         customItems={study.memorizeCustomItems}
+        memorizePreferences={study.memorizePreferences}
         onStartSession={handleStartSession}
       />
 
@@ -909,7 +1012,11 @@ export function MemorizeWorkspace() {
                         ) : null}
                       </div>
                       <p className="text-xs text-muted-foreground tabular-nums">
-                        {rec.lastAccuracy}% last recall · {rec.attempts}{" "}
+                        {rec.lastAccuracy}% recall (
+                        {rec.lastEvaluationKind === "evaluated"
+                          ? "Evaluated"
+                          : "Self-rated"}
+                        ) · {rec.attempts}{" "}
                         {rec.attempts === 1 ? "attempt" : "attempts"} ·{" "}
                         {rec.totalHintsUsed} hints
                       </p>
