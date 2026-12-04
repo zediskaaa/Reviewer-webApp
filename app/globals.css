@@ -640,19 +640,30 @@
 /* Tiptap ProseMirror editor surface */
 .folio-tiptap-surface .ProseMirror {
   outline: none;
-  min-height: inherit;
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .folio-tiptap-surface .ProseMirror > *:first-child {
   margin-top: 0;
 }
 
+.folio-tiptap-surface .ProseMirror p.is-editor-empty:first-child {
+  display: grid;
+}
+
 .folio-tiptap-surface .ProseMirror p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
-  float: left;
+  grid-area: 1 / 1;
   color: var(--subtle-foreground);
   pointer-events: none;
-  height: 0;
+  user-select: none;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.folio-tiptap-surface .ProseMirror p.is-editor-empty:first-child > * {
+  grid-area: 1 / 1;
 }
 
 .folio-tiptap-surface .ProseMirror table {

@@ -233,7 +233,7 @@ export function RichTextEditor({
         role: "textbox",
         "aria-multiline": "true",
         class: cn(
-          "reviewer-prose px-3.5 py-3 text-sm sm:text-[15px] focus:outline-none",
+          "reviewer-prose min-w-0 break-words px-3.5 py-3 text-sm sm:text-[15px] focus:outline-none",
           minHeightClassName
         ),
       },
@@ -853,7 +853,14 @@ export function RichTextEditor({
       ) : null}
 
       {/* Editable Content Surface (expands naturally as content grows) */}
-      <EditorContent editor={editor} />
+      <div
+        className={cn(
+          "min-w-0 overflow-x-hidden rounded-b-2xl",
+          minHeightClassName
+        )}
+      >
+        <EditorContent editor={editor} />
+      </div>
 
       {/* Compact Image Upload / Library Modal */}
       {enableImages ? (

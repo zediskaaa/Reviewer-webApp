@@ -606,9 +606,13 @@ function ReviewerEditorDialogInner({
                     variant="full"
                     editorLabel="Reviewer notes"
                     toolbarMode="always"
-                    placeholder="Start writing structured study notes, paste screenshots, or press Ctrl+F to find and replace..."
+                    placeholder={
+                      isMobile
+                        ? "Start writing your study notes..."
+                        : "Start writing structured study notes, paste screenshots, or press Ctrl+F to find and replace..."
+                    }
                     minHeightClassName={
-                      focusMode ? "min-h-[440px]" : "min-h-[260px] sm:min-h-[300px]"
+                      focusMode ? "min-h-[440px]" : "min-h-[220px] sm:min-h-[300px]"
                     }
                     ariaLabel="Reviewer rich-text editor"
                   />

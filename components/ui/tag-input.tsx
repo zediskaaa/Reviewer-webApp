@@ -45,7 +45,7 @@ export function TagInput({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center gap-1.5 rounded-xl border border-input bg-card px-2.5 py-2 text-sm transition-colors focus-within:border-brand/70",
+        "flex min-w-0 max-w-full flex-wrap items-center gap-1.5 rounded-xl border border-input bg-card px-2.5 py-2 text-sm transition-colors focus-within:border-brand/70",
         disabled && "opacity-60 pointer-events-none",
         className
       )}
@@ -53,10 +53,10 @@ export function TagInput({
       {value.map((tag) => (
         <span
           key={tag}
-          className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-medium text-brand-text"
+          className="inline-flex max-w-full items-center gap-1 rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-medium text-brand-text"
         >
-          <Hash className="h-3 w-3 opacity-70" aria-hidden="true" />
-          <span>{tag}</span>
+          <Hash className="h-3 w-3 shrink-0 opacity-70" aria-hidden="true" />
+          <span className="truncate">{tag}</span>
           <button
             type="button"
             onClick={() => removeTag(tag)}
@@ -88,7 +88,7 @@ export function TagInput({
           }}
           placeholder={value.length === 0 ? placeholder : "Add another..."}
           maxLength={32}
-          className="min-w-[130px] flex-1 bg-transparent text-xs text-foreground placeholder:text-subtle-foreground focus:outline-none"
+          className="min-w-[96px] flex-1 bg-transparent text-xs text-foreground placeholder:text-subtle-foreground focus:outline-none"
         />
       ) : null}
     </div>
