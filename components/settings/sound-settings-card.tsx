@@ -2,16 +2,18 @@
 
 import * as React from "react";
 import {
-  AudioLines,
-  GraduationCap,
-  Layers,
   Play,
   RotateCcw,
-  Sparkles,
-  Timer,
   Volume2,
   VolumeX,
 } from "lucide-react";
+import {
+  FlashcardsIcon,
+  PracticeQuizIcon,
+  SoundIcon,
+  UnsavedIcon,
+  type FolionIconComponent,
+} from "@/components/icons/folion-icons";
 import { useWorkspaceAuth } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
 import {
@@ -68,35 +70,35 @@ const CATEGORY_TOGGLES: Array<{
   id: string;
   label: string;
   description: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: FolionIconComponent;
 }> = [
   {
     key: "studyFeedback",
     id: "sound-study-feedback",
     label: "Study feedback",
     description: "Correct, partial, and incorrect answers, ratings, and completions",
-    icon: GraduationCap,
+    icon: PracticeQuizIcon,
   },
   {
     key: "interfaceSounds",
     id: "sound-interface",
     label: "Interface sounds",
     description: "Saving reviewers, creating cards, imports, and status alerts",
-    icon: Sparkles,
+    icon: SoundIcon,
   },
   {
     key: "cardTransitions",
     id: "sound-card-transitions",
     label: "Card transitions",
     description: "Subtle flashcard flipping and answer reveal sounds",
-    icon: Layers,
+    icon: FlashcardsIcon,
   },
   {
     key: "timerWarnings",
     id: "sound-timer-warnings",
     label: "Timer warnings",
     description: "Final-minute warning and exam time-expired alerts",
-    icon: Timer,
+    icon: UnsavedIcon,
   },
 ];
 
@@ -137,10 +139,8 @@ export function SoundSettingsCard() {
   return (
     <Card>
       <CardHeader className="pb-3">
-        <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-brand-soft text-brand-text">
-            <AudioLines className="h-5 w-5" aria-hidden="true" />
-          </span>
+        <div className="flex items-center gap-2.5">
+          <SoundIcon className="h-6 w-6 shrink-0 text-brand-text" aria-hidden="true" />
           <CardTitle>Sound &amp; Feedback</CardTitle>
         </div>
       </CardHeader>
@@ -262,9 +262,10 @@ export function SoundSettingsCard() {
                 className="flex items-center justify-between gap-4"
               >
                 <div className="flex items-start gap-3 min-w-0">
-                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-surface-subtle text-muted-foreground">
-                    <Icon className="h-4 w-4" aria-hidden="true" />
-                  </span>
+                  <Icon
+                    className="mt-0.5 h-[18px] w-[18px] shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
                   <div className="min-w-0">
                     <Label
                       htmlFor={item.id}

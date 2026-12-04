@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { KeyRound } from "lucide-react";
+import { KeyIcon } from "@/components/icons/folion-icons";
 import { requireAdminUser } from "@/lib/supabase/auth";
 import { listAdminUsers } from "@/lib/supabase/admin-users";
 import { UsersManager } from "@/components/admin/users-manager";
@@ -42,9 +42,10 @@ export default async function AdminUsersPage({
       {!result.configured ? (
         <Card className="border-highlight/40">
           <CardContent className="flex flex-col gap-4 p-6 sm:flex-row sm:items-start">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-highlight-soft text-highlight-text">
-              <KeyRound className="h-5 w-5" aria-hidden="true" />
-            </span>
+            <KeyIcon
+              className="mt-0.5 h-7 w-7 shrink-0 text-highlight-text"
+              aria-hidden="true"
+            />
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base font-semibold text-foreground">

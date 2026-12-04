@@ -9,24 +9,25 @@ import {
   Bookmark,
   ChevronDown,
   ChevronUp,
-  ClipboardCheck,
   EyeOff,
-  FileText,
   Hash,
-  Layers,
   List,
   Maximize2,
   Minimize2,
-  Pencil,
   RefreshCw,
-  Search,
   Sparkles,
-  Trash2,
-  WifiOff,
   X,
 } from "lucide-react";
 import { useCatalog } from "@/components/providers/workspace-provider";
-import { DeleteIcon } from "@/components/icons/folion-icons";
+import {
+  DeleteIcon,
+  EditIcon,
+  FlashcardsIcon,
+  OfflineIcon,
+  PracticeQuizIcon,
+  ReviewersIcon,
+  SearchIcon,
+} from "@/components/icons/folion-icons";
 import { useLocalStudy } from "@/hooks/use-local-study";
 import { loadReviewerContent } from "@/lib/cache/repository";
 import {
@@ -357,7 +358,7 @@ export default function ReviewerDetailPage() {
   if (error && !reviewer) {
     return (
       <EmptyState
-        icon={WifiOff}
+        icon={OfflineIcon}
         title="Unable to open reviewer"
         description={error}
         action={
@@ -377,7 +378,7 @@ export default function ReviewerDetailPage() {
   if (!reviewer) {
     return (
       <EmptyState
-        icon={FileText}
+        icon={ReviewersIcon}
         title="Reviewer not found"
         description="This reviewer note does not exist in your workspace or was deleted."
         action={
@@ -421,7 +422,7 @@ export default function ReviewerDetailPage() {
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => openNoteToFlashcard("flashcard_basic")}
           >
-            <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+            <FlashcardsIcon className="h-3.5 w-3.5" aria-hidden="true" />
             Create flashcard
           </Button>
           <span className="h-3.5 w-px bg-border" aria-hidden="true" />
@@ -479,7 +480,7 @@ export default function ReviewerDetailPage() {
                 size="sm"
                 onClick={() => setEditOpen(true)}
               >
-                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                <EditIcon className="h-3.5 w-3.5" aria-hidden="true" />
                 Edit
               </Button>
               <Button
@@ -601,7 +602,7 @@ export default function ReviewerDetailPage() {
                     size="sm"
                     onClick={() => setEditOpen(true)}
                   >
-                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    <EditIcon className="h-3.5 w-3.5" aria-hidden="true" />
                     Edit
                   </Button>
 
@@ -613,7 +614,7 @@ export default function ReviewerDetailPage() {
                       aria-label="Delete reviewer"
                       onClick={() => setDeleteOpen(true)}
                     >
-                      <Trash2
+                      <DeleteIcon
                         className="h-4 w-4"
                         aria-hidden="true"
                       />
@@ -641,7 +642,7 @@ export default function ReviewerDetailPage() {
                         href={`/quiz?subject=${topic?.subject_id ?? "all"}&topic=${reviewer.topic_id}`}
                         prefetch={false}
                       >
-                        <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+                        <PracticeQuizIcon className="h-4 w-4" aria-hidden="true" />
                         Practice quiz
                       </Link>
                     </Button>
@@ -653,7 +654,7 @@ export default function ReviewerDetailPage() {
                         href={`/flashcards?subject=${topic?.subject_id ?? "all"}&topic=${reviewer.topic_id}`}
                         prefetch={false}
                       >
-                        <Layers className="h-4 w-4" aria-hidden="true" />
+                        <FlashcardsIcon className="h-4 w-4" aria-hidden="true" />
                         Flashcards ({topicFlashcardCount})
                       </Link>
                     </Button>
@@ -664,7 +665,7 @@ export default function ReviewerDetailPage() {
               <div className="flex flex-col gap-2.5 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-2 w-full sm:max-w-sm">
                   <div className="relative flex-1">
-                    <Search
+                    <SearchIcon
                       className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
                       aria-hidden="true"
                     />

@@ -2,11 +2,14 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { BookOpen, Loader2, Search, X } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 import {
+  FOLION_ICON_TONES,
   QuestionsIcon,
   ReviewersIcon,
+  SearchIcon,
   SubjectsIcon,
+  TopicIcon,
   type FolionIconComponent,
 } from "@/components/icons/folion-icons";
 import { useCatalog } from "@/components/providers/workspace-provider";
@@ -16,12 +19,12 @@ import { cn } from "@/lib/utils";
 
 const ENTITY_META: Record<
   CatalogSearchResult["entity_type"],
-  { label: string; icon: FolionIconComponent }
+  { label: string; icon: FolionIconComponent; toneClass: string }
 > = {
-  subject: { label: "Subject", icon: SubjectsIcon },
-  topic: { label: "Topic", icon: BookOpen },
-  reviewer: { label: "Reviewer", icon: ReviewersIcon },
-  question: { label: "Question", icon: QuestionsIcon },
+  subject: { label: "Subject", icon: SubjectsIcon, toneClass: FOLION_ICON_TONES.subjects },
+  topic: { label: "Topic", icon: TopicIcon, toneClass: FOLION_ICON_TONES.subjects },
+  reviewer: { label: "Reviewer", icon: ReviewersIcon, toneClass: FOLION_ICON_TONES.reviewers },
+  question: { label: "Question", icon: QuestionsIcon, toneClass: FOLION_ICON_TONES.questions },
 };
 
 const SM_MEDIA_QUERY = "(min-width: 640px)";
@@ -172,7 +175,7 @@ export function GlobalSearch({ className }: { className?: string }) {
   return (
     <div ref={containerRef} className={cn("relative w-full min-w-0", className)}>
       <div className="relative flex w-full min-w-0 items-center">
-        <Search
+        <SearchIcon
           className="pointer-events-none absolute left-3 sm:left-3.5 h-4 w-4 shrink-0 text-subtle-foreground"
           aria-hidden="true"
         />
@@ -254,9 +257,10 @@ export function GlobalSearch({ className }: { className?: string }) {
                         active ? "bg-surface-subtle" : "hover:bg-surface-subtle"
                       )}
                     >
-                      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-text">
-                        <Icon className="h-4 w-4" aria-hidden="true" />
-                      </span>
+                      <Icon
+                        className={cn("mt-0.5 h-[18px] w-[18px] shrink-0", meta.toneClass)}
+                        aria-hidden="true"
+                      />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium text-foreground">
                           {item.title}

@@ -11,10 +11,12 @@ import {
   RotateCcw,
   Sparkles,
   Sun,
-  Trash2,
-  Upload,
 } from "lucide-react";
-import { DeleteIcon, WarningIcon } from "@/components/icons/folion-icons";
+import {
+  DeleteIcon,
+  UploadIcon,
+  WarningIcon,
+} from "@/components/icons/folion-icons";
 import { useTheme } from "@/components/providers/theme-provider";
 import { useCatalog } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
@@ -409,7 +411,7 @@ export default function SettingsPage() {
             onClick={() => fileInputRef.current?.click()}
             className="h-11 w-full sm:h-10 sm:w-auto"
           >
-            <Upload className="h-4 w-4" aria-hidden="true" />
+            <UploadIcon className="h-4 w-4" aria-hidden="true" />
             Import local progress
           </Button>
           <input
@@ -568,7 +570,7 @@ export default function SettingsPage() {
               onClick={() => setResetProgressOpen(true)}
               className="h-11 w-full sm:h-10 sm:w-auto"
             >
-              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              <DeleteIcon className="h-4 w-4" aria-hidden="true" />
               Reset local study progress
             </Button>
           </div>

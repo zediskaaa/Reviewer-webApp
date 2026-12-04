@@ -26,13 +26,13 @@ export function OverviewBentoSkeleton() {
                   : ""
               }`}
             >
-              <Skeleton className="h-4 w-4 rounded-md md:hidden" />
+              <Skeleton className="h-6 w-6 rounded-lg md:hidden" />
               <div className="flex flex-col items-center gap-1.5 md:items-start">
                 <Skeleton className="hidden md:block h-3.5 w-16" />
                 <Skeleton className="h-7 w-9 md:h-8 md:w-12" />
                 <Skeleton className="h-3 w-14 md:hidden" />
               </div>
-              <Skeleton className="hidden md:block h-10 w-10 rounded-2xl" />
+              <Skeleton className="hidden md:block h-7 w-7 rounded-lg" />
             </div>
           ))}
         </div>
@@ -98,17 +98,13 @@ export function SubjectGridSkeleton({ count = 6 }: { count?: number }) {
         <Card key={i}>
           <CardHeader className="pb-3 space-y-3">
             <div className="flex items-center justify-between">
-              <Skeleton className="h-10 w-10 rounded-2xl" />
+              <Skeleton className="h-7 w-7 rounded-lg" />
               <Skeleton className="h-6 w-20 rounded-full" />
             </div>
             <Skeleton className="h-5 w-2/3" />
             <Skeleton className="h-4 w-full" />
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex gap-1.5">
-              <Skeleton className="h-6 w-20 rounded-full" />
-              <Skeleton className="h-6 w-24 rounded-full" />
-            </div>
             <div className="flex items-center justify-between border-t border-border pt-4">
               <Skeleton className="h-4 w-32" />
               <Skeleton className="h-8 w-16 rounded-full" />
@@ -333,7 +329,7 @@ export function AdminOverviewSkeleton() {
                 <Skeleton className="h-9 w-14" />
                 <Skeleton className="h-3.5 w-32" />
               </div>
-              <Skeleton className="h-11 w-11 rounded-2xl" />
+              <Skeleton className="h-7 w-7 rounded-lg" />
             </CardContent>
           </Card>
         ))}

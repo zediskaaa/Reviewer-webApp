@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { CheckCircle2, Trash2 } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import {
   DeleteIcon,
   MistakesIcon,
@@ -191,7 +191,7 @@ export default function MistakesPage() {
               onClick={() => setClearConfirmOpen(true)}
               className="h-11 w-full sm:h-10 sm:w-auto sm:ml-auto"
             >
-              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              <DeleteIcon className="h-4 w-4" aria-hidden="true" />
               Clear history
             </Button>
           ) : null}

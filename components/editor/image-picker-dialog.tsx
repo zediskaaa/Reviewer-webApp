@@ -5,14 +5,12 @@ import {
   AlertCircle,
   Check,
   CheckCircle2,
-  ImagePlus,
   Library,
   Loader2,
   RotateCw,
-  Trash2,
-  Upload,
   X,
 } from "lucide-react";
+import { DeleteIcon, UploadIcon } from "@/components/icons/folion-icons";
 import {
   Dialog,
   DialogContent,
@@ -146,7 +144,7 @@ function LibraryThumbnail({
         aria-label={`Delete ${label}`}
         className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-full border border-destructive/30 bg-card/90 text-destructive-text shadow-sm backdrop-blur-sm transition-colors hover:border-destructive/50 hover:bg-destructive-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
       >
-        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+        <DeleteIcon className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
     </div>
   );
@@ -631,7 +629,7 @@ export function ImagePickerDialog({
         <DialogContent className="max-w-xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <ImagePlus
+              <UploadIcon
                 className="h-5 w-5 text-brand-text"
                 aria-hidden="true"
               />
@@ -670,7 +668,7 @@ export function ImagePickerDialog({
           >
             <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="upload" className="gap-1.5">
-                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                <UploadIcon className="h-3.5 w-3.5" aria-hidden="true" />
                 Upload new
               </TabsTrigger>
               <TabsTrigger value="library" className="gap-1.5">
@@ -722,9 +720,10 @@ export function ImagePickerDialog({
                   }}
                 />
 
-                <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-2xl bg-brand-soft text-brand-text">
-                  <Upload className="h-5 w-5" aria-hidden="true" />
-                </div>
+                <UploadIcon
+                  className="mb-2.5 h-8 w-8 text-brand-text"
+                  aria-hidden="true"
+                />
                 <p className="text-sm font-medium text-foreground">
                   {allowMultiple
                     ? "Drop images here or click to browse"
@@ -1033,7 +1032,7 @@ export function ImagePickerDialog({
           if (!next) setPendingDelete(null);
         }}
         tone="destructive"
-        icon={Trash2}
+        icon={DeleteIcon}
         title="Delete image permanently?"
         description={
           pendingDelete ? (

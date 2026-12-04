@@ -10,19 +10,19 @@ import {
   ArrowLeft,
   ArrowRight,
   FilePlus2,
-  FileText,
-  HelpCircle,
-  Pencil,
   Plus,
-  Search,
-  Trash2,
   X,
 } from "lucide-react";
 import {
   DeleteIcon,
   DiscardIcon,
+  EditIcon,
   FlashcardsIcon,
+  FOLION_ICON_TONES,
   PracticeQuizIcon,
+  QuestionsIcon,
+  ReviewersIcon,
+  SearchIcon,
   SubjectsIcon,
 } from "@/components/icons/folion-icons";
 import {
@@ -435,7 +435,7 @@ function SubjectDetailContent() {
           Topics
         </h2>
         <div className="relative w-full sm:w-72">
-          <Search
+          <SearchIcon
             className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
             aria-hidden="true"
           />
@@ -509,8 +509,8 @@ function SubjectDetailContent() {
                           aria-label={`Edit ${topic.name}`}
                           onClick={() => openEditTopic(topic)}
                         >
-                          <Pencil
-                            className="h-3.5 w-3.5 text-muted-foreground"
+                          <EditIcon
+                            className="h-4 w-4 text-muted-foreground"
                             aria-hidden="true"
                           />
                         </Button>
@@ -523,8 +523,8 @@ function SubjectDetailContent() {
                           aria-label={`Delete ${topic.name}`}
                           onClick={() => setDeleteTarget(topic)}
                         >
-                          <Trash2
-                            className="h-3.5 w-3.5"
+                          <DeleteIcon
+                            className="h-4 w-4"
                             aria-hidden="true"
                           />
                         </Button>
@@ -558,7 +558,7 @@ function SubjectDetailContent() {
                         href={`/subjects/${subject.id}/topics/${topic.id}`}
                         prefetch={false}
                       >
-                        <HelpCircle
+                        <QuestionsIcon
                           className="h-3.5 w-3.5"
                           aria-hidden="true"
                         />
@@ -615,12 +615,13 @@ function SubjectDetailContent() {
                             className="group flex items-center justify-between gap-3 rounded-[16px] border border-border bg-surface-subtle/60 px-4 py-3.5 transition-colors hover:border-border-strong hover:bg-surface-subtle"
                           >
                             <div className="flex items-center gap-3 min-w-0">
-                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-card border border-border text-brand-text">
-                                <FileText
-                                  className="h-4 w-4"
-                                  aria-hidden="true"
-                                />
-                              </span>
+                              <ReviewersIcon
+                                className={cn(
+                                  "h-5 w-5 shrink-0",
+                                  FOLION_ICON_TONES.reviewers
+                                )}
+                                aria-hidden="true"
+                              />
                               <div className="min-w-0">
                                 <p className="truncate text-sm font-medium text-foreground group-hover:text-brand-text transition-colors">
                                   {reviewer.title}

@@ -1,8 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { CheckCircle2, Upload, XCircle } from "lucide-react";
-import { DiscardIcon } from "@/components/icons/folion-icons";
+import { CheckCircle2, XCircle } from "lucide-react";
+import { DiscardIcon, UploadIcon } from "@/components/icons/folion-icons";
 import {
   validateBulkCsvImport,
   validateBulkJsonImport,
@@ -234,7 +234,7 @@ export function BulkImportDialog({
                 size="sm"
                 onClick={() => fileRef.current?.click()}
               >
-                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                <UploadIcon className="h-3.5 w-3.5" aria-hidden="true" />
                 Upload file
               </Button>
               <input

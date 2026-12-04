@@ -3,7 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AlertCircle, CheckCircle2, Mail } from "lucide-react";
+import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { MailIcon } from "@/components/icons/folion-icons";
 import { resendVerificationAction } from "@/features/auth/actions";
 import { forgotPasswordSchema } from "@/lib/validation/schemas";
 import { useResendCooldown } from "@/hooks/use-resend-cooldown";
@@ -97,9 +98,10 @@ function VerifyEmailContent() {
         ) : null
       ) : (
         <div className="flex items-start gap-3 rounded-[16px] border border-border bg-surface-subtle p-4">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-text">
-            <Mail className="h-4 w-4" aria-hidden="true" />
-          </span>
+          <MailIcon
+            className="mt-0.5 h-6 w-6 shrink-0 text-brand-text"
+            aria-hidden="true"
+          />
           <p className="text-sm text-muted-foreground leading-relaxed">
             Check your inbox (and spam folder) for a message from Folion. Click{" "}
             <strong className="font-medium text-foreground">

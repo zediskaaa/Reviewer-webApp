@@ -7,13 +7,15 @@ import {
   ArrowRight,
   Bookmark,
   Hash,
-  Pencil,
   Plus,
-  Search,
-  Trash2,
   X,
 } from "lucide-react";
-import { DeleteIcon, ReviewersIcon } from "@/components/icons/folion-icons";
+import {
+  DeleteIcon,
+  EditIcon,
+  ReviewersIcon,
+  SearchIcon,
+} from "@/components/icons/folion-icons";
 import {
   useCatalog,
   useContextualHeaderAction,
@@ -182,7 +184,7 @@ export default function ReviewersPage() {
       <Card>
         <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:p-5">
           <div className="relative flex-1 min-w-0 sm:min-w-[220px] sm:max-w-sm">
-            <Search
+            <SearchIcon
               className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
               aria-hidden="true"
             />
@@ -381,8 +383,8 @@ export default function ReviewersPage() {
                               setEditorOpen(true);
                             }}
                           >
-                            <Pencil
-                              className="h-3.5 w-3.5 text-muted-foreground"
+                            <EditIcon
+                              className="h-4 w-4 text-muted-foreground"
                               aria-hidden="true"
                             />
                           </Button>
@@ -400,8 +402,8 @@ export default function ReviewersPage() {
                               })
                             }
                           >
-                            <Trash2
-                              className="h-3.5 w-3.5"
+                            <DeleteIcon
+                              className="h-4 w-4"
                               aria-hidden="true"
                             />
                           </Button>

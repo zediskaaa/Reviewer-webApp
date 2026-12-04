@@ -2,8 +2,10 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowRight, Pencil, Trash2 } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import {
+  DeleteIcon,
+  EditIcon,
   PracticeQuizIcon,
   QuestionsIcon,
   ReviewersIcon,
@@ -100,16 +102,15 @@ export function SubjectCard({
 
       <CardHeader className="pb-3">
         <div className="mb-3 flex items-center justify-between gap-2">
-          <span
+          <SubjectsIcon
             className={cn(
-              "flex h-10 w-10 items-center justify-center rounded-2xl transition-colors",
+              "h-7 w-7 shrink-0 transition-[transform,color] duration-200 ease-out group-hover:scale-[1.04] motion-reduce:transform-none",
               hasCover
-                ? "border border-white/15 bg-brand/55 text-white backdrop-blur-md"
+                ? "text-white/95 drop-shadow-[0_1px_5px_rgba(0,0,0,0.45)]"
                 : accentTintClass
             )}
-          >
-            <SubjectsIcon className="h-[22px] w-[22px]" aria-hidden="true" />
-          </span>
+            aria-hidden="true"
+          />
 
           <div className="flex items-center gap-1">
             <Badge
@@ -129,15 +130,15 @@ export function SubjectCard({
                 className={cn(
                   "relative z-10",
                   hasCover &&
-                    "bg-black/30 text-white/90 backdrop-blur-sm hover:bg-black/55 hover:text-white"
+                    "text-white/85 hover:bg-black/40 hover:text-white"
                 )}
                 aria-label={`Edit ${subject.name}`}
                 onClick={onEdit}
               >
-                <Pencil
+                <EditIcon
                   className={cn(
-                    "h-3.5 w-3.5",
-                    hasCover ? "text-current" : "text-muted-foreground"
+                    "h-4 w-4",
+                    hasCover ? "text-current drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]" : "text-muted-foreground"
                   )}
                   aria-hidden="true"
                 />
@@ -150,14 +151,17 @@ export function SubjectCard({
                 className={cn(
                   "relative z-10",
                   hasCover
-                    ? "bg-black/30 text-rose-300 backdrop-blur-sm hover:bg-rose-500/30 hover:text-rose-200"
+                    ? "text-rose-300 hover:bg-rose-500/25 hover:text-rose-200"
                     : "text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
                 )}
                 aria-label={`Delete ${subject.name}`}
                 onClick={onDelete}
               >
-                <Trash2
-                  className="h-3.5 w-3.5 text-current"
+                <DeleteIcon
+                  className={cn(
+                    "h-4 w-4 text-current",
+                    hasCover && "drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]"
+                  )}
                   aria-hidden="true"
                 />
               </Button>

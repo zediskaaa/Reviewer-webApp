@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 
 interface EmptyStateProps {
   icon: FolionIconComponent;
+  iconClassName?: string;
   title: string;
   description: string;
   action?: React.ReactNode;
@@ -12,6 +13,7 @@ interface EmptyStateProps {
 
 export function EmptyState({
   icon: Icon,
+  iconClassName,
   title,
   description,
   action,
@@ -24,9 +26,10 @@ export function EmptyState({
         className
       )}
     >
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-soft text-brand-text">
-        <Icon className="h-5 w-5" aria-hidden="true" />
-      </div>
+      <Icon
+        className={cn("mb-3.5 h-10 w-10 text-brand-text/90", iconClassName)}
+        aria-hidden="true"
+      />
       <h3 className="text-base font-medium text-foreground">{title}</h3>
       <p className="mt-1.5 max-w-md text-sm text-muted-foreground leading-relaxed">
         {description}

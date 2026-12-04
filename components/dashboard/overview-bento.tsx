@@ -7,13 +7,13 @@ import {
   Play,
   Plus,
   RefreshCw,
-  WifiOff,
 } from "lucide-react";
 import {
   BookmarksIcon,
   FlashcardsIcon,
-  FOLION_ICON_BADGE_TONES,
+  FOLION_ICON_TONES,
   MistakesIcon,
+  OfflineIcon,
   PracticeQuizIcon,
   ReviewersIcon,
   SubjectsIcon,
@@ -68,7 +68,7 @@ export function OverviewBento() {
   if (error && !catalog) {
     return (
       <EmptyState
-        icon={WifiOff}
+        icon={OfflineIcon}
         title="Unable to load your workspace"
         description={error}
         action={
@@ -111,7 +111,7 @@ export function OverviewBento() {
           </h1>
           {source === "offline-cache" ? (
             <Badge variant="highlight" className="gap-1.5 py-0.5 px-2.5 text-[11px]">
-              <WifiOff className="h-3 w-3" aria-hidden="true" />
+              <OfflineIcon className="h-3.5 w-3.5" aria-hidden="true" />
               Offline
             </Badge>
           ) : null}
@@ -235,24 +235,23 @@ export function OverviewBento() {
               <Link
                 href="/quiz"
                 prefetch={false}
-                className="group flex items-center justify-between rounded-[18px] border border-border bg-card p-4 transition-colors duration-150 hover:border-border-strong hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="group flex items-center justify-between gap-3 rounded-[18px] border border-border bg-card px-4 py-4 transition-colors duration-150 hover:border-border-strong hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <div className="flex items-center gap-3">
-                  <span
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <PracticeQuizIcon
                     className={cn(
-                      "flex h-10 w-10 items-center justify-center rounded-xl transition-transform duration-200 ease-out group-hover:scale-[1.04] group-active:scale-95 motion-reduce:transform-none",
-                      FOLION_ICON_BADGE_TONES.quiz
+                      "h-[26px] w-[26px] shrink-0 transition-transform duration-200 ease-out group-hover:scale-[1.06] group-active:scale-95 motion-reduce:transform-none",
+                      FOLION_ICON_TONES.quiz
                     )}
-                  >
-                    <PracticeQuizIcon className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <div>
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0">
                     <p className="text-sm font-semibold text-foreground">Practice Quiz</p>
                     <p className="text-xs text-muted-foreground">Practice or Exam mode</p>
                   </div>
                 </div>
                 <ArrowRight
-                  className="h-4 w-4 text-subtle-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
+                  className="h-4 w-4 shrink-0 text-subtle-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
                   aria-hidden="true"
                 />
               </Link>
@@ -260,24 +259,23 @@ export function OverviewBento() {
               <Link
                 href="/flashcards"
                 prefetch={false}
-                className="group flex items-center justify-between rounded-[18px] border border-border bg-card p-4 transition-colors duration-150 hover:border-border-strong hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="group flex items-center justify-between gap-3 rounded-[18px] border border-border bg-card px-4 py-4 transition-colors duration-150 hover:border-border-strong hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <div className="flex items-center gap-3">
-                  <span
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <FlashcardsIcon
                     className={cn(
-                      "flex h-10 w-10 items-center justify-center rounded-xl transition-transform duration-200 ease-out group-hover:scale-[1.04] group-active:scale-95 motion-reduce:transform-none",
-                      FOLION_ICON_BADGE_TONES.flashcards
+                      "h-[26px] w-[26px] shrink-0 transition-transform duration-200 ease-out group-hover:scale-[1.06] group-active:scale-95 motion-reduce:transform-none",
+                      FOLION_ICON_TONES.flashcards
                     )}
-                  >
-                    <FlashcardsIcon className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <div>
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0">
                     <p className="text-sm font-semibold text-foreground">Flashcards</p>
                     <p className="text-xs text-muted-foreground">Active recall cards</p>
                   </div>
                 </div>
                 <ArrowRight
-                  className="h-4 w-4 text-subtle-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
+                  className="h-4 w-4 shrink-0 text-subtle-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
                   aria-hidden="true"
                 />
               </Link>
@@ -289,15 +287,14 @@ export function OverviewBento() {
           <Link href="/mistakes" prefetch={false} className="group block focus-visible:outline-none">
             <Card className="h-full transition-colors duration-150 group-hover:border-border-strong group-focus-visible:ring-2 group-focus-visible:ring-ring">
               <CardContent className="flex items-center justify-between gap-4 p-5 sm:p-6">
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <span
+                <div className="flex items-center gap-4 min-w-0">
+                  <MistakesIcon
                     className={cn(
-                      "flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl transition-transform duration-200 ease-out group-hover:scale-[1.04] group-active:scale-95 motion-reduce:transform-none",
-                      FOLION_ICON_BADGE_TONES.mistakes
+                      "h-7 w-7 shrink-0 transition-transform duration-200 ease-out group-hover:scale-[1.06] group-active:scale-95 motion-reduce:transform-none",
+                      FOLION_ICON_TONES.mistakes
                     )}
-                  >
-                    <MistakesIcon className="h-[22px] w-[22px]" aria-hidden="true" />
-                  </span>
+                    aria-hidden="true"
+                  />
                   <div className="min-w-0">
                     <p className="text-base font-medium text-foreground">Mistakes</p>
                     <p className="truncate text-sm text-muted-foreground">
@@ -309,9 +306,10 @@ export function OverviewBento() {
                     </p>
                   </div>
                 </div>
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors group-hover:bg-surface-subtle group-hover:text-foreground">
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </span>
+                <ArrowRight
+                  className="h-4 w-4 shrink-0 text-subtle-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
+                  aria-hidden="true"
+                />
               </CardContent>
             </Card>
           </Link>
@@ -319,15 +317,14 @@ export function OverviewBento() {
           <Link href="/bookmarks" prefetch={false} className="group block focus-visible:outline-none">
             <Card className="h-full transition-colors duration-150 group-hover:border-border-strong group-focus-visible:ring-2 group-focus-visible:ring-ring">
               <CardContent className="flex items-center justify-between gap-4 p-5 sm:p-6">
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <span
+                <div className="flex items-center gap-4 min-w-0">
+                  <BookmarksIcon
                     className={cn(
-                      "flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl transition-transform duration-200 ease-out group-hover:scale-[1.04] group-active:scale-95 motion-reduce:transform-none",
-                      FOLION_ICON_BADGE_TONES.bookmarks
+                      "h-7 w-7 shrink-0 transition-transform duration-200 ease-out group-hover:scale-[1.06] group-active:scale-95 motion-reduce:transform-none",
+                      FOLION_ICON_TONES.bookmarks
                     )}
-                  >
-                    <BookmarksIcon className="h-[22px] w-[22px]" aria-hidden="true" />
-                  </span>
+                    aria-hidden="true"
+                  />
                   <div className="min-w-0">
                     <p className="text-base font-medium text-foreground">Bookmarks</p>
                     <p className="truncate text-sm text-muted-foreground">
@@ -337,9 +334,10 @@ export function OverviewBento() {
                     </p>
                   </div>
                 </div>
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors group-hover:bg-surface-subtle group-hover:text-foreground">
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </span>
+                <ArrowRight
+                  className="h-4 w-4 shrink-0 text-subtle-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
+                  aria-hidden="true"
+                />
               </CardContent>
             </Card>
           </Link>
@@ -361,7 +359,7 @@ export function OverviewBento() {
           <CardContent>
             {!catalog || catalog.subjects.length === 0 ? (
               <div className="flex flex-col items-center justify-center rounded-[16px] border border-dashed border-border px-5 py-10 text-center">
-                <SubjectsIcon className="mb-2.5 h-6 w-6 text-brand-text" aria-hidden="true" />
+                <SubjectsIcon className={cn("mb-3 h-8 w-8", FOLION_ICON_TONES.subjects)} aria-hidden="true" />
                 <p className="text-sm font-medium text-foreground">No subjects yet</p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   Create your first subject to organize topics, notes, and practice questions.
@@ -422,7 +420,7 @@ export function OverviewBento() {
           <CardContent>
             {validRecentReviewers.length === 0 ? (
               <div className="flex flex-col items-center justify-center rounded-[16px] border border-dashed border-border px-5 py-10 text-center">
-                <ReviewersIcon className="mb-2.5 h-6 w-6 text-indigo-600 dark:text-indigo-300" aria-hidden="true" />
+                <ReviewersIcon className={cn("mb-3 h-8 w-8", FOLION_ICON_TONES.reviewers)} aria-hidden="true" />
                 <p className="text-sm font-medium text-foreground">No recent reviewers yet</p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   Notes you open will appear here for one-click return.

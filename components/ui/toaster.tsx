@@ -2,9 +2,10 @@
 
 import * as React from "react";
 import { Toaster as SonnerToaster } from "sonner";
-import { Info, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import {
   ErrorIcon,
+  InfoIcon,
   SuccessIcon,
   WarningIcon,
 } from "@/components/icons/folion-icons";
@@ -48,7 +49,10 @@ export function AppToaster() {
           />
         ),
         info: (
-          <Info className="h-4 w-4 text-brand shrink-0" aria-hidden="true" />
+          <InfoIcon
+            className="h-[18px] w-[18px] text-brand-text shrink-0"
+            aria-hidden="true"
+          />
         ),
         loading: (
           <Loader2

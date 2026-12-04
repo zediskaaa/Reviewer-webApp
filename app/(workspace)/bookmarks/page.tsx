@@ -2,11 +2,12 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowRight, HelpCircle, Trash2 } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import {
   BookmarksIcon,
   DeleteIcon,
   PracticeQuizIcon,
+  QuestionsIcon,
   ReviewersIcon,
 } from "@/components/icons/folion-icons";
 import { useCatalog } from "@/components/providers/workspace-provider";
@@ -180,7 +181,7 @@ export default function BookmarksPage() {
                   className="h-11 w-full sm:h-10 sm:w-auto"
                   onClick={() => setClearTarget("reviewers")}
                 >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <DeleteIcon className="h-3.5 w-3.5" aria-hidden="true" />
                   Clear all reviewers
                 </Button>
               ) : null}
@@ -192,7 +193,7 @@ export default function BookmarksPage() {
                   className="h-11 w-full sm:h-10 sm:w-auto"
                   onClick={() => setClearTarget("questions")}
                 >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <DeleteIcon className="h-3.5 w-3.5" aria-hidden="true" />
                   Clear all questions
                 </Button>
               ) : null}
@@ -281,7 +282,7 @@ export default function BookmarksPage() {
                                 notifySuccess("Bookmark removed");
                               }}
                             >
-                              <Trash2
+                              <DeleteIcon
                                 className="h-4 w-4"
                                 aria-hidden="true"
                               />
@@ -379,8 +380,8 @@ export default function BookmarksPage() {
                             </Badge>
                           ) : (
                             <Badge variant="outline">
-                              <HelpCircle
-                                className="h-3 w-3 mr-1"
+                              <QuestionsIcon
+                                className="h-3.5 w-3.5 mr-1"
                                 aria-hidden="true"
                               />
                               Question
@@ -407,7 +408,7 @@ export default function BookmarksPage() {
                             notifySuccess("Bookmark removed");
                           }}
                         >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <DeleteIcon className="h-3.5 w-3.5" aria-hidden="true" />
                           Remove
                         </Button>
                       </div>

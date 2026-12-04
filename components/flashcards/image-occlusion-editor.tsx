@@ -3,12 +3,10 @@
 import * as React from "react";
 import {
   Eye,
-  ImagePlus,
-  Pencil,
   Replace,
   SquareDashedMousePointer,
-  Trash2,
 } from "lucide-react";
+import { DeleteIcon, EditIcon, UploadIcon } from "@/components/icons/folion-icons";
 import { ImagePickerDialog } from "@/components/editor/image-picker-dialog";
 import { ImageOcclusionViewer } from "@/components/flashcards/image-occlusion-viewer";
 import { resolveStudyImageUrl, type ResolvedStudyImage } from "@/lib/images/storage";
@@ -244,15 +242,16 @@ export function ImageOcclusionEditor({
     <div className="space-y-4">
       {!imageId ? (
         <div className="rounded-2xl border-2 border-dashed border-border-strong bg-surface-subtle p-6 text-center space-y-3">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-soft text-brand-text">
-            <ImagePlus className="h-5 w-5" aria-hidden="true" />
-          </div>
+          <UploadIcon
+            className="mx-auto h-9 w-9 text-brand-text"
+            aria-hidden="true"
+          />
           <p className="text-sm font-medium text-foreground">
             Choose a diagram or image to mask
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
             <Button type="button" onClick={() => setPickerOpen(true)}>
-              <ImagePlus className="h-4 w-4" aria-hidden="true" />
+              <UploadIcon className="h-4 w-4" aria-hidden="true" />
               Select or upload image
             </Button>
             {suggestedImageIds.length > 0 ? (
@@ -293,7 +292,7 @@ export function ImageOcclusionEditor({
               >
                 {previewMode ? (
                   <>
-                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    <EditIcon className="h-3.5 w-3.5" aria-hidden="true" />
                     Edit masks
                   </>
                 ) : (
@@ -499,7 +498,7 @@ export function ImageOcclusionEditor({
                       }}
                       aria-label={`Remove mask ${idx + 1}`}
                     >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <DeleteIcon className="h-3.5 w-3.5" aria-hidden="true" />
                     </Button>
                   </div>
                 ))}

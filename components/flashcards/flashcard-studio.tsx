@@ -14,15 +14,14 @@ import {
   Hash,
   Maximize2,
   Minimize2,
-  Pencil,
   Plus,
   RotateCcw,
   RotateCw,
   Shuffle,
-  Trash2,
 } from "lucide-react";
 import {
   DeleteIcon,
+  EditIcon,
   FlashcardsIcon,
   SuccessIcon,
 } from "@/components/icons/folion-icons";
@@ -1053,9 +1052,10 @@ export function FlashcardStudio() {
         ) : sessionCompleted ? (
           <Card>
             <CardContent className="flex flex-col items-center justify-center gap-4 px-6 py-12 text-center">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-success-soft text-success-text">
-                <SuccessIcon className="h-7 w-7" aria-hidden="true" />
-              </div>
+              <SuccessIcon
+                className="h-11 w-11 text-success-text"
+                aria-hidden="true"
+              />
               <div className="space-y-1">
                 <h2 className="text-xl font-semibold text-foreground">
                   Session complete
@@ -1208,7 +1208,7 @@ export function FlashcardStudio() {
                               setEditorOpen(true);
                             }}
                           >
-                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                            <EditIcon className="h-4 w-4" aria-hidden="true" />
                           </Button>
                         </IconTooltip>
                         <IconTooltip label="Delete flashcard">
@@ -1221,8 +1221,8 @@ export function FlashcardStudio() {
                               setDeletingCard(currentUnit.item as FlashcardRecord)
                             }
                           >
-                            <Trash2
-                              className="h-3.5 w-3.5"
+                            <DeleteIcon
+                              className="h-4 w-4"
                               aria-hidden="true"
                             />
                           </Button>

@@ -7,20 +7,19 @@ import { useParams } from "next/navigation";
 import {
   ArrowLeft,
   Copy,
-  Pencil,
   Plus,
   RefreshCw,
-  Search,
-  Trash2,
-  Upload,
-  WifiOff,
   X,
 } from "lucide-react";
 import {
   DeleteIcon,
+  EditIcon,
   FlashcardsIcon,
+  OfflineIcon,
   PracticeQuizIcon,
   QuestionsIcon,
+  SearchIcon,
+  UploadIcon,
 } from "@/components/icons/folion-icons";
 import {
   useCatalog,
@@ -358,7 +357,7 @@ export default function TopicQuestionBankPage() {
               onClick={() => setBulkOpen(true)}
               className="h-11 w-full sm:h-10 sm:w-auto"
             >
-              <Upload className="h-4 w-4" aria-hidden="true" />
+              <UploadIcon className="h-4 w-4" aria-hidden="true" />
               Bulk import
             </Button>
 
@@ -401,7 +400,7 @@ export default function TopicQuestionBankPage() {
         <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center flex-1 min-w-0">
             <div className="relative w-full sm:max-w-sm">
-              <Search
+              <SearchIcon
                 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
                 aria-hidden="true"
               />
@@ -477,7 +476,7 @@ export default function TopicQuestionBankPage() {
                   onClick={() => setBulkDeleteOpen(true)}
                   className="h-10"
                 >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <DeleteIcon className="h-3.5 w-3.5" aria-hidden="true" />
                   Delete selected ({validSelectedIds.length})
                 </Button>
               ) : null}
@@ -491,7 +490,7 @@ export default function TopicQuestionBankPage() {
         <QuestionBankSkeleton count={4} />
       ) : loadError && questions.length === 0 ? (
         <EmptyState
-          icon={WifiOff}
+          icon={OfflineIcon}
           title="Unable to load question bank"
           description={loadError}
           action={
@@ -532,7 +531,7 @@ export default function TopicQuestionBankPage() {
                   Add Question
                 </Button>
                 <Button variant="outline" onClick={() => setBulkOpen(true)}>
-                  <Upload className="h-4 w-4" aria-hidden="true" />
+                  <UploadIcon className="h-4 w-4" aria-hidden="true" />
                   Bulk Import
                 </Button>
               </div>
@@ -591,7 +590,7 @@ export default function TopicQuestionBankPage() {
                           setFormOpen(true);
                         }}
                       >
-                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        <EditIcon className="h-3.5 w-3.5" aria-hidden="true" />
                         Edit
                       </Button>
                       <IconTooltip label="Delete question">
@@ -602,7 +601,7 @@ export default function TopicQuestionBankPage() {
                           aria-label="Delete question"
                           onClick={() => setDeleteTarget(question)}
                         >
-                          <Trash2
+                          <DeleteIcon
                             className="h-4 w-4"
                             aria-hidden="true"
                           />

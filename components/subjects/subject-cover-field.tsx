@@ -2,12 +2,11 @@
 
 import * as React from "react";
 import {
-  ImagePlus,
   Loader2,
   Move,
   RotateCcw,
-  Trash2,
 } from "lucide-react";
+import { DeleteIcon, UploadIcon } from "@/components/icons/folion-icons";
 import {
   compressStudyImage,
   type CompressedImageResult,
@@ -315,8 +314,8 @@ export function SubjectCoverField({
             </>
           ) : (
             <>
-              <ImagePlus
-                className="h-5 w-5 text-muted-foreground"
+              <UploadIcon
+                className="h-7 w-7 text-brand-text"
                 aria-hidden="true"
               />
               <span className="text-sm font-medium text-foreground">
@@ -461,7 +460,7 @@ export function SubjectCoverField({
                 onClick={openFilePicker}
                 className="h-8 gap-1.5 px-3 text-xs"
               >
-                <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
+                <UploadIcon className="h-3.5 w-3.5" aria-hidden="true" />
                 Replace
               </Button>
               <Button
@@ -472,7 +471,7 @@ export function SubjectCoverField({
                 onClick={handleRemove}
                 className="h-8 gap-1 px-2.5 text-xs"
               >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <DeleteIcon className="h-3.5 w-3.5" aria-hidden="true" />
                 Remove
               </Button>
             </div>

@@ -2,13 +2,15 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import {
   ArrowRight,
-  Clock,
-  KeyRound,
   Lock,
-  UserCheck,
-  Users,
-  UserX,
 } from "lucide-react";
+import {
+  ErrorIcon,
+  KeyIcon,
+  SuccessIcon,
+  UnsavedIcon,
+  UsersIcon,
+} from "@/components/icons/folion-icons";
 import { getAdminUserStats } from "@/lib/supabase/admin-users";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -47,9 +49,10 @@ export default async function AdminOverviewPage() {
       {!result.configured ? (
         <Card className="border-highlight/40">
           <CardContent className="flex flex-col gap-4 p-6 sm:flex-row sm:items-start">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-highlight-soft text-highlight-text">
-              <KeyRound className="h-5 w-5" aria-hidden="true" />
-            </span>
+            <KeyIcon
+              className="mt-0.5 h-7 w-7 shrink-0 text-highlight-text"
+              aria-hidden="true"
+            />
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base font-semibold text-foreground">
@@ -89,29 +92,29 @@ export default async function AdminOverviewPage() {
               label: "Total registered",
               value: result.stats.totalUsers,
               meta: "All Supabase Auth accounts",
-              icon: Users,
-              tone: "bg-brand-soft text-brand-text",
+              icon: UsersIcon,
+              tone: "text-brand-text",
             },
             {
               label: "Active accounts",
               value: result.stats.activeUsers,
               meta: "Verified and active",
-              icon: UserCheck,
-              tone: "bg-success-soft text-success-text",
+              icon: SuccessIcon,
+              tone: "text-success-text",
             },
             {
               label: "Unverified",
               value: result.stats.unverifiedUsers,
               meta: "Awaiting email verification",
-              icon: Clock,
-              tone: "bg-highlight-soft text-highlight-text",
+              icon: UnsavedIcon,
+              tone: "text-highlight-text",
             },
             {
               label: "Suspended",
               value: result.stats.suspendedUsers,
               meta: "Access blocked immediately",
-              icon: UserX,
-              tone: "bg-destructive-soft text-destructive-text",
+              icon: ErrorIcon,
+              tone: "text-destructive-text",
             },
           ].map((stat) => {
             const Icon = stat.icon;
@@ -129,11 +132,10 @@ export default async function AdminOverviewPage() {
                       {stat.meta}
                     </p>
                   </div>
-                  <span
-                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${stat.tone}`}
-                  >
-                    <Icon className="h-5 w-5" aria-hidden="true" />
-                  </span>
+                  <Icon
+                    className={`h-7 w-7 shrink-0 ${stat.tone}`}
+                    aria-hidden="true"
+                  />
                 </CardContent>
               </Card>
             );
@@ -146,7 +148,7 @@ export default async function AdminOverviewPage() {
           <CardHeader>
             <div className="mb-2 flex items-center justify-between">
               <Badge variant="brand">User Management</Badge>
-              <Users className="h-4 w-4 text-subtle-foreground" aria-hidden="true" />
+              <UsersIcon className="h-4 w-4 text-subtle-foreground" aria-hidden="true" />
             </div>
             <CardTitle className="text-lg font-semibold">
               Search and Manage Accounts

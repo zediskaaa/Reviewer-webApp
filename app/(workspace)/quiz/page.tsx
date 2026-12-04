@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Clock, Play, SlidersHorizontal, Trash2 } from "lucide-react";
+import { Clock, Play, SlidersHorizontal } from "lucide-react";
 import { DeleteIcon, PracticeQuizIcon } from "@/components/icons/folion-icons";
 import { useCatalog } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
@@ -763,7 +763,7 @@ function PracticeQuizContent() {
                 className="h-8 px-2.5 text-xs text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
                 onClick={() => setClearHistoryOpen(true)}
               >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <DeleteIcon className="h-3.5 w-3.5" aria-hidden="true" />
                 Clear
               </Button>
             ) : null}

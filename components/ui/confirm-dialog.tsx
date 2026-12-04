@@ -43,9 +43,9 @@ export interface ConfirmDialogProps {
 }
 
 const TONE_ICON_STYLES: Record<ConfirmTone, string> = {
-  destructive: "bg-destructive-soft text-destructive-text",
-  warning: "bg-highlight-soft text-highlight-text",
-  default: "bg-brand-soft text-brand-text",
+  destructive: "text-destructive-text",
+  warning: "text-highlight-text",
+  default: "text-brand-text",
 };
 
 export function ConfirmDialog({
@@ -153,15 +153,11 @@ export function ConfirmDialog({
         }}
         className="max-w-[440px]"
       >
-        <AlertDialogHeader className="gap-3">
-          <span
-            className={cn(
-              "inline-flex h-11 w-11 items-center justify-center rounded-[14px]",
-              TONE_ICON_STYLES[tone]
-            )}
-          >
-            <Icon className="h-5 w-5" aria-hidden="true" />
-          </span>
+        <AlertDialogHeader className="gap-2.5">
+          <Icon
+            className={cn("h-8 w-8", TONE_ICON_STYLES[tone])}
+            aria-hidden="true"
+          />
           <div className="space-y-1.5">
             <AlertDialogTitle className="text-[19px] font-semibold tracking-tight text-foreground">
               {title}

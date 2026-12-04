@@ -5,14 +5,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ArrowLeft,
-  LayoutGrid,
   Loader2,
-  LogOut,
   Menu,
   Moon,
   Sun,
-  Users,
 } from "lucide-react";
+import {
+  LogoutIcon,
+  OverviewIcon,
+  UsersIcon,
+} from "@/components/icons/folion-icons";
 import { useTheme } from "@/components/providers/theme-provider";
 import { adminSignOutAction } from "@/features/admin/user-actions";
 import { clearAllContentCache } from "@/lib/cache/indexed-db";
@@ -30,8 +32,8 @@ import {
 import { cn } from "@/lib/utils";
 
 const ADMIN_NAV = [
-  { label: "Overview", href: "/admin", icon: LayoutGrid, exact: true },
-  { label: "User Management", href: "/admin/users", icon: Users, exact: false },
+  { label: "Overview", href: "/admin", icon: OverviewIcon, exact: true },
+  { label: "User Management", href: "/admin/users", icon: UsersIcon, exact: false },
 ] as const;
 
 const noopSubscribe = () => () => {};
@@ -121,7 +123,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           {signingOut ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           ) : (
-            <LogOut className="h-4 w-4" aria-hidden="true" />
+            <LogoutIcon className="h-4 w-4" aria-hidden="true" />
           )}
           <span>{signingOut ? "Signing out..." : "Logout"}</span>
         </button>

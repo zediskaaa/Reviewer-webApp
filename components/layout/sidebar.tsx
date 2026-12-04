@@ -5,19 +5,19 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Loader2,
-  LogOut,
   PanelLeftClose,
   PanelLeftOpen,
-  Settings,
-  Shield,
 } from "lucide-react";
 import {
+  AdminIcon,
   BookmarksIcon,
   FlashcardsIcon,
+  LogoutIcon,
   MistakesIcon,
   OverviewIcon,
   PracticeQuizIcon,
   ReviewersIcon,
+  SettingsIcon,
   SubjectsIcon,
   type FolionIconComponent,
 } from "@/components/icons/folion-icons";
@@ -244,8 +244,8 @@ export function SidebarNavigation({
                 collapsed ? "gap-0 px-2" : "gap-3 px-3"
               )}
             >
-              <Shield
-                className="h-[18px] w-[18px] shrink-0 text-subtle-foreground group-hover:text-foreground"
+              <AdminIcon
+                className="h-[19px] w-[19px] shrink-0 text-subtle-foreground transition-colors group-hover:text-foreground"
                 aria-hidden="true"
               />
               <span
@@ -284,9 +284,9 @@ export function SidebarNavigation({
                 className="absolute left-1 top-1/2 h-5 w-1 -translate-y-1/2 rounded-full bg-brand"
               />
             ) : null}
-            <Settings
+            <SettingsIcon
               className={cn(
-                "h-[18px] w-[18px] shrink-0",
+                "h-[19px] w-[19px] shrink-0 transition-colors",
                 settingsActive
                   ? "text-brand"
                   : "text-subtle-foreground group-hover:text-foreground"
@@ -329,8 +329,8 @@ export function SidebarNavigation({
                 aria-hidden="true"
               />
             ) : (
-              <LogOut
-                className="h-[18px] w-[18px] shrink-0 text-subtle-foreground group-hover:text-destructive-text"
+              <LogoutIcon
+                className="h-[19px] w-[19px] shrink-0 text-subtle-foreground transition-colors group-hover:text-destructive-text"
                 aria-hidden="true"
               />
             )}
