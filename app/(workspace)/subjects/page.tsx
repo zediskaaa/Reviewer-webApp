@@ -35,6 +35,10 @@ import { SubjectGridSkeleton } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
+  IncrementalListFooter,
+  useIncrementalList,
+} from "@/components/ui/incremental-list";
+import {
   SubjectCard,
   type SubjectCardItem,
 } from "@/components/subjects/subject-card";
@@ -295,6 +299,11 @@ function SubjectsContent() {
     });
   }, [catalog, filter, topicsBySubject]);
 
+  const subjectsList = useIncrementalList(filteredSubjects, {
+    pageSize: 18,
+    resetKey: filter,
+  });
+
   const deleteTopicCount = deleteTarget
     ? (topicsBySubject.get(deleteTarget.id)?.length ?? 0)
     : 0;
@@ -378,20 +387,31 @@ function SubjectsContent() {
           }
         />
       ) : (
-        <div className={cn("grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3", CARD_GRID_GAP_CLASS)}>
-          {filteredSubjects.map((subject, idx) => (
-            <SubjectCard
-              key={subject.id}
-              userId={userId}
-              subject={subject}
-              topicCount={topicsBySubject.get(subject.id)?.length ?? 0}
-              reviewerCount={reviewerCountBySubject.get(subject.id) ?? 0}
-              questionCount={questionCountBySubject.get(subject.id) ?? 0}
-              accentTintClass={ACCENT_TINTS[idx % ACCENT_TINTS.length]!}
-              onEdit={() => openEdit(subject)}
-              onDelete={() => setDeleteTarget(subject)}
-            />
-          ))}
+        <div className="space-y-4">
+          <div className={cn("grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3", CARD_GRID_GAP_CLASS)}>
+            {subjectsList.visibleItems.map((subject, idx) => (
+              <SubjectCard
+                key={subject.id}
+                userId={userId}
+                subject={subject}
+                topicCount={topicsBySubject.get(subject.id)?.length ?? 0}
+                reviewerCount={reviewerCountBySubject.get(subject.id) ?? 0}
+                questionCount={questionCountBySubject.get(subject.id) ?? 0}
+                accentTintClass={ACCENT_TINTS[idx % ACCENT_TINTS.length]!}
+                onEdit={() => openEdit(subject)}
+                onDelete={() => setDeleteTarget(subject)}
+              />
+            ))}
+          </div>
+          <IncrementalListFooter
+            visibleCount={subjectsList.visibleItems.length}
+            totalCount={subjectsList.totalCount}
+            remainingCount={subjectsList.remainingCount}
+            pageSize={subjectsList.pageSize}
+            itemLabel="subjects"
+            onShowMore={subjectsList.showMore}
+            onShowAll={subjectsList.showAll}
+          />
         </div>
       )}
 

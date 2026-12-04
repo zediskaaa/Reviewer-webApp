@@ -82,13 +82,14 @@ import type { SrsRating } from "@/types/storage";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { AdaptiveMultiSelect } from "@/components/ui/adaptive-multi-select";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  classifySelection,
+  resolveSelectedIds,
+  selectAllItems,
+  type MultiSelectOption,
+  type MultiSelectionState,
+} from "@/lib/ui/multi-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FlashcardStageSkeleton } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -256,9 +257,13 @@ export function FlashcardStudio() {
   } = useCatalog();
   const study = useLocalStudy();
 
-  const [subjectOverride, setSubjectOverride] = useState<string | null>(null);
-  const [topicOverride, setTopicOverride] = useState<string | null>(null);
-  const [selectedTag, setSelectedTag] = useState<string>("all");
+  const [subjectOverride, setSubjectOverride] =
+    useState<MultiSelectionState | null>(null);
+  const [topicOverride, setTopicOverride] =
+    useState<MultiSelectionState | null>(null);
+  const [tagSelection, setTagSelection] = useState<MultiSelectionState>(() =>
+    selectAllItems()
+  );
   const [queueFilter, setQueueFilter] = useState<QueueFilter>("all");
   const [learnUntilMastered, setLearnUntilMastered] = useState(false);
   const [reverseDirection, setReverseDirection] = useState(false);
@@ -341,23 +346,73 @@ export function FlashcardStudio() {
       ? topicById.get(initialTopic)!
       : null;
 
-  const subjectId =
-    subjectOverride ??
-    derivedTopic?.subject_id ??
-    (initialSubject && subjectById.has(initialSubject) ? initialSubject : "all");
+  const subjectSelection = useMemo<MultiSelectionState>(() => {
+    if (subjectOverride !== null) return subjectOverride;
+    if (derivedTopic) return { mode: "custom", ids: [derivedTopic.subject_id] };
+    if (initialSubject && subjectById.has(initialSubject)) {
+      return { mode: "custom", ids: [initialSubject] };
+    }
+    return selectAllItems();
+  }, [subjectOverride, derivedTopic, initialSubject, subjectById]);
 
-  const topicId = topicOverride ?? (derivedTopic ? derivedTopic.id : "all");
+  const topicSelection = useMemo<MultiSelectionState>(() => {
+    if (topicOverride !== null) return topicOverride;
+    if (derivedTopic) return { mode: "custom", ids: [derivedTopic.id] };
+    return selectAllItems();
+  }, [topicOverride, derivedTopic]);
+
+  const subjectOptions = useMemo<MultiSelectOption[]>(() => {
+    if (!catalog) return [];
+    return catalog.subjects.map((subject) => {
+      const topicCount = topicsBySubject.get(subject.id)?.length ?? 0;
+      return {
+        id: subject.id,
+        label: subject.name,
+        meta: `${topicCount} ${topicCount === 1 ? "topic" : "topics"}`,
+      };
+    });
+  }, [catalog, topicsBySubject]);
+
+  const subjectEligibleIds = useMemo(
+    () => subjectOptions.map((o) => o.id),
+    [subjectOptions]
+  );
+
+  const subjectStatus = useMemo(
+    () => classifySelection(subjectSelection, subjectEligibleIds),
+    [subjectSelection, subjectEligibleIds]
+  );
+
+  const effectiveSubjectIds = useMemo(
+    () => resolveSelectedIds(subjectSelection, subjectEligibleIds),
+    [subjectSelection, subjectEligibleIds]
+  );
 
   const availableTopics = useMemo(() => {
     if (!catalog) return [];
-    if (subjectId === "all") return catalog.topics;
-    return topicsBySubject.get(subjectId) ?? [];
-  }, [catalog, subjectId, topicsBySubject]);
+    if (subjectStatus === "none") return [];
+    if (subjectStatus === "all") return catalog.topics;
+    return effectiveSubjectIds.flatMap((id) => topicsBySubject.get(id) ?? []);
+  }, [catalog, subjectStatus, effectiveSubjectIds, topicsBySubject]);
 
-  const targetTopicIds = useMemo(() => {
-    if (topicId !== "all") return [topicId];
-    return availableTopics.map((t) => t.id);
-  }, [topicId, availableTopics]);
+  const topicOptions = useMemo<MultiSelectOption[]>(() => {
+    return availableTopics.map((topic) => ({
+      id: topic.id,
+      label: topic.name,
+      groupId: topic.subject_id,
+      groupLabel: subjectById.get(topic.subject_id)?.name ?? "Other",
+    }));
+  }, [availableTopics, subjectById]);
+
+  const topicEligibleIds = useMemo(
+    () => topicOptions.map((o) => o.id),
+    [topicOptions]
+  );
+
+  const targetTopicIds = useMemo(
+    () => resolveSelectedIds(topicSelection, topicEligibleIds),
+    [topicSelection, topicEligibleIds]
+  );
 
   const openCreateFlashcard = () => {
     setEditingCard(null);
@@ -405,24 +460,56 @@ export function FlashcardStudio() {
     [rawItems]
   );
 
-  const availableTags = useMemo(() => {
-    const map = new Map<string, string>();
+  const tagOptions = useMemo<MultiSelectOption[]>(() => {
+    const map = new Map<string, { display: string; count: number }>();
     for (const unit of allUnits) {
+      const seenInUnit = new Set<string>();
       for (const tag of unit.tags) {
         const lower = tag.toLowerCase();
-        if (!map.has(lower)) map.set(lower, tag);
+        if (seenInUnit.has(lower)) continue;
+        seenInUnit.add(lower);
+        const existing = map.get(lower);
+        if (existing) {
+          existing.count += 1;
+        } else {
+          map.set(lower, { display: tag, count: 1 });
+        }
       }
     }
-    return Array.from(map.values()).sort((a, b) => a.localeCompare(b));
+    return Array.from(map.entries())
+      .sort((a, b) => a[1].display.localeCompare(b[1].display))
+      .map(([lower, info]) => ({
+        id: lower,
+        label: `#${info.display}`,
+        meta: `${info.count}`,
+      }));
   }, [allUnits]);
 
+  const tagEligibleIds = useMemo(
+    () => tagOptions.map((o) => o.id),
+    [tagOptions]
+  );
+
+  const tagStatus = useMemo(
+    () => classifySelection(tagSelection, tagEligibleIds),
+    [tagSelection, tagEligibleIds]
+  );
+
+  const selectedTagSet = useMemo(
+    () => new Set(resolveSelectedIds(tagSelection, tagEligibleIds)),
+    [tagSelection, tagEligibleIds]
+  );
+
   const tagFilteredUnits = useMemo(() => {
-    if (selectedTag === "all") return allUnits;
-    const lower = selectedTag.toLowerCase();
+    if (tagEligibleIds.length > 0 && tagStatus === "none") return [];
+    if (tagStatus === "all") return allUnits;
     return allUnits.filter((u) =>
-      u.tags.some((t) => t.toLowerCase() === lower)
+      u.tags.some((t) => selectedTagSet.has(t.toLowerCase()))
     );
-  }, [allUnits, selectedTag]);
+  }, [allUnits, tagEligibleIds.length, tagStatus, selectedTagSet]);
+
+  const tagScopeKey =
+    tagSelection.mode === "all" ? "all" : tagSelection.ids.join(",");
 
   // Snapshot timestamp for queue counts
   const [queueNow, setQueueNow] = useState<number>(() => Date.now());
@@ -448,7 +535,7 @@ export function FlashcardStudio() {
     };
   }, [tagFilteredUnits, study.srsProgress, queueNow]);
 
-  const deckScopeKey = `${fetchScopeKey}|${selectedTag}|${queueFilter}`;
+  const deckScopeKey = `${fetchScopeKey}|${tagScopeKey}|${queueFilter}`;
 
   const defaultQueue = useMemo(() => {
     return tagFilteredUnits.filter((unit) => {
@@ -496,7 +583,7 @@ export function FlashcardStudio() {
     });
     const nextQueue = shouldShuffle ? shuffleArray(filtered) : filtered;
     setCustomSession({
-      scopeKey: `${fetchScopeKey}|${selectedTag}|${filter}`,
+      scopeKey: `${fetchScopeKey}|${tagScopeKey}|${filter}`,
       queue: nextQueue,
     });
     resetSessionCursor(shouldShuffle ? "shuffle" : "neutral");
@@ -1031,86 +1118,73 @@ export function FlashcardStudio() {
                   <div
                     className={cn(
                       "grid grid-cols-2 gap-2 lg:flex lg:flex-1 lg:items-center",
-                      availableTags.length > 0
+                      tagOptions.length > 0
                         ? "lg:min-w-[360px]"
                         : "lg:min-w-[260px]"
                     )}
                   >
-                    <Select
-                      value={subjectId}
-                      onValueChange={(next) => {
+                    <AdaptiveMultiSelect
+                      variant="pill"
+                      sheetTitle="Select subjects"
+                      options={subjectOptions}
+                      value={subjectSelection}
+                      onApply={(next) => {
                         setSubjectOverride(next);
-                        setTopicOverride("all");
-                        setSelectedTag("all");
+                        setTopicOverride(selectAllItems());
+                        setTagSelection(selectAllItems());
                         setCustomSession(null);
                         resetSessionCursor();
                       }}
-                    >
-                      <SelectTrigger
-                        className="h-10 sm:h-9 w-full min-w-0 overflow-hidden lg:flex-1 rounded-full px-3.5 py-0 text-xs sm:text-[13px] font-medium"
-                        aria-label="Select subject"
-                      >
-                        <SelectValue placeholder="All subjects" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All subjects</SelectItem>
-                        {(catalog?.subjects ?? []).map((s) => (
-                          <SelectItem key={s.id} value={s.id}>
-                            {s.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      allLabel="All subjects"
+                      emptyLabel="No subjects"
+                      singularNoun="subject"
+                      pluralNoun="subjects"
+                      searchPlaceholder="Search subjects..."
+                      ariaLabel="Select subject"
+                      className="w-full min-w-0 lg:flex-1"
+                    />
 
-                    <Select
-                      value={topicId}
-                      onValueChange={(next) => {
+                    <AdaptiveMultiSelect
+                      variant="pill"
+                      sheetTitle="Select topics"
+                      options={topicOptions}
+                      value={topicSelection}
+                      onApply={(next) => {
                         setTopicOverride(next);
-                        setSelectedTag("all");
+                        setTagSelection(selectAllItems());
                         setCustomSession(null);
                         resetSessionCursor();
                       }}
-                    >
-                      <SelectTrigger
-                        className="h-10 sm:h-9 w-full min-w-0 overflow-hidden lg:flex-1 rounded-full px-3.5 py-0 text-xs sm:text-[13px] font-medium"
-                        aria-label="Select topic"
-                      >
-                        <SelectValue placeholder="All topics" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All topics</SelectItem>
-                        {availableTopics.map((t) => (
-                          <SelectItem key={t.id} value={t.id}>
-                            {t.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      grouped={effectiveSubjectIds.length > 1}
+                      allLabel="All topics"
+                      emptyLabel="No topics"
+                      singularNoun="topic"
+                      pluralNoun="topics"
+                      searchPlaceholder="Search topics or subjects..."
+                      ariaLabel="Select topic"
+                      className="w-full min-w-0 lg:flex-1"
+                      disabled={topicOptions.length === 0}
+                    />
 
-                    {availableTags.length > 0 ? (
-                      <Select
-                        value={selectedTag}
-                        onValueChange={(next) => {
-                          setSelectedTag(next);
+                    {tagOptions.length > 0 ? (
+                      <AdaptiveMultiSelect
+                        variant="pill"
+                        sheetTitle="Filter by tags"
+                        options={tagOptions}
+                        value={tagSelection}
+                        onApply={(next) => {
+                          setTagSelection(next);
                           setCustomSession(null);
                           resetSessionCursor();
                         }}
-                      >
-                        <SelectTrigger
-                          className="col-span-2 lg:col-span-1 h-10 sm:h-9 w-full min-w-0 overflow-hidden lg:flex-1 rounded-full px-3.5 py-0 text-xs sm:text-[13px] font-medium"
-                          aria-label="Filter by tag"
-                        >
-                          <SelectValue placeholder="All tags" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="all">All tags</SelectItem>
-                          {availableTags.map((tag) => (
-                            <SelectItem key={tag} value={tag}>
-                              #{tag}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                        allLabel="All tags"
+                        emptyLabel="No tags"
+                        singularNoun="tag"
+                        pluralNoun="tags"
+                        searchPlaceholder="Search tags..."
+                        ariaLabel="Filter by tag"
+                        className="col-span-2 w-full min-w-0 lg:col-span-1 lg:flex-1"
+                      />
                     ) : null}
                   </div>
 
@@ -1308,21 +1382,40 @@ export function FlashcardStudio() {
           <EmptyState
             icon={FlashcardsIcon}
             title={
-              allUnits.length > 0
-                ? `No cards in "${queueFilter}" queue`
-                : "No flashcards in this scope yet"
+              targetTopicIds.length === 0 && (catalog?.topics.length ?? 0) > 0
+                ? "No topics selected"
+                : allUnits.length > 0 && tagFilteredUnits.length === 0
+                  ? "No cards match selected tags"
+                  : allUnits.length > 0
+                    ? `No cards in "${queueFilter}" queue`
+                    : "No flashcards in this scope yet"
             }
             description={
-              allUnits.length > 0
-                ? "Switch back to All cards or pick a different filter."
-                : "Create your first flashcard to start studying."
+              targetTopicIds.length === 0 && (catalog?.topics.length ?? 0) > 0
+                ? "Select one or more topics above to load your flashcard deck."
+                : allUnits.length > 0
+                  ? "Switch back to All cards or adjust your tag filter."
+                  : "Create your first flashcard to start studying."
             }
             action={
-              allUnits.length > 0 ? (
+              targetTopicIds.length === 0 && (catalog?.topics.length ?? 0) > 0 ? (
+                <Button
+                  onClick={() => {
+                    setSubjectOverride(selectAllItems());
+                    setTopicOverride(selectAllItems());
+                    setTagSelection(selectAllItems());
+                    setQueueFilter("all");
+                    setCustomSession(null);
+                    resetSessionCursor();
+                  }}
+                >
+                  Select all topics
+                </Button>
+              ) : allUnits.length > 0 ? (
                 <Button
                   onClick={() => {
                     setQueueFilter("all");
-                    setSelectedTag("all");
+                    setTagSelection(selectAllItems());
                   }}
                 >
                   Show all cards
@@ -1661,7 +1754,11 @@ export function FlashcardStudio() {
           userId={userId}
           subjects={catalog.subjects}
           topics={catalog.topics}
-          defaultTopicId={topicId !== "all" ? topicId : availableTopics[0]?.id}
+          defaultTopicId={
+            targetTopicIds.length === 1
+              ? targetTopicIds[0]
+              : availableTopics[0]?.id
+          }
           editingCard={editingCard}
           onSaved={() => {
             void refreshCatalog();

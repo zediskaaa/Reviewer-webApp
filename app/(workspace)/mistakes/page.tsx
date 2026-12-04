@@ -18,16 +18,21 @@ import { QUESTION_TYPE_LABELS, type QuestionRecord } from "@/types/database";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { QuestionBankSkeleton } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
+import { AdaptiveMultiSelect } from "@/components/ui/adaptive-multi-select";
+import {
+  IncrementalListFooter,
+  useIncrementalList,
+} from "@/components/ui/incremental-list";
+import {
+  classifySelection,
+  resolveSelectedIds,
+  selectAllItems,
+  type MultiSelectOption,
+  type MultiSelectionState,
+} from "@/lib/ui/multi-select";
 import {
   PAGE_STACK_CLASS,
   PageHeader,
@@ -39,8 +44,10 @@ export default function MistakesPage() {
   const { userId, catalog, subjectById, topicById, topicsBySubject } =
     useCatalog();
   const study = useLocalStudy();
-  const [selectedSubject, setSelectedSubject] = React.useState<string>("all");
-  const [selectedTopic, setSelectedTopic] = React.useState<string>("all");
+  const [subjectSelection, setSubjectSelection] =
+    React.useState<MultiSelectionState>(() => selectAllItems());
+  const [topicSelection, setTopicSelection] =
+    React.useState<MultiSelectionState>(() => selectAllItems());
   const [loadedState, setLoadedState] = React.useState<{
     signature: string;
     map: Map<string, QuestionRecord>;
@@ -92,19 +99,106 @@ export default function MistakesPage() {
     [mistakeIds.length, loadedState.map]
   );
 
-  const topicOptions = React.useMemo(() => {
+  const subjectOptions = React.useMemo<MultiSelectOption[]>(() => {
+    const counts = new Map<string, number>();
+    for (const m of study.mistakes) {
+      counts.set(m.subjectId, (counts.get(m.subjectId) ?? 0) + 1);
+    }
+    return (catalog?.subjects ?? []).map((s) => {
+      const count = counts.get(s.id) ?? 0;
+      return {
+        id: s.id,
+        label: s.name,
+        meta: `${count}`,
+      };
+    });
+  }, [catalog, study.mistakes]);
+
+  const subjectEligibleIds = React.useMemo(
+    () => subjectOptions.map((o) => o.id),
+    [subjectOptions]
+  );
+
+  const subjectStatus = React.useMemo(
+    () => classifySelection(subjectSelection, subjectEligibleIds),
+    [subjectSelection, subjectEligibleIds]
+  );
+
+  const effectiveSubjectIds = React.useMemo(
+    () => resolveSelectedIds(subjectSelection, subjectEligibleIds),
+    [subjectSelection, subjectEligibleIds]
+  );
+
+  const topicOptions = React.useMemo<MultiSelectOption[]>(() => {
     if (!catalog) return [];
-    if (selectedSubject === "all") return catalog.topics;
-    return topicsBySubject.get(selectedSubject) ?? [];
-  }, [catalog, selectedSubject, topicsBySubject]);
+    const counts = new Map<string, number>();
+    for (const m of study.mistakes) {
+      counts.set(m.topicId, (counts.get(m.topicId) ?? 0) + 1);
+    }
+    const topics =
+      subjectStatus === "all"
+        ? catalog.topics
+        : effectiveSubjectIds.flatMap((id) => topicsBySubject.get(id) ?? []);
+    return topics.map((t) => {
+      const count = counts.get(t.id) ?? 0;
+      return {
+        id: t.id,
+        label: t.name,
+        groupId: t.subject_id,
+        groupLabel: subjectById.get(t.subject_id)?.name ?? "Other",
+        meta: `${count}`,
+      };
+    });
+  }, [catalog, study.mistakes, subjectStatus, effectiveSubjectIds, topicsBySubject, subjectById]);
+
+  const topicEligibleIds = React.useMemo(
+    () => topicOptions.map((o) => o.id),
+    [topicOptions]
+  );
+
+  const topicStatus = React.useMemo(
+    () => classifySelection(topicSelection, topicEligibleIds),
+    [topicSelection, topicEligibleIds]
+  );
+
+  const effectiveTopicIds = React.useMemo(
+    () => resolveSelectedIds(topicSelection, topicEligibleIds),
+    [topicSelection, topicEligibleIds]
+  );
 
   const filteredMistakes = React.useMemo(() => {
-    return study.mistakes.filter(
-      (entry) =>
-        (selectedSubject === "all" || entry.subjectId === selectedSubject) &&
-        (selectedTopic === "all" || entry.topicId === selectedTopic)
-    );
-  }, [study.mistakes, selectedSubject, selectedTopic]);
+    if (subjectEligibleIds.length > 0 && subjectStatus === "none") return [];
+    if (topicEligibleIds.length > 0 && topicStatus === "none") return [];
+    const subjectSet = new Set(effectiveSubjectIds);
+    const topicSet = new Set(effectiveTopicIds);
+    return study.mistakes.filter((entry) => {
+      if (subjectStatus === "partial" && !subjectSet.has(entry.subjectId)) {
+        return false;
+      }
+      if (topicStatus === "partial" && !topicSet.has(entry.topicId)) {
+        return false;
+      }
+      return true;
+    });
+  }, [
+    study.mistakes,
+    subjectEligibleIds.length,
+    topicEligibleIds.length,
+    subjectStatus,
+    topicStatus,
+    effectiveSubjectIds,
+    effectiveTopicIds,
+  ]);
+
+  const listResetKey = `${subjectSelection.mode}:${
+    subjectSelection.mode === "custom" ? subjectSelection.ids.join(",") : ""
+  }|${topicSelection.mode}:${
+    topicSelection.mode === "custom" ? topicSelection.ids.join(",") : ""
+  }`;
+  const mistakesList = useIncrementalList(filteredMistakes, {
+    pageSize: 20,
+    resetKey: listResetKey,
+  });
 
   const handleMarkMastered = (questionId: string) => {
     removeMistake(userId, questionId);
@@ -120,12 +214,23 @@ export default function MistakesPage() {
 
   const practiceHref = React.useMemo(() => {
     const params = new URLSearchParams({ source: "mistakes" });
-    if (selectedSubject !== "all") params.set("subject", selectedSubject);
-    if (selectedTopic !== "all") params.set("topic", selectedTopic);
+    if (subjectStatus === "partial" && effectiveSubjectIds.length === 1) {
+      params.set("subject", effectiveSubjectIds[0]!);
+    }
+    if (topicStatus === "partial" && effectiveTopicIds.length === 1) {
+      params.set("topic", effectiveTopicIds[0]!);
+    }
     return `/quiz?${params.toString()}`;
-  }, [selectedSubject, selectedTopic]);
+  }, [subjectStatus, effectiveSubjectIds, topicStatus, effectiveTopicIds]);
 
-  const hasFilter = selectedSubject !== "all" || selectedTopic !== "all";
+  const hasFilter =
+    (subjectEligibleIds.length > 0 && subjectStatus !== "all") ||
+    (topicEligibleIds.length > 0 && topicStatus !== "all");
+
+  const resetFilters = () => {
+    setSubjectSelection(selectAllItems());
+    setTopicSelection(selectAllItems());
+  };
 
   return (
     <div className={PAGE_STACK_CLASS}>
@@ -146,45 +251,51 @@ export default function MistakesPage() {
       <Card>
         <CardContent className="flex flex-col gap-2.5 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
           <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
-            <Select
-              value={selectedSubject}
-              onValueChange={(next) => {
-                setSelectedSubject(next);
-                setSelectedTopic("all");
+            <AdaptiveMultiSelect
+              variant="pill"
+              sheetTitle="Filter by subjects"
+              options={subjectOptions}
+              value={subjectSelection}
+              onApply={(next) => {
+                setSubjectSelection(next);
+                setTopicSelection(selectAllItems());
               }}
-            >
-              <SelectTrigger
-                className="h-10 sm:h-9 w-full min-w-0 sm:w-48 rounded-full px-3.5 text-xs sm:text-[13px]"
-                aria-label="Filter mistakes by subject"
-              >
-                <SelectValue placeholder="All subjects" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All subjects</SelectItem>
-                {(catalog?.subjects ?? []).map((s) => (
-                  <SelectItem key={s.id} value={s.id}>
-                    {s.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              allLabel="All subjects"
+              emptyLabel="No subjects"
+              singularNoun="subject"
+              pluralNoun="subjects"
+              searchPlaceholder="Search subjects..."
+              ariaLabel="Filter mistakes by subject"
+              className="w-full min-w-0 sm:w-48"
+            />
 
-            <Select value={selectedTopic} onValueChange={setSelectedTopic}>
-              <SelectTrigger
-                className="h-10 sm:h-9 w-full min-w-0 sm:w-48 rounded-full px-3.5 text-xs sm:text-[13px]"
-                aria-label="Filter mistakes by topic"
+            <AdaptiveMultiSelect
+              variant="pill"
+              sheetTitle="Filter by topics"
+              options={topicOptions}
+              value={topicSelection}
+              onApply={setTopicSelection}
+              grouped={effectiveSubjectIds.length > 1}
+              allLabel="All topics"
+              emptyLabel="No topics"
+              singularNoun="topic"
+              pluralNoun="topics"
+              searchPlaceholder="Search topics or subjects..."
+              ariaLabel="Filter mistakes by topic"
+              className="w-full min-w-0 sm:w-48"
+              disabled={topicOptions.length === 0}
+            />
+
+            {hasFilter ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={resetFilters}
+                className="col-span-2 sm:col-span-1 h-9 rounded-full px-2.5 text-xs text-muted-foreground hover:text-foreground"
               >
-                <SelectValue placeholder="All topics" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All topics</SelectItem>
-                {topicOptions.map((t) => (
-                  <SelectItem key={t.id} value={t.id}>
-                    {t.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+                Reset
+              </Button>
+            ) : null}
           </div>
 
           {study.mistakes.length > 0 ? (
@@ -220,13 +331,7 @@ export default function MistakesPage() {
           }
           action={
             hasFilter && study.mistakes.length > 0 ? (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setSelectedSubject("all");
-                  setSelectedTopic("all");
-                }}
-              >
+              <Button variant="outline" onClick={resetFilters}>
                 Reset filters
               </Button>
             ) : (
@@ -240,7 +345,7 @@ export default function MistakesPage() {
         />
       ) : (
         <div className={PAGE_STACK_CLASS}>
-          {filteredMistakes.map((entry) => {
+          {mistakesList.visibleItems.map((entry) => {
             const question = questionsMap.get(entry.questionId);
             const topic = topicById.get(entry.topicId);
             const subject = subjectById.get(entry.subjectId);
@@ -314,6 +419,15 @@ export default function MistakesPage() {
               </Card>
             );
           })}
+          <IncrementalListFooter
+            visibleCount={mistakesList.visibleItems.length}
+            totalCount={mistakesList.totalCount}
+            remainingCount={mistakesList.remainingCount}
+            pageSize={mistakesList.pageSize}
+            itemLabel="mistakes"
+            onShowMore={mistakesList.showMore}
+            onShowAll={mistakesList.showAll}
+          />
         </div>
       )}
 

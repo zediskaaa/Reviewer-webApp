@@ -4,7 +4,13 @@ import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Clock, Play, SlidersHorizontal } from "lucide-react";
-import { DeleteIcon, PracticeQuizIcon } from "@/components/icons/folion-icons";
+import {
+  DeleteIcon,
+  PracticeQuizIcon,
+  SettingsIcon,
+  SubjectsIcon,
+  TopicIcon,
+} from "@/components/icons/folion-icons";
 import {
   useCatalog,
   useSuppressFloatingDock,
@@ -52,6 +58,13 @@ import { QuestionCountSelector } from "@/components/quiz/question-count-selector
 import { QuestionSelectionSelector } from "@/components/quiz/question-selection-selector";
 import { QuizPlayer } from "@/components/quiz/quiz-player";
 import { QuizResults } from "@/components/quiz/quiz-results";
+import { AdaptiveMultiSelect } from "@/components/ui/adaptive-multi-select";
+import { CollapsibleSection } from "@/components/ui/collapsible-section";
+import {
+  resolveSelectedIds,
+  type MultiSelectOption,
+  type MultiSelectionState,
+} from "@/lib/ui/multi-select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -98,15 +111,16 @@ function PracticeQuizContent() {
     topicById,
     topicsBySubject,
     questionCountByTopic,
+    questionCountBySubject,
   } = useCatalog();
   const study = useLocalStudy();
 
-  const [subjectOverride, setSubjectOverride] = React.useState<string | null>(
-    null
-  );
-  const [topicsOverride, setTopicsOverride] = React.useState<string[] | null>(
-    null
-  );
+  const [subjectSelectionOverride, setSubjectSelectionOverride] =
+    React.useState<MultiSelectionState | null>(null);
+  const [topicSelectionOverride, setTopicSelectionOverride] =
+    React.useState<MultiSelectionState | null>(null);
+  const [showAllRecentSessions, setShowAllRecentSessions] =
+    React.useState(false);
   const [selectedTypes, setSelectedTypes] = React.useState<QuestionType[]>([
     ...QUESTION_TYPES,
   ]);
@@ -148,17 +162,29 @@ function PracticeQuizContent() {
       ? topicById.get(initialTopicParam)!
       : null;
 
-  const subjectId =
-    subjectOverride ??
-    initialTopicObj?.subject_id ??
-    (initialSubjectParam && subjectById.has(initialSubjectParam)
-      ? initialSubjectParam
-      : "all");
+  const subjectSelection: MultiSelectionState = React.useMemo(() => {
+    if (subjectSelectionOverride) return subjectSelectionOverride;
+    if (initialTopicObj?.subject_id) {
+      return { mode: "custom", ids: [initialTopicObj.subject_id] };
+    }
+    if (initialSubjectParam && subjectById.has(initialSubjectParam)) {
+      return { mode: "custom", ids: [initialSubjectParam] };
+    }
+    return { mode: "all" };
+  }, [
+    subjectSelectionOverride,
+    initialTopicObj,
+    initialSubjectParam,
+    subjectById,
+  ]);
 
-  const selectedTopicIds = React.useMemo(
-    () => topicsOverride ?? (initialTopicObj ? [initialTopicObj.id] : []),
-    [topicsOverride, initialTopicObj]
-  );
+  const topicSelection: MultiSelectionState = React.useMemo(() => {
+    if (topicSelectionOverride) return topicSelectionOverride;
+    if (initialTopicObj) {
+      return { mode: "custom", ids: [initialTopicObj.id] };
+    }
+    return { mode: "all" };
+  }, [topicSelectionOverride, initialTopicObj]);
 
   const mode: QuizMode = modeOverride ?? study.quizPreferences.defaultMode;
   const selectionMode: QuizSelectionMode =
@@ -273,16 +299,62 @@ function PracticeQuizContent() {
     catalog,
   ]);
 
-  const availableTopics = React.useMemo(() => {
-    if (!catalog) return [];
-    if (subjectId === "all") return catalog.topics;
-    return topicsBySubject.get(subjectId) ?? [];
-  }, [catalog, subjectId, topicsBySubject]);
+  const subjectOptions: MultiSelectOption[] = React.useMemo(() => {
+    return (catalog?.subjects ?? []).map((subject) => {
+      const count = questionCountBySubject.get(subject.id) ?? 0;
+      const topicCount = topicsBySubject.get(subject.id)?.length ?? 0;
+      return {
+        id: subject.id,
+        label: subject.name,
+        meta: `${topicCount} ${topicCount === 1 ? "topic" : "topics"}`,
+        count,
+        disabled: count === 0,
+      };
+    });
+  }, [catalog, questionCountBySubject, topicsBySubject]);
 
-  const effectiveTopicIds = React.useMemo(() => {
-    if (selectedTopicIds.length > 0) return selectedTopicIds;
-    return availableTopics.map((t) => t.id);
-  }, [selectedTopicIds, availableTopics]);
+  const eligibleSubjectIds = React.useMemo(
+    () => subjectOptions.filter((o) => !o.disabled).map((o) => o.id),
+    [subjectOptions]
+  );
+
+  const effectiveSubjectIds = React.useMemo(
+    () => resolveSelectedIds(subjectSelection, eligibleSubjectIds),
+    [subjectSelection, eligibleSubjectIds]
+  );
+
+  const availableTopics = React.useMemo(() => {
+    if (!catalog || effectiveSubjectIds.length === 0) return [];
+    if (subjectSelection.mode === "all") return catalog.topics;
+    const allowed = new Set(effectiveSubjectIds);
+    return catalog.topics.filter((t) => allowed.has(t.subject_id));
+  }, [catalog, effectiveSubjectIds, subjectSelection.mode]);
+
+  const topicOptions: MultiSelectOption[] = React.useMemo(() => {
+    return availableTopics.map((topic) => {
+      const count = questionCountByTopic.get(topic.id) ?? 0;
+      const subjectName = subjectById.get(topic.subject_id)?.name ?? "Subject";
+      return {
+        id: topic.id,
+        label: topic.name,
+        groupId: topic.subject_id,
+        groupLabel: subjectName,
+        meta: subjectName,
+        count,
+        disabled: count === 0,
+      };
+    });
+  }, [availableTopics, questionCountByTopic, subjectById]);
+
+  const eligibleTopicIds = React.useMemo(
+    () => topicOptions.filter((o) => !o.disabled).map((o) => o.id),
+    [topicOptions]
+  );
+
+  const effectiveTopicIds = React.useMemo(
+    () => resolveSelectedIds(topicSelection, eligibleTopicIds),
+    [topicSelection, eligibleTopicIds]
+  );
 
   const effectiveScopeKey = React.useMemo(
     () => [...effectiveTopicIds].sort().join(","),
@@ -421,17 +493,14 @@ function PracticeQuizContent() {
     countBounds.maximumQuestions
   );
 
-  const handleSubjectChange = (nextSubject: string) => {
-    setSubjectOverride(nextSubject);
-    setTopicsOverride([]);
+  const handleApplySubjects = (nextSubjects: MultiSelectionState) => {
+    setSubjectSelectionOverride(nextSubjects);
+    // Automatically include all eligible topics in the newly chosen subject scope
+    setTopicSelectionOverride({ mode: "all" });
   };
 
-  const toggleTopic = (topicId: string) => {
-    const base = selectedTopicIds;
-    const next = base.includes(topicId)
-      ? base.filter((id) => id !== topicId)
-      : [...base, topicId];
-    setTopicsOverride(next);
+  const handleApplyTopics = (nextTopics: MultiSelectionState) => {
+    setTopicSelectionOverride(nextTopics);
   };
 
   const toggleQuestionType = (qType: QuestionType) => {
@@ -525,20 +594,27 @@ function PracticeQuizContent() {
         return;
       }
 
+      const singleSubjectId =
+        subjectSelection.mode === "custom" && effectiveSubjectIds.length === 1
+          ? effectiveSubjectIds[0]!
+          : "all";
+
       const subjectLabel =
-        subjectId === "all"
+        subjectSelection.mode === "all"
           ? "All Subjects"
-          : subjectById.get(subjectId)?.name ?? "Selected Subject";
+          : effectiveSubjectIds.length === 1
+            ? subjectById.get(effectiveSubjectIds[0]!)?.name ?? "Selected Subject"
+            : `${effectiveSubjectIds.length} Subjects`;
 
       const sourceLabel =
-        selectedTopicIds.length === 1
-          ? `${subjectLabel} · ${topicById.get(selectedTopicIds[0]!)?.name ?? ""}`
-          : selectedTopicIds.length > 1
-            ? `${subjectLabel} (${selectedTopicIds.length} topics)`
+        topicSelection.mode === "custom" && effectiveTopicIds.length === 1
+          ? `${subjectLabel} · ${topicById.get(effectiveTopicIds[0]!)?.name ?? ""}`
+          : topicSelection.mode === "custom" && effectiveTopicIds.length > 1
+            ? `${subjectLabel} (${effectiveTopicIds.length} topics)`
             : subjectLabel;
 
       const config: QuizConfig = {
-        subjectId,
+        subjectId: singleSubjectId,
         topicIds: effectiveTopicIds,
         questionTypes: selectedTypes,
         questionCount: selectedQuestions.length,
@@ -818,74 +894,45 @@ function PracticeQuizContent() {
               </div>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="quiz-subject-select">Subject</Label>
-              <Select value={subjectId} onValueChange={handleSubjectChange}>
-                <SelectTrigger id="quiz-subject-select" className="h-11 sm:h-10">
-                  <SelectValue placeholder="Choose subject" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All subjects</SelectItem>
-                  {catalog.subjects.map((subject) => (
-                    <SelectItem key={subject.id} value={subject.id}>
-                      {subject.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            <div className="space-y-4">
+              <AdaptiveMultiSelect
+                label="Subjects"
+                sheetTitle="Select subjects"
+                options={subjectOptions}
+                value={subjectSelection}
+                onApply={handleApplySubjects}
+                allLabel="All subjects"
+                emptyLabel="Select subjects"
+                singularNoun="subject"
+                pluralNoun="subjects"
+                countUnitLabel="available questions"
+                icon={SubjectsIcon}
+                searchPlaceholder="Search subjects..."
+                grouped={false}
+              />
 
-            {availableTopics.length > 0 ? (
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <Label>
-                    Topics{" "}
-                    <span className="font-normal text-muted-foreground">
-                      (
-                      {selectedTopicIds.length === 0
-                        ? "all selected"
-                        : `${selectedTopicIds.length} selected`}
-                      )
-                    </span>
-                  </Label>
-                  {selectedTopicIds.length > 0 ? (
-                    <button
-                      type="button"
-                      onClick={() => setTopicsOverride([])}
-                      className="text-xs font-medium text-brand-text hover:underline cursor-pointer"
-                    >
-                      Select all
-                    </button>
-                  ) : null}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {availableTopics.map((topic) => {
-                    const active = selectedTopicIds.includes(topic.id);
-                    const qCount = questionCountByTopic.get(topic.id) ?? 0;
-                    return (
-                      <button
-                        key={topic.id}
-                        type="button"
-                        onClick={() => toggleTopic(topic.id)}
-                        aria-pressed={active}
-                        disabled={qCount === 0}
-                        className={cn(
-                          "inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed min-h-[36px]",
-                          active
-                            ? "border-brand bg-brand-soft text-brand-text"
-                            : "border-border bg-card text-foreground hover:border-border-strong hover:bg-surface-subtle"
-                        )}
-                      >
-                        <span>{topic.name}</span>
-                        <span className="text-[11px] opacity-75 tabular-nums">
-                          ({qCount})
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : null}
+              <AdaptiveMultiSelect
+                label="Topics"
+                sheetTitle="Select topics"
+                options={topicOptions}
+                value={topicSelection}
+                onApply={handleApplyTopics}
+                allLabel="All topics"
+                emptyLabel={
+                  effectiveSubjectIds.length === 0
+                    ? "Select a subject first"
+                    : "Select topics"
+                }
+                singularNoun="topic"
+                pluralNoun="topics"
+                countUnitLabel="available questions"
+                subtitle={`${availableEligibleQuestions} available ${availableEligibleQuestions === 1 ? "question" : "questions"}`}
+                icon={TopicIcon}
+                searchPlaceholder="Search topics or subjects..."
+                grouped={effectiveSubjectIds.length > 1}
+                disabled={effectiveSubjectIds.length === 0}
+              />
+            </div>
 
             <div className="space-y-2.5">
               <Label>Question types</Label>
@@ -925,54 +972,64 @@ function PracticeQuizContent() {
               coverage={poolCoverage}
             />
 
-            <div className="grid grid-cols-1 gap-4 border-t border-border pt-5 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="quiz-timer-select">Optional time limit</Label>
-                <Select
-                  value={timeLimitMinutes ? String(timeLimitMinutes) : "none"}
-                  onValueChange={(v) =>
-                    setTimeLimitOverride(v === "none" ? null : Number(v))
-                  }
-                >
-                  <SelectTrigger id="quiz-timer-select" className="h-11 sm:h-10">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {TIME_LIMIT_OPTIONS.map((opt) => (
-                      <SelectItem key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-3 pt-1">
-                <div className="flex items-center justify-between gap-3">
-                  <Label htmlFor="toggle-randomize" className="cursor-pointer">
-                    Randomize question order
-                  </Label>
-                  <Switch
-                    id="toggle-randomize"
-                    checked={randomizeOrder}
-                    onCheckedChange={setRandomizeOverride}
-                  />
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <Label
-                    htmlFor="toggle-shuffle-choices"
-                    className="cursor-pointer"
+            <CollapsibleSection
+              title="Advanced options"
+              icon={SettingsIcon}
+              summary={[
+                timeLimitMinutes ? `${timeLimitMinutes} min limit` : "No time limit",
+                randomizeOrder ? "Randomized order" : "Fixed order",
+                shuffleChoices ? "Shuffled choices" : "Fixed choices",
+              ].join(" · ")}
+            >
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="quiz-timer-select">Optional time limit</Label>
+                  <Select
+                    value={timeLimitMinutes ? String(timeLimitMinutes) : "none"}
+                    onValueChange={(v) =>
+                      setTimeLimitOverride(v === "none" ? null : Number(v))
+                    }
                   >
-                    Shuffle choices &amp; matching options
-                  </Label>
-                  <Switch
-                    id="toggle-shuffle-choices"
-                    checked={shuffleChoices}
-                    onCheckedChange={setShuffleOverride}
-                  />
+                    <SelectTrigger id="quiz-timer-select" className="h-11 sm:h-10">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {TIME_LIMIT_OPTIONS.map((opt) => (
+                        <SelectItem key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-3 pt-1">
+                  <div className="flex items-center justify-between gap-3">
+                    <Label htmlFor="toggle-randomize" className="cursor-pointer">
+                      Randomize question order
+                    </Label>
+                    <Switch
+                      id="toggle-randomize"
+                      checked={randomizeOrder}
+                      onCheckedChange={setRandomizeOverride}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <Label
+                      htmlFor="toggle-shuffle-choices"
+                      className="cursor-pointer"
+                    >
+                      Shuffle choices &amp; matching options
+                    </Label>
+                    <Switch
+                      id="toggle-shuffle-choices"
+                      checked={shuffleChoices}
+                      onCheckedChange={setShuffleOverride}
+                    />
+                  </div>
                 </div>
               </div>
-            </div>
+            </CollapsibleSection>
 
             <div className="flex flex-col gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-sm text-muted-foreground tabular-nums">
@@ -1031,39 +1088,56 @@ function PracticeQuizContent() {
                 Completed quiz scores are saved locally here (last 30 sessions).
               </div>
             ) : (
-              <ul className="space-y-2.5">
-                {study.quizHistory.slice(0, 6).map((item) => (
-                  <li
-                    key={item.id}
-                    className="rounded-[16px] border border-border bg-surface-subtle/60 p-3.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="truncate text-sm font-medium text-foreground">
-                        {item.subjectLabel}
-                      </p>
-                      <Badge
-                        variant={item.percentage >= 75 ? "success" : "default"}
-                        className="tabular-nums shrink-0"
+              <div className="space-y-3">
+                <ul className="space-y-2.5">
+                  {study.quizHistory
+                    .slice(0, showAllRecentSessions ? 10 : 3)
+                    .map((item) => (
+                      <li
+                        key={item.id}
+                        className="rounded-[16px] border border-border bg-surface-subtle/60 p-3.5"
                       >
-                        {item.percentage}%
-                      </Badge>
-                    </div>
-                    <div className="mt-1.5 flex items-center justify-between text-[11px] text-muted-foreground tabular-nums">
-                      <span>
-                        {item.correctCount}/{item.totalQuestions} ·{" "}
-                        {item.mode === "exam" ? "Exam" : "Practice"}
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="h-3 w-3" aria-hidden="true" />
-                        {formatDuration(item.durationSeconds)} ·{" "}
-                        {formatRelativeDate(
-                          new Date(item.completedAt).toISOString()
-                        )}
-                      </span>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="truncate text-sm font-medium text-foreground">
+                            {item.subjectLabel}
+                          </p>
+                          <Badge
+                            variant={item.percentage >= 75 ? "success" : "default"}
+                            className="tabular-nums shrink-0"
+                          >
+                            {item.percentage}%
+                          </Badge>
+                        </div>
+                        <div className="mt-1.5 flex items-center justify-between text-[11px] text-muted-foreground tabular-nums">
+                          <span>
+                            {item.correctCount}/{item.totalQuestions} ·{" "}
+                            {item.mode === "exam" ? "Exam" : "Practice"}
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <Clock className="h-3 w-3" aria-hidden="true" />
+                            {formatDuration(item.durationSeconds)} ·{" "}
+                            {formatRelativeDate(
+                              new Date(item.completedAt).toISOString()
+                            )}
+                          </span>
+                        </div>
+                      </li>
+                    ))}
+                </ul>
+                {study.quizHistory.length > 3 ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setShowAllRecentSessions((prev) => !prev)}
+                    className="h-9 w-full rounded-full text-xs text-muted-foreground hover:text-foreground"
+                  >
+                    {showAllRecentSessions
+                      ? "Show fewer"
+                      : `Show more (${Math.min(10, study.quizHistory.length) - 3} more)`}
+                  </Button>
+                ) : null}
+              </div>
             )}
           </CardContent>
         </Card>

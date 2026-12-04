@@ -60,6 +60,10 @@ import {
 } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
+  IncrementalListFooter,
+  useIncrementalList,
+} from "@/components/ui/incremental-list";
+import {
   PAGE_STACK_CLASS,
 } from "@/components/layout/page-header";
 import { cn } from "@/lib/utils";
@@ -192,6 +196,11 @@ export default function TopicQuestionBankPage() {
       );
     });
   }, [questions, search, typeFilter]);
+
+  const questionsList = useIncrementalList(filteredQuestions, {
+    pageSize: 20,
+    resetKey: `${search}|${typeFilter}`,
+  });
 
   const validSelectedIds = React.useMemo(() => {
     const existingIds = new Set(questions.map((q) => q.id));
@@ -460,7 +469,11 @@ export default function TopicQuestionBankPage() {
                     aria-label="Select all visible questions"
                   />
                   <span>
-                    {allVisibleSelected ? "Unselect" : "Select all"}
+                    {allVisibleSelected
+                      ? "Unselect"
+                      : questionsList.hasMore
+                        ? `Select all (${filteredQuestions.length})`
+                        : "Select all"}
                   </span>
                 </label>
 
@@ -536,7 +549,7 @@ export default function TopicQuestionBankPage() {
         />
       ) : (
         <div className={PAGE_STACK_CLASS}>
-          {filteredQuestions.map((question, idx) => {
+          {questionsList.visibleItems.map((question, idx) => {
             const isSelected = selectedIds.has(question.id);
             const isDuplicating = duplicatingId === question.id;
 
@@ -628,6 +641,15 @@ export default function TopicQuestionBankPage() {
               </Card>
             );
           })}
+          <IncrementalListFooter
+            visibleCount={questionsList.visibleItems.length}
+            totalCount={questionsList.totalCount}
+            remainingCount={questionsList.remainingCount}
+            pageSize={questionsList.pageSize}
+            itemLabel="questions"
+            onShowMore={questionsList.showMore}
+            onShowAll={questionsList.showAll}
+          />
         </div>
       )}
 

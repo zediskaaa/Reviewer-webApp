@@ -68,7 +68,6 @@ import type {
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -84,6 +83,7 @@ import {
 } from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { PAGE_STACK_CLASS, PageHeader } from "@/components/layout/page-header";
 import { cn, formatRelativeDate } from "@/lib/utils";
 
@@ -268,6 +268,32 @@ export default function SettingsPage() {
       pendingImport.bookmarkedQuestions.length
     : 0;
 
+  const totalLocalBookmarks =
+    study.bookmarkedReviewers.length + study.bookmarkedQuestions.length;
+  const localProgressSummary = `${totalLocalBookmarks} ${
+    totalLocalBookmarks === 1 ? "bookmark" : "bookmarks"
+  } · ${study.mistakes.length} ${
+    study.mistakes.length === 1 ? "mistake" : "mistakes"
+  } · ${study.quizHistory.length} ${
+    study.quizHistory.length === 1 ? "quiz" : "quizzes"
+  }`;
+
+  const storageSummary = storageUsage
+    ? `${formatBytes(storageUsage.usedBytes)} / ${formatBytes(
+        storageUsage.quotaBytes || getUserImageQuotaBytes()
+      )} · ${storageUsage.imageCount} ${
+        storageUsage.imageCount === 1 ? "image" : "images"
+      }`
+    : "Check quota & unused image cleanup";
+
+  const cacheSummary = cacheStats
+    ? `${cacheStats.reviewerCount} ${
+        cacheStats.reviewerCount === 1 ? "reviewer" : "reviewers"
+      } · ${cacheStats.totalCachedQuestions} cached questions`
+    : "IndexedDB cache & local reset tools";
+
+  const legalSummary = `Terms v${LEGAL_VERSIONS.terms} · Privacy v${LEGAL_VERSIONS.privacy} · Effective ${LEGAL_DATES.effectiveDate}`;
+
   return (
     <div className={cn("mx-auto w-full max-w-[880px]", PAGE_STACK_CLASS)}>
       <PageHeader title="Settings" />
@@ -420,47 +446,50 @@ export default function SettingsPage() {
       </Card>
 
       {/* Local Study Data Export & Import */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle>Local study progress</CardTitle>
-          <CardDescription>
+      <CollapsibleSection
+        title="Local study progress"
+        summary={localProgressSummary}
+        icon={Download}
+        defaultOpen={false}
+      >
+        <div className="space-y-3">
+          <p className="text-xs text-muted-foreground">
             Back up or restore bookmarks, mistakes, and quiz history as JSON.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-          <Button variant="outline" onClick={handleExport} className="h-11 w-full sm:h-10 sm:w-auto">
-            <Download className="h-4 w-4" aria-hidden="true" />
-            Export local progress
-          </Button>
+          </p>
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+            <Button variant="outline" onClick={handleExport} className="h-11 w-full sm:h-10 sm:w-auto">
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Export local progress
+            </Button>
 
-          <Button
-            variant="outline"
-            onClick={() => fileInputRef.current?.click()}
-            className="h-11 w-full sm:h-10 sm:w-auto"
-          >
-            <UploadIcon className="h-4 w-4" aria-hidden="true" />
-            Import local progress
-          </Button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="application/json,.json"
-            onChange={handleImportFile}
-            className="sr-only"
-            aria-label="Import local study progress JSON file"
-          />
-        </CardContent>
-      </Card>
+            <Button
+              variant="outline"
+              onClick={() => fileInputRef.current?.click()}
+              className="h-11 w-full sm:h-10 sm:w-auto"
+            >
+              <UploadIcon className="h-4 w-4" aria-hidden="true" />
+              Import local progress
+            </Button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json,.json"
+              onChange={handleImportFile}
+              className="sr-only"
+              aria-label="Import local study progress JSON file"
+            />
+          </div>
+        </div>
+      </CollapsibleSection>
 
       {/* Private Image Storage & Quota */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2">
-            <ImageIcon className="h-5 w-5 text-brand-text" aria-hidden="true" />
-            Private Cloudflare R2 storage
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <CollapsibleSection
+        title="Private Cloudflare R2 storage"
+        summary={storageSummary}
+        icon={ImageIcon}
+        defaultOpen={false}
+      >
+        <div className="space-y-4">
           {storageUsage ? (
             <>
               <div className="space-y-2">
@@ -529,15 +558,17 @@ export default function SettingsPage() {
           ) : (
             <Skeleton className="h-16 w-full rounded-[16px]" />
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </CollapsibleSection>
 
       {/* Cache & Device Data Management */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle>Cache &amp; device storage</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-5">
+      <CollapsibleSection
+        title="Cache & device storage"
+        summary={cacheSummary}
+        icon={Database}
+        defaultOpen={false}
+      >
+        <div className="space-y-5">
           {cacheStats ? (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="rounded-[16px] border border-border bg-surface-subtle p-4">
@@ -601,19 +632,17 @@ export default function SettingsPage() {
               Reset local study progress
             </Button>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </CollapsibleSection>
 
       {/* Legal & Privacy */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle>Legal &amp; privacy</CardTitle>
-          <CardDescription>
-            Review folionz&apos;s current policies (v{LEGAL_VERSIONS.terms} · Effective{" "}
-            {LEGAL_DATES.effectiveDate}).
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
+      <CollapsibleSection
+        title="Legal & privacy"
+        summary={legalSummary}
+        icon={LegalDocumentIcon}
+        defaultOpen={false}
+      >
+        <div className="space-y-3">
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <button
               type="button"
@@ -678,8 +707,8 @@ export default function SettingsPage() {
               .
             </p>
           ) : null}
-        </CardContent>
-      </Card>
+        </div>
+      </CollapsibleSection>
 
       <LegalCenterDialog
         open={legalOpen}

@@ -29,17 +29,23 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { IconTooltip } from "@/components/ui/tooltip";
 import { ReviewerGridSkeleton } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
+import { AdaptiveMultiSelect } from "@/components/ui/adaptive-multi-select";
+import {
+  IncrementalListFooter,
+  useIncrementalList,
+} from "@/components/ui/incremental-list";
+import {
+  classifySelection,
+  createCustomSelection,
+  resolveSelectedIds,
+  selectAllItems,
+  type MultiSelectOption,
+  type MultiSelectionState,
+} from "@/lib/ui/multi-select";
 import {
   CARD_GRID_GAP_CLASS,
   PAGE_STACK_CLASS,
@@ -62,8 +68,10 @@ export default function ReviewersPage() {
   const study = useLocalStudy();
 
   const [query, setQuery] = React.useState("");
-  const [selectedSubject, setSelectedSubject] = React.useState<string>("all");
-  const [selectedTag, setSelectedTag] = React.useState<string>("all");
+  const [subjectSelection, setSubjectSelection] =
+    React.useState<MultiSelectionState>(() => selectAllItems());
+  const [tagSelection, setTagSelection] =
+    React.useState<MultiSelectionState>(() => selectAllItems());
   const [editorOpen, setEditorOpen] = React.useState(false);
   const [editingReviewer, setEditingReviewer] = React.useState<{
     id: string;
@@ -94,29 +102,97 @@ export default function ReviewersPage() {
     [study.bookmarkedReviewers]
   );
 
-  const availableTags = React.useMemo(() => {
-    const map = new Map<string, string>();
-    for (const r of catalog?.reviewers ?? []) {
-      for (const tag of r.tags ?? []) {
-        const lower = tag.toLowerCase();
-        if (!map.has(lower)) map.set(lower, tag);
+  const subjectOptions = React.useMemo<MultiSelectOption[]>(() => {
+    const reviewers = catalog?.reviewers ?? [];
+    const counts = new Map<string, number>();
+    for (const r of reviewers) {
+      const topic = topicById.get(r.topic_id);
+      if (topic?.subject_id) {
+        counts.set(topic.subject_id, (counts.get(topic.subject_id) ?? 0) + 1);
       }
     }
-    return Array.from(map.values()).sort((a, b) => a.localeCompare(b));
+    return (catalog?.subjects ?? []).map((subject) => {
+      const count = counts.get(subject.id) ?? 0;
+      return {
+        id: subject.id,
+        label: subject.name,
+        meta: `${count} ${count === 1 ? "note" : "notes"}`,
+      };
+    });
+  }, [catalog, topicById]);
+
+  const subjectEligibleIds = React.useMemo(
+    () => subjectOptions.map((o) => o.id),
+    [subjectOptions]
+  );
+
+  const tagOptions = React.useMemo<MultiSelectOption[]>(() => {
+    const map = new Map<string, { display: string; count: number }>();
+    for (const r of catalog?.reviewers ?? []) {
+      const seenInReviewer = new Set<string>();
+      for (const tag of r.tags ?? []) {
+        const lower = tag.toLowerCase();
+        if (seenInReviewer.has(lower)) continue;
+        seenInReviewer.add(lower);
+        const existing = map.get(lower);
+        if (existing) {
+          existing.count += 1;
+        } else {
+          map.set(lower, { display: tag, count: 1 });
+        }
+      }
+    }
+    return Array.from(map.entries())
+      .sort((a, b) => a[1].display.localeCompare(b[1].display))
+      .map(([lower, info]) => ({
+        id: lower,
+        label: `#${info.display}`,
+        meta: `${info.count}`,
+      }));
   }, [catalog]);
+
+  const tagEligibleIds = React.useMemo(
+    () => tagOptions.map((o) => o.id),
+    [tagOptions]
+  );
+
+  const subjectStatus = React.useMemo(
+    () => classifySelection(subjectSelection, subjectEligibleIds),
+    [subjectSelection, subjectEligibleIds]
+  );
+  const tagStatus = React.useMemo(
+    () => classifySelection(tagSelection, tagEligibleIds),
+    [tagSelection, tagEligibleIds]
+  );
+
+  const selectedSubjectIdSet = React.useMemo(
+    () => new Set(resolveSelectedIds(subjectSelection, subjectEligibleIds)),
+    [subjectSelection, subjectEligibleIds]
+  );
+  const selectedTagIdSet = React.useMemo(
+    () => new Set(resolveSelectedIds(tagSelection, tagEligibleIds)),
+    [tagSelection, tagEligibleIds]
+  );
 
   const filteredReviewers = React.useMemo(() => {
     const list = catalog?.reviewers ?? [];
+    if (subjectEligibleIds.length > 0 && subjectStatus === "none") return [];
+    if (tagEligibleIds.length > 0 && tagStatus === "none") return [];
+
     const q = query.trim().toLowerCase();
-    const tagLower = selectedTag.toLowerCase();
     return list.filter((reviewer) => {
       const topic = topicById.get(reviewer.topic_id);
-      if (selectedSubject !== "all" && topic?.subject_id !== selectedSubject) {
+      if (
+        subjectStatus === "partial" &&
+        (!topic?.subject_id || !selectedSubjectIdSet.has(topic.subject_id))
+      ) {
         return false;
       }
       if (
-        selectedTag !== "all" &&
-        !(reviewer.tags ?? []).some((t) => t.toLowerCase() === tagLower)
+        tagStatus === "partial" &&
+        !(reviewer.tags ?? []).some((t) =>
+          selectedTagIdSet.has(t.toLowerCase())
+        )
       ) {
         return false;
       }
@@ -129,7 +205,34 @@ export default function ReviewersPage() {
         (reviewer.tags ?? []).some((t) => t.toLowerCase().includes(q))
       );
     });
-  }, [catalog, query, selectedSubject, selectedTag, topicById, subjectById]);
+  }, [
+    catalog,
+    query,
+    subjectEligibleIds.length,
+    tagEligibleIds.length,
+    subjectStatus,
+    tagStatus,
+    selectedSubjectIdSet,
+    selectedTagIdSet,
+    topicById,
+    subjectById,
+  ]);
+
+  const listResetKey = `${query}|${subjectSelection.mode}:${
+    subjectSelection.mode === "custom" ? subjectSelection.ids.join(",") : ""
+  }|${tagSelection.mode}:${
+    tagSelection.mode === "custom" ? tagSelection.ids.join(",") : ""
+  }`;
+  const reviewersList = useIncrementalList(filteredReviewers, {
+    pageSize: 18,
+    resetKey: listResetKey,
+  });
+
+  const resetFilters = () => {
+    setQuery("");
+    setSubjectSelection(selectAllItems());
+    setTagSelection(selectAllItems());
+  };
 
   const handleToggleBookmark = (
     reviewerId: string,
@@ -161,8 +264,8 @@ export default function ReviewersPage() {
 
   const hasActiveFilters =
     Boolean(query.trim()) ||
-    selectedSubject !== "all" ||
-    selectedTag !== "all";
+    (subjectEligibleIds.length > 0 && subjectStatus !== "all") ||
+    (tagEligibleIds.length > 0 && tagStatus !== "all");
 
   return (
     <div className={PAGE_STACK_CLASS}>
@@ -209,43 +312,39 @@ export default function ReviewersPage() {
             <div
               className={cn(
                 "grid min-w-0 flex-1 gap-2 md:flex md:flex-none md:items-center",
-                availableTags.length > 0 ? "grid-cols-2" : "grid-cols-1"
+                tagOptions.length > 0 ? "grid-cols-2" : "grid-cols-1"
               )}
             >
-              <Select value={selectedSubject} onValueChange={setSelectedSubject}>
-                <SelectTrigger
-                  className="h-10 sm:h-9 w-full min-w-0 md:w-48 rounded-full px-3.5 text-xs sm:text-[13px]"
-                  aria-label="Filter by subject"
-                >
-                  <SelectValue placeholder="All subjects" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All subjects</SelectItem>
-                  {(catalog?.subjects ?? []).map((subject) => (
-                    <SelectItem key={subject.id} value={subject.id}>
-                      {subject.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <AdaptiveMultiSelect
+                variant="pill"
+                sheetTitle="Filter by subjects"
+                options={subjectOptions}
+                value={subjectSelection}
+                onApply={setSubjectSelection}
+                allLabel="All subjects"
+                emptyLabel="No subjects"
+                singularNoun="subject"
+                pluralNoun="subjects"
+                searchPlaceholder="Search subjects..."
+                ariaLabel="Filter by subject"
+                className="w-full min-w-0 md:w-48"
+              />
 
-              {availableTags.length > 0 ? (
-                <Select value={selectedTag} onValueChange={setSelectedTag}>
-                  <SelectTrigger
-                    className="h-10 sm:h-9 w-full min-w-0 md:w-40 rounded-full px-3.5 text-xs sm:text-[13px]"
-                    aria-label="Filter by tag"
-                  >
-                    <SelectValue placeholder="All tags" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All tags</SelectItem>
-                    {availableTags.map((tag) => (
-                      <SelectItem key={tag} value={tag}>
-                        #{tag}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              {tagOptions.length > 0 ? (
+                <AdaptiveMultiSelect
+                  variant="pill"
+                  sheetTitle="Filter by tags"
+                  options={tagOptions}
+                  value={tagSelection}
+                  onApply={setTagSelection}
+                  allLabel="All tags"
+                  emptyLabel="No tags"
+                  singularNoun="tag"
+                  pluralNoun="tags"
+                  searchPlaceholder="Search tags..."
+                  ariaLabel="Filter by tag"
+                  className="w-full min-w-0 md:w-40"
+                />
               ) : null}
             </div>
 
@@ -253,11 +352,7 @@ export default function ReviewersPage() {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => {
-                  setQuery("");
-                  setSelectedSubject("all");
-                  setSelectedTag("all");
-                }}
+                onClick={resetFilters}
                 className="h-9 shrink-0 rounded-full px-2.5 text-xs text-muted-foreground hover:text-foreground"
               >
                 Reset
@@ -284,14 +379,7 @@ export default function ReviewersPage() {
           }
           action={
             hasActiveFilters ? (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setQuery("");
-                  setSelectedSubject("all");
-                  setSelectedTag("all");
-                }}
-              >
+              <Button variant="outline" onClick={resetFilters}>
                 Reset filters
               </Button>
             ) : hasTopics ? (
@@ -309,8 +397,9 @@ export default function ReviewersPage() {
           }
         />
       ) : (
-        <div className={cn("grid grid-cols-1 md:grid-cols-2", CARD_GRID_GAP_CLASS)}>
-          {filteredReviewers.map((reviewer) => {
+        <div className="space-y-4">
+          <div className={cn("grid grid-cols-1 md:grid-cols-2", CARD_GRID_GAP_CLASS)}>
+            {reviewersList.visibleItems.map((reviewer) => {
             const topic = topicById.get(reviewer.topic_id);
             const subject = topic
               ? subjectById.get(topic.subject_id)
@@ -427,7 +516,14 @@ export default function ReviewersPage() {
                           <button
                             key={tag}
                             type="button"
-                            onClick={() => setSelectedTag(tag)}
+                            onClick={() =>
+                              setTagSelection(
+                                createCustomSelection(
+                                  [tag.toLowerCase()],
+                                  tagEligibleIds
+                                )
+                              )
+                            }
                             className="relative z-10 inline-flex items-center gap-0.5 rounded-full bg-surface-subtle px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-brand-soft hover:text-brand-text transition-colors cursor-pointer"
                           >
                             <Hash className="h-2.5 w-2.5 opacity-60" aria-hidden="true" />
@@ -457,6 +553,16 @@ export default function ReviewersPage() {
               </Card>
             );
           })}
+          </div>
+          <IncrementalListFooter
+            visibleCount={reviewersList.visibleItems.length}
+            totalCount={reviewersList.totalCount}
+            remainingCount={reviewersList.remainingCount}
+            pageSize={reviewersList.pageSize}
+            itemLabel="reviewers"
+            onShowMore={reviewersList.showMore}
+            onShowAll={reviewersList.showAll}
+          />
         </div>
       )}
 

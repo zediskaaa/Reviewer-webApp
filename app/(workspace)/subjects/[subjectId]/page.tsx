@@ -51,6 +51,10 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { IconTooltip } from "@/components/ui/tooltip";
 import {
+  IncrementalListFooter,
+  useIncrementalList,
+} from "@/components/ui/incremental-list";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -247,6 +251,24 @@ function SubjectDetailContent() {
       return notes.some((r) => r.title.toLowerCase().includes(q));
     });
   }, [topics, topicQuery, reviewersByTopic]);
+
+  const topicsList = useIncrementalList(filteredTopics, {
+    pageSize: 15,
+    resetKey: topicQuery,
+  });
+
+  const [expandedNoteTopics, setExpandedNoteTopics] = React.useState<Set<string>>(
+    () => new Set()
+  );
+
+  const toggleExpandedNotes = React.useCallback((topicId: string) => {
+    setExpandedNoteTopics((prev) => {
+      const next = new Set(prev);
+      if (next.has(topicId)) next.delete(topicId);
+      else next.add(topicId);
+      return next;
+    });
+  }, []);
 
   if (loading && !catalog) {
     return <SubjectDetailSkeleton />;
@@ -481,8 +503,12 @@ function SubjectDetailContent() {
         />
       ) : (
         <div className={PAGE_STACK_CLASS}>
-          {filteredTopics.map((topic) => {
+          {topicsList.visibleItems.map((topic) => {
             const notes = reviewersByTopic.get(topic.id) ?? [];
+            const notesExpanded = expandedNoteTopics.has(topic.id);
+            const visibleNotes =
+              notesExpanded || notes.length <= 5 ? notes : notes.slice(0, 5);
+            const hiddenNoteCount = notes.length - visibleNotes.length;
             const qCount = questionCountByTopic.get(topic.id) ?? 0;
             const highlighted = highlightedTopicId === topic.id;
 
@@ -603,44 +629,70 @@ function SubjectDetailContent() {
                       note&rdquo; to write one.
                     </p>
                   ) : (
-                    <ul className="space-y-2">
-                      {notes.map((reviewer) => (
-                        <li key={reviewer.id}>
-                          <Link
-                            href={`/reviewers/${reviewer.id}`}
-                            prefetch={false}
-                            className="group flex items-center justify-between gap-3 rounded-[16px] border border-border bg-surface-subtle/60 px-4 py-3.5 transition-colors hover:border-border-strong hover:bg-surface-subtle"
-                          >
-                            <div className="flex items-center gap-3 min-w-0">
-                              <ReviewersIcon
-                                className={cn(
-                                  "h-5 w-5 shrink-0",
-                                  FOLION_ICON_TONES.reviewers
-                                )}
+                    <div className="space-y-2">
+                      <ul className="space-y-2">
+                        {visibleNotes.map((reviewer) => (
+                          <li key={reviewer.id}>
+                            <Link
+                              href={`/reviewers/${reviewer.id}`}
+                              prefetch={false}
+                              className="group flex items-center justify-between gap-3 rounded-[16px] border border-border bg-surface-subtle/60 px-4 py-3.5 transition-colors hover:border-border-strong hover:bg-surface-subtle"
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                <ReviewersIcon
+                                  className={cn(
+                                    "h-5 w-5 shrink-0",
+                                    FOLION_ICON_TONES.reviewers
+                                  )}
+                                  aria-hidden="true"
+                                />
+                                <div className="min-w-0">
+                                  <p className="truncate text-sm font-medium text-foreground group-hover:text-brand-text transition-colors">
+                                    {reviewer.title}
+                                  </p>
+                                  <p className="text-xs text-subtle-foreground">
+                                    Updated {formatRelativeDate(reviewer.updated_at)}
+                                  </p>
+                                </div>
+                              </div>
+                              <ArrowRight
+                                className="h-4 w-4 shrink-0 text-subtle-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
                                 aria-hidden="true"
                               />
-                              <div className="min-w-0">
-                                <p className="truncate text-sm font-medium text-foreground group-hover:text-brand-text transition-colors">
-                                  {reviewer.title}
-                                </p>
-                                <p className="text-xs text-subtle-foreground">
-                                  Updated {formatRelativeDate(reviewer.updated_at)}
-                                </p>
-                              </div>
-                            </div>
-                            <ArrowRight
-                              className="h-4 w-4 shrink-0 text-subtle-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
-                              aria-hidden="true"
-                            />
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                      {notes.length > 5 ? (
+                        <div className="flex justify-center pt-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => toggleExpandedNotes(topic.id)}
+                            className="h-8 rounded-full px-3 text-xs font-medium text-muted-foreground hover:text-foreground"
+                          >
+                            {notesExpanded
+                              ? "Show fewer notes"
+                              : `Show ${hiddenNoteCount} more ${hiddenNoteCount === 1 ? "note" : "notes"}`}
+                          </Button>
+                        </div>
+                      ) : null}
+                    </div>
                   )}
                 </CardContent>
               </Card>
             );
           })}
+          <IncrementalListFooter
+            visibleCount={topicsList.visibleItems.length}
+            totalCount={topicsList.totalCount}
+            remainingCount={topicsList.remainingCount}
+            pageSize={topicsList.pageSize}
+            itemLabel="topics"
+            onShowMore={topicsList.showMore}
+            onShowAll={topicsList.showAll}
+          />
         </div>
       )}
 

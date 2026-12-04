@@ -26,17 +26,22 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { IconTooltip } from "@/components/ui/tooltip";
 import { QuestionBankSkeleton } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
+import { AdaptiveMultiSelect } from "@/components/ui/adaptive-multi-select";
+import {
+  IncrementalListFooter,
+  useIncrementalList,
+} from "@/components/ui/incremental-list";
+import {
+  classifySelection,
+  resolveSelectedIds,
+  selectAllItems,
+  type MultiSelectOption,
+  type MultiSelectionState,
+} from "@/lib/ui/multi-select";
 import {
   CARD_GRID_GAP_CLASS,
   PAGE_STACK_CLASS,
@@ -48,7 +53,8 @@ import { cn, formatRelativeDate } from "@/lib/utils";
 export default function BookmarksPage() {
   const { userId, catalog, reviewerById, subjectById, topicById } = useCatalog();
   const study = useLocalStudy();
-  const [selectedSubject, setSelectedSubject] = React.useState<string>("all");
+  const [subjectSelection, setSubjectSelection] =
+    React.useState<MultiSelectionState>(() => selectAllItems());
   const [activeTab, setActiveTab] = React.useState<"reviewers" | "questions">(
     "reviewers"
   );
@@ -105,21 +111,86 @@ export default function BookmarksPage() {
     [bookmarkedQIds.length, loadedState.map]
   );
 
-  const filteredReviewers = React.useMemo(
-    () =>
-      study.bookmarkedReviewers.filter(
-        (b) => selectedSubject === "all" || b.subjectId === selectedSubject
-      ),
-    [study.bookmarkedReviewers, selectedSubject]
+  const subjectOptions = React.useMemo<MultiSelectOption[]>(() => {
+    const counts = new Map<string, number>();
+    const activeEntries =
+      activeTab === "reviewers"
+        ? study.bookmarkedReviewers
+        : study.bookmarkedQuestions;
+    for (const entry of activeEntries) {
+      counts.set(entry.subjectId, (counts.get(entry.subjectId) ?? 0) + 1);
+    }
+    return (catalog?.subjects ?? []).map((s) => ({
+      id: s.id,
+      label: s.name,
+      meta: `${counts.get(s.id) ?? 0}`,
+    }));
+  }, [catalog, activeTab, study.bookmarkedReviewers, study.bookmarkedQuestions]);
+
+  const subjectEligibleIds = React.useMemo(
+    () => subjectOptions.map((o) => o.id),
+    [subjectOptions]
   );
 
-  const filteredQuestions = React.useMemo(
-    () =>
-      study.bookmarkedQuestions.filter(
-        (b) => selectedSubject === "all" || b.subjectId === selectedSubject
-      ),
-    [study.bookmarkedQuestions, selectedSubject]
+  const subjectStatus = React.useMemo(
+    () => classifySelection(subjectSelection, subjectEligibleIds),
+    [subjectSelection, subjectEligibleIds]
   );
+
+  const effectiveSubjectIds = React.useMemo(
+    () => resolveSelectedIds(subjectSelection, subjectEligibleIds),
+    [subjectSelection, subjectEligibleIds]
+  );
+
+  const effectiveSubjectSet = React.useMemo(
+    () => new Set(effectiveSubjectIds),
+    [effectiveSubjectIds]
+  );
+
+  const filteredReviewers = React.useMemo(() => {
+    if (subjectEligibleIds.length > 0 && subjectStatus === "none") return [];
+    if (subjectStatus === "all") return study.bookmarkedReviewers;
+    return study.bookmarkedReviewers.filter((b) =>
+      effectiveSubjectSet.has(b.subjectId)
+    );
+  }, [
+    study.bookmarkedReviewers,
+    subjectEligibleIds.length,
+    subjectStatus,
+    effectiveSubjectSet,
+  ]);
+
+  const filteredQuestions = React.useMemo(() => {
+    if (subjectEligibleIds.length > 0 && subjectStatus === "none") return [];
+    if (subjectStatus === "all") return study.bookmarkedQuestions;
+    return study.bookmarkedQuestions.filter((b) =>
+      effectiveSubjectSet.has(b.subjectId)
+    );
+  }, [
+    study.bookmarkedQuestions,
+    subjectEligibleIds.length,
+    subjectStatus,
+    effectiveSubjectSet,
+  ]);
+
+  const subjectResetKey = `${subjectSelection.mode}:${
+    subjectSelection.mode === "custom" ? subjectSelection.ids.join(",") : ""
+  }`;
+  const reviewersList = useIncrementalList(filteredReviewers, {
+    pageSize: 18,
+    resetKey: subjectResetKey,
+  });
+  const questionsList = useIncrementalList(filteredQuestions, {
+    pageSize: 20,
+    resetKey: subjectResetKey,
+  });
+
+  const hasSubjectFilter =
+    subjectEligibleIds.length > 0 && subjectStatus !== "all";
+  const quizSavedHref =
+    subjectStatus === "partial" && effectiveSubjectIds.length === 1
+      ? `/quiz?source=bookmarks&subject=${effectiveSubjectIds[0]}`
+      : "/quiz?source=bookmarks";
 
   return (
     <div className={PAGE_STACK_CLASS}>
@@ -128,10 +199,7 @@ export default function BookmarksPage() {
         actions={
           filteredQuestions.length > 0 ? (
             <Button asChild className={PRIMARY_ACTION_BUTTON_CLASS}>
-              <Link
-                href={`/quiz?source=bookmarks${selectedSubject !== "all" ? `&subject=${selectedSubject}` : ""}`}
-                prefetch={false}
-              >
+              <Link href={quizSavedHref} prefetch={false}>
                 <PracticeQuizIcon className="h-4 w-4" aria-hidden="true" />
                 Quiz saved questions
               </Link>
@@ -157,22 +225,20 @@ export default function BookmarksPage() {
             </TabsList>
 
             <div className="flex items-center justify-between gap-2 lg:justify-end">
-              <Select value={selectedSubject} onValueChange={setSelectedSubject}>
-                <SelectTrigger
-                  className="h-10 sm:h-9 min-w-0 flex-1 sm:flex-none sm:w-48 rounded-full px-3.5 text-xs sm:text-[13px]"
-                  aria-label="Filter bookmarks by subject"
-                >
-                  <SelectValue placeholder="All subjects" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All subjects</SelectItem>
-                  {(catalog?.subjects ?? []).map((s) => (
-                    <SelectItem key={s.id} value={s.id}>
-                      {s.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <AdaptiveMultiSelect
+                variant="pill"
+                sheetTitle="Filter by subjects"
+                options={subjectOptions}
+                value={subjectSelection}
+                onApply={setSubjectSelection}
+                allLabel="All subjects"
+                emptyLabel="No subjects"
+                singularNoun="subject"
+                pluralNoun="subjects"
+                searchPlaceholder="Search subjects..."
+                ariaLabel="Filter bookmarks by subject"
+                className="min-w-0 flex-1 sm:flex-none sm:w-48"
+              />
 
               {activeTab === "reviewers" && study.bookmarkedReviewers.length > 0 ? (
                 <Button
@@ -208,20 +274,20 @@ export default function BookmarksPage() {
             <EmptyState
               icon={ReviewersIcon}
               title={
-                selectedSubject !== "all" && study.bookmarkedReviewers.length > 0
-                  ? "No bookmarked reviewers in this subject"
+                hasSubjectFilter && study.bookmarkedReviewers.length > 0
+                  ? "No bookmarked reviewers in selected subjects"
                   : "No bookmarked reviewers"
               }
               description={
-                selectedSubject !== "all" && study.bookmarkedReviewers.length > 0
+                hasSubjectFilter && study.bookmarkedReviewers.length > 0
                   ? "Switch back to All subjects to view your other saved notes."
                   : "Bookmark any of your reviewer notes for one-click return."
               }
               action={
-                selectedSubject !== "all" && study.bookmarkedReviewers.length > 0 ? (
+                hasSubjectFilter && study.bookmarkedReviewers.length > 0 ? (
                   <Button
                     variant="outline"
-                    onClick={() => setSelectedSubject("all")}
+                    onClick={() => setSubjectSelection(selectAllItems())}
                   >
                     Show all subjects
                   </Button>
@@ -235,8 +301,9 @@ export default function BookmarksPage() {
               }
             />
           ) : (
-            <div className={cn("grid grid-cols-1 md:grid-cols-2", CARD_GRID_GAP_CLASS)}>
-              {filteredReviewers.map((entry) => {
+            <div className="space-y-4">
+              <div className={cn("grid grid-cols-1 md:grid-cols-2", CARD_GRID_GAP_CLASS)}>
+                {reviewersList.visibleItems.map((entry) => {
                 const reviewer = reviewerById.get(entry.reviewerId);
                 const topic = topicById.get(entry.topicId);
                 const subject = subjectById.get(entry.subjectId);
@@ -327,6 +394,16 @@ export default function BookmarksPage() {
                   </Card>
                 );
               })}
+              </div>
+              <IncrementalListFooter
+                visibleCount={reviewersList.visibleItems.length}
+                totalCount={reviewersList.totalCount}
+                remainingCount={reviewersList.remainingCount}
+                pageSize={reviewersList.pageSize}
+                itemLabel="reviewers"
+                onShowMore={reviewersList.showMore}
+                onShowAll={reviewersList.showAll}
+              />
             </div>
           )}
         </TabsContent>
@@ -338,20 +415,20 @@ export default function BookmarksPage() {
             <EmptyState
               icon={BookmarksIcon}
               title={
-                selectedSubject !== "all" && study.bookmarkedQuestions.length > 0
-                  ? "No bookmarked questions in this subject"
+                hasSubjectFilter && study.bookmarkedQuestions.length > 0
+                  ? "No bookmarked questions in selected subjects"
                   : "No bookmarked questions"
               }
               description={
-                selectedSubject !== "all" && study.bookmarkedQuestions.length > 0
+                hasSubjectFilter && study.bookmarkedQuestions.length > 0
                   ? "Switch back to All subjects to view your other saved questions."
                   : "Bookmark challenging questions during quizzes or flashcards to revisit them anytime."
               }
               action={
-                selectedSubject !== "all" && study.bookmarkedQuestions.length > 0 ? (
+                hasSubjectFilter && study.bookmarkedQuestions.length > 0 ? (
                   <Button
                     variant="outline"
-                    onClick={() => setSelectedSubject("all")}
+                    onClick={() => setSubjectSelection(selectAllItems())}
                   >
                     Show all subjects
                   </Button>
@@ -366,7 +443,7 @@ export default function BookmarksPage() {
             />
           ) : (
             <div className={PAGE_STACK_CLASS}>
-              {filteredQuestions.map((entry) => {
+              {questionsList.visibleItems.map((entry) => {
                 const question = questionsMap.get(entry.questionId);
                 const topic = topicById.get(entry.topicId);
                 const subject = subjectById.get(entry.subjectId);
@@ -443,6 +520,15 @@ export default function BookmarksPage() {
                   </Card>
                 );
               })}
+              <IncrementalListFooter
+                visibleCount={questionsList.visibleItems.length}
+                totalCount={questionsList.totalCount}
+                remainingCount={questionsList.remainingCount}
+                pageSize={questionsList.pageSize}
+                itemLabel="questions"
+                onShowMore={questionsList.showMore}
+                onShowAll={questionsList.showAll}
+              />
             </div>
           )}
         </TabsContent>
