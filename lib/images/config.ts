@@ -49,7 +49,7 @@ export function getGlobalStorageSoftLimitBytes(): number {
   return DEFAULT_GLOBAL_STORAGE_SOFT_LIMIT_BYTES;
 }
 
-export const MAX_RAW_UPLOAD_BYTES = 15 * 1024 * 1024; // 15 MB pre-compression ceiling
+export const MAX_RAW_UPLOAD_BYTES = 25 * 1024 * 1024; // 25 MB pre-compression ceiling (auto-compressed client-side)
 export const DEFAULT_MAX_STORED_IMAGE_BYTES = 1 * 1024 * 1024; // 1 MB standard stored limit
 export const HIGH_DETAIL_MAX_STORED_IMAGE_BYTES = Math.round(1.5 * 1024 * 1024); // 1.5 MB scientific diagram exception
 export const MAX_COMPRESSED_UPLOAD_BYTES = 2 * 1024 * 1024; // 2 MB hard DB constraint ceiling

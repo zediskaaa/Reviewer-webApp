@@ -42,6 +42,7 @@ import {
 import {
   DEFAULT_MAX_STORED_IMAGE_BYTES,
   HIGH_DETAIL_MAX_STORED_IMAGE_BYTES,
+  MAX_RAW_UPLOAD_BYTES,
   formatBytes,
   getUserImageQuotaBytes,
 } from "@/lib/images/config";
@@ -734,13 +735,8 @@ export function ImagePickerDialog({
                     : "Drop an image here or click to browse"}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  JPEG, PNG, or WebP · Max{" "}
-                  {formatBytes(
-                    highDetail
-                      ? HIGH_DETAIL_MAX_STORED_IMAGE_BYTES
-                      : DEFAULT_MAX_STORED_IMAGE_BYTES
-                  )}{" "}
-                  each
+                  JPG, PNG, or WebP · Up to {formatBytes(MAX_RAW_UPLOAD_BYTES)}{" "}
+                  (auto-compressed)
                   {allowMultiple
                     ? ` · Up to ${effectiveMax} remaining slot${effectiveMax === 1 ? "" : "s"}`
                     : ""}
@@ -786,7 +782,7 @@ export function ImagePickerDialog({
                           </p>
                           <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
                             {item.result
-                              ? `${formatBytes(item.result.byteSize)}`
+                              ? `${formatBytes(item.file.size)} → ${formatBytes(item.result.byteSize)}`
                               : formatBytes(item.file.size)}
                           </span>
                         </div>
@@ -840,7 +836,13 @@ export function ImagePickerDialog({
                           </p>
                         ) : (
                           <p className="mt-1 text-[11px] text-muted-foreground">
-                            Queued · Will compress to WebP on upload
+                            Queued · Auto-compresses under{" "}
+                            {formatBytes(
+                              highDetail
+                                ? HIGH_DETAIL_MAX_STORED_IMAGE_BYTES
+                                : DEFAULT_MAX_STORED_IMAGE_BYTES
+                            )}{" "}
+                            on upload
                           </p>
                         )}
                       </div>
@@ -881,7 +883,7 @@ export function ImagePickerDialog({
                               onClick={() => removeQueueItem(item.localId)}
                               disabled={batchUploading}
                               aria-label={`Remove ${item.file.name}`}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-destructive-text hover:bg-destructive-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             >
                               <X className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
@@ -892,7 +894,7 @@ export function ImagePickerDialog({
                             onClick={() => removeQueueItem(item.localId)}
                             disabled={batchUploading}
                             aria-label={`Remove ${item.file.name}`}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-destructive-text hover:bg-destructive-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             <X className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>

@@ -195,44 +195,92 @@ export async function compressStudyImage(
       preferredMime === "image/webp"
         ? probeWebp
         : await canvasToBlob(canvas, preferredMime, profile.initialQuality);
+    let bestMime: AllowedImageMimeType = preferredMime;
     let bestWidth = width;
     let bestHeight = height;
 
-    // Step 1: reduce quality in 0.08 steps until within targetBytes (~100-250 KB standard)
+    // Step 1: gently step down quality until within targetBytes (~100-250 KB standard)
     let quality = profile.initialQuality;
     while (
       bestBlob &&
       bestBlob.size > profile.targetBytes &&
       quality > profile.minQuality
     ) {
-      quality = Math.max(profile.minQuality, Number((quality - 0.08).toFixed(2)));
-      const candidate = await canvasToBlob(canvas, preferredMime, quality);
+      quality = Math.max(profile.minQuality, Number((quality - 0.06).toFixed(2)));
+      const candidate = await canvasToBlob(canvas, bestMime, quality);
       if (candidate && candidate.size < bestBlob.size) {
         bestBlob = candidate;
       }
     }
 
-    // Step 2: if still above maxBytes or maxStoredBytes, gently downscale dimensions (up to 4 passes)
+    // Step 2: if still above maxBytes or maxStoredBytes, smoothly downscale dimensions (up to 6 passes)
     let scalePass = 0;
     while (
       bestBlob &&
       (bestBlob.size > profile.maxBytes || bestBlob.size > profile.maxStoredBytes) &&
-      scalePass < 4 &&
-      Math.max(width, height) > 560
+      scalePass < 6 &&
+      Math.max(width, height) > 480
     ) {
       scalePass += 1;
       width = Math.max(320, Math.round(width * 0.82));
       height = Math.max(320, Math.round(height * 0.82));
-      renderForMime(width, height, preferredMime);
+      renderForMime(width, height, bestMime);
       const candidate = await canvasToBlob(
         canvas,
-        preferredMime,
+        bestMime,
         Math.max(profile.minQuality, quality)
       );
       if (candidate && candidate.size < bestBlob.size) {
         bestBlob = candidate;
         bestWidth = width;
         bestHeight = height;
+      }
+    }
+
+    // Step 3: guaranteed-fit safety net for ultra-dense/high-noise large PNGs (>1 MB even after Step 2)
+    let safetyPass = 0;
+    let safetyQuality = quality;
+    while (
+      bestBlob &&
+      bestBlob.size > profile.maxStoredBytes &&
+      safetyPass < 8
+    ) {
+      safetyPass += 1;
+      if (safetyQuality > 0.34) {
+        safetyQuality = Math.max(0.34, Number((safetyQuality - 0.08).toFixed(2)));
+      } else if (Math.max(width, height) > 240) {
+        width = Math.max(240, Math.round(width * 0.8));
+        height = Math.max(240, Math.round(height * 0.8));
+      } else {
+        break;
+      }
+
+      renderForMime(width, height, bestMime);
+      const candidate = await canvasToBlob(canvas, bestMime, safetyQuality);
+      if (candidate && candidate.size < bestBlob.size) {
+        bestBlob = candidate;
+        bestWidth = width;
+        bestHeight = height;
+      }
+
+      // On noisy photographic PNGs, compare JPEG fallback if WebP still exceeds the stored cap
+      if (
+        bestBlob &&
+        bestBlob.size > profile.maxStoredBytes &&
+        bestMime === "image/webp"
+      ) {
+        renderForMime(width, height, "image/jpeg");
+        const jpegCandidate = await canvasToBlob(
+          canvas,
+          "image/jpeg",
+          safetyQuality
+        );
+        if (jpegCandidate && jpegCandidate.size < bestBlob.size) {
+          bestBlob = jpegCandidate;
+          bestMime = "image/jpeg";
+          bestWidth = width;
+          bestHeight = height;
+        }
       }
     }
 
@@ -252,7 +300,7 @@ export async function compressStudyImage(
 
     return {
       blob: bestBlob,
-      mimeType: preferredMime,
+      mimeType: bestMime,
       width: bestWidth,
       height: bestHeight,
       byteSize: bestBlob.size,
