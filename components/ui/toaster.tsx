@@ -10,6 +10,7 @@ import {
   WarningIcon,
 } from "@/components/icons/folion-icons";
 import { useTheme } from "@/components/providers/theme-provider";
+import { registerToasterMount } from "@/lib/ui/toast";
 
 const noopSubscribe = () => () => {};
 
@@ -21,11 +22,14 @@ export function AppToaster() {
     () => false
   );
 
+  React.useEffect(() => registerToasterMount(), []);
+
   return (
     <SonnerToaster
       theme={mounted ? resolvedTheme : "system"}
       position="bottom-right"
-      visibleToasts={3}
+      visibleToasts={1}
+      expand={false}
       closeButton
       gap={10}
       offset={20}
