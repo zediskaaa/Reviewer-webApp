@@ -26,9 +26,11 @@ const config: CapacitorConfig = {
       launchAutoHide: true,
       showSpinner: false,
     },
+    SystemBars: {
+      insetsHandling: "disable",
+    },
     Keyboard: {
       resize: KeyboardResize.Native,
-      resizeOnFullScreen: true,
     },
     StatusBar: {
       overlaysWebView: false,

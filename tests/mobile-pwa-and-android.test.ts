@@ -179,6 +179,7 @@ describe("Android Capacitor project hardening & Play Store compliance invariants
     expect(capConfig).toContain("webContentsDebuggingEnabled: false");
     expect(capConfig).toContain('errorPath: "offline.html"');
     expect(capConfig).toContain(`appendUserAgent: "${FOLION_ANDROID_UA_TOKEN}/1.0"`);
+    expect(capConfig).toContain('insetsHandling: "disable"');
     // Must never hardcode a dark WebView/Splash background that causes black flashes in Light Mode
     expect(capConfig).not.toContain("#0E0E11");
 
@@ -248,6 +249,8 @@ describe("Android Capacitor project hardening & Play Store compliance invariants
     expect(mainActivity).toContain("FolionNativeSplash");
     expect(mainActivity).toContain("configureSafeAreaSystemBars");
     expect(mainActivity).toContain("WindowInsetsCompat.Type.displayCutout()");
+    expect(mainActivity).toContain("ViewGroup.MarginLayoutParams");
+    expect(mainActivity).toContain("setMargins(");
 
     // Official complete rounded-square splash logo (Picture 1) must be used on Android & PWA
     expect(
@@ -279,6 +282,7 @@ describe("Android Capacitor project hardening & Play Store compliance invariants
     expect(css).toContain("folio-app-launch-splash");
     expect(css).toContain(".folio-app-header");
     expect(css).toContain("env(safe-area-inset-top");
+    expect(css).toContain("var(--safe-area-inset-top");
 
     const headerSrc = readRepoFile("components/layout/header.tsx");
     expect(headerSrc).toContain("folio-app-header");

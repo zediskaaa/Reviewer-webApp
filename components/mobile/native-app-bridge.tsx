@@ -77,7 +77,6 @@ export function NativeAppBridge() {
     void import("@capacitor/status-bar")
       .then(async ({ StatusBar, Style }) => {
         if (cancelled) return;
-        await StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});
         await StatusBar.setStyle({
           style: dark ? Style.Dark : Style.Light,
         }).catch(() => {});

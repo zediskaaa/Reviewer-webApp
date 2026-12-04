@@ -176,10 +176,15 @@ public class MainActivity extends BridgeActivity {
     }
 
     /**
-     * Applies Android 15/16 (API 35/36) edge-to-edge WindowInsets cleanly onto the
-     * WebView's host container (system bars, display cutouts/notches, and IME keyboard)
-     * while leaving the launch splash overlay true edge-to-edge. Returning CONSUMED
-     * prevents double top padding inside the WebView.
+     * Applies Android 15/16 (API 35/36) edge-to-edge WindowInsets physically onto the
+     * WebView via MarginLayoutParams (system bars, display cutouts/notches, and IME
+     * keyboard) while keeping the CoordinatorLayout host painted with the active theme
+     * surface color behind the status/nav bars and keeping the launch intro edge-to-edge.
+     *
+     * Applying margins directly to the WebView (instead of CoordinatorLayout padding)
+     * guarantees the Folionz header can never sit underneath the Android status bar or
+     * camera cutout on any OEM or WebView version, while zeroing forwarded system bar
+     * insets prevents double top spacing inside CSS.
      */
     private void configureSafeAreaSystemBars(boolean initialDark) {
         if (this.bridge == null) {
@@ -198,20 +203,52 @@ public class MainActivity extends BridgeActivity {
         applySurfaceTheme(initialDark);
 
         ViewCompat.setOnApplyWindowInsetsListener(container, (view, windowInsets) -> {
-            Insets safeInsets = windowInsets.getInsets(
+            Insets barAndCutout = windowInsets.getInsets(
                 WindowInsetsCompat.Type.systemBars()
                     | WindowInsetsCompat.Type.displayCutout()
-                    | WindowInsetsCompat.Type.ime()
             );
-            this.lastLeftSafeInsetPx = safeInsets.left;
-            this.lastTopSafeInsetPx = safeInsets.top;
-            view.setPadding(
-                safeInsets.left,
-                safeInsets.top,
-                safeInsets.right,
-                safeInsets.bottom
-            );
-            return WindowInsetsCompat.CONSUMED;
+            Insets imeInsets = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
+            int effectiveBottom = Math.max(barAndCutout.bottom, imeInsets.bottom);
+
+            this.lastLeftSafeInsetPx = barAndCutout.left;
+            this.lastTopSafeInsetPx = barAndCutout.top;
+
+            ViewGroup.LayoutParams rawParams = webView.getLayoutParams();
+            if (rawParams instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) rawParams;
+                if (
+                    lp.leftMargin != barAndCutout.left
+                        || lp.topMargin != barAndCutout.top
+                        || lp.rightMargin != barAndCutout.right
+                        || lp.bottomMargin != effectiveBottom
+                ) {
+                    lp.setMargins(
+                        barAndCutout.left,
+                        barAndCutout.top,
+                        barAndCutout.right,
+                        effectiveBottom
+                    );
+                    webView.setLayoutParams(lp);
+                }
+            } else {
+                view.setPadding(
+                    barAndCutout.left,
+                    barAndCutout.top,
+                    barAndCutout.right,
+                    effectiveBottom
+                );
+            }
+
+            // Explicitly zero forwarded system bar insets instead of returning CONSUMED
+            // so Chromium recalculates layout cleanly without double CSS top padding.
+            return new WindowInsetsCompat.Builder(windowInsets)
+                .setInsets(
+                    WindowInsetsCompat.Type.systemBars()
+                        | WindowInsetsCompat.Type.displayCutout(),
+                    Insets.NONE
+                )
+                .setInsets(WindowInsetsCompat.Type.ime(), Insets.NONE)
+                .build();
         });
         ViewCompat.requestApplyInsets(container);
     }

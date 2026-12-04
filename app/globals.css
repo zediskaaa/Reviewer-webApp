@@ -1730,10 +1730,10 @@
   align-items: center;
   justify-content: center;
   padding:
-    calc(1.75rem + env(safe-area-inset-top, 0px))
-    max(1rem, env(safe-area-inset-right, 0px))
-    calc(2rem + env(safe-area-inset-bottom, 0px))
-    max(1rem, env(safe-area-inset-left, 0px));
+    calc(1.75rem + max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px)))
+    max(1rem, env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px))
+    calc(2rem + max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px)))
+    max(1rem, env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
 }
 
 .folio-auth-form-stage {
@@ -2496,28 +2496,47 @@ html[data-folion-pwa-splash="exiting"] .folio-app-launch-wordmark {
    Folionz Shared Safe-Area Layout Primitives (Android App + iOS/iPadOS/Android PWA)
    ============================================================================ */
 .folio-safe-top {
-  padding-top: env(safe-area-inset-top, 0px);
+  padding-top: max(
+    env(safe-area-inset-top, 0px),
+    var(--safe-area-inset-top, 0px)
+  );
 }
 
 .folio-safe-bottom {
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-bottom: max(
+    env(safe-area-inset-bottom, 0px),
+    var(--safe-area-inset-bottom, 0px)
+  );
 }
 
 .folio-safe-x {
-  padding-left: env(safe-area-inset-left, 0px);
-  padding-right: env(safe-area-inset-right, 0px);
+  padding-left: max(
+    env(safe-area-inset-left, 0px),
+    var(--safe-area-inset-left, 0px)
+  );
+  padding-right: max(
+    env(safe-area-inset-right, 0px),
+    var(--safe-area-inset-right, 0px)
+  );
 }
 
 /* Shared sticky app header safe-area breathing room:
-   - iPhone / iPad / Android PWA: respects dynamic island, notch & status bar via env(safe-area-inset-top)
-   - Android installed app: MainActivity applies native WindowInsetsCompat systemBars/cutout padding;
-     adding a subtle 4px top cushion ensures balanced native spacing without double-insetting. */
+   - Honors standard CSS env(safe-area-inset-top) on iPhone/iPad PWAs and mobile browsers
+   - Also honors Capacitor 8 SystemBars' injected --safe-area-inset-top variable so both
+     existing and updated Android APK builds never sit underneath the system status bar
+   - On Android v1.0.4+, MainActivity physically insets WebView via MarginLayoutParams so
+     both env() and --safe-area-inset-top stay 0px with zero double padding. */
 .folio-app-header {
-  padding-top: env(safe-area-inset-top, 0px);
+  padding-top: max(
+    env(safe-area-inset-top, 0px),
+    var(--safe-area-inset-top, 0px)
+  );
 }
 
 html[data-folion-shell="pwa"] .folio-app-header {
-  padding-top: calc(env(safe-area-inset-top, 0px) + 4px);
+  padding-top: calc(
+    max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px)) + 4px
+  );
 }
 
 html[data-folion-shell="android"] .folio-app-header {
