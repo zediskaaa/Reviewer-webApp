@@ -15,6 +15,7 @@ import {
 } from "@/lib/supabase/auth-helpers";
 import { loginSchema } from "@/lib/validation/schemas";
 import { notifySuccess } from "@/lib/ui/toast";
+import { flushNativeAuthCookies } from "@/lib/mobile/native-cookies";
 import { navigateAcrossAuthBoundary } from "@/lib/routing/auth-navigation";
 import { startNavigationProgress } from "@/components/ui/navigation-progress";
 import type { z } from "zod";
@@ -72,6 +73,45 @@ function LoginFormContent() {
       window.removeEventListener("pageshow", handlePageShow);
     };
   }, []);
+
+  // Recover seamlessly if a signed-in user landed on /login (e.g., WebView bfcache or
+  // reconnect after offline) without making unauthenticated visitors perform network calls.
+  React.useEffect(() => {
+    if (errorParam || resetSuccess || deletedSuccess) return;
+    let cancelled = false;
+
+    const recoverExistingSession = async () => {
+      try {
+        const supabase = createClient();
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (cancelled || !session) return;
+
+        const {
+          data: { user },
+          error,
+        } = await supabase.auth.getUser();
+        if (cancelled || error || !user) return;
+        if (isUserSuspended(user) || !isUserEmailVerified(user)) return;
+
+        flushNativeAuthCookies();
+        const adminAccount = isAdminUser(user);
+        const destination = resolveAuthenticatedDestination(user, nextParam);
+        submitLockRef.current = true;
+        setPhase(adminAccount ? "redirecting_admin" : "redirecting_workspace");
+        startNavigationProgress();
+        navigateAcrossAuthBoundary(destination);
+      } catch {
+        // Stay on /login if session check fails
+      }
+    };
+
+    void recoverExistingSession();
+    return () => {
+      cancelled = true;
+    };
+  }, [errorParam, resetSuccess, deletedSuccess, nextParam]);
 
   const openLegal = (doc: LegalDocId) => {
     setLegalDoc(doc);
@@ -178,6 +218,8 @@ function LoginFormContent() {
       const adminAccount = isAdminUser(user);
       const destination = resolveAuthenticatedDestination(user, nextParam);
 
+      // Flush auth cookies to Android WebView SQLite immediately before full-document navigation
+      flushNativeAuthCookies();
       notifySuccess("Signed in");
       beginRedirect(
         destination,

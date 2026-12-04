@@ -1,4 +1,5 @@
 import type { User } from "@supabase/supabase-js";
+import { getUserWithTransientRetry } from "@/lib/supabase/cookie-options";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import {
   isAdminRoutePath,
@@ -43,7 +44,7 @@ export interface VerifiedAuthState {
  */
 export async function getVerifiedAuthState(): Promise<VerifiedAuthState> {
   const supabase = await createServerSupabaseClient();
-  const { data, error } = await supabase.auth.getUser();
+  const { data, error } = await getUserWithTransientRetry(supabase);
 
   if (error || !data.user) {
     return {

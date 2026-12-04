@@ -27,6 +27,7 @@ import { IconTooltip } from "@/components/ui/tooltip";
 import { BrandMark } from "@/components/ui/brand-mark";
 import { notifyError, notifyInfo } from "@/lib/ui/toast";
 import { playSound } from "@/lib/audio/sound-engine";
+import { flushNativeAuthCookies } from "@/lib/mobile/native-cookies";
 import { navigateAcrossAuthBoundary } from "@/lib/routing/auth-navigation";
 import { startNavigationProgress } from "@/components/ui/navigation-progress";
 import { cn } from "@/lib/utils";
@@ -86,6 +87,7 @@ export function SidebarNavigation({
         notifyError("Unable to sign out", error);
         return;
       }
+      flushNativeAuthCookies();
       redirecting = true;
       notifyInfo("Signed out", {
         description: "Cached content was cleared from this browser.",

@@ -1,5 +1,9 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import {
+  getAuthCookieOptions,
+  getUserWithTransientRetry,
+} from "@/lib/supabase/cookie-options";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import {
   isAdminRoutePath,
@@ -48,9 +52,29 @@ function createNoStoreRedirect(
 
 export async function updateAppSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
+  const pathname = request.nextUrl.pathname;
+
+  // Allow auth confirmation, signout handlers, public legal/account-deletion/offline pages,
+  // and API routes directly:
+  // - Public download routes require no auth.
+  // - Protected `/api/assets/*` routes enforce `requireApiVerifiedUser()` themselves.
+  // Skipping duplicate `getUser()` here prevents parallel image/asset fetches from racing
+  // to rotate the same refresh token and interleaving chunked auth cookies.
+  if (
+    pathname.startsWith("/auth/") ||
+    pathname.startsWith("/api/") ||
+    PUBLIC_UNAUTH_ROUTES.has(pathname)
+  ) {
+    return supabaseResponse;
+  }
+
   const { url, publishableKey } = getSupabaseEnv();
+  const isSecure =
+    request.nextUrl.protocol === "https:" ||
+    request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() === "https";
 
   const supabase = createServerClient(url, publishableKey, {
+    cookieOptions: getAuthCookieOptions(isSecure),
     cookies: {
       getAll() {
         return request.cookies.getAll();
@@ -70,50 +94,25 @@ export async function updateAppSession(request: NextRequest) {
     },
   });
 
-  const pathname = request.nextUrl.pathname;
-
-  // Allow auth confirmation, signout handlers, public legal/account-deletion/offline pages,
-  // and public Android release download endpoints directly with zero redundant auth queries
-  if (
-    pathname.startsWith("/auth/") ||
-    pathname.startsWith("/api/download/") ||
-    PUBLIC_UNAUTH_ROUTES.has(pathname)
-  ) {
-    return supabaseResponse;
-  }
-
-  // Server-confirmed user lookup immediately catches suspended or revoked sessions
+  // Server-confirmed user lookup immediately catches suspended or revoked sessions,
+  // with a single retry on transient network/5xx blips so flaky mobile data never
+  // falsely logs out a signed-in user.
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await getUserWithTransientRetry(supabase);
 
-  const isApiRoute = pathname.startsWith("/api/");
   const isAuthPage = PUBLIC_AUTH_ROUTES.has(pathname);
   const isAdminRoute = isAdminRoutePath(pathname);
 
-  // 1. Suspended user: revoke cookies and redirect (or return 403 JSON for API routes)
+  // 1. Suspended user: revoke cookies and redirect
   if (user && isUserSuspended(user)) {
     await supabase.auth.signOut();
-    if (isApiRoute) {
-      return applyCookies(
-        supabaseResponse,
-        NextResponse.json(
-          { error: "Your account has been suspended." },
-          { status: 403, headers: { "Cache-Control": "private, no-store" } }
-        )
-      );
-    }
     if (pathname !== "/login") {
       const target = request.nextUrl.clone();
       target.pathname = "/login";
       target.search = "?error=suspended";
       return createNoStoreRedirect(supabaseResponse, target);
     }
-    return supabaseResponse;
-  }
-
-  // API routes enforce authentication and return structured JSON 401/403 responses themselves
-  if (isApiRoute) {
     return supabaseResponse;
   }
 

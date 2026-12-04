@@ -5,6 +5,7 @@ import { loadCatalog, type CatalogLoadResult } from "@/lib/cache/repository";
 import { clearAllContentCache } from "@/lib/cache/indexed-db";
 import { revokeAllStudyImageObjectUrls } from "@/lib/images/storage";
 import { clearServiceWorkerCaches } from "@/components/pwa/pwa-runtime";
+import { useAuthSessionPersistence } from "@/hooks/use-auth-session-persistence";
 import { getSoundPreferences, STUDY_STORE_EVENT } from "@/lib/storage/local-store";
 import { soundEngine } from "@/lib/audio/sound-engine";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
@@ -100,6 +101,9 @@ export function WorkspaceProvider({
   const [suppressedSources, setSuppressedSources] = React.useState<string[]>(
     []
   );
+
+  // Keep Supabase session cookies refreshed & flushed on Android/PWA/web while signed in
+  useAuthSessionPersistence(Boolean(userId));
 
   const setSourceSuppressed = React.useCallback(
     (id: string, active: boolean) => {

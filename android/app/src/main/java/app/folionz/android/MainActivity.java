@@ -116,10 +116,31 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
+    public void onPause() {
+        flushWebViewCookies();
+        super.onPause();
+    }
+
+    @Override
+    public void onStop() {
+        flushWebViewCookies();
+        super.onStop();
+    }
+
+    @Override
     public void onDestroy() {
+        flushWebViewCookies();
         mainHandler.removeCallbacksAndMessages(null);
         stopIntroAnimations();
         super.onDestroy();
+    }
+
+    private void flushWebViewCookies() {
+        try {
+            CookieManager.getInstance().flush();
+        } catch (Exception ignored) {
+            // Non-blocking best-effort SQLite cookie persistence
+        }
     }
 
     private void seedAppShellCookie() {
@@ -781,6 +802,11 @@ public class MainActivity extends BridgeActivity {
         public void syncThemeWithPreference(boolean isDark, String preference) {
             persistThemePreference(isDark, preference);
             mainHandler.post(() -> applySurfaceTheme(isDark));
+        }
+
+        @JavascriptInterface
+        public void flushCookies() {
+            flushWebViewCookies();
         }
     }
 }

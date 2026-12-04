@@ -34,6 +34,7 @@ import {
 } from "@/hooks/use-back-navigation-layer";
 import { notifyError, notifyInfo } from "@/lib/ui/toast";
 import { playSound } from "@/lib/audio/sound-engine";
+import { flushNativeAuthCookies } from "@/lib/mobile/native-cookies";
 import { navigateAcrossAuthBoundary } from "@/lib/routing/auth-navigation";
 import { startNavigationProgress } from "@/components/ui/navigation-progress";
 import type { LegalDocId } from "@/lib/legal/policies";
@@ -286,6 +287,7 @@ export function FloatingNavigationDock() {
         notifyError("Unable to sign out", error);
         return;
       }
+      flushNativeAuthCookies();
       redirecting = true;
       detachBackNavigationSentinels();
       closeMore(false);

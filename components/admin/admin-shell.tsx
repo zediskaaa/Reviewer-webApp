@@ -13,6 +13,7 @@ import {
   UsersIcon,
 } from "@/components/icons/folion-icons";
 import { adminSignOutAction } from "@/features/admin/user-actions";
+import { useAuthSessionPersistence } from "@/hooks/use-auth-session-persistence";
 import { clearAllContentCache } from "@/lib/cache/indexed-db";
 import { revokeAllStudyImageObjectUrls } from "@/lib/images/storage";
 import { BrandMark } from "@/components/ui/brand-mark";
@@ -36,6 +37,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
+
+  useAuthSessionPersistence(true);
 
   const handleSignOut = React.useCallback(async () => {
     setSigningOut(true);

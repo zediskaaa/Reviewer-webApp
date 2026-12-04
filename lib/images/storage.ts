@@ -10,6 +10,7 @@ import {
   getCachedImageBlob,
   setCachedImageBlob,
 } from "@/lib/cache/image-cache";
+import { createClient } from "@/lib/supabase/client";
 
 export interface UploadedStudyImage {
   imageId: string;
@@ -416,6 +417,17 @@ async function getSessionSignedDownloadUrl(
     }
   } else {
     sessionSignedUrls.delete(key);
+  }
+
+  // Coalesce any due JWT refresh behind GoTrue's single browser Web Lock before
+  // parallel image requests hit `/api/assets/*/url`, preventing concurrent
+  // server-side refresh-token rotation races and chunked cookie corruption.
+  if (typeof window !== "undefined") {
+    try {
+      await createClient().auth.getSession();
+    } catch {
+      // Non-fatal: proceed and let the API route evaluate session state
+    }
   }
 
   const response = await fetch(
