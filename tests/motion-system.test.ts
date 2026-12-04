@@ -7,6 +7,7 @@ import {
   extractElementOrigin,
   prefersReducedMotion,
   resolveDirectionalStep,
+  resolveThemeSnapshotViewport,
 } from "@/lib/ui/motion";
 
 describe("centralized folionz motion scale & timing bounds", () => {
@@ -35,21 +36,54 @@ describe("centralized folionz motion scale & timing bounds", () => {
 });
 
 describe("circular theme reveal geometry & pointer/keyboard origin extraction", () => {
-  it("computes the exact radius needed to reach the farthest viewport corner", () => {
-    // Top-right button on a 390x844 mobile viewport -> farthest corner is bottom-left (0, 844)
+  it("computes a reveal radius that cleanly overshoots the farthest viewport corner", () => {
+    // Top-right button on a 390x844 mobile viewport -> farthest corner is lower-left (0, 844)
+    const mobileExact = Math.hypot(360, 844 - 32);
     const mobileRadius = computeThemeRevealRadius(360, 32, 390, 844);
-    expect(mobileRadius).toBe(Math.ceil(Math.hypot(360, 844 - 32)));
+    expect(mobileRadius).toBeGreaterThan(Math.ceil(mobileExact));
+    expect(mobileRadius).toBe(Math.ceil(mobileExact * 1.06) + 24);
 
-    // Exact center of a 1000x1000 viewport -> distance to any corner is hypot(500, 500)
+    // Registration page toggle near top-right on 1440x900 desktop -> clears lower-left corner cleanly
+    const desktopExact = Math.hypot(910, 900 - 170);
+    const desktopRadius = computeThemeRevealRadius(910, 170, 1440, 900);
+    expect(desktopRadius).toBeGreaterThan(Math.ceil(desktopExact));
+
+    // Exact center of a 1000x1000 viewport -> overshoots all 4 corners evenly
+    const centerExact = Math.hypot(500, 500);
     const centerRadius = computeThemeRevealRadius(500, 500, 1000, 1000);
-    expect(centerRadius).toBe(Math.ceil(Math.hypot(500, 500)));
+    expect(centerRadius).toBeGreaterThan(Math.ceil(centerExact));
 
     // Clamps out-of-bounds coordinates cleanly without NaN or negative values
+    const clampedExact = Math.hypot(1440, 900);
     const clamped = computeThemeRevealRadius(-50, 9999, 1440, 900);
-    expect(clamped).toBe(Math.ceil(Math.hypot(1440, 900)));
+    expect(clamped).toBe(Math.ceil(clampedExact * 1.06) + 24);
   });
 
-  it("extracts pointer coordinates when clicked and falls back to button center on keyboard activation", () => {
+  it("accounts for mobile dynamic browser toolbars without inflating desktop windows", () => {
+    // Mobile phone with collapsible URL bar: innerHeight=710, full screen/lvh=844
+    const mobile = resolveThemeSnapshotViewport({
+      innerWidth: 390,
+      innerHeight: 710,
+      clientWidth: 390,
+      clientHeight: 710,
+      screenHeight: 844,
+      isCoarsePointer: true,
+    });
+    expect(mobile).toEqual({ width: 390, height: 844 });
+
+    // Desktop half-screen window on 1920x1080 monitor must NOT inflate to 1080
+    const desktop = resolveThemeSnapshotViewport({
+      innerWidth: 960,
+      innerHeight: 720,
+      clientWidth: 945,
+      clientHeight: 720,
+      screenHeight: 1080,
+      isCoarsePointer: false,
+    });
+    expect(desktop).toEqual({ width: 960, height: 720 });
+  });
+
+  it("anchors concentrically to the toggle button center and falls back to pointer coordinates", () => {
     const fakeEl = {
       getBoundingClientRect: () => ({
         left: 340,
@@ -59,16 +93,26 @@ describe("circular theme reveal geometry & pointer/keyboard origin extraction", 
       }),
     } as unknown as HTMLElement;
 
+    // Even when clicked near the button edge, anchors cleanly to optical button center (360, 32)
     expect(
-      extractElementOrigin(fakeEl, { clientX: 355, clientY: 28 })
-    ).toEqual({ x: 355, y: 28 });
+      extractElementOrigin(fakeEl, { clientX: 344, clientY: 16 })
+    ).toEqual({ x: 360, y: 32 });
 
-    // Keyboard Enter/Space fires click with clientX=0, clientY=0 -> use element center
+    // Keyboard Enter/Space fires click with clientX=0, clientY=0 -> exact button center
     expect(
       extractElementOrigin(fakeEl, { clientX: 0, clientY: 0 })
     ).toEqual({ x: 360, y: 32 });
 
+    // Without element bounds, uses valid pointer coordinates
+    expect(
+      extractElementOrigin(null, { clientX: 250.4, clientY: 88.6 })
+    ).toEqual({ x: 250, y: 89 });
+
     expect(extractElementOrigin(null, { clientX: 0, clientY: 0 })).toBeUndefined();
+  });
+
+  it("uses a balanced non-stalling theme reveal curve", () => {
+    expect(MOTION_EASINGS.theme).toBe("cubic-bezier(0.4, 0, 0.2, 1)");
   });
 
   it("safely returns false for prefersReducedMotion in SSR/Node environments", () => {

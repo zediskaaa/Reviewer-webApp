@@ -10,8 +10,10 @@ import {
 } from "@/lib/storage/local-store";
 import {
   MOTION_DURATIONS,
+  MOTION_EASINGS,
   computeThemeRevealRadius,
   prefersReducedMotion,
+  resolveThemeSnapshotViewport,
   type ThemeTransitionOrigin,
 } from "@/lib/ui/motion";
 
@@ -43,6 +45,15 @@ function applyThemeClass(resolved: "light" | "dark") {
     root.classList.remove("dark");
   }
   root.style.colorScheme = resolved;
+
+  // Keep mobile browser chrome / standalone PWA status bar synced with manual theme changes
+  const themeColor = resolved === "dark" ? "#0E0E11" : "#F2F2F2";
+  const metas = document.querySelectorAll<HTMLMetaElement>(
+    'meta[name="theme-color"]'
+  );
+  metas.forEach((meta) => {
+    meta.setAttribute("content", themeColor);
+  });
 }
 
 function subscribeThemePref(onStoreChange: () => void): () => void {
@@ -86,6 +97,34 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const fallbackTimerRef = React.useRef<number | null>(null);
   const activeTransitionRef = React.useRef<ViewTransitionHandle | null>(null);
+  const activeAnimationRef = React.useRef<Animation | null>(null);
+  const transitionTokenRef = React.useRef(0);
+
+  const cleanupViewTransitionState = React.useCallback(() => {
+    if (activeAnimationRef.current) {
+      try {
+        activeAnimationRef.current.cancel();
+      } catch {
+        // Ignore already-finished animations
+      }
+      activeAnimationRef.current = null;
+    }
+    if (activeTransitionRef.current) {
+      try {
+        activeTransitionRef.current.skipTransition?.();
+      } catch {
+        // Ignore already-settled transition handles
+      }
+      activeTransitionRef.current = null;
+    }
+    if (typeof document !== "undefined") {
+      const root = document.documentElement;
+      root.classList.remove("folio-theme-vt-active");
+      root.style.removeProperty("--theme-reveal-x");
+      root.style.removeProperty("--theme-reveal-y");
+      root.style.removeProperty("--theme-reveal-r");
+    }
+  }, []);
 
   React.useEffect(() => {
     applyThemeClass(resolvedTheme);
@@ -96,14 +135,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       if (fallbackTimerRef.current !== null) {
         window.clearTimeout(fallbackTimerRef.current);
       }
+      cleanupViewTransitionState();
       if (typeof document !== "undefined") {
-        document.documentElement.classList.remove(
-          "folio-theme-transitioning",
-          "folio-theme-vt-active"
-        );
+        document.documentElement.classList.remove("folio-theme-transitioning");
       }
     };
-  }, []);
+  }, [cleanupViewTransitionState]);
 
   const transitionToTheme = React.useCallback(
     (nextPref: ThemePreference, origin?: ThemeTransitionOrigin) => {
@@ -119,27 +156,31 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       const root = document.documentElement;
       const reduced = prefersReducedMotion();
 
-      // Interrupt any in-flight View Transition cleanly on rapid repeated toggles
-      if (activeTransitionRef.current) {
-        try {
-          activeTransitionRef.current.skipTransition?.();
-        } catch {
-          // Ignore already-settled transition handles
-        }
-        activeTransitionRef.current = null;
-        root.classList.remove("folio-theme-vt-active");
-      }
+      // Advance monotonic token & cleanly cancel any in-flight transition on rapid toggles
+      const token = transitionTokenRef.current + 1;
+      transitionTokenRef.current = token;
+      cleanupViewTransitionState();
 
       const docWithVt = document as DocumentWithViewTransition;
       const supportsViewTransition =
         typeof docWithVt.startViewTransition === "function";
 
       if (supportsViewTransition && !reduced) {
-        const vw = window.innerWidth || 1024;
-        const vh = window.innerHeight || 768;
-        const originX = origin?.x ?? Math.round(vw / 2);
-        const originY = origin?.y ?? Math.round(vh * 0.08);
-        const endRadius = computeThemeRevealRadius(originX, originY, vw, vh);
+        const snapshot = resolveThemeSnapshotViewport();
+        const originX = Math.min(
+          snapshot.width,
+          Math.max(0, Math.round(origin?.x ?? snapshot.width / 2))
+        );
+        const originY = Math.min(
+          snapshot.height,
+          Math.max(0, Math.round(origin?.y ?? snapshot.height * 0.08))
+        );
+        const endRadius = computeThemeRevealRadius(
+          originX,
+          originY,
+          snapshot.width,
+          snapshot.height
+        );
 
         root.style.setProperty("--theme-reveal-x", `${originX}px`);
         root.style.setProperty("--theme-reveal-y", `${originY}px`);
@@ -158,8 +199,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
           void transition.ready
             .then(() => {
-              if (activeTransitionRef.current !== transition) return;
-              root.animate(
+              if (transitionTokenRef.current !== token) return;
+              const anim = root.animate(
                 {
                   clipPath: [
                     `circle(0px at ${originX}px ${originY}px)`,
@@ -168,10 +209,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
                 },
                 {
                   duration: MOTION_DURATIONS.themeMs,
-                  easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+                  easing: MOTION_EASINGS.theme,
+                  fill: "both",
                   pseudoElement: "::view-transition-new(root)",
                 }
               );
+              activeAnimationRef.current = anim;
             })
             .catch(() => {
               // Ignore aborted transitions when rapidly toggled
@@ -179,16 +222,19 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
           void transition.finished
             .finally(() => {
-              if (activeTransitionRef.current === transition) {
+              if (transitionTokenRef.current === token) {
+                activeAnimationRef.current = null;
                 activeTransitionRef.current = null;
                 root.classList.remove("folio-theme-vt-active");
+                root.style.removeProperty("--theme-reveal-x");
+                root.style.removeProperty("--theme-reveal-y");
+                root.style.removeProperty("--theme-reveal-r");
               }
             })
             .catch(() => undefined);
           return;
         } catch {
-          root.classList.remove("folio-theme-vt-active");
-          activeTransitionRef.current = null;
+          cleanupViewTransitionState();
         }
       }
 
@@ -207,7 +253,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       applyThemeClass(nextResolved);
       setThemePreference(nextPref);
     },
-    [resolvedTheme]
+    [resolvedTheme, cleanupViewTransitionState]
   );
 
   const setTheme = React.useCallback(
