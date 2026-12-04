@@ -243,19 +243,14 @@ export function ImageOcclusionEditor({
   return (
     <div className="space-y-4">
       {!imageId ? (
-        <div className="rounded-2xl border-2 border-dashed border-border-strong bg-surface-subtle p-8 text-center space-y-3">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-soft text-brand-text">
-            <ImagePlus className="h-6 w-6" aria-hidden="true" />
+        <div className="rounded-2xl border-2 border-dashed border-border-strong bg-surface-subtle p-6 text-center space-y-3">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-soft text-brand-text">
+            <ImagePlus className="h-5 w-5" aria-hidden="true" />
           </div>
-          <div>
-            <p className="text-sm font-medium text-foreground">
-              Choose a diagram or image to mask
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Upload a new compressed diagram or reuse any image already in your private library.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+          <p className="text-sm font-medium text-foreground">
+            Choose a diagram or image to mask
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
             <Button type="button" onClick={() => setPickerOpen(true)}>
               <ImagePlus className="h-4 w-4" aria-hidden="true" />
               Select or upload image

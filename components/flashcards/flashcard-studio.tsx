@@ -838,90 +838,99 @@ export function FlashcardStudio() {
 
             {/* Scope, Queue & Study Mode Controls */}
             <Card>
-              <CardContent className="space-y-3 p-4 sm:p-5">
-                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-                  <Select
-                    value={subjectId}
-                    onValueChange={(next) => {
-                      setSubjectOverride(next);
-                      setTopicOverride("all");
-                      setSelectedTag("all");
-                      setCustomSession(null);
-                      resetSessionCursor();
-                    }}
+              <CardContent className="space-y-3 p-4 sm:px-5 sm:py-4">
+                <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2">
+                  <div
+                    className={cn(
+                      "grid grid-cols-2 gap-2 sm:flex sm:flex-1 sm:items-center",
+                      availableTags.length > 0
+                        ? "sm:min-w-[396px]"
+                        : "sm:min-w-[272px]"
+                    )}
                   >
-                    <SelectTrigger
-                      className="h-11 sm:h-10 w-full sm:w-48 rounded-full"
-                      aria-label="Select subject"
-                    >
-                      <SelectValue placeholder="All subjects" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All subjects</SelectItem>
-                      {(catalog?.subjects ?? []).map((s) => (
-                        <SelectItem key={s.id} value={s.id}>
-                          {s.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-
-                  <Select
-                    value={topicId}
-                    onValueChange={(next) => {
-                      setTopicOverride(next);
-                      setSelectedTag("all");
-                      setCustomSession(null);
-                      resetSessionCursor();
-                    }}
-                  >
-                    <SelectTrigger
-                      className="h-11 sm:h-10 w-full sm:w-52 rounded-full"
-                      aria-label="Select topic"
-                    >
-                      <SelectValue placeholder="All topics" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All topics</SelectItem>
-                      {availableTopics.map((t) => (
-                        <SelectItem key={t.id} value={t.id}>
-                          {t.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-
-                  {availableTags.length > 0 ? (
                     <Select
-                      value={selectedTag}
+                      value={subjectId}
                       onValueChange={(next) => {
-                        setSelectedTag(next);
+                        setSubjectOverride(next);
+                        setTopicOverride("all");
+                        setSelectedTag("all");
                         setCustomSession(null);
                         resetSessionCursor();
                       }}
                     >
                       <SelectTrigger
-                        className="h-11 sm:h-10 w-full sm:w-44 rounded-full"
-                        aria-label="Filter by tag"
+                        className="h-11 sm:h-9 w-full min-w-0 overflow-hidden sm:flex-1 rounded-full px-3.5 py-0 text-[13px] sm:text-xs font-medium"
+                        aria-label="Select subject"
                       >
-                        <SelectValue placeholder="All tags" />
+                        <SelectValue placeholder="All subjects" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="all">All tags</SelectItem>
-                        {availableTags.map((tag) => (
-                          <SelectItem key={tag} value={tag}>
-                            #{tag}
+                        <SelectItem value="all">All subjects</SelectItem>
+                        {(catalog?.subjects ?? []).map((s) => (
+                          <SelectItem key={s.id} value={s.id}>
+                            {s.name}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
-                  ) : null}
 
-                  <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+                    <Select
+                      value={topicId}
+                      onValueChange={(next) => {
+                        setTopicOverride(next);
+                        setSelectedTag("all");
+                        setCustomSession(null);
+                        resetSessionCursor();
+                      }}
+                    >
+                      <SelectTrigger
+                        className="h-11 sm:h-9 w-full min-w-0 overflow-hidden sm:flex-1 rounded-full px-3.5 py-0 text-[13px] sm:text-xs font-medium"
+                        aria-label="Select topic"
+                      >
+                        <SelectValue placeholder="All topics" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All topics</SelectItem>
+                        {availableTopics.map((t) => (
+                          <SelectItem key={t.id} value={t.id}>
+                            {t.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+
+                    {availableTags.length > 0 ? (
+                      <Select
+                        value={selectedTag}
+                        onValueChange={(next) => {
+                          setSelectedTag(next);
+                          setCustomSession(null);
+                          resetSessionCursor();
+                        }}
+                      >
+                        <SelectTrigger
+                          className="col-span-2 sm:col-span-1 h-11 sm:h-9 w-full min-w-0 overflow-hidden sm:flex-1 rounded-full px-3.5 py-0 text-[13px] sm:text-xs font-medium"
+                          aria-label="Filter by tag"
+                        >
+                          <SelectValue placeholder="All tags" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All tags</SelectItem>
+                          {availableTags.map((tag) => (
+                            <SelectItem key={tag} value={tag}>
+                              #{tag}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : null}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap shrink-0">
                     <Button
                       variant={learnUntilMastered ? "soft" : "outline"}
                       size="sm"
-                      className="h-10 sm:h-9"
+                      className="h-10 sm:h-9 gap-1.5 px-3"
                       onClick={() => setLearnUntilMastered((v) => !v)}
                       title="Re-queue cards rated Again or Hard until answered Good or Easy"
                     >
@@ -932,7 +941,7 @@ export function FlashcardStudio() {
                     <Button
                       variant={reverseDirection ? "soft" : "outline"}
                       size="sm"
-                      className="h-10 sm:h-9"
+                      className="h-10 sm:h-9 gap-1.5 px-3"
                       onClick={() => {
                         setReverseDirection((v) => !v);
                         setRevealed(false);
@@ -946,7 +955,7 @@ export function FlashcardStudio() {
                     <Button
                       variant="outline"
                       size="sm"
-                      className="h-10 sm:h-9"
+                      className="h-10 sm:h-9 gap-1.5 px-3"
                       onClick={() => {
                         rebuildQueue(queueFilter, tagFilteredUnits, true);
                         notifySuccess("Deck shuffled");
@@ -960,7 +969,7 @@ export function FlashcardStudio() {
                     <Button
                       variant="outline"
                       size="sm"
-                      className="h-10 sm:h-9"
+                      className="h-10 sm:h-9 gap-1.5 px-3"
                       onClick={() => setFocusMode(true)}
                       title="Focus Mode (F)"
                     >
@@ -968,7 +977,11 @@ export function FlashcardStudio() {
                       Focus
                     </Button>
 
-                    <SoundMuteToggle variant="outline" size="iconSm" className="h-10 w-10 sm:h-9 sm:w-9" />
+                    <SoundMuteToggle
+                      variant="outline"
+                      size="iconSm"
+                      className="h-10 w-10 sm:h-9 sm:w-9 shrink-0"
+                    />
                   </div>
                 </div>
 
@@ -1045,10 +1058,9 @@ export function FlashcardStudio() {
                 <h2 className="text-xl font-semibold text-foreground">
                   Session complete
                 </h2>
-                <p className="text-sm text-muted-foreground max-w-md">
-                  You completed {sessionReviewedCount} review
-                  {sessionReviewedCount === 1 ? "" : "s"}. Next review dates were
-                  scheduled locally using SM-2 spaced repetition.
+                <p className="text-sm text-muted-foreground">
+                  Completed {sessionReviewedCount} review
+                  {sessionReviewedCount === 1 ? "" : "s"}.
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
