@@ -497,7 +497,7 @@ export default function SettingsPage() {
         open={activeSheet === "appearance"}
         onOpenChange={(open) => setActiveSheet(open ? "appearance" : null)}
         title="Appearance"
-        description="Choose how Folion looks on this device."
+        description="Choose how Folionz looks on this device."
         size="sm"
       >
         <div className="space-y-2">
@@ -895,7 +895,7 @@ export default function SettingsPage() {
           setActiveSheet(open ? "delete-account" : null);
         }}
         title="Delete your account?"
-        description="This permanently deletes your Folion account and cannot be undone."
+        description="This permanently deletes your Folionz account and cannot be undone."
         size="sm"
       >
         <form onSubmit={handleDeleteAccount} className="space-y-4" noValidate>

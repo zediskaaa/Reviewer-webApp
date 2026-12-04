@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "Folion — Personal Study Workspace",
-    short_name: "Folion",
+    name: "Folionz — Personal Study Workspace",
+    short_name: "Folionz",
     description:
       "Your notes, flashcards, and practice quizzes. One thoughtfully organized personal study workspace for structured reviewer notes, active recall, and focused exam prep.",
     start_url: "/?source=pwa",

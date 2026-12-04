@@ -80,7 +80,7 @@ export function MobileAppDownloadSection({
             id="download-heading"
             className="font-landing-display mt-3.5 text-[1.95rem] font-extrabold leading-[1.12] tracking-[-0.035em] text-[var(--landing-ink)] sm:text-[2.65rem]"
           >
-            Folion on{" "}
+            Folionz on{" "}
             <span className="font-editorial font-normal italic tracking-[-0.015em] text-[var(--landing-accent)] dark:text-[var(--landing-lavender)]">
               Android, iPhone &amp; iPad.
             </span>
@@ -120,7 +120,7 @@ export function MobileAppDownloadSection({
 
                 <p className="mt-5 text-[14px] leading-[1.68] text-[var(--landing-muted)]">
                   Install the native Android application shell backed by
-                  Folion&apos;s secure production workspace, complete with
+                  Folionz&apos;s secure production workspace, complete with
                   system Back navigation, offline fallback screen, and synced
                   light/dark system bars.
                 </p>
@@ -147,7 +147,7 @@ export function MobileAppDownloadSection({
                       3
                     </span>
                     <span>
-                      Launch <strong className="font-medium text-[var(--landing-ink)]">Folion</strong> from your Home Screen and sign in directly to your workspace.
+                      Launch <strong className="font-medium text-[var(--landing-ink)]">Folionz</strong> from your Home Screen and sign in directly to your workspace.
                     </span>
                   </li>
                 </ol>
@@ -157,10 +157,10 @@ export function MobileAppDownloadSection({
                 <div className="flex flex-wrap items-center gap-3">
                   <a
                     href="/api/download/android"
-                    download="Folion-Android.apk"
+                    download="Folionz-Android.apk"
                     onClick={() => {
-                      notifySuccess("Downloading Folion for Android", {
-                        description: `Folion v${release.versionName} APK download started.`,
+                      notifySuccess("Downloading Folionz for Android", {
+                        description: `Folionz v${release.versionName} APK download started.`,
                       });
                     }}
                     className="group inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[var(--landing-cta-bg)] px-6 text-[14.5px] font-semibold text-[var(--landing-cta-fg)] shadow-[0_14px_28px_-14px_rgba(37,28,50,0.45)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--landing-cta-hover)] active:translate-y-0 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--landing-surface)] sm:w-auto"
@@ -223,7 +223,7 @@ export function MobileAppDownloadSection({
 
                 <p className="mt-5 text-[14px] leading-[1.68] text-[var(--landing-muted)]">
                   Apple officially supports adding web apps directly to your
-                  Home Screen in Safari. Once added, Folion launches full-screen
+                  Home Screen in Safari. Once added, Folionz launches full-screen
                   with its official icon and enters your workspace directly.
                 </p>
 
@@ -261,7 +261,7 @@ export function MobileAppDownloadSection({
                     </span>
                     <span>
                       Tap <strong className="font-medium text-[var(--landing-ink)]">Add</strong>, then open{" "}
-                      <strong className="font-medium text-[var(--landing-ink)]">Folion</strong> from your Home Screen to study in standalone mode.
+                      <strong className="font-medium text-[var(--landing-ink)]">Folionz</strong> from your Home Screen to study in standalone mode.
                     </span>
                   </li>
                 </ol>
@@ -389,12 +389,12 @@ export function MobileInstallPromptLink({
           {platform === "android" ? (
             <>
               <Download className="h-3.5 w-3.5 text-brand-text" aria-hidden="true" />
-              <span>Get Folion Android app</span>
+              <span>Get Folionz Android app</span>
             </>
           ) : (
             <>
               <PlusSquare className="h-3.5 w-3.5 text-brand-text" aria-hidden="true" />
-              <span>Add Folion to Home Screen</span>
+              <span>Add Folionz to Home Screen</span>
             </>
           )}
         </button>
@@ -405,13 +405,13 @@ export function MobileInstallPromptLink({
         onOpenChange={setOpen}
         title={
           platform === "android"
-            ? "Install Folion for Android"
-            : "Add Folion to Home Screen"
+            ? "Install Folionz for Android"
+            : "Add Folionz to Home Screen"
         }
         description={
           platform === "android"
-            ? "Download the signed Folion Android app to launch directly into your study workspace."
-            : "Install Folion as a standalone app from Safari — no IPA file needed."
+            ? "Download the signed Folionz Android app to launch directly into your study workspace."
+            : "Install Folionz as a standalone app from Safari — no IPA file needed."
         }
         size="sm"
       >
@@ -419,7 +419,7 @@ export function MobileInstallPromptLink({
           <div className="space-y-4">
             <ol className="space-y-2.5 text-sm text-muted-foreground">
               <li>
-                1. Download the signed Folion APK{" "}
+                1. Download the signed Folionz APK{" "}
                 {release?.versionName
                   ? `(v${release.versionName}${
                       formattedSize ? ` · ${formattedSize}` : ""
@@ -432,16 +432,16 @@ export function MobileInstallPromptLink({
                 browser if prompted by Android.
               </li>
               <li>
-                3. Open <strong className="font-medium text-foreground">Folion</strong>{" "}
+                3. Open <strong className="font-medium text-foreground">Folionz</strong>{" "}
                 from your Home Screen and sign in.
               </li>
             </ol>
 
             <a
               href="/api/download/android"
-              download="Folion-Android.apk"
+              download="Folionz-Android.apk"
               onClick={() => {
-                notifySuccess("Downloading Folion for Android", {
+                notifySuccess("Downloading Folionz for Android", {
                   description: "Open the downloaded APK file to install.",
                 });
               }}

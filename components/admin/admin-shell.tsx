@@ -138,8 +138,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       </Sheet>
 
       <div className="flex min-h-screen flex-col lg:pl-[256px]">
-        <header className="sticky top-0 z-30 border-b border-border bg-background/92 backdrop-blur-sm">
-          <div className="flex h-16 items-center justify-between gap-2.5 px-3 sm:px-6 lg:px-8">
+        <header className="folio-app-header folio-safe-x sticky top-0 z-30 border-b border-border bg-background/92 backdrop-blur-sm">
+          <div className="flex h-16 items-center justify-between gap-2.5 px-3.5 sm:px-6 lg:px-8">
             <div className="flex items-center gap-2.5 min-w-0">
               <Button
                 variant="outline"
@@ -174,7 +174,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </header>
         <NetworkStatusBanner />
 
-        <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-4 md:px-6 md:py-5 lg:px-8 lg:py-6">
+        <main className="folio-safe-x folio-safe-bottom mx-auto w-full max-w-[1200px] flex-1 px-4 py-4 md:px-6 md:py-5 lg:px-8 lg:py-6">
           {children}
         </main>
       </div>

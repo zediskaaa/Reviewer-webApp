@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   build-android-release:
-    name: Build, Sign & Publish Folion Android Release
+    name: Build, Sign & Publish Folionz Android Release
     runs-on: ubuntu-latest
 
     steps:
@@ -134,9 +134,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="android-latest"
-          TITLE="Folion Android v${{ steps.version.outputs.version_name }}"
+          TITLE="Folionz Android v${{ steps.version.outputs.version_name }}"
           NOTES=$(cat <<EOF
-          Automated signed Android release build for **Folion** (\`app.folionz.android\`).
+          Automated signed Android release build for **Folionz** (\`app.folionz.android\`).
 
           - **Version**: \`${{ steps.version.outputs.version_name }}\` (versionCode \`${{ steps.version.outputs.version_code }}\`)
           - **Target SDK**: Android 16 (API 36), Min SDK: Android 7.0 (API 24)

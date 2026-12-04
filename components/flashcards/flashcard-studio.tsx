@@ -1116,7 +1116,7 @@ export function FlashcardStudio() {
     <div
       className={cn(
         focusMode
-          ? "folio-focus-enter fixed inset-0 z-40 overflow-y-auto bg-background px-4 py-4 md:px-6 md:py-5 lg:px-8 lg:py-6"
+          ? "folio-focus-enter folio-safe-x fixed inset-0 z-40 overflow-y-auto bg-background px-4 pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] md:px-6 md:py-5 lg:px-8 lg:py-6"
           : "mx-auto w-full max-w-[920px]"
       )}
     >

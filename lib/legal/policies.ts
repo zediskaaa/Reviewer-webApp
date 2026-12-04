@@ -129,7 +129,7 @@ export const TERMS_DOCUMENT: LegalDocument = {
       blocks: [
         {
           type: "paragraph",
-          text: `These Terms and Conditions ("Terms") govern your access to and use of ${LEGAL_ENTITY.appName} (Folion), a personal study workspace available via web browsers, the Folion Android application, and the installable iPhone/iPad Progressive Web App (PWA) for organizing subjects, topics, rich-text reviewers, practice quizzes, and flashcards, operated by ${LEGAL_ENTITY.operatorName} ("we", "us", or "our").`,
+          text: `These Terms and Conditions ("Terms") govern your access to and use of ${LEGAL_ENTITY.appName} (Folionz), a personal study workspace available via web browsers, the Folionz Android application, and the installable iPhone/iPad Progressive Web App (PWA) for organizing subjects, topics, rich-text reviewers, practice quizzes, and flashcards, operated by ${LEGAL_ENTITY.operatorName} ("we", "us", or "our").`,
         },
         {
           type: "paragraph",
@@ -441,7 +441,7 @@ export const PRIVACY_DOCUMENT: LegalDocument = {
       blocks: [
         {
           type: "paragraph",
-          text: `This Privacy Policy explains how ${LEGAL_ENTITY.appName} (Folion), operated by ${LEGAL_ENTITY.operatorName}, collects, stores, processes, and protects information when you create an account or use our application across desktop browsers, mobile browsers, the Folion Android application, and the installable iPhone/iPad Progressive Web App (PWA).`,
+          text: `This Privacy Policy explains how ${LEGAL_ENTITY.appName} (Folionz), operated by ${LEGAL_ENTITY.operatorName}, collects, stores, processes, and protects information when you create an account or use our application across desktop browsers, mobile browsers, the Folionz Android application, and the installable iPhone/iPad Progressive Web App (PWA).`,
         },
         {
           type: "paragraph",

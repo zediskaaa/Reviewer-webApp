@@ -201,7 +201,7 @@ export function InteractiveLandingDemos() {
             </div>
 
             <p className="max-w-[38ch] text-[15px] leading-[1.7] text-[var(--landing-muted)]">
-              Try Folion&apos;s actual study components—flip flashcards, reveal
+              Try Folionz&apos;s actual study components—flip flashcards, reveal
               Cloze groups, switch semantic highlights, or check a practice
               question right in your browser.
             </p>

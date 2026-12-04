@@ -1072,50 +1072,24 @@
 }
 
 /* ============================================================================
-   Folionz Synchronized Theme Transitions (View Transitions + CSS Fallback)
+   Folionz Smooth Lightweight Theme Crossfade (Zero-Lag Gradual Color Transform)
    ============================================================================ */
-::view-transition-group(root) {
-  animation: none;
-}
-
-::view-transition-image-pair(root) {
-  isolation: auto;
-}
-
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
-  display: block;
-}
-
-::view-transition-old(root) {
-  z-index: 1;
-}
-
-::view-transition-new(root) {
-  z-index: 9999;
-}
-
-.folio-theme-vt-active,
-.folio-theme-vt-active *,
-.folio-theme-vt-active *::before,
-.folio-theme-vt-active *::after {
-  transition: none !important;
-}
-
 .folio-theme-transitioning,
-.folio-theme-transitioning *,
-.folio-theme-transitioning *::before,
-.folio-theme-transitioning *::after {
-  transition:
-    background-color var(--motion-theme) var(--ease-theme),
-    color var(--motion-theme) var(--ease-theme),
-    border-color var(--motion-theme) var(--ease-theme),
-    fill var(--motion-theme) var(--ease-theme),
-    stroke var(--motion-theme) var(--ease-theme),
-    outline-color var(--motion-theme) var(--ease-theme),
-    box-shadow var(--motion-theme) var(--ease-theme) !important;
+.folio-theme-transitioning :not([data-theme-icon]),
+.folio-theme-transitioning :not([data-theme-icon])::before,
+.folio-theme-transitioning :not([data-theme-icon])::after {
+  transition-property: background-color, color, border-color, fill, stroke !important;
+  transition-duration: var(--motion-theme) !important;
+  transition-timing-function: var(--ease-theme) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .folio-theme-transitioning,
+  .folio-theme-transitioning *,
+  .folio-theme-transitioning *::before,
+  .folio-theme-transitioning *::after {
+    transition-duration: 0ms !important;
+  }
 }
 
 /* ============================================================================
@@ -1755,7 +1729,11 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 2.5rem 1rem;
+  padding:
+    calc(1.75rem + env(safe-area-inset-top, 0px))
+    max(1rem, env(safe-area-inset-right, 0px))
+    calc(2rem + env(safe-area-inset-bottom, 0px))
+    max(1rem, env(safe-area-inset-left, 0px));
 }
 
 .folio-auth-form-stage {
@@ -2408,4 +2386,36 @@ html[data-folion-pwa-splash="exiting"] .folio-app-launch-emblem {
   .folio-app-launch-aura {
     animation: none !important;
   }
+}
+
+/* ============================================================================
+   Folionz Shared Safe-Area Layout Primitives (Android App + iOS/iPadOS/Android PWA)
+   ============================================================================ */
+.folio-safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.folio-safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.folio-safe-x {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* Shared sticky app header safe-area breathing room:
+   - iPhone / iPad / Android PWA: respects dynamic island, notch & status bar via env(safe-area-inset-top)
+   - Android installed app: MainActivity applies native WindowInsetsCompat systemBars/cutout padding;
+     adding a subtle 4px top cushion ensures balanced native spacing without double-insetting. */
+.folio-app-header {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+html[data-folion-shell="pwa"] .folio-app-header {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 4px);
+}
+
+html[data-folion-shell="android"] .folio-app-header {
+  padding-top: 4px;
 }

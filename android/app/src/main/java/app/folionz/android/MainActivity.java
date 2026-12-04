@@ -7,6 +7,8 @@ import android.animation.Keyframe;
 import android.animation.ObjectAnimator;
 import android.animation.PropertyValuesHolder;
 import android.animation.ValueAnimator;
+import android.content.res.Configuration;
+import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -15,6 +17,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.view.animation.PathInterpolator;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
@@ -23,6 +26,11 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -30,12 +38,15 @@ public class MainActivity extends BridgeActivity {
     private static final String PRODUCTION_ORIGIN = "https://folionz.vercel.app";
     private static final String APP_SHELL_COOKIE =
         "folion_app_shell=android; Path=/; Max-Age=31536000; SameSite=Lax; Secure";
+    private static final int LIGHT_SYSTEM_BAR_BG = Color.parseColor("#F2F2F2");
+    private static final int DARK_SYSTEM_BAR_BG = Color.parseColor("#0E0E11");
     private static final long MIN_SPLASH_VISIBLE_MS = 950L;
     private static final long MAX_SPLASH_FAILSAFE_MS = 8000L;
     private static final long HEARTBEAT_CYCLE_MS = 2600L;
     private static final long SPLASH_EXIT_MS = 460L;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private View webContainerView;
     private FrameLayout launchOverlay;
     private ImageView launchLogoView;
     private View launchHaloView;
@@ -56,6 +67,7 @@ public class MainActivity extends BridgeActivity {
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
 
         hardenWebView();
+        configureSafeAreaSystemBars();
         attachNativeHeartbeatSplash();
     }
 
@@ -74,6 +86,65 @@ public class MainActivity extends BridgeActivity {
             cookieManager.flush();
         } catch (Exception ignored) {
             // Fall back safely to the FolionAndroidApp user-agent signal
+        }
+    }
+
+    /**
+     * Applies Android 15/16 (API 35/36) edge-to-edge WindowInsets cleanly onto the
+     * WebView's host container (system bars, display cutouts/notches, and IME keyboard)
+     * while leaving the launch splash overlay true edge-to-edge. Returning CONSUMED
+     * prevents double top padding inside the WebView.
+     */
+    private void configureSafeAreaSystemBars() {
+        if (this.bridge == null) {
+            return;
+        }
+        WebView webView = this.bridge.getWebView();
+        if (webView == null) {
+            return;
+        }
+
+        ViewParent parent = webView.getParent();
+        View container = parent instanceof View ? (View) parent : webView;
+        this.webContainerView = container;
+
+        boolean initialDark =
+            (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+        applySystemBarAppearance(initialDark);
+
+        ViewCompat.setOnApplyWindowInsetsListener(container, (view, windowInsets) -> {
+            Insets safeInsets = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars()
+                    | WindowInsetsCompat.Type.displayCutout()
+                    | WindowInsetsCompat.Type.ime()
+            );
+            view.setPadding(
+                safeInsets.left,
+                safeInsets.top,
+                safeInsets.right,
+                safeInsets.bottom
+            );
+            return WindowInsetsCompat.CONSUMED;
+        });
+        ViewCompat.requestApplyInsets(container);
+    }
+
+    private void applySystemBarAppearance(boolean isDark) {
+        int bgColor = isDark ? DARK_SYSTEM_BAR_BG : LIGHT_SYSTEM_BAR_BG;
+        if (this.webContainerView != null) {
+            this.webContainerView.setBackgroundColor(bgColor);
+        }
+        View decorView = getWindow().getDecorView();
+        decorView.setBackgroundColor(bgColor);
+
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(
+            getWindow(),
+            decorView
+        );
+        if (controller != null) {
+            controller.setAppearanceLightStatusBars(!isDark);
+            controller.setAppearanceLightNavigationBars(!isDark);
         }
     }
 
@@ -106,7 +177,7 @@ public class MainActivity extends BridgeActivity {
 
     /**
      * Seamlessly takes over from Android's static system splash screen with the exact
-     * same official Folion emblem geometry and starts a calm, slow double-beat heartbeat
+     * same official Folionz emblem geometry and starts a calm, slow double-beat heartbeat
      * animation + soft ambient lavender halo while the login panel or workspace loads.
      */
     private void attachNativeHeartbeatSplash() {
@@ -137,7 +208,7 @@ public class MainActivity extends BridgeActivity {
         haloParams.gravity = Gravity.CENTER;
         overlay.addView(halo, haloParams);
 
-        // Official Folion 3-page folded emblem (288dp viewport matches Android 12+ system splash 1:1)
+        // Official Folionz 3-page folded emblem (288dp viewport matches Android 12+ system splash 1:1)
         int logoSize = dpToPx(288);
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.ic_splash_logo);
@@ -294,6 +365,11 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public void dismissImmediate() {
             dismissLaunchOverlay(true);
+        }
+
+        @JavascriptInterface
+        public void syncTheme(boolean isDark) {
+            mainHandler.post(() -> applySystemBarAppearance(isDark));
         }
     }
 }

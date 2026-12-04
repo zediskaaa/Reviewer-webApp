@@ -57,7 +57,7 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Content-Disposition",
-            value: 'attachment; filename="Folion-Android.apk"',
+            value: 'attachment; filename="Folionz-Android.apk"',
           },
           {
             key: "Cache-Control",

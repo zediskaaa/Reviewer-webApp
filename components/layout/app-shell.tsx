@@ -63,7 +63,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <NetworkStatusBanner />
         <main
           className={cn(
-            "mx-auto w-full max-w-[1320px] flex-1 px-4 pt-4 md:px-6 md:pt-5 lg:px-8 lg:py-6",
+            "folio-safe-x mx-auto w-full max-w-[1320px] flex-1 px-4 pt-4 md:px-6 md:pt-5 lg:px-8 lg:py-6",
             dockSuppressed
               ? "pb-[max(20px,env(safe-area-inset-bottom))]"
               : "pb-[calc(96px+env(safe-area-inset-bottom,0px))] lg:pb-6"

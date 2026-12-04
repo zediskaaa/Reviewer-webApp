@@ -149,7 +149,7 @@ export function EditorialFeatureShowcases() {
                 Structure your courses into subjects and topics with quick topic
                 previews, note and question counts, and one-tap quiz launches.
                 Personalize any subject card with custom cover framing paired with
-                Folion&apos;s readability scrim.
+                Folionz&apos;s readability scrim.
               </p>
 
               <dl className="mt-7 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-[var(--landing-border)] pt-6 text-xs">

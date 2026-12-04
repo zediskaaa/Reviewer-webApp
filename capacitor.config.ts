@@ -5,7 +5,7 @@ const PRODUCTION_URL = "https://folionz.vercel.app";
 
 const config: CapacitorConfig = {
   appId: "app.folionz.android",
-  appName: "Folion",
+  appName: "Folionz",
   webDir: "mobile-shell",
   server: {
     url: PRODUCTION_URL,

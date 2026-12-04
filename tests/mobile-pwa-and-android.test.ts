@@ -134,8 +134,8 @@ describe("Native Android Back button integration with BackNavigationStack", () =
 describe("PWA Manifest, Service Worker & Mobile Icon Assets", () => {
   it("exposes a valid standalone web app manifest with official icons and ?source=pwa start_url", () => {
     const m = manifest();
-    expect(m.name).toContain("Folion");
-    expect(m.short_name).toBe("Folion");
+    expect(m.name).toContain("Folionz");
+    expect(m.short_name).toBe("Folionz");
     expect(m.display).toBe("standalone");
     expect(m.start_url).toBe(`/?source=${PWA_START_SOURCE_PARAM}`);
     expect(Array.isArray(m.icons)).toBe(true);
@@ -170,6 +170,7 @@ describe("Android Capacitor project hardening & Play Store compliance invariants
   it("enforces HTTPS-only Capacitor config with production debugging disabled and offline fallback", () => {
     const capConfig = readRepoFile("capacitor.config.ts");
     expect(capConfig).toContain('appId: "app.folionz.android"');
+    expect(capConfig).toContain('appName: "Folionz"');
     expect(capConfig).toContain('url: PRODUCTION_URL');
     expect(capConfig).toContain('https://folionz.vercel.app');
     expect(capConfig).toContain("cleartext: false");
@@ -177,6 +178,19 @@ describe("Android Capacitor project hardening & Play Store compliance invariants
     expect(capConfig).toContain("webContentsDebuggingEnabled: false");
     expect(capConfig).toContain('errorPath: "offline.html"');
     expect(capConfig).toContain(`appendUserAgent: "${FOLION_ANDROID_UA_TOKEN}/1.0"`);
+
+    const stringsXml = readRepoFile("android/app/src/main/res/values/strings.xml");
+    expect(stringsXml).toContain('<string name="app_name">Folionz</string>');
+    expect(stringsXml).toContain('<string name="title_activity_main">Folionz</string>');
+
+    // Offline screens must never include broken external/file <img> elements
+    const mobileOffline = readRepoFile("mobile-shell/offline.html");
+    const pwaOffline = readRepoFile("app/offline/page.tsx");
+    expect(mobileOffline).not.toMatch(/<img\b/i);
+    expect(mobileOffline).toContain("Unable to reach Folionz");
+    expect(pwaOffline).not.toContain("BrandMark");
+    expect(pwaOffline).not.toMatch(/<img\b/i);
+    expect(pwaOffline).toContain("Unable to reach Folionz");
   });
 
   it("targets Android 16 (API 36), minSdk 24, minimal permissions, no cleartext, no backup, and BuildConfig.DEBUG guard", () => {
@@ -215,10 +229,17 @@ describe("Android Capacitor project hardening & Play Store compliance invariants
     expect(mainActivity).toContain("MIXED_CONTENT_NEVER_ALLOW");
     expect(mainActivity).toContain("attachNativeHeartbeatSplash");
     expect(mainActivity).toContain("FolionNativeSplash");
+    expect(mainActivity).toContain("configureSafeAreaSystemBars");
+    expect(mainActivity).toContain("WindowInsetsCompat.Type.displayCutout()");
 
     const css = readRepoFile("app/globals.css");
     expect(css).toContain("@keyframes folio-launch-heartbeat");
     expect(css).toContain("folio-app-launch-splash");
+    expect(css).toContain(".folio-app-header");
+    expect(css).toContain("env(safe-area-inset-top");
+
+    const headerSrc = readRepoFile("components/layout/header.tsx");
+    expect(headerSrc).toContain("folio-app-header");
 
     const appGradle = readRepoFile("android/app/build.gradle");
     expect(appGradle).toContain("minifyEnabled true");
@@ -369,6 +390,6 @@ describe("Self-service account deletion & Android APK release metadata", () => {
 
     const nextConfig = readRepoFile("next.config.ts");
     expect(nextConfig).toContain("application/vnd.android.package-archive");
-    expect(nextConfig).toContain('attachment; filename="Folion-Android.apk"');
+    expect(nextConfig).toContain('attachment; filename="Folionz-Android.apk"');
   });
 });

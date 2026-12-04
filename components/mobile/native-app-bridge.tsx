@@ -53,15 +53,22 @@ export function NativeAppBridge() {
     }
   }, []);
 
-  // 2. Sync Android native StatusBar icon tone & background with Folion's active theme
+  // 2. Sync Android native StatusBar & edge-to-edge inset container with Folionz's active theme
   React.useEffect(() => {
     if (typeof window === "undefined" || !Capacitor.isNativePlatform()) return;
     let cancelled = false;
+    const dark = resolvedTheme === "dark";
+
+    const nativeBridge = (
+      window as Window & {
+        FolionNativeSplash?: { syncTheme?: (isDark: boolean) => void };
+      }
+    ).FolionNativeSplash;
+    nativeBridge?.syncTheme?.(dark);
 
     void import("@capacitor/status-bar")
       .then(async ({ StatusBar, Style }) => {
         if (cancelled) return;
-        const dark = resolvedTheme === "dark";
         await StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});
         await StatusBar.setStyle({
           style: dark ? Style.Dark : Style.Light,

@@ -1,3 +1,5 @@
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
   MOTION_DURATIONS,
@@ -117,6 +119,23 @@ describe("circular theme reveal geometry & pointer/keyboard origin extraction", 
 
   it("safely returns false for prefersReducedMotion in SSR/Node environments", () => {
     expect(prefersReducedMotion()).toBe(false);
+  });
+
+  it("uses lightweight gradual color crossfade without heavy View Transition clip-path snapshots or box-shadow repaints", () => {
+    const root = path.resolve(__dirname, "..");
+    const providerSrc = fs.readFileSync(
+      path.join(root, "components/providers/theme-provider.tsx"),
+      "utf8"
+    );
+    const cssSrc = fs.readFileSync(path.join(root, "app/globals.css"), "utf8");
+
+    expect(providerSrc).not.toContain("startViewTransition");
+    expect(providerSrc).not.toContain("clipPath");
+    expect(providerSrc).toContain("folio-theme-transitioning");
+    expect(cssSrc).toContain(
+      "transition-property: background-color, color, border-color, fill, stroke !important;"
+    );
+    expect(cssSrc).not.toContain("folio-theme-vt-active");
   });
 });
 

@@ -60,6 +60,7 @@ export function ThemeToggleButton({
         aria-hidden="true"
       >
         <Sun
+          data-theme-icon=""
           className={cn(
             "absolute h-4 w-4 transition-[transform,opacity] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
             isDark
@@ -68,6 +69,7 @@ export function ThemeToggleButton({
           )}
         />
         <Moon
+          data-theme-icon=""
           className={cn(
             "absolute h-4 w-4 transition-[transform,opacity] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
             isDark

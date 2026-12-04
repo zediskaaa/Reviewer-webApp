@@ -27,7 +27,7 @@ export function LegalStandalonePage({
   };
 
   return (
-    <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-background sm:px-4 sm:py-6 md:px-6">
+    <div className="folio-safe-top folio-safe-bottom folio-safe-x flex min-h-[100dvh] flex-col items-center justify-center bg-background sm:px-4 sm:py-6 md:px-6">
       <div className="w-full max-w-[960px]">
         <LegalCenterView
           activeDoc={activeDoc}

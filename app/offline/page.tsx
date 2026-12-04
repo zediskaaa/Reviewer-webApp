@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { RefreshCw } from "lucide-react";
-import { BrandMark } from "@/components/ui/brand-mark";
 import { Button } from "@/components/ui/button";
 import { OfflineIcon } from "@/components/icons/folion-icons";
 
@@ -23,31 +22,27 @@ export default function OfflinePage() {
   }, []);
 
   return (
-    <main className="flex min-h-[100dvh] items-center justify-center bg-background px-5 py-10 text-foreground">
+    <main className="folio-safe-top folio-safe-bottom folio-safe-x flex min-h-[100dvh] items-center justify-center bg-background px-5 py-10 text-foreground">
       <section
         aria-labelledby="offline-heading"
-        className="w-full max-w-[400px] rounded-[24px] border border-border bg-card p-7 text-center shadow-sm"
+        className="w-full max-w-[380px] rounded-[24px] border border-border bg-card px-6 py-8 text-center shadow-sm"
       >
-        <div className="mx-auto mb-4 flex justify-center">
-          <BrandMark size="lg" />
-        </div>
-
-        <div className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-highlight-soft px-3 py-1 text-xs font-semibold text-highlight-text">
+        <div className="mb-4 inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-text">
           <OfflineIcon className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Offline</span>
+          <span>No internet connection</span>
         </div>
 
         <h1
           id="offline-heading"
           className="text-xl font-semibold tracking-tight text-foreground"
         >
-          You&apos;re currently offline
+          Unable to reach Folionz
         </h1>
 
-        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-          Check your internet connection to open cloud-synced pages. Locally
-          saved drafts and study progress on this device remain safe and will
-          reconnect automatically once you&apos;re back online.
+        <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
+          Check your Wi-Fi or mobile data connection. Your locally saved drafts
+          and study progress remain safe on this device and will reconnect
+          automatically once you&apos;re back online.
         </p>
 
         <Button

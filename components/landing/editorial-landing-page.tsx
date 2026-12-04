@@ -288,7 +288,7 @@ export function EditorialLandingPage({
           ===================================================================== */}
       <header
         ref={headerRef}
-        className="sticky top-0 z-30 border-b border-[var(--landing-border)] bg-[var(--landing-canvas)]/88 backdrop-blur-md"
+        className="folio-safe-top folio-safe-x sticky top-0 z-30 border-b border-[var(--landing-border)] bg-[var(--landing-canvas)]/88 backdrop-blur-md"
       >
         <div className="mx-auto flex h-[60px] max-w-[1180px] items-center justify-between gap-2 px-4 sm:h-[68px] sm:gap-4 sm:px-6 lg:px-10">
           <a
@@ -447,10 +447,10 @@ export function EditorialLandingPage({
 
                 <a
                   href="/api/download/android"
-                  download="Folion-Android.apk"
+                  download="Folionz-Android.apk"
                   onClick={() => {
-                    notifySuccess("Downloading Folion for Android", {
-                      description: `Folion v${androidRelease.versionName} APK download started.`,
+                    notifySuccess("Downloading Folionz for Android", {
+                      description: `Folionz v${androidRelease.versionName} APK download started.`,
                     });
                   }}
                   className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full border border-[var(--landing-border-strong)] bg-[var(--landing-surface)] px-5 text-[14px] font-medium text-[var(--landing-ink)] transition-colors duration-200 hover:border-[var(--landing-accent)] hover:text-[var(--landing-accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-auto"
@@ -594,7 +594,7 @@ export function EditorialLandingPage({
       {/* =====================================================================
           COMPACT EDITORIAL FOOTER
           ===================================================================== */}
-      <footer className="border-t border-[var(--landing-border)]">
+      <footer className="folio-safe-bottom folio-safe-x border-t border-[var(--landing-border)]">
         <div className="mx-auto flex max-w-[1180px] flex-col items-start justify-between gap-6 px-4 py-10 text-xs text-[var(--landing-subtle)] sm:px-10 md:flex-row md:items-center">
           <a
             href="#top"

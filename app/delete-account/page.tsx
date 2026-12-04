@@ -9,7 +9,7 @@ import { ThemeToggleButton } from "@/components/ui/theme-toggle-button";
 export const metadata: Metadata = {
   title: "Delete Account",
   description:
-    "How to permanently delete your Folion (folionz) account and all associated cloud and local study data.",
+    "How to permanently delete your Folionz account and all associated cloud and local study data.",
 };
 
 export default async function DeleteAccountPage() {
@@ -21,7 +21,7 @@ export default async function DeleteAccountPage() {
 
   return (
     <div className="min-h-dvh bg-background text-foreground">
-      <header className="sticky top-0 z-20 border-b border-border/80 bg-background/85 backdrop-blur-md">
+      <header className="folio-app-header folio-safe-x sticky top-0 z-20 border-b border-border/80 bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-5 py-3.5 sm:px-6">
           <Link
             href={isSignedIn ? "/" : "/login"}
@@ -48,13 +48,13 @@ export default async function DeleteAccountPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl space-y-8 px-5 py-10 sm:px-6 sm:py-14">
+      <main className="folio-safe-x folio-safe-bottom mx-auto max-w-3xl space-y-8 px-5 py-10 sm:px-6 sm:py-14">
         <section className="space-y-3">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-text">
-            Account &amp; Data Deletion · {LEGAL_ENTITY.appName} (Folion)
+            Account &amp; Data Deletion · Folionz
           </p>
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-            Delete your Folion account
+            Delete your Folionz account
           </h1>
           <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
             You can permanently delete your {LEGAL_ENTITY.appName} account and
@@ -228,7 +228,7 @@ export default async function DeleteAccountPage() {
                 to complete instant deletion above, or contact{" "}
                 {LEGAL_ENTITY.privacyEmail ? (
                   <a
-                    href={`mailto:${LEGAL_ENTITY.privacyEmail}?subject=Folion%20Account%20Deletion%20Request`}
+                    href={`mailto:${LEGAL_ENTITY.privacyEmail}?subject=Folionz%20Account%20Deletion%20Request`}
                     className="font-medium text-brand-text hover:underline underline-offset-4"
                   >
                     {LEGAL_ENTITY.privacyEmail}

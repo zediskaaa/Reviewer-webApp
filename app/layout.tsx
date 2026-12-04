@@ -33,11 +33,11 @@ const instrumentSerif = Instrument_Serif({
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://folionz.vercel.app"),
-  applicationName: "folionz",
+  applicationName: "Folionz",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
-    title: "Folion",
+    title: "Folionz",
     statusBarStyle: "black-translucent",
   },
   formatDetection: {
