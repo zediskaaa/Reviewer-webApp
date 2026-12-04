@@ -5,7 +5,6 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
-  ArrowLeft,
   Copy,
   Plus,
   RefreshCw,
@@ -304,38 +303,23 @@ export default function TopicQuestionBankPage() {
 
   return (
     <div className={PAGE_STACK_CLASS}>
-      <nav
-        aria-label="Breadcrumb"
-        className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground min-w-0"
-      >
-        <Link
-          href="/subjects"
-          prefetch={false}
-          className="hover:text-foreground transition-colors"
-        >
-          Subjects
-        </Link>
-        <span aria-hidden="true">/</span>
-        <Link
-          href={`/subjects/${subject.id}`}
-          prefetch={false}
-          className="inline-flex items-center gap-1 truncate max-w-[200px] hover:text-foreground transition-colors"
-        >
-          <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          {subject.name}
-        </Link>
-        <span aria-hidden="true">/</span>
-        <span className="truncate max-w-[220px] font-medium text-foreground">
-          {topic.name}
-        </span>
-      </nav>
-
       {/* Topic Header Card */}
       <Card>
         <CardContent className="flex flex-col gap-4 p-5 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="brand">{subject.name}</Badge>
+              <Link
+                href={`/subjects/${subject.id}`}
+                prefetch={false}
+                className="inline-flex rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Badge
+                  variant="brand"
+                  className="hover:opacity-85 transition-opacity"
+                >
+                  {subject.name}
+                </Badge>
+              </Link>
               <Badge variant="default" className="tabular-nums">
                 {questions.length}{" "}
                 {questions.length === 1 ? "question" : "questions"}

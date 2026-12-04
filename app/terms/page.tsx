@@ -5,14 +5,14 @@ import { LegalStandalonePage } from "@/components/legal/legal-standalone-page";
 export const metadata: Metadata = {
   title: "Terms & Conditions",
   description:
-    "Terms and Conditions governing use of the Folion personal study workspace.",
+    "Terms and Conditions governing use of the folionz personal study workspace.",
 };
 
 export default async function TermsPage() {
   const auth = await getVerifiedAuthState();
   const backHref = auth.status === "verified" ? "/" : "/login";
   const backLabel =
-    auth.status === "verified" ? "Back to workspace" : "Back to sign in";
+    auth.status === "verified" ? "Go to workspace" : "Go to sign in";
 
   return (
     <LegalStandalonePage

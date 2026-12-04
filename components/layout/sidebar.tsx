@@ -195,7 +195,7 @@ export function SidebarNavigation({
               )}
               aria-hidden={collapsed || undefined}
             >
-              folion<span className="text-brand">.</span>
+              folion<span className="text-brand">z</span>
             </span>
           </Link>
 

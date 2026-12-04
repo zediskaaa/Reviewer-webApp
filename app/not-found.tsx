@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { SubjectsIcon } from "@/components/icons/folion-icons";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -18,10 +17,7 @@ export default function NotFound() {
             The study resource or route you requested could not be found.
           </p>
           <Button asChild className="mt-6">
-            <Link href="/">
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              Back to Overview
-            </Link>
+            <Link href="/">Go to Overview</Link>
           </Button>
         </CardContent>
       </Card>

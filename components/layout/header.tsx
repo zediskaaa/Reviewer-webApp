@@ -2,8 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Moon, Plus, Sun } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { ChevronLeft, Moon, Plus, Sun } from "lucide-react";
 import { useTheme } from "@/components/providers/theme-provider";
 import { useHeaderActionState } from "@/components/providers/workspace-provider";
 import { GlobalSearch } from "@/components/layout/global-search";
@@ -25,10 +25,40 @@ const ROUTE_TITLES: Array<{ match: (path: string) => boolean; title: string }> =
   { match: (p) => p.startsWith("/settings"), title: "Settings" },
 ];
 
+/**
+ * Resolves the parent route for nested detail pages so standalone PWA mode
+ * (where OS/browser back buttons may be hidden) always has a reliable fallback.
+ */
+function resolveNestedParentHref(pathname: string): string | null {
+  const topicMatch = pathname.match(/^\/subjects\/([^/]+)\/topics\/[^/]+$/);
+  if (topicMatch) return `/subjects/${topicMatch[1]}`;
+  if (/^\/subjects\/[^/]+$/.test(pathname)) return "/subjects";
+  if (/^\/reviewers\/[^/]+$/.test(pathname)) return "/reviewers";
+  return null;
+}
+
 const noopSubscribe = () => () => {};
+
+function subscribeStandaloneMode(callback: () => void): () => void {
+  if (typeof window === "undefined" || !window.matchMedia) return () => {};
+  const mq = window.matchMedia("(display-mode: standalone)");
+  mq.addEventListener("change", callback);
+  return () => mq.removeEventListener("change", callback);
+}
+
+function getStandaloneModeSnapshot(): boolean {
+  if (typeof window === "undefined") return false;
+  const mediaStandalone =
+    window.matchMedia?.("(display-mode: standalone)").matches ?? false;
+  const iosStandalone = Boolean(
+    (window.navigator as Navigator & { standalone?: boolean }).standalone
+  );
+  return mediaStandalone || iosStandalone;
+}
 
 export function AppHeader() {
   const pathname = usePathname();
+  const router = useRouter();
   const { resolvedTheme, toggleTheme } = useTheme();
   const { action: contextualAction } = useHeaderActionState();
   const mounted = React.useSyncExternalStore(
@@ -36,9 +66,26 @@ export function AppHeader() {
     () => true,
     () => false
   );
+  const isStandalonePwa = React.useSyncExternalStore(
+    subscribeStandaloneMode,
+    getStandaloneModeSnapshot,
+    () => false
+  );
 
   const currentTitle =
     ROUTE_TITLES.find((entry) => entry.match(pathname))?.title ?? "Workspace";
+  const pwaParentHref = isStandalonePwa
+    ? resolveNestedParentHref(pathname)
+    : null;
+
+  const handlePwaBack = () => {
+    if (!pwaParentHref) return;
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push(pwaParentHref);
+    }
+  };
 
   const themeToggleLabel =
     mounted && resolvedTheme === "dark"
@@ -48,17 +95,30 @@ export function AppHeader() {
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-background/92 backdrop-blur-sm transition-colors duration-200">
       <div className="flex h-16 flex-nowrap items-center gap-2 px-3 sm:gap-2.5 sm:px-6 lg:gap-3 lg:px-8">
-        {/* Left brand (mobile/tablet) or route title (desktop) */}
+        {/* Left brand (mobile/tablet), standalone PWA detail back fallback, or route title (desktop) */}
         <div className="flex shrink-0 items-center gap-2">
+          {pwaParentHref ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={handlePwaBack}
+              aria-label="Go back"
+              className="h-10 w-10 min-[360px]:h-11 min-[360px]:w-11 lg:h-9 lg:w-9 shrink-0 rounded-full text-foreground"
+            >
+              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+            </Button>
+          ) : null}
+
           <Link
             href="/"
             prefetch={false}
-            aria-label="Folion home"
+            aria-label="folionz home"
             className="inline-flex min-h-10 min-[360px]:min-h-11 items-center gap-2 lg:hidden shrink-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <BrandMark size="sm" />
             <span className="hidden sm:inline text-[17px] font-bold tracking-[-0.03em] text-foreground">
-              folion<span className="text-brand">.</span>
+              folion<span className="text-brand">z</span>
             </span>
           </Link>
           <span className="hidden lg:inline-block max-w-[200px] truncate text-sm font-medium text-muted-foreground">

@@ -73,7 +73,7 @@ function ForgotPasswordContent() {
             href="/login"
             className="font-medium text-brand-text hover:underline"
           >
-            Back to sign in
+            Sign in
           </Link>
         </>
       }

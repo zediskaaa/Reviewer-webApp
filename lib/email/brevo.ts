@@ -47,7 +47,7 @@ export function getBrevoConfig(): BrevoConfig | null {
 
   const apiKey = process.env.BREVO_API_KEY?.trim();
   const senderEmail = process.env.BREVO_SENDER_EMAIL?.trim();
-  const senderName = process.env.BREVO_SENDER_NAME?.trim() || "Folion";
+  const senderName = process.env.BREVO_SENDER_NAME?.trim() || "folionz";
 
   if (!apiKey || !senderEmail) {
     return null;

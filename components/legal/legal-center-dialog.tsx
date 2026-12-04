@@ -37,7 +37,7 @@ export function LegalCenterDialog({
           className="folio-dialog fixed inset-0 z-50 m-auto flex h-[100dvh] w-screen max-w-none overflow-hidden bg-card text-card-foreground shadow-2xl focus:outline-none sm:h-[min(86dvh,740px)] sm:w-[calc(100vw-2rem)] sm:max-w-[860px] sm:rounded-[24px] sm:border sm:border-border"
         >
           <DialogPrimitive.Title className="sr-only">
-            {currentTitle} — Folion Legal Center
+            {currentTitle} — folionz Legal Center
           </DialogPrimitive.Title>
           <LegalCenterView
             activeDoc={activeDoc}

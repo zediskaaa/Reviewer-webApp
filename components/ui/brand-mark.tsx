@@ -24,7 +24,7 @@ export function BrandMark({ size = "md", className }: BrandMarkProps) {
     >
       <Image
         src="/folion-logo.png"
-        alt="Folion"
+        alt="folionz"
         width={spec.px}
         height={spec.px}
         priority

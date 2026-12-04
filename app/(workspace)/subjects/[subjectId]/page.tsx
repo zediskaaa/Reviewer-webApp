@@ -7,7 +7,6 @@ import { useParams, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
-  ArrowLeft,
   ArrowRight,
   FilePlus2,
   Plus,
@@ -275,22 +274,6 @@ function SubjectDetailContent() {
 
   return (
     <div className={PAGE_STACK_CLASS}>
-      <nav
-        aria-label="Breadcrumb"
-        className="flex items-center gap-2 text-sm text-muted-foreground min-w-0"
-      >
-        <Link
-          href="/subjects"
-          prefetch={false}
-          className="inline-flex shrink-0 items-center gap-1.5 hover:text-foreground transition-colors"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Subjects
-        </Link>
-        <span aria-hidden="true">/</span>
-        <span className="truncate font-medium text-foreground">{subject.name}</span>
-      </nav>
-
       {/* Subject Hero Card */}
       <Card
         className={cn(

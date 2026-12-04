@@ -19,6 +19,7 @@ import {
   type LegalDocId,
   type LegalDocument,
 } from "@/lib/legal/policies";
+import { BrandMark } from "@/components/ui/brand-mark";
 import { IconTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
@@ -328,16 +329,17 @@ export function LegalCenterView({
                 href={backHref}
                 prefetch={false}
                 aria-label={backLabel}
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                title={backLabel}
+                className="inline-flex shrink-0 items-center rounded-xl transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                <BrandMark size="sm" />
               </Link>
-            ) : null}
-
-            <HeaderIcon
-              className="h-7 w-7 shrink-0 text-brand-text"
-              aria-hidden="true"
-            />
+            ) : (
+              <HeaderIcon
+                className="h-7 w-7 shrink-0 text-brand-text"
+                aria-hidden="true"
+              />
+            )}
 
             <div className="min-w-0">
               <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-subtle-foreground">

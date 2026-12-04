@@ -16,9 +16,9 @@ export const LEGAL_DATES = {
  * publish fabricated legal contact details.
  */
 export const LEGAL_ENTITY = {
-  appName: "Folion",
+  appName: "folionz",
   operatorName:
-    process.env.NEXT_PUBLIC_OPERATOR_NAME?.trim() || "Folion Application Operator",
+    process.env.NEXT_PUBLIC_OPERATOR_NAME?.trim() || "folionz Application Operator",
   contactEmail: process.env.NEXT_PUBLIC_LEGAL_CONTACT_EMAIL?.trim() || null,
   privacyEmail:
     process.env.NEXT_PUBLIC_PRIVACY_CONTACT_EMAIL?.trim() ||
@@ -119,7 +119,7 @@ export const TERMS_DOCUMENT: LegalDocument = {
   effectiveDate: LEGAL_DATES.effectiveDate,
   lastUpdated: LEGAL_DATES.lastUpdated,
   summary:
-    "Rules governing access to and use of the Folion personal study workspace, your ownership of uploaded study materials, acceptable use, and service limitations.",
+    "Rules governing access to and use of the folionz personal study workspace, your ownership of uploaded study materials, acceptable use, and service limitations.",
   sections: [
     {
       id: "terms-acceptance",
@@ -137,7 +137,7 @@ export const TERMS_DOCUMENT: LegalDocument = {
         },
         {
           type: "paragraph",
-          text: "If you are using Folion on behalf of a school, organization, or study group, you represent that you have authority to accept these Terms. If you are under the age of majority in your jurisdiction, you must review these Terms with a parent or legal guardian before creating an account.",
+          text: "If you are using folionz on behalf of a school, organization, or study group, you represent that you have authority to accept these Terms. If you are under the age of majority in your jurisdiction, you must review these Terms with a parent or legal guardian before creating an account.",
         },
       ],
     },
@@ -149,7 +149,7 @@ export const TERMS_DOCUMENT: LegalDocument = {
       blocks: [
         {
           type: "paragraph",
-          text: "Folion is a private, authenticated workspace. Creating an account requires a valid email address, a password meeting our minimum strength requirements (at least 8 characters including uppercase, lowercase, and a number), and email address verification before access to the workspace is enabled.",
+          text: "folionz is a private, authenticated workspace. Creating an account requires a valid email address, a password meeting our minimum strength requirements (at least 8 characters including uppercase, lowercase, and a number), and email address verification before access to the workspace is enabled.",
         },
         {
           type: "list",
@@ -164,7 +164,7 @@ export const TERMS_DOCUMENT: LegalDocument = {
             },
             {
               lead: "Shared devices:",
-              text: "Because Folion caches recently opened study materials and stores local progress in your browser, you should sign out and clear cached data when using a shared or public device.",
+              text: "Because folionz caches recently opened study materials and stores local progress in your browser, you should sign out and clear cached data when using a shared or public device.",
             },
             {
               lead: "No unauthorized access:",
@@ -182,11 +182,11 @@ export const TERMS_DOCUMENT: LegalDocument = {
       blocks: [
         {
           type: "paragraph",
-          text: "Folion is designed strictly as a personal study and self-assessment tool. It enables you to structure subjects and topics, author rich-text reviewer notes, build question banks (including Multiple Choice, Identification, True/False, Modified True/False, Enumeration, and Matching formats), study with Flashcards (Basic, Cloze Deletion, and Image Occlusion), and track bookmarks, mistakes, quiz history, and spaced-repetition progress.",
+          text: "folionz is designed strictly as a personal study and self-assessment tool. It enables you to structure subjects and topics, author rich-text reviewer notes, build question banks (including Multiple Choice, Identification, True/False, Modified True/False, Enumeration, and Matching formats), study with Flashcards (Basic, Cloze Deletion, and Image Occlusion), and track bookmarks, mistakes, quiz history, and spaced-repetition progress.",
         },
         {
           type: "paragraph",
-          text: "Folion is not an accredited educational institution, examination authority, tutoring service, or professional certification body. Using Folion does not guarantee examination performance, academic grades, licensure outcomes, or professional qualification.",
+          text: "folionz is not an accredited educational institution, examination authority, tutoring service, or professional certification body. Using folionz does not guarantee examination performance, academic grades, licensure outcomes, or professional qualification.",
         },
       ],
     },
@@ -198,7 +198,7 @@ export const TERMS_DOCUMENT: LegalDocument = {
       blocks: [
         {
           type: "paragraph",
-          text: "You agree to use Folion lawfully, responsibly, and solely for legitimate personal study and knowledge organization. You must not:",
+          text: "You agree to use folionz lawfully, responsibly, and solely for legitimate personal study and knowledge organization. You must not:",
         },
         {
           type: "list",
@@ -231,11 +231,11 @@ export const TERMS_DOCUMENT: LegalDocument = {
       blocks: [
         {
           type: "paragraph",
-          text: "You retain full ownership of all subjects, topics, reviewer notes, questions, answers, explanations, flashcards, tags, and images that you create or upload to Folion (\"User Content\"). We do not claim ownership over your study materials, and we do not sell your notes or share them with other users.",
+          text: "You retain full ownership of all subjects, topics, reviewer notes, questions, answers, explanations, flashcards, tags, and images that you create or upload to folionz (\"User Content\"). We do not claim ownership over your study materials, and we do not sell your notes or share them with other users.",
         },
         {
           type: "paragraph",
-          text: "To operate the service, you grant us a limited, non-exclusive, revocable license to host, store, optimize, compress, transmit, cache, and display your User Content solely as necessary to provide Folion's features to you (for example, saving your notes in our database, optimizing uploaded images for web display, and generating short-lived signed URLs for your authenticated sessions). This license ends when you delete the content or when your account is permanently deleted.",
+          text: "To operate the service, you grant us a limited, non-exclusive, revocable license to host, store, optimize, compress, transmit, cache, and display your User Content solely as necessary to provide folionz's features to you (for example, saving your notes in our database, optimizing uploaded images for web display, and generating short-lived signed URLs for your authenticated sessions). This license ends when you delete the content or when your account is permanently deleted.",
         },
         {
           type: "paragraph",
@@ -255,7 +255,7 @@ export const TERMS_DOCUMENT: LegalDocument = {
         },
         {
           type: "paragraph",
-          text: "Subject to your compliance with these Terms, we grant you a personal, non-exclusive, non-transferable, revocable right to access and use Folion through a supported web browser. You may not copy, reverse-engineer, redistribute, resell, or create derivative commercial products from Folion's proprietary software or visual assets except where expressly permitted by applicable law or open-source licenses of included third-party libraries.",
+          text: "Subject to your compliance with these Terms, we grant you a personal, non-exclusive, non-transferable, revocable right to access and use folionz through a supported web browser. You may not copy, reverse-engineer, redistribute, resell, or create derivative commercial products from folionz's proprietary software or visual assets except where expressly permitted by applicable law or open-source licenses of included third-party libraries.",
         },
       ],
     },
@@ -267,7 +267,7 @@ export const TERMS_DOCUMENT: LegalDocument = {
       blocks: [
         {
           type: "paragraph",
-          text: "Folion allows you to upload JPG, PNG, and WebP images for reviewer notes, questions, explanations, flashcards, image-occlusion diagrams, and customizable subject cover backgrounds.",
+          text: "folionz allows you to upload JPG, PNG, and WebP images for reviewer notes, questions, explanations, flashcards, image-occlusion diagrams, and customizable subject cover backgrounds.",
         },
         {
           type: "list",
@@ -286,7 +286,7 @@ export const TERMS_DOCUMENT: LegalDocument = {
             },
             {
               lead: "Rights to upload:",
-              text: "You confirm that you own or have permission to upload every image you add to Folion and that your images do not violate third-party copyrights, privacy rights, or applicable law.",
+              text: "You confirm that you own or have permission to upload every image you add to folionz and that your images do not violate third-party copyrights, privacy rights, or applicable law.",
             },
           ],
         },
@@ -300,7 +300,7 @@ export const TERMS_DOCUMENT: LegalDocument = {
       blocks: [
         {
           type: "paragraph",
-          text: "All study notes, quiz questions, accepted answers, explanations, and flashcards in Folion are authored or imported directly by you (including via manual entry or JSON/CSV bulk import). Folion does not verify, fact-check, peer-review, or endorse the academic, medical, legal, scientific, or technical accuracy of your materials.",
+          text: "All study notes, quiz questions, accepted answers, explanations, and flashcards in folionz are authored or imported directly by you (including via manual entry or JSON/CSV bulk import). folionz does not verify, fact-check, peer-review, or endorse the academic, medical, legal, scientific, or technical accuracy of your materials.",
         },
         {
           type: "paragraph",
@@ -316,7 +316,7 @@ export const TERMS_DOCUMENT: LegalDocument = {
       blocks: [
         {
           type: "paragraph",
-          text: "Folion is provided on an \"as is\" and \"as available\" basis. While we aim to maintain reliable operation across desktop and mobile web browsers, we do not guarantee uninterrupted, error-free, or permanently available service.",
+          text: "folionz is provided on an \"as is\" and \"as available\" basis. While we aim to maintain reliable operation across desktop and mobile web browsers, we do not guarantee uninterrupted, error-free, or permanently available service.",
         },
         {
           type: "list",
@@ -360,7 +360,7 @@ export const TERMS_DOCUMENT: LegalDocument = {
             },
             {
               lead: "Voluntary stop or deletion request:",
-              text: "You may stop using Folion at any time, delete individual study items yourself, clear local browser data in Settings, or request permanent account deletion through our administrator contact channel.",
+              text: "You may stop using folionz at any time, delete individual study items yourself, clear local browser data in Settings, or request permanent account deletion through our administrator contact channel.",
             },
           ],
         },
@@ -374,11 +374,11 @@ export const TERMS_DOCUMENT: LegalDocument = {
       blocks: [
         {
           type: "paragraph",
-          text: "To the fullest extent permitted by applicable law, Folion disclaims all express or implied warranties, including warranties of merchantability, fitness for a particular purpose, non-infringement, and uninterrupted availability.",
+          text: "To the fullest extent permitted by applicable law, folionz disclaims all express or implied warranties, including warranties of merchantability, fitness for a particular purpose, non-infringement, and uninterrupted availability.",
         },
         {
           type: "paragraph",
-          text: `To the maximum extent permitted by applicable law, ${LEGAL_ENTITY.operatorName} and its contributors shall not be liable for any indirect, incidental, special, consequential, or punitive damages, or for any loss of data, study materials, examination scores, academic standing, or browser-stored progress arising out of or related to your use of or inability to use Folion.`,
+          text: `To the maximum extent permitted by applicable law, ${LEGAL_ENTITY.operatorName} and its contributors shall not be liable for any indirect, incidental, special, consequential, or punitive damages, or for any loss of data, study materials, examination scores, academic standing, or browser-stored progress arising out of or related to your use of or inability to use folionz.`,
         },
         {
           type: "paragraph",
@@ -394,11 +394,11 @@ export const TERMS_DOCUMENT: LegalDocument = {
       blocks: [
         {
           type: "paragraph",
-          text: "We may modify, improve, restrict, or discontinue features of Folion—including storage quotas, supported study formats, or caching behavior—and may revise these Terms as the application evolves.",
+          text: "We may modify, improve, restrict, or discontinue features of folionz—including storage quotas, supported study formats, or caching behavior—and may revise these Terms as the application evolves.",
         },
         {
           type: "paragraph",
-          text: "Whenever these Terms are updated, we will revise the version number and \"Last updated\" date at the top of this document. Material changes will be reflected in the Legal Center accessible from the sign-in screen, registration screen, Settings, and public policy URLs. Continued use of Folion after updated Terms take effect constitutes your acceptance of the revised Terms.",
+          text: "Whenever these Terms are updated, we will revise the version number and \"Last updated\" date at the top of this document. Material changes will be reflected in the Legal Center accessible from the sign-in screen, registration screen, Settings, and public policy URLs. Continued use of folionz after updated Terms take effect constitutes your acceptance of the revised Terms.",
         },
       ],
     },
@@ -431,7 +431,7 @@ export const PRIVACY_DOCUMENT: LegalDocument = {
   effectiveDate: LEGAL_DATES.effectiveDate,
   lastUpdated: LEGAL_DATES.lastUpdated,
   summary:
-    "Transparent explanation of the data Folion collects, what stays in your browser versus the cloud, which third-party infrastructure providers process it, and your privacy rights.",
+    "Transparent explanation of the data folionz collects, what stays in your browser versus the cloud, which third-party infrastructure providers process it, and your privacy rights.",
   sections: [
     {
       id: "privacy-overview",
@@ -445,7 +445,7 @@ export const PRIVACY_DOCUMENT: LegalDocument = {
         },
         {
           type: "paragraph",
-          text: "Folion is built as a private personal study workspace. We do not sell your personal information, we do not run third-party advertising networks, we do not embed third-party behavioral analytics trackers, and we do not send your study notes or uploaded images to external AI services.",
+          text: "folionz is built as a private personal study workspace. We do not sell your personal information, we do not run third-party advertising networks, we do not embed third-party behavioral analytics trackers, and we do not send your study notes or uploaded images to external AI services.",
         },
       ],
     },
@@ -523,7 +523,7 @@ export const PRIVACY_DOCUMENT: LegalDocument = {
       blocks: [
         {
           type: "paragraph",
-          text: "Folion deliberately separates cloud-synced study content from device-local learning progress and temporary offline caches:",
+          text: "folionz deliberately separates cloud-synced study content from device-local learning progress and temporary offline caches:",
         },
         {
           type: "table",
@@ -569,7 +569,7 @@ export const PRIVACY_DOCUMENT: LegalDocument = {
           items: [
             {
               lead: "Strictly necessary session cookies:",
-              text: "Folion uses essential HTTP cookies managed by Supabase SSR solely to keep you signed in securely and verify your session on protected routes. We do not set advertising, cross-site tracking, or third-party analytics cookies.",
+              text: "folionz uses essential HTTP cookies managed by Supabase SSR solely to keep you signed in securely and verify your session on protected routes. We do not set advertising, cross-site tracking, or third-party analytics cookies.",
             },
             {
               lead: "Local browser storage (`localStorage`):",
@@ -591,11 +591,11 @@ export const PRIVACY_DOCUMENT: LegalDocument = {
       blocks: [
         {
           type: "paragraph",
-          text: "Folion relies on a small set of specialized infrastructure providers to run authentication, database hosting, private image storage, transactional email, and web hosting. Each provider processes only the data required for its role:",
+          text: "folionz relies on a small set of specialized infrastructure providers to run authentication, database hosting, private image storage, transactional email, and web hosting. Each provider processes only the data required for its role:",
         },
         {
           type: "table",
-          headers: ["Provider", "Role in Folion", "Data Processed"],
+          headers: ["Provider", "Role in folionz", "Data Processed"],
           rows: [
             [
               "Supabase",
@@ -644,7 +644,7 @@ export const PRIVACY_DOCUMENT: LegalDocument = {
             },
             {
               lead: "Strict administrator privacy boundary:",
-              text: "Authorized Folion administrators can view account lifecycle details (email address, verification status, suspension status, creation/sign-in timestamps) to manage accounts, but the Admin Console does not provide access to view or browse your private subjects, reviewers, questions, or flashcards.",
+              text: "Authorized folionz administrators can view account lifecycle details (email address, verification status, suspension status, creation/sign-in timestamps) to manage accounts, but the Admin Console does not provide access to view or browse your private subjects, reviewers, questions, or flashcards.",
             },
             {
               lead: "Legal requirements & safety:",
@@ -669,7 +669,7 @@ export const PRIVACY_DOCUMENT: LegalDocument = {
           items: [
             {
               lead: "Item-level deletion by you:",
-              text: "You can permanently delete individual subjects, topics, reviewers, questions, flashcards, and unreferenced uploaded images at any time directly inside Folion. Deleting a subject cascades to its topics, reviewers, and questions.",
+              text: "You can permanently delete individual subjects, topics, reviewers, questions, flashcards, and unreferenced uploaded images at any time directly inside folionz. Deleting a subject cascades to its topics, reviewers, and questions.",
             },
             {
               lead: "Local device data control:",
@@ -697,7 +697,7 @@ export const PRIVACY_DOCUMENT: LegalDocument = {
       blocks: [
         {
           type: "paragraph",
-          text: "We implement practical technical and organizational safeguards appropriate to the architecture of Folion:",
+          text: "We implement practical technical and organizational safeguards appropriate to the architecture of folionz:",
         },
         {
           type: "list",
@@ -718,7 +718,7 @@ export const PRIVACY_DOCUMENT: LegalDocument = {
         },
         {
           type: "paragraph",
-          text: "Important limitation: Folion does not implement client-side zero-knowledge end-to-end encryption for cloud-stored study content, and no online service or electronic storage method can guarantee 100% absolute security. Avoid storing highly sensitive personal identifiers (such as government IDs, financial credentials, or medical records) inside study notes.",
+          text: "Important limitation: folionz does not implement client-side zero-knowledge end-to-end encryption for cloud-stored study content, and no online service or electronic storage method can guarantee 100% absolute security. Avoid storing highly sensitive personal identifiers (such as government IDs, financial credentials, or medical records) inside study notes.",
         },
       ],
     },
@@ -745,7 +745,7 @@ export const PRIVACY_DOCUMENT: LegalDocument = {
             },
             {
               lead: "Right to rectification:",
-              text: "To edit and correct your study materials directly in Folion or request correction of inaccurate account data.",
+              text: "To edit and correct your study materials directly in folionz or request correction of inaccurate account data.",
             },
             {
               lead: "Right to erasure, blocking, or objection:",
@@ -767,7 +767,7 @@ export const PRIVACY_DOCUMENT: LegalDocument = {
       blocks: [
         {
           type: "paragraph",
-          text: "Folion is intended for independent students, learners, and reviewees. We do not knowingly collect personal information from children below the minimum digital consent age required by applicable law without appropriate parental or guardian consent.",
+          text: "folionz is intended for independent students, learners, and reviewees. We do not knowingly collect personal information from children below the minimum digital consent age required by applicable law without appropriate parental or guardian consent.",
         },
         {
           type: "paragraph",
@@ -783,7 +783,7 @@ export const PRIVACY_DOCUMENT: LegalDocument = {
       blocks: [
         {
           type: "paragraph",
-          text: "We may update this Privacy Policy from time to time to reflect changes in Folion's features, storage practices, third-party infrastructure, or legal requirements. When we make updates, we will revise the version number and \"Last updated\" date shown at the top of this policy.",
+          text: "We may update this Privacy Policy from time to time to reflect changes in folionz's features, storage practices, third-party infrastructure, or legal requirements. When we make updates, we will revise the version number and \"Last updated\" date shown at the top of this policy.",
         },
         {
           type: "paragraph",
@@ -805,7 +805,7 @@ export const PRIVACY_DOCUMENT: LegalDocument = {
         },
         {
           type: "paragraph",
-          text: "To protect your account from unauthorized requests, we may ask you to verify control of the email address associated with your Folion account before fulfilling account deletion or data access requests.",
+          text: "To protect your account from unauthorized requests, we may ask you to verify control of the email address associated with your folionz account before fulfilling account deletion or data access requests.",
         },
       ],
     },

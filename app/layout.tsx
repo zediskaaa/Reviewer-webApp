@@ -15,8 +15,8 @@ const dmSans = DM_Sans({
 
 export const metadata: Metadata = {
   title: {
-    default: "Folion — Your knowledge, organized.",
-    template: "%s · Folion",
+    default: "folionz — Your knowledge, organized.",
+    template: "%s · folionz",
   },
   description:
     "Your knowledge, organized. Lightweight, private study workspace for structured reviewer notes, active recall flashcards, and practice examinations.",

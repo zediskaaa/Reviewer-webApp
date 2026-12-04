@@ -172,7 +172,7 @@ export default function SettingsPage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `folion-study-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    link.download = `folionz-study-backup-${new Date().toISOString().slice(0, 10)}.json`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -602,7 +602,7 @@ export default function SettingsPage() {
         <CardHeader className="pb-3">
           <CardTitle>Legal &amp; privacy</CardTitle>
           <CardDescription>
-            Review Folion&apos;s current policies (v{LEGAL_VERSIONS.terms} · Effective{" "}
+            Review folionz&apos;s current policies (v{LEGAL_VERSIONS.terms} · Effective{" "}
             {LEGAL_DATES.effectiveDate}).
           </CardDescription>
         </CardHeader>

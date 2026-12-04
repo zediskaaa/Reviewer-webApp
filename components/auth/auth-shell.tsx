@@ -37,7 +37,7 @@ export function AuthShell({
             <BrandMark size="lg" />
             <div>
               <p className="text-[20px] font-bold leading-none tracking-[-0.03em] text-foreground">
-                folion<span className="text-brand">.</span>
+                folion<span className="text-brand">z</span>
               </p>
               <p className="mt-1 text-xs text-subtle-foreground">
                 Your knowledge, organized.

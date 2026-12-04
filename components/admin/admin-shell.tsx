@@ -4,7 +4,6 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  ArrowLeft,
   Loader2,
   Menu,
   Moon,
@@ -67,7 +66,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <BrandMark size="md" />
           <div>
             <p className="text-[18px] font-bold leading-tight tracking-[-0.03em] text-foreground">
-              folion<span className="text-brand">.</span>{" "}
+              folion<span className="text-brand">z</span>{" "}
               <span className="text-sm font-semibold tracking-normal text-muted-foreground">
                 Admin
               </span>
@@ -170,7 +169,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             <div className="flex items-center gap-2 shrink-0">
               <Button asChild variant="outline" size="sm" className="h-11 lg:h-10">
                 <Link href="/" prefetch={false}>
-                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  <OverviewIcon className="h-4 w-4" aria-hidden="true" />
                   <span className="hidden sm:inline">My Workspace</span>
                   <span className="sm:hidden">Workspace</span>
                 </Link>

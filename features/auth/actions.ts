@@ -196,7 +196,7 @@ export async function registerAccountAction(input: {
               subject: template.subject,
               htmlContent: template.htmlContent,
               textContent: template.textContent,
-              tags: ["folion", "verify-email"],
+              tags: ["folionz", "verify-email"],
             },
             brevoConfig
           );
@@ -233,7 +233,7 @@ export async function registerAccountAction(input: {
       subject: template.subject,
       htmlContent: template.htmlContent,
       textContent: template.textContent,
-      tags: ["folion", "verify-email"],
+      tags: ["folionz", "verify-email"],
     },
     brevoConfig
   );
@@ -336,7 +336,7 @@ export async function resendVerificationAction(input: {
       subject: template.subject,
       htmlContent: template.htmlContent,
       textContent: template.textContent,
-      tags: ["folion", "verify-email"],
+      tags: ["folionz", "verify-email"],
     },
     brevoConfig
   );
@@ -426,7 +426,7 @@ export async function requestPasswordResetAction(input: {
       subject: template.subject,
       htmlContent: template.htmlContent,
       textContent: template.textContent,
-      tags: ["folion", "password-reset"],
+      tags: ["folionz", "password-reset"],
     },
     brevoConfig
   );

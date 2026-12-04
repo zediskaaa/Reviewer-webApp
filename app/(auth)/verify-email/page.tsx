@@ -103,7 +103,7 @@ function VerifyEmailContent() {
             aria-hidden="true"
           />
           <p className="text-sm text-muted-foreground leading-relaxed">
-            Check your inbox (and spam folder) for a message from Folion. Click{" "}
+            Check your inbox (and spam folder) for a message from folionz. Click{" "}
             <strong className="font-medium text-foreground">
               Verify email address
             </strong>{" "}

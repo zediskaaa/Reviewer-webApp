@@ -5,7 +5,6 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
-  ArrowLeft,
   Bookmark,
   ChevronDown,
   ChevronUp,
@@ -507,45 +506,39 @@ export default function ReviewerDetailPage() {
         </div>
       ) : (
         <>
-          <nav
-            aria-label="Breadcrumb"
-            className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground min-w-0"
-          >
-            <Link
-              href={subject ? `/subjects/${subject.id}` : "/reviewers"}
-              prefetch={false}
-              className="inline-flex items-center gap-1.5 hover:text-foreground transition-colors"
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              {subject ? subject.name : "Reviewers"}
-            </Link>
-            {topic ? (
-              <>
-                <span aria-hidden="true">/</span>
-                <Link
-                  href={`/subjects/${topic.subject_id}?topic=${topic.id}`}
-                  prefetch={false}
-                  className="truncate max-w-[200px] hover:text-foreground transition-colors"
-                >
-                  {topic.name}
-                </Link>
-              </>
-            ) : null}
-            <span aria-hidden="true">/</span>
-            <span className="truncate max-w-[260px] font-medium text-foreground">
-              {reviewer.title}
-            </span>
-          </nav>
-
           <Card>
             <CardContent className="space-y-4 p-5 sm:p-6">
               <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                 <div className="space-y-2 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     {subject ? (
-                      <Badge variant="brand">{subject.name}</Badge>
+                      <Link
+                        href={`/subjects/${subject.id}`}
+                        prefetch={false}
+                        className="inline-flex rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <Badge
+                          variant="brand"
+                          className="hover:opacity-85 transition-opacity"
+                        >
+                          {subject.name}
+                        </Badge>
+                      </Link>
                     ) : null}
-                    {topic ? <Badge variant="default">{topic.name}</Badge> : null}
+                    {topic ? (
+                      <Link
+                        href={`/subjects/${topic.subject_id}?topic=${topic.id}`}
+                        prefetch={false}
+                        className="inline-flex rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <Badge
+                          variant="default"
+                          className="hover:border-border-strong transition-colors"
+                        >
+                          {topic.name}
+                        </Badge>
+                      </Link>
+                    ) : null}
                     {source === "offline-cache" ? (
                       <Badge variant="highlight">Offline copy</Badge>
                     ) : null}

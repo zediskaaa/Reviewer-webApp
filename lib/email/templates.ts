@@ -43,7 +43,7 @@ function buildFolionEmailShell(params: {
             <tr>
               <td style="padding-bottom:20px;">
                 <span style="display:inline-block;background-color:#141414;color:#FFFFFF;font-size:16px;font-weight:700;letter-spacing:-0.03em;padding:6px 14px;border-radius:9999px;">
-                  folion<span style="color:#7357F6;">.</span>
+                  folion<span style="color:#7357F6;">z</span>
                 </span>
               </td>
             </tr>
@@ -90,24 +90,24 @@ export function buildVerifyEmailTemplate(
   confirmUrl: string
 ): RenderedEmailTemplate {
   return {
-    subject: "Verify your email address — Folion",
+    subject: "Verify your email address — folionz",
     htmlContent: buildFolionEmailShell({
-      title: "Verify your email — Folion",
+      title: "Verify your email — folionz",
       heading: "Verify your email address",
       bodyText:
-        "Confirm your email address to activate your private Folion study workspace. For your security, this verification link expires automatically.",
+        "Confirm your email address to activate your private folionz study workspace. For your security, this verification link expires automatically.",
       ctaLabel: "Verify email address",
       actionUrl: confirmUrl,
       footerNote:
-        "If you did not create a Folion account, you can safely ignore this email—no account will be activated.",
+        "If you did not create a folionz account, you can safely ignore this email—no account will be activated.",
     }),
     textContent: [
-      "Folion — Verify your email address",
+      "folionz — Verify your email address",
       "",
-      "Confirm your email address to activate your private Folion study workspace:",
+      "Confirm your email address to activate your private folionz study workspace:",
       confirmUrl,
       "",
-      "If you did not create a Folion account, you can safely ignore this email.",
+      "If you did not create a folionz account, you can safely ignore this email.",
     ].join("\n"),
   };
 }
@@ -116,21 +116,21 @@ export function buildResetPasswordTemplate(
   resetUrl: string
 ): RenderedEmailTemplate {
   return {
-    subject: "Reset your password — Folion",
+    subject: "Reset your password — folionz",
     htmlContent: buildFolionEmailShell({
-      title: "Reset your password — Folion",
+      title: "Reset your password — folionz",
       heading: "Reset your password",
       bodyText:
-        "We received a request to reset the password for your Folion account. Select the button below to choose a new password.",
+        "We received a request to reset the password for your folionz account. Select the button below to choose a new password.",
       ctaLabel: "Reset password",
       actionUrl: resetUrl,
       footerNote:
         "If you did not request a password reset, you can safely ignore this message. Your current password will remain unchanged.",
     }),
     textContent: [
-      "Folion — Reset your password",
+      "folionz — Reset your password",
       "",
-      "We received a request to reset the password for your Folion account.",
+      "We received a request to reset the password for your folionz account.",
       "Open the link below to choose a new password:",
       resetUrl,
       "",

@@ -19,7 +19,10 @@ describe("Brevo email templates", () => {
     const verify = buildVerifyEmailTemplate(confirmUrl);
 
     expect(verify.subject).toContain("Verify your email");
+    expect(verify.subject).toContain("folionz");
     expect(verify.htmlContent).toContain("Verify email address");
+    expect(verify.htmlContent).not.toContain("folion<span style=\"color:#7357F6;\">.</span>");
+    expect(verify.htmlContent).toContain("folion<span style=\"color:#7357F6;\">z</span>");
     expect(verify.htmlContent).toContain(
       "https://folion.example/auth/confirm?token_hash=abc123&amp;type=signup&amp;x=&quot;quote&quot;"
     );
@@ -58,15 +61,15 @@ describe("Brevo REST API v3 client", () => {
     const result = await sendBrevoEmail(
       {
         to: "student@example.com",
-        subject: "Verify your email address — Folion",
+        subject: "Verify your email address — folionz",
         htmlContent: "<p>Verify</p>",
         textContent: "Verify",
-        tags: ["folion", "verify-email"],
+        tags: ["folionz", "verify-email"],
       },
       {
         apiKey: "xkeysib-test-key",
-        senderEmail: "no-reply@folion.example",
-        senderName: "Folion",
+        senderEmail: "no-reply@folionz.example",
+        senderName: "folionz",
       }
     );
 
@@ -83,11 +86,11 @@ describe("Brevo REST API v3 client", () => {
 
     const body = JSON.parse(String(init.body));
     expect(body.sender).toEqual({
-      name: "Folion",
-      email: "no-reply@folion.example",
+      name: "folionz",
+      email: "no-reply@folionz.example",
     });
     expect(body.to).toEqual([{ email: "student@example.com" }]);
-    expect(body.tags).toEqual(["folion", "verify-email"]);
+    expect(body.tags).toEqual(["folionz", "verify-email"]);
   });
 
   it("surfaces Brevo API errors cleanly without throwing", async () => {
@@ -105,14 +108,14 @@ describe("Brevo REST API v3 client", () => {
     const result = await sendBrevoEmail(
       {
         to: "student@example.com",
-        subject: "Reset your password — Folion",
+        subject: "Reset your password — folionz",
         htmlContent: "<p>Reset</p>",
         textContent: "Reset",
       },
       {
         apiKey: "bad-key",
-        senderEmail: "no-reply@folion.example",
-        senderName: "Folion",
+        senderEmail: "no-reply@folionz.example",
+        senderName: "folionz",
       }
     );
 
