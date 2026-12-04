@@ -7,6 +7,7 @@ import {
   reorderSequenceIndices,
   type SequenceEvaluationResult,
 } from "@/lib/memorize/sequence";
+import { playSound } from "@/lib/audio/sound-engine";
 import { cn } from "@/lib/utils";
 
 export interface SequenceSortableListProps {
@@ -224,6 +225,7 @@ export function SequenceSortableList({
         );
         orderRef.current = nextOrder;
         onReorderRef.current(nextOrder);
+        playSound("sequenceShift");
         setActiveDrag((prev) =>
           prev ? { ...prev, slotIndex: targetSlotIdx } : prev
         );
@@ -303,8 +305,10 @@ export function SequenceSortableList({
         captureRowTops();
         orderRef.current = g.initialOrder;
         onReorderRef.current(g.initialOrder);
+        playSound("memorizeConceal");
         setLiveAnnouncement("Reordering canceled. Original order restored.");
       } else if (g.mode === "dragging") {
+        playSound("sequenceDrop");
         const finalPos = orderRef.current.indexOf(g.origIdx) + 1;
         if (finalPos > 0) {
           setLiveAnnouncement(
@@ -355,6 +359,7 @@ export function SequenceSortableList({
     }
 
     g.mode = "dragging";
+    playSound("sequencePickup");
     document.body.classList.add("folio-seq-dragging-body");
     try {
       window.getSelection()?.removeAllRanges();
@@ -528,6 +533,7 @@ export function SequenceSortableList({
     captureRowTops();
     const nextOrder = reorderSequenceIndices(order, slotIdx, targetIdx);
     onReorder(nextOrder);
+    playSound("sequenceShift");
     const movedOrig = order[slotIdx];
     if (movedOrig !== undefined) {
       setLiveAnnouncement(
@@ -548,12 +554,14 @@ export function SequenceSortableList({
       if (kbGrabbedOrigIdx === origIdx) {
         setKbGrabbedOrigIdx(null);
         kbInitialOrderRef.current = null;
+        playSound("sequenceDrop");
         setLiveAnnouncement(
           `Dropped ${items[origIdx] ?? "item"} at position ${slotIdx + 1} of ${order.length}.`
         );
       } else {
         kbInitialOrderRef.current = [...order];
         setKbGrabbedOrigIdx(origIdx);
+        playSound("sequencePickup");
         setLiveAnnouncement(
           `Grabbed ${items[origIdx] ?? "item"} at position ${slotIdx + 1}. Use Up and Down arrow keys to reorder, Enter to drop, Escape to cancel.`
         );
@@ -569,6 +577,7 @@ export function SequenceSortableList({
         captureRowTops();
         const nextOrder = reorderSequenceIndices(order, slotIdx, slotIdx - 1);
         onReorder(nextOrder);
+        playSound("sequenceShift");
         setLiveAnnouncement(
           `Moved ${items[origIdx] ?? "item"} to position ${slotIdx} of ${order.length}.`
         );
@@ -579,6 +588,7 @@ export function SequenceSortableList({
         captureRowTops();
         const nextOrder = reorderSequenceIndices(order, slotIdx, slotIdx + 1);
         onReorder(nextOrder);
+        playSound("sequenceShift");
         setLiveAnnouncement(
           `Moved ${items[origIdx] ?? "item"} to position ${slotIdx + 2} of ${order.length}.`
         );
@@ -591,6 +601,7 @@ export function SequenceSortableList({
       }
       kbInitialOrderRef.current = null;
       setKbGrabbedOrigIdx(null);
+      playSound("memorizeConceal");
       setLiveAnnouncement("Reordering canceled. Original order restored.");
     }
   };

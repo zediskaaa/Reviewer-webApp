@@ -66,6 +66,7 @@ function createMockAudioContext(initialState: AudioContextState = "running") {
       type: "lowpass",
       frequency: createMockAudioParam(),
       Q: createMockAudioParam(),
+      gain: createMockAudioParam(),
       connect: vi.fn(),
     })),
     createOscillator: vi.fn(() => {
@@ -135,20 +136,22 @@ describe("Sound preferences persistence and isolation", () => {
     });
   });
 
-  it("uses restrained defaults, persists per user, clamps invalid values, and restores defaults", () => {
+  it("uses audible defaults, persists per user, clamps invalid values, and restores defaults", () => {
     const userA = "11111111-1111-4111-8111-111111111111";
     const userB = "22222222-2222-4222-8222-222222222222";
 
     expect(getSoundPreferences(userA)).toEqual(DEFAULT_SOUND_PREFERENCES);
-    expect(DEFAULT_SOUND_PREFERENCES.volume).toBe(35);
+    expect(DEFAULT_SOUND_PREFERENCES.volume).toBe(75);
+    expect(DEFAULT_SOUND_PREFERENCES.startupSound).toBe(true);
     expect(DEFAULT_SOUND_PREFERENCES.studyFeedback).toBe(true);
-    expect(DEFAULT_SOUND_PREFERENCES.interfaceSounds).toBe(false);
-    expect(DEFAULT_SOUND_PREFERENCES.cardTransitions).toBe(false);
+    expect(DEFAULT_SOUND_PREFERENCES.interfaceSounds).toBe(true);
+    expect(DEFAULT_SOUND_PREFERENCES.cardTransitions).toBe(true);
     expect(DEFAULT_SOUND_PREFERENCES.timerWarnings).toBe(true);
 
     setSoundPreferences(userA, {
       enabled: false,
       volume: 140, // clamped to 100
+      startupSound: false,
       studyFeedback: true,
       interfaceSounds: true,
       cardTransitions: true,
@@ -158,6 +161,7 @@ describe("Sound preferences persistence and isolation", () => {
     expect(getSoundPreferences(userA)).toEqual({
       enabled: false,
       volume: 100,
+      startupSound: false,
       studyFeedback: true,
       interfaceSounds: true,
       cardTransitions: true,
@@ -180,60 +184,86 @@ describe("Sound preferences persistence and isolation", () => {
 });
 
 describe("SoundEngine playback, autoplay, deduplication, priority, and fault tolerance", () => {
-  it("maps 0–100 volume slider to a smooth perceptual gain curve", () => {
+  it("maps 0–100 volume slider to a clearly audible perceptual gain curve", () => {
     expect(volumePercentToGain(0)).toBe(0);
-    expect(volumePercentToGain(35)).toBeGreaterThan(0.1);
-    expect(volumePercentToGain(35)).toBeLessThan(0.25);
-    expect(volumePercentToGain(100)).toBeCloseTo(0.85, 3);
-    expect(volumePercentToGain(50)).toBeGreaterThan(volumePercentToGain(35));
+    expect(volumePercentToGain(75)).toBeGreaterThan(0.7);
+    expect(volumePercentToGain(75)).toBeLessThan(0.95);
+    expect(volumePercentToGain(100)).toBeCloseTo(1.15, 3);
+    expect(volumePercentToGain(75)).toBeGreaterThan(volumePercentToGain(50));
     expect(volumePercentToGain(-10)).toBe(0);
-    expect(volumePercentToGain(200)).toBeCloseTo(0.85, 3);
+    expect(volumePercentToGain(200)).toBeCloseTo(1.15, 3);
   });
 
-  it("enforces autoplay unlock, mute, category toggles, and preview bypass", () => {
+  it("enforces autoplay unlock, mute immediate stopAll, category toggles, startupSound, and preview bypass", () => {
     let clock = 10_000;
     const mockCtx = createMockAudioContext("running");
-    const synthSpy = vi.fn(() => ({ stop: vi.fn() }));
+    const stopSpies: Array<ReturnType<typeof vi.fn>> = [];
+    const synthSpy = vi.fn(() => {
+      const stop = vi.fn();
+      stopSpies.push(stop);
+      return { stop };
+    });
     const engine = new SoundEngine({
       createAudioContext: () => mockCtx,
       now: () => clock,
       synthesize: synthSpy,
     });
 
-    // Before user gesture unlock, unsolicited playback is blocked
+    // Before user gesture unlock, ordinary playback is blocked
     expect(engine.play("correct")).toBe(false);
     expect(synthSpy).not.toHaveBeenCalled();
 
-    // User interacts -> unlocks cleanly
-    engine.unlockFromUserGesture();
-    expect(engine.play("correct")).toBe(true);
+    // Startup intro with allowBeforeGesture plays ONLY when AudioContext starts running
+    expect(
+      engine.play("appIntro", {
+        allowBeforeGesture: true,
+        dedupeKey: "intro-test",
+      })
+    ).toBe(true);
     expect(synthSpy).toHaveBeenCalledTimes(1);
 
-    // Interface sounds & card transitions are OFF by default
+    // Suspended context before gesture MUST stay silent for startup intro (never queue burst)
+    const suspendedCtx = createMockAudioContext("suspended");
+    const suspendedSynth = vi.fn(() => ({ stop: vi.fn() }));
+    const suspendedEngine = new SoundEngine({
+      createAudioContext: () => suspendedCtx,
+      now: () => clock,
+      synthesize: suspendedSynth,
+    });
+    expect(
+      suspendedEngine.play("appIntro", { allowBeforeGesture: true })
+    ).toBe(false);
+    expect(suspendedSynth).not.toHaveBeenCalled();
+
+    // User interacts -> unlocks cleanly; default categories are ON for cohesive UX
+    engine.unlockFromUserGesture();
+    expect(engine.play("correct")).toBe(true);
+    expect(engine.play("success")).toBe(true);
+    expect(engine.play("cardFlip")).toBe(true);
+    expect(synthSpy).toHaveBeenCalledTimes(4);
+
+    // Turning off individual categories suppresses only those categories
+    clock += 1000;
+    engine.configure({
+      ...DEFAULT_SOUND_PREFERENCES,
+      startupSound: false,
+      interfaceSounds: false,
+      cardTransitions: false,
+    });
+    expect(engine.play("appIntro")).toBe(false);
     expect(engine.play("success")).toBe(false);
     expect(engine.play("cardFlip")).toBe(false);
 
     // Preview mode auditions any sound even if its category is OFF
     expect(engine.play("cardFlip", { isPreview: true })).toBe(true);
-    expect(synthSpy).toHaveBeenCalledTimes(2);
+    expect(synthSpy).toHaveBeenCalledTimes(5);
 
-    // Master mute blocks non-preview playback completely
-    clock += 1000;
+    // Master mute immediately stops active voices & blocks non-preview playback
+    clock += 100;
     engine.configure({ ...DEFAULT_SOUND_PREFERENCES, enabled: false });
+    expect(stopSpies[stopSpies.length - 1]).toHaveBeenCalledTimes(1);
     expect(engine.play("correct")).toBe(false);
     expect(engine.play("timerWarning")).toBe(false);
-
-    // Re-enable interface sounds & master toggle
-    clock += 1000;
-    engine.configure({
-      ...DEFAULT_SOUND_PREFERENCES,
-      enabled: true,
-      interfaceSounds: true,
-      cardTransitions: true,
-    });
-    expect(engine.play("success")).toBe(true);
-    expect(engine.play("cardFlip")).toBe(true);
-    expect(synthSpy).toHaveBeenCalledTimes(4);
   });
 
   it("prevents duplicate playback via cooldowns and dedupeKey", () => {
@@ -336,12 +366,19 @@ describe("SoundEngine playback, autoplay, deduplication, priority, and fault tol
     expect(unsupportedEngine.play("correct")).toBe(false);
   });
 
-  it("synthesizes every sound event in Folion's palette without errors", () => {
+  it("synthesizes every sound event in Folionz's complete sonic palette without errors", () => {
     const mockCtx = createMockAudioContext("running");
     const dest = mockCtx.destination;
 
     const allEvents = Object.keys(SOUND_SPECS) as SoundEvent[];
-    expect(allEvents.length).toBeGreaterThanOrEqual(14);
+    expect(allEvents.length).toBe(29);
+    expect(allEvents).toContain("appIntro");
+    expect(allEvents).toContain("themeSwitch");
+    expect(allEvents).toContain("navTap");
+    expect(allEvents).toContain("memorizeWordReveal");
+    expect(allEvents).toContain("memorizeLetterComplete");
+    expect(allEvents).toContain("sequencePickup");
+    expect(allEvents).toContain("sequenceDrop");
 
     for (const evt of allEvents) {
       expect(() => {
@@ -350,9 +387,9 @@ describe("SoundEngine playback, autoplay, deduplication, priority, and fault tol
       }).not.toThrow();
     }
 
-    // Verified oscillators & paper-swipe noise buffers were scheduled
-    expect(mockCtx._oscillatorsCreated.length).toBeGreaterThan(20);
-    expect(mockCtx._bufferSourcesCreated.length).toBeGreaterThanOrEqual(2);
+    // Verified oscillators & cached pink-noise air-sweep buffers were scheduled
+    expect(mockCtx._oscillatorsCreated.length).toBeGreaterThan(40);
+    expect(mockCtx._bufferSourcesCreated.length).toBeGreaterThanOrEqual(4);
   });
 });
 

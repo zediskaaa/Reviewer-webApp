@@ -53,6 +53,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { SoundMuteToggle } from "@/components/ui/sound-mute-toggle";
 import { cn } from "@/lib/utils";
 import {
   MEMORIZE_STATE_LABELS,
@@ -433,6 +434,9 @@ export function MemorizeStudio({
 
   const advanceGuidedStage = React.useCallback(
     (stage: GuidedStage) => {
+      if (stage !== session.guidedStage) {
+        playSound("memorizeDifficultyStep");
+      }
       onUpdateSession({
         ...session,
         guidedStage: stage,
@@ -451,11 +455,36 @@ export function MemorizeStudio({
     advanceImmediately: boolean
   ) => {
     const res = recordMemorizeItemOutcome(userId, currentItem, outcome);
-    if (outcome.wasIndependent && outcome.accuracy >= 85) {
+
+    let nextItems = session.items;
+    const nextRequeueCounts = { ...session.requeueCounts };
+    const existingRequeues = nextRequeueCounts[currentItem.id] ?? 0;
+    if (res.shouldRepeatInSession && existingRequeues < 2) {
+      nextRequeueCounts[currentItem.id] = existingRequeues + 1;
+      const insertPos = Math.min(
+        session.items.length,
+        session.currentIndex + 3
+      );
+      nextItems = [
+        ...session.items.slice(0, insertPos),
+        currentItem,
+        ...session.items.slice(insertPos),
+      ];
+    }
+
+    const willCompleteSession =
+      advanceImmediately && session.currentIndex + 1 >= nextItems.length;
+
+    if (willCompleteSession) {
+      playSound("sessionComplete", {
+        dedupeKey: `memorize-complete:${session.id}`,
+        dedupeWindowMs: 4000,
+      });
+    } else if (outcome.wasIndependent && outcome.accuracy >= 85) {
       playSound("correct");
     } else if (outcome.accuracy < 60) {
       playSound("incorrect");
-    } else if (outcome.accuracy >= 60) {
+    } else {
       playSound("partialCorrect");
     }
 
@@ -480,22 +509,6 @@ export function MemorizeStudio({
       nextReviewLabel: formatNextReviewLabel(res.record.nextReviewAt),
       stateLabel: MEMORIZE_STATE_LABELS[res.record.state],
     });
-
-    let nextItems = session.items;
-    const nextRequeueCounts = { ...session.requeueCounts };
-    const existingRequeues = nextRequeueCounts[currentItem.id] ?? 0;
-    if (res.shouldRepeatInSession && existingRequeues < 2) {
-      nextRequeueCounts[currentItem.id] = existingRequeues + 1;
-      const insertPos = Math.min(
-        session.items.length,
-        session.currentIndex + 3
-      );
-      nextItems = [
-        ...session.items.slice(0, insertPos),
-        currentItem,
-        ...session.items.slice(insertPos),
-      ];
-    }
 
     const nextCompleted = session.completedItemIds.includes(currentItem.id)
       ? session.completedItemIds
@@ -532,10 +545,15 @@ export function MemorizeStudio({
   const goToNextItem = () => {
     const nextIdx = session.currentIndex + 1;
     if (nextIdx >= session.items.length) {
+      playSound("sessionComplete", {
+        dedupeKey: `memorize-complete:${session.id}`,
+        dedupeWindowMs: 4000,
+      });
       onUpdateSession(null);
       setFinished(true);
       return;
     }
+    playSound("navTap");
     onUpdateSession({
       ...session,
       currentIndex: nextIdx,
@@ -546,6 +564,7 @@ export function MemorizeStudio({
 
   const goToPreviousItem = () => {
     if (session.currentIndex <= 0) return;
+    playSound("navTap");
     onUpdateSession({
       ...session,
       currentIndex: session.currentIndex - 1,
@@ -557,6 +576,8 @@ export function MemorizeStudio({
   // Progressive Hiding handlers
   const handleToggleProgressiveHint = (wordIndex: number) => {
     if (revealAll) return;
+    const isCurrentlyRevealed = revealedWordHints.has(wordIndex);
+    playSound(isCurrentlyRevealed ? "memorizeConceal" : "memorizeWordReveal");
     setRevealedWordHints((prev) => {
       const next = new Set(prev);
       if (next.has(wordIndex)) {
@@ -570,14 +591,14 @@ export function MemorizeStudio({
   };
 
   const handleToggleRevealAll = () => {
-    setRevealAll((prev) => {
-      const next = !prev;
-      if (next) setUsedRevealAll(true);
-      return next;
-    });
+    const next = !revealAll;
+    playSound(next ? "memorizeLetterComplete" : "memorizeConceal");
+    setRevealAll(next);
+    if (next) setUsedRevealAll(true);
   };
 
   const handleResetProgressive = () => {
+    playSound("memorizeConceal");
     setRevealedWordHints(new Set());
     setRevealAll(false);
     setUsedRevealAll(false);
@@ -590,6 +611,7 @@ export function MemorizeStudio({
   const handleNextProgressiveLevel = () => {
     const next = getNextProgressiveLevel(hideLevel);
     if (next !== null) {
+      playSound("memorizeDifficultyStep");
       setHideLevel(next);
       setRevealedWordHints(new Set());
       setRevealAll(false);
@@ -602,6 +624,10 @@ export function MemorizeStudio({
   // First letter handlers
   const handleToggleFirstLetterHint = (wordIndex: number) => {
     if (revealAll) return;
+    const isCurrentlyRevealed = firstLetterHints.has(wordIndex);
+    playSound(
+      isCurrentlyRevealed ? "memorizeConceal" : "memorizeLetterComplete"
+    );
     setFirstLetterHints((prev) => {
       const next = new Set(prev);
       if (next.has(wordIndex)) {
@@ -616,6 +642,7 @@ export function MemorizeStudio({
 
   // Type from memory handlers
   const handleStartTyping = () => {
+    playSound("navTap");
     setTypePhase("recall");
     setTypeResult(null);
     setPeekOriginal(false);
@@ -664,6 +691,7 @@ export function MemorizeStudio({
     if (sequenceResult) return;
     const openIdx = tapPlacedSlots.findIndex((s) => s === null);
     if (openIdx === -1) return;
+    playSound("sequenceDrop");
     setTapPlacedSlots((prev) => {
       const next = [...prev];
       next[openIdx] = origIdx;
@@ -673,6 +701,7 @@ export function MemorizeStudio({
 
   const handleRemoveTapSlot = (slotIdx: number) => {
     if (sequenceResult) return;
+    playSound("memorizeConceal");
     setTapPlacedSlots((prev) => {
       const next = [...prev];
       next[slotIdx] = null;
@@ -961,6 +990,7 @@ export function MemorizeStudio({
             <span className="rounded-full border border-border bg-surface-subtle/60 px-2.5 py-1 text-xs font-medium text-muted-foreground tabular-nums">
               {session.currentIndex + 1} / {session.items.length}
             </span>
+            <SoundMuteToggle className="h-9 w-9" />
             <Button
               type="button"
               variant="ghost"
@@ -1055,7 +1085,12 @@ export function MemorizeStudio({
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => setOverrideMode(m.id)}
+                  onClick={() => {
+                    if (effectiveMode !== m.id) {
+                      playSound("navTap");
+                      setOverrideMode(m.id);
+                    }
+                  }}
                   className={cn(
                     "flex min-h-[42px] items-center justify-center gap-1.5 rounded-[13px] border px-2 text-xs font-medium transition-colors cursor-pointer",
                     active
@@ -1273,6 +1308,11 @@ export function MemorizeStudio({
                           role="radio"
                           aria-checked={active}
                           onClick={() => {
+                            if (lvl > hideLevel) {
+                              playSound("memorizeDifficultyStep");
+                            } else if (lvl < hideLevel) {
+                              playSound("memorizeConceal");
+                            }
                             setHideLevel(lvl);
                             setRevealedWordHints(new Set());
                             setRevealAll(false);

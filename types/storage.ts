@@ -19,6 +19,7 @@ export interface SoundPreferences {
   enabled: boolean;
   /** Master volume percentage (0..100) */
   volume: number;
+  startupSound: boolean;
   studyFeedback: boolean;
   interfaceSounds: boolean;
   cardTransitions: boolean;

@@ -250,6 +250,9 @@ export function QuizPlayer({
 
   const goToIndex = (idx: number) => {
     const clamped = Math.max(0, Math.min(session.questions.length - 1, idx));
+    if (clamped !== session.currentIndex) {
+      playSound("navTap");
+    }
     setNavDirection(resolveDirectionalStep(session.currentIndex, clamped));
     onUpdateSession({ ...session, currentIndex: clamped });
     setNavigatorOpen(false);
@@ -261,6 +264,7 @@ export function QuizPlayer({
       topicId: currentQuestion.topic_id,
       subjectId: topic?.subject_id ?? "",
     });
+    playSound(added ? "bookmark" : "navTap");
     notifySuccess(added ? "Question bookmarked" : "Bookmark removed");
   };
 
@@ -777,7 +781,12 @@ export function QuizPlayer({
         cancelLabel="Keep reviewing"
         confirmLabel={isPracticeMode ? "Submit quiz" : "Submit exam"}
         loadingLabel="Submitting..."
-        onConfirm={() => onSubmitQuiz(session, { reason: "manual" })}
+        onConfirm={() => {
+          if (!isPracticeMode) {
+            playSound("quizSubmit");
+          }
+          onSubmitQuiz(session, { reason: "manual" });
+        }}
       />
 
       {/* Restart Active Quiz Confirmation */}

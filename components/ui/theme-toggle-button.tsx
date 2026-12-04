@@ -5,6 +5,7 @@ import { Moon, Sun } from "lucide-react";
 import { useTheme } from "@/components/providers/theme-provider";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { IconTooltip } from "@/components/ui/tooltip";
+import { playSound, unlockAudioEngine } from "@/lib/audio/sound-engine";
 import { extractElementOrigin } from "@/lib/ui/motion";
 import { cn } from "@/lib/utils";
 
@@ -38,6 +39,8 @@ export function ThemeToggleButton({
   const label = isDark ? "Switch to light mode" : "Switch to dark mode";
 
   const handleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
+    unlockAudioEngine();
+    playSound("themeSwitch");
     const origin = extractElementOrigin(event.currentTarget, {
       clientX: event.clientX,
       clientY: event.clientY,

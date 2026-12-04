@@ -509,6 +509,9 @@ export default function SettingsPage() {
                 key={opt.value}
                 type="button"
                 onClick={(event) => {
+                  if (!active) {
+                    playSound("themeSwitch");
+                  }
                   const origin = extractElementOrigin(event.currentTarget, {
                     clientX: event.clientX,
                     clientY: event.clientY,
@@ -541,7 +544,7 @@ export default function SettingsPage() {
         open={activeSheet === "sound"}
         onOpenChange={(open) => setActiveSheet(open ? "sound" : null)}
         title="Sound & feedback"
-        description="Customize subtle audio cues for quizzes and flashcards."
+        description="Adjust Folionz's audio volume, startup chime, study feedback, and interface cues."
         size="md"
       >
         <SoundSettingsCard embedded />

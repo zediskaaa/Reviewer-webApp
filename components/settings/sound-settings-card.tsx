@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import {
   FlashcardsIcon,
+  MemorizeIcon,
   PracticeQuizIcon,
   SoundIcon,
   UnsavedIcon,
@@ -48,14 +49,24 @@ import {
 import { cn } from "@/lib/utils";
 
 const PREVIEW_OPTIONS: SoundEvent[] = [
+  "appIntro",
   "correct",
   "incorrect",
   "partialCorrect",
+  "memorizeWordReveal",
+  "memorizeLetterComplete",
+  "memorizeDifficultyStep",
+  "sequencePickup",
+  "sequenceDrop",
   "cardFlip",
+  "cardReveal",
   "ratingGood",
   "ratingEasy",
+  "sessionComplete",
   "quizComplete",
   "perfectScore",
+  "themeSwitch",
+  "navTap",
   "timerWarning",
   "timeExpired",
   "success",
@@ -65,7 +76,11 @@ const PREVIEW_OPTIONS: SoundEvent[] = [
 const CATEGORY_TOGGLES: Array<{
   key: keyof Pick<
     SoundPreferences,
-    "studyFeedback" | "interfaceSounds" | "cardTransitions" | "timerWarnings"
+    | "startupSound"
+    | "studyFeedback"
+    | "interfaceSounds"
+    | "cardTransitions"
+    | "timerWarnings"
   >;
   id: string;
   label: string;
@@ -73,24 +88,31 @@ const CATEGORY_TOGGLES: Array<{
   icon: FolionIconComponent;
 }> = [
   {
+    key: "startupSound",
+    id: "sound-startup",
+    label: "Startup sound",
+    description: "Signature Folionz chime during application launch",
+    icon: MemorizeIcon,
+  },
+  {
     key: "studyFeedback",
     id: "sound-study-feedback",
     label: "Study feedback",
-    description: "Correct, partial, and incorrect answers, ratings, and completions",
+    description: "Answers, Memorize reveals, sequence drag-and-drop, and completions",
     icon: PracticeQuizIcon,
   },
   {
     key: "interfaceSounds",
     id: "sound-interface",
     label: "Interface sounds",
-    description: "Saving reviewers, creating cards, imports, and status alerts",
+    description: "Theme switching, navigation taps, bookmarks, saves, and alerts",
     icon: SoundIcon,
   },
   {
     key: "cardTransitions",
     id: "sound-card-transitions",
     label: "Card transitions",
-    description: "Subtle flashcard flipping and answer reveal sounds",
+    description: "Textured flashcard flipping and answer reveal sounds",
     icon: FlashcardsIcon,
   },
   {
@@ -133,6 +155,7 @@ export function SoundSettingsCard({
   const isDefault =
     prefs.enabled === DEFAULT_SOUND_PREFERENCES.enabled &&
     prefs.volume === DEFAULT_SOUND_PREFERENCES.volume &&
+    prefs.startupSound === DEFAULT_SOUND_PREFERENCES.startupSound &&
     prefs.studyFeedback === DEFAULT_SOUND_PREFERENCES.studyFeedback &&
     prefs.interfaceSounds === DEFAULT_SOUND_PREFERENCES.interfaceSounds &&
     prefs.cardTransitions === DEFAULT_SOUND_PREFERENCES.cardTransitions &&

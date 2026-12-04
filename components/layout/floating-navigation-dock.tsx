@@ -33,6 +33,7 @@ import {
   useBackNavigationLayer,
 } from "@/hooks/use-back-navigation-layer";
 import { notifyError, notifyInfo } from "@/lib/ui/toast";
+import { playSound } from "@/lib/audio/sound-engine";
 import { navigateAcrossAuthBoundary } from "@/lib/routing/auth-navigation";
 import { startNavigationProgress } from "@/components/ui/navigation-progress";
 import type { LegalDocId } from "@/lib/legal/policies";
@@ -162,7 +163,11 @@ export function FloatingNavigationDock() {
 
   const handleRouteLinkClick = React.useCallback(
     (href: string, exact = false) => {
-      if (moreOpen && !isRouteMatch(pathname, href, exact)) {
+      const changingRoute = !isRouteMatch(pathname, href, exact);
+      if (changingRoute) {
+        playSound("navTap");
+      }
+      if (moreOpen && changingRoute) {
         detachBackNavigationSentinels();
       }
       closeMore(false);

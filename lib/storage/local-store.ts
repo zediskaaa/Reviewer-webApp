@@ -69,12 +69,15 @@ export const DEFAULT_QUIZ_PREFERENCES: QuizPreferences = {
 
 export const DEFAULT_SOUND_PREFERENCES: SoundPreferences = {
   enabled: true,
-  volume: 35,
+  volume: 75,
+  startupSound: true,
   studyFeedback: true,
-  interfaceSounds: false,
-  cardTransitions: false,
+  interfaceSounds: true,
+  cardTransitions: true,
   timerWarnings: true,
 };
+
+const GLOBAL_SOUND_PREFS_KEY = "folionz:global_sound_prefs";
 
 function getStorage(): Storage | null {
   if (typeof window === "undefined") return null;
@@ -193,56 +196,78 @@ export function setQuizPreferences(
 }
 
 // User-namespaced Sound & Feedback Preferences
+export function sanitizeSoundPreferences(
+  raw: Partial<SoundPreferences> | null | undefined
+): SoundPreferences {
+  const src = raw ?? {};
+  return {
+    enabled:
+      typeof src.enabled === "boolean"
+        ? src.enabled
+        : DEFAULT_SOUND_PREFERENCES.enabled,
+    volume:
+      typeof src.volume === "number" && Number.isFinite(src.volume)
+        ? Math.max(0, Math.min(100, Math.round(src.volume)))
+        : DEFAULT_SOUND_PREFERENCES.volume,
+    startupSound:
+      typeof src.startupSound === "boolean"
+        ? src.startupSound
+        : DEFAULT_SOUND_PREFERENCES.startupSound,
+    studyFeedback:
+      typeof src.studyFeedback === "boolean"
+        ? src.studyFeedback
+        : DEFAULT_SOUND_PREFERENCES.studyFeedback,
+    interfaceSounds:
+      typeof src.interfaceSounds === "boolean"
+        ? src.interfaceSounds
+        : DEFAULT_SOUND_PREFERENCES.interfaceSounds,
+    cardTransitions:
+      typeof src.cardTransitions === "boolean"
+        ? src.cardTransitions
+        : DEFAULT_SOUND_PREFERENCES.cardTransitions,
+    timerWarnings:
+      typeof src.timerWarnings === "boolean"
+        ? src.timerWarnings
+        : DEFAULT_SOUND_PREFERENCES.timerWarnings,
+  };
+}
+
+/**
+ * Reads the last persisted device sound preferences (used on pre-auth routes
+ * like startup intro and login theme toggle without any network call).
+ */
+export function getGlobalSoundPreferences(): SoundPreferences {
+  const stored = readStorageJson<Partial<SoundPreferences>>(
+    GLOBAL_SOUND_PREFS_KEY,
+    DEFAULT_SOUND_PREFERENCES
+  );
+  return sanitizeSoundPreferences(stored);
+}
+
 export function getSoundPreferences(userId: string): SoundPreferences {
   const keys = getUserStorageKeys(userId);
   const stored = readStorageJson<Partial<SoundPreferences>>(
     keys.soundPreferences,
     DEFAULT_SOUND_PREFERENCES
   );
-  return {
-    enabled:
-      typeof stored.enabled === "boolean"
-        ? stored.enabled
-        : DEFAULT_SOUND_PREFERENCES.enabled,
-    volume:
-      typeof stored.volume === "number" && Number.isFinite(stored.volume)
-        ? Math.max(0, Math.min(100, Math.round(stored.volume)))
-        : DEFAULT_SOUND_PREFERENCES.volume,
-    studyFeedback:
-      typeof stored.studyFeedback === "boolean"
-        ? stored.studyFeedback
-        : DEFAULT_SOUND_PREFERENCES.studyFeedback,
-    interfaceSounds:
-      typeof stored.interfaceSounds === "boolean"
-        ? stored.interfaceSounds
-        : DEFAULT_SOUND_PREFERENCES.interfaceSounds,
-    cardTransitions:
-      typeof stored.cardTransitions === "boolean"
-        ? stored.cardTransitions
-        : DEFAULT_SOUND_PREFERENCES.cardTransitions,
-    timerWarnings:
-      typeof stored.timerWarnings === "boolean"
-        ? stored.timerWarnings
-        : DEFAULT_SOUND_PREFERENCES.timerWarnings,
-  };
+  return sanitizeSoundPreferences(stored);
 }
 
 export function setSoundPreferences(
   userId: string,
   prefs: SoundPreferences
 ): void {
-  const sanitized: SoundPreferences = {
-    enabled: Boolean(prefs.enabled),
-    volume: Math.max(
-      0,
-      Math.min(100, Math.round(Number.isFinite(prefs.volume) ? prefs.volume : 35))
-    ),
-    studyFeedback: Boolean(prefs.studyFeedback),
-    interfaceSounds: Boolean(prefs.interfaceSounds),
-    cardTransitions: Boolean(prefs.cardTransitions),
-    timerWarnings: Boolean(prefs.timerWarnings),
-  };
+  const sanitized = sanitizeSoundPreferences(prefs);
   writeStorageJson(getUserStorageKeys(userId).soundPreferences, sanitized);
+  // Mirror to device-level key so startup intro & pre-auth UI honor user audio settings
+  const storage = getStorage();
+  if (storage) {
+    try {
+      storage.setItem(GLOBAL_SOUND_PREFS_KEY, JSON.stringify(sanitized));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
 }
 
 export function resetSoundPreferences(userId: string): SoundPreferences {

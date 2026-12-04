@@ -3,6 +3,7 @@
 import * as React from "react";
 import { usePathname } from "next/navigation";
 import { prefersReducedMotion } from "@/lib/ui/motion";
+import { playSound } from "@/lib/audio/sound-engine";
 
 const SPLASH_SEEN_KEY = "folion:launch_splash_seen";
 const SPLASH_LOGO_SIZE_PX = 120;
@@ -62,6 +63,15 @@ export function AppLaunchSplash() {
     if (pathname === "/" && document.getElementById("landing-main")) {
       return;
     }
+
+    // Attempt Folionz's signature startup chime once per cold launch.
+    // Strictly honors platform autoplay rules: if the browser/OS suspends audio
+    // prior to a gesture, the intro proceeds silently with zero added delay.
+    playSound("appIntro", {
+      dedupeKey: "folionz-cold-launch-intro",
+      dedupeWindowMs: 60_000,
+      allowBeforeGesture: true,
+    });
 
     let cancelled = false;
     let dismissTimer: number | null = null;

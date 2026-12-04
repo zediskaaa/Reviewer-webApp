@@ -20,6 +20,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { useBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
 import { notifyFloatingLayerOpened } from "@/lib/ui/floating-dismiss";
+import { playSound } from "@/lib/audio/sound-engine";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
 import { cn } from "@/lib/utils";
 
@@ -96,8 +97,14 @@ export function ConfirmDialog({
   React.useEffect(() => {
     if (open) {
       notifyFloatingLayerOpened(dialogLayerId);
+      if (isDestructive) {
+        playSound("warning", {
+          dedupeKey: `confirm-destructive:${dialogLayerId}`,
+          dedupeWindowMs: 400,
+        });
+      }
     }
-  }, [open, dialogLayerId]);
+  }, [open, dialogLayerId, isDestructive]);
 
   useBackNavigationLayer(open, () => {
     if (isPending) return "stay";
@@ -117,6 +124,7 @@ export function ConfirmDialog({
       const outcome = await onConfirm();
 
       if (typeof outcome === "string" && outcome.trim()) {
+        playSound("error");
         setErrorMessage(getFriendlyErrorMessage(outcome));
         return;
       }
@@ -127,6 +135,7 @@ export function ConfirmDialog({
         "ok" in outcome &&
         outcome.ok === false
       ) {
+        playSound("error");
         setErrorMessage(
           getFriendlyErrorMessage(
             outcome.error,
@@ -140,6 +149,7 @@ export function ConfirmDialog({
       setErrorMessage(null);
       onOpenChange(false);
     } catch (err) {
+      playSound("error");
       setErrorMessage(
         getFriendlyErrorMessage(
           err,

@@ -636,6 +636,7 @@ export const srsCardStateSchema = z.object({
 export const soundPreferencesSchema = z.object({
   enabled: z.boolean(),
   volume: z.number().int().min(0).max(100),
+  startupSound: z.boolean().default(true),
   studyFeedback: z.boolean(),
   interfaceSounds: z.boolean(),
   cardTransitions: z.boolean(),

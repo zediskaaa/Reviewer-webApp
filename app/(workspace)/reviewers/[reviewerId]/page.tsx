@@ -67,6 +67,7 @@ import {
   extractImageIdsFromDoc,
 } from "@/lib/rich-text/schema";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
+import { playSound } from "@/lib/audio/sound-engine";
 import { notifyError, notifySuccess } from "@/lib/ui/toast";
 import {
   extractMarkdownHeadings,
@@ -477,6 +478,7 @@ export default function ReviewerDetailPage() {
       topicId: reviewer.topic_id,
       subjectId: topic?.subject_id ?? "",
     });
+    playSound(added ? "bookmark" : "navTap");
     notifySuccess(added ? "Saved to Bookmarks" : "Bookmark removed");
   };
 

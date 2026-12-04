@@ -4,8 +4,15 @@ import * as React from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import { useWorkspaceAuth } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
-import { setSoundPreferences } from "@/lib/storage/local-store";
-import { unlockAudioEngine } from "@/lib/audio/sound-engine";
+import {
+  DEFAULT_SOUND_PREFERENCES,
+  setSoundPreferences,
+} from "@/lib/storage/local-store";
+import {
+  playSound,
+  soundEngine,
+  unlockAudioEngine,
+} from "@/lib/audio/sound-engine";
 import { Button } from "@/components/ui/button";
 import { IconTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -36,16 +43,24 @@ export function SoundMuteToggle({
   const handleToggle = () => {
     if (isMuted) {
       unlockAudioEngine();
-      setSoundPreferences(userId, {
+      const nextPrefs = {
         ...soundPreferences,
         enabled: true,
-        volume: soundPreferences.volume === 0 ? 35 : soundPreferences.volume,
-      });
+        volume:
+          soundPreferences.volume === 0
+            ? DEFAULT_SOUND_PREFERENCES.volume
+            : soundPreferences.volume,
+      };
+      setSoundPreferences(userId, nextPrefs);
+      soundEngine.configure(nextPrefs);
+      playSound("navTap");
     } else {
-      setSoundPreferences(userId, {
+      const nextPrefs = {
         ...soundPreferences,
         enabled: false,
-      });
+      };
+      soundEngine.configure(nextPrefs);
+      setSoundPreferences(userId, nextPrefs);
     }
   };
 

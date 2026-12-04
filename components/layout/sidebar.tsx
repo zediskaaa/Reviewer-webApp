@@ -26,6 +26,7 @@ import { useWorkspaceAuth } from "@/components/providers/workspace-provider";
 import { IconTooltip } from "@/components/ui/tooltip";
 import { BrandMark } from "@/components/ui/brand-mark";
 import { notifyError, notifyInfo } from "@/lib/ui/toast";
+import { playSound } from "@/lib/audio/sound-engine";
 import { navigateAcrossAuthBoundary } from "@/lib/routing/auth-navigation";
 import { startNavigationProgress } from "@/components/ui/navigation-progress";
 import { cn } from "@/lib/utils";
@@ -118,7 +119,10 @@ export function SidebarNavigation({
             <Link
               href={item.href}
               prefetch={false}
-              onClick={onNavigate}
+              onClick={() => {
+                if (!active) playSound("navTap");
+                onNavigate?.();
+              }}
               aria-current={active ? "page" : undefined}
               className={cn(
                 "group relative flex items-center rounded-[14px] py-2.5 text-sm font-medium transition-[color,background-color,padding,gap] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] min-h-[44px]",
@@ -243,7 +247,10 @@ export function SidebarNavigation({
           <Link
             href="/settings"
             prefetch={false}
-            onClick={onNavigate}
+            onClick={() => {
+              if (!settingsActive) playSound("navTap");
+              onNavigate?.();
+            }}
             aria-current={settingsActive ? "page" : undefined}
             className={cn(
               "group relative flex items-center rounded-[14px] py-2.5 text-sm font-medium transition-[color,background-color,padding,gap] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] min-h-[44px]",
