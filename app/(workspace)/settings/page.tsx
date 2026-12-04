@@ -662,6 +662,25 @@ export default function SettingsPage() {
                 }
               />
             </div>
+
+            <div className="flex items-center justify-between gap-4 pt-1 border-t border-border/75">
+              <div className="min-w-0">
+                <Label htmlFor="pref-smart-autoscroll" className="cursor-pointer">
+                  Smart auto-scroll
+                </Label>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Automatically bring revealed answers, rating controls, and
+                  active study questions into view.
+                </p>
+              </div>
+              <Switch
+                id="pref-smart-autoscroll"
+                checked={prefs.smartAutoScroll}
+                onCheckedChange={(checked) =>
+                  updatePref("smartAutoScroll", checked)
+                }
+              />
+            </div>
           </div>
         </div>
       </AdaptiveSheet>

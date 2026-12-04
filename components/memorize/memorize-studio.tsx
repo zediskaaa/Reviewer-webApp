@@ -28,6 +28,11 @@ import {
   useSuppressFloatingDock,
 } from "@/components/providers/workspace-provider";
 import { useBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
+import { useLocalStudy } from "@/hooks/use-local-study";
+import {
+  useSmartAutoScroll,
+  useVirtualKeyboardScroll,
+} from "@/hooks/use-smart-scroll";
 import { tokenizeMemorizeText, type MemorizeToken } from "@/lib/memorize/tokenizer";
 import {
   PROGRESSIVE_LEVELS,
@@ -64,6 +69,7 @@ import {
 import {
   recordMemorizeItemOutcome,
   setMemorizePreferences,
+  setQuizPreferences,
 } from "@/lib/storage/local-store";
 import { playSound } from "@/lib/audio/sound-engine";
 import { AdaptiveSheet } from "@/components/ui/adaptive-sheet";
@@ -287,6 +293,20 @@ export function MemorizeStudio({
   onOpenNewSession,
 }: MemorizeStudioProps) {
   const { catalog } = useCatalog();
+  const study = useLocalStudy();
+  const smartAutoScrollEnabled = study.quizPreferences.smartAutoScroll;
+  const smartScroll = useSmartAutoScroll(smartAutoScrollEnabled);
+
+  const studioCardRef = React.useRef<HTMLDivElement | null>(null);
+  const progressiveFooterRef = React.useRef<HTMLDivElement | null>(null);
+  const firstLetterActionsRef = React.useRef<HTMLDivElement | null>(null);
+  const typeResultRef = React.useRef<HTMLDivElement | null>(null);
+  const focusedPracticeRef = React.useRef<HTMLDivElement | null>(null);
+  const sequenceResultRef = React.useRef<HTMLDivElement | null>(null);
+  const finishedCardRef = React.useRef<HTMLDivElement | null>(null);
+
+  useVirtualKeyboardScroll(studioCardRef, smartAutoScrollEnabled);
+
   const [focusMode, setFocusMode] = React.useState(false);
   const [optionsOpen, setOptionsOpen] = React.useState(false);
   const [finished, setFinished] = React.useState(false);
@@ -921,6 +941,118 @@ export function MemorizeStudio({
     },
     [onUpdateSession, session]
   );
+
+  // Smart Auto-scroll: return cleanly to active card start on item advance or Guided stage transition
+  const navTransitionKey = `${session.currentIndex}|${isGuided ? normalizedGuidedStage : "free"}`;
+  const prevNavTransitionKeyRef = React.useRef(navTransitionKey);
+  React.useEffect(() => {
+    if (navTransitionKey === prevNavTransitionKeyRef.current) return;
+    prevNavTransitionKeyRef.current = navTransitionKey;
+    if (finished) return;
+    smartScroll.scrollToReadingStart(studioCardRef.current, undefined, {
+      topPadding: 14,
+      bottomPadding: 18,
+    });
+  }, [navTransitionKey, finished, smartScroll]);
+
+  // Smart Auto-scroll: Progressive 100% recall gate or full answer reveal (NEVER on individual hints!)
+  const prevProgressiveRevealTriggerRef = React.useRef({
+    hideLevel,
+    revealAll,
+    mode: effectiveMode,
+  });
+  React.useEffect(() => {
+    const prev = prevProgressiveRevealTriggerRef.current;
+    prevProgressiveRevealTriggerRef.current = {
+      hideLevel,
+      revealAll,
+      mode: effectiveMode,
+    };
+
+    if (effectiveMode === "progressive") {
+      const reached100 = hideLevel === 100 && prev.hideLevel !== 100;
+      const revealedComplete = revealAll && !prev.revealAll;
+      if (reached100 || revealedComplete) {
+        smartScroll.bringIntoView(progressiveFooterRef.current, {
+          topPadding: 14,
+          bottomPadding: 22,
+          tallPreference: "end",
+        });
+      }
+    } else if (effectiveMode === "first_letter") {
+      const revealedComplete = revealAll && !prev.revealAll;
+      if (revealedComplete) {
+        smartScroll.bringIntoView(firstLetterActionsRef.current, {
+          topPadding: 14,
+          bottomPadding: 22,
+          tallPreference: "end",
+        });
+      }
+    }
+  }, [effectiveMode, hideLevel, revealAll, smartScroll]);
+
+  // Smart Auto-scroll: Type from Memory results & Focused Mistake Practice
+  const prevTypeResultRef = React.useRef(typeResult);
+  const prevFocusedResultRef = React.useRef(focusedResult);
+  const prevTypePhaseRef = React.useRef(typePhase);
+  React.useEffect(() => {
+    const gotTypeResult = Boolean(typeResult) && typeResult !== prevTypeResultRef.current;
+    const gotFocusedResult =
+      Boolean(focusedResult) && focusedResult !== prevFocusedResultRef.current;
+    const enteredFocused =
+      typePhase === "focused_practice" && prevTypePhaseRef.current !== "focused_practice";
+
+    prevTypeResultRef.current = typeResult;
+    prevFocusedResultRef.current = focusedResult;
+    prevTypePhaseRef.current = typePhase;
+
+    if (gotTypeResult) {
+      smartScroll.bringIntoView(typeResultRef.current, {
+        topPadding: 14,
+        bottomPadding: 22,
+        tallPreference: "start",
+      });
+    } else if (gotFocusedResult || enteredFocused) {
+      smartScroll.bringIntoView(focusedPracticeRef.current, {
+        topPadding: 14,
+        bottomPadding: 22,
+        tallPreference: "start",
+      });
+    }
+  }, [typeResult, focusedResult, typePhase, smartScroll]);
+
+  // Smart Auto-scroll: Sequence completion results (NEVER during drag-and-drop!)
+  const prevSeqEvalRef = React.useRef({
+    sequenceResult,
+    enumResult,
+    enumBankResult,
+  });
+  React.useEffect(() => {
+    const prev = prevSeqEvalRef.current;
+    prevSeqEvalRef.current = { sequenceResult, enumResult, enumBankResult };
+    const justCompletedSequence =
+      (sequenceResult && sequenceResult !== prev.sequenceResult) ||
+      (enumResult && enumResult !== prev.enumResult) ||
+      (enumBankResult && enumBankResult !== prev.enumBankResult);
+
+    if (justCompletedSequence) {
+      smartScroll.bringIntoView(sequenceResultRef.current, {
+        topPadding: 14,
+        bottomPadding: 22,
+        tallPreference: "start",
+      });
+    }
+  }, [sequenceResult, enumResult, enumBankResult, smartScroll]);
+
+  // Smart Auto-scroll: Session Completion card
+  const prevFinishedRef = React.useRef(finished);
+  React.useEffect(() => {
+    const justFinished = finished && !prevFinishedRef.current;
+    prevFinishedRef.current = finished;
+    if (justFinished) {
+      smartScroll.scrollToReadingStart(finishedCardRef.current);
+    }
+  }, [finished, smartScroll]);
 
   if (!currentItem) {
     return null;
@@ -1590,7 +1722,7 @@ export function MemorizeStudio({
     );
 
     return (
-      <div className="mx-auto max-w-2xl space-y-5">
+      <div ref={finishedCardRef} className="mx-auto max-w-2xl space-y-5">
         <Card>
           <CardContent className="space-y-6 p-6 sm:p-8">
             <div className="flex flex-col items-center text-center">
@@ -1901,7 +2033,7 @@ export function MemorizeStudio({
         )}
 
         {/* MAIN LEARNING CARD */}
-        <Card className="mt-0.5 overflow-hidden">
+        <Card ref={studioCardRef} className="mt-0.5 overflow-hidden">
           <CardContent className="space-y-5 p-4 sm:p-6">
             {/* Item Identity & Context Header */}
             <div className="flex flex-wrap items-start justify-between gap-2">
@@ -2242,7 +2374,10 @@ export function MemorizeStudio({
                 ) : null}
 
                 {/* Progressive Action Footer */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/75 pt-3.5">
+                <div
+                  ref={progressiveFooterRef}
+                  className="flex flex-wrap items-center justify-between gap-2 border-t border-border/75 pt-3.5"
+                >
                   <div className="flex items-center gap-1.5">
                     <Button
                       type="button"
@@ -2574,6 +2709,7 @@ export function MemorizeStudio({
                   </p>
                 </div>
 
+                <div ref={firstLetterActionsRef} className="space-y-4">
                 <Button
                   type="button"
                   variant="outline"
@@ -2692,6 +2828,7 @@ export function MemorizeStudio({
                     </div>
                   </div>
                 )}
+                </div>
               </div>
             ) : effectiveMode === "type_memory" ? (
               /* ============================================================
@@ -2700,7 +2837,7 @@ export function MemorizeStudio({
               <div className="space-y-4">
                 {typePhase === "focused_practice" && focusedExercise ? (
                   /* FOCUSED MISTAKE PRACTICE (CONTEXTUAL DRILL) */
-                  <div className="space-y-4">
+                  <div ref={focusedPracticeRef} className="space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <Badge variant="brand">Focused mistake practice</Badge>
@@ -3078,12 +3215,6 @@ export function MemorizeStudio({
                           rows={5}
                           value={typedInput}
                           onChange={(e) => setTypedInput(e.target.value)}
-                          onFocus={(e) => {
-                            e.currentTarget.scrollIntoView({
-                              block: "nearest",
-                              behavior: "smooth",
-                            });
-                          }}
                           onKeyDown={(e) => {
                             if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
                               e.preventDefault();
@@ -3135,7 +3266,7 @@ export function MemorizeStudio({
                         </div>
                       </div>
                     ) : typeResult ? (
-                      <div className="space-y-4">
+                      <div ref={typeResultRef} className="space-y-4">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <Badge variant="default">Evaluated</Badge>
                           <Badge
@@ -3631,20 +3762,21 @@ export function MemorizeStudio({
                           </>
                         )}
 
-                        {sequenceResult ? (
-                          <div className="rounded-[14px] border border-border bg-surface-subtle/50 px-3.5 py-2.5 text-xs text-muted-foreground">
-                            <span className="font-semibold text-foreground">
-                              {sequenceResult.correctCount} of{" "}
-                              {sequenceResult.totalCount} in exact order (
-                              {sequenceResult.accuracy}%)
-                            </span>
-                            {latestFeedback
-                              ? ` · ${latestFeedback.recommendation}`
-                              : ""}
-                          </div>
-                        ) : null}
+                        <div ref={sequenceResultRef} className="space-y-3">
+                          {sequenceResult ? (
+                            <div className="rounded-[14px] border border-border bg-surface-subtle/50 px-3.5 py-2.5 text-xs text-muted-foreground">
+                              <span className="font-semibold text-foreground">
+                                {sequenceResult.correctCount} of{" "}
+                                {sequenceResult.totalCount} in exact order (
+                                {sequenceResult.accuracy}%)
+                              </span>
+                              {latestFeedback
+                                ? ` · ${latestFeedback.recommendation}`
+                                : ""}
+                            </div>
+                          ) : null}
 
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                           <Button
                             type="button"
                             variant="outline"
@@ -3697,6 +3829,7 @@ export function MemorizeStudio({
                               />
                             </Button>
                           )}
+                          </div>
                         </div>
                       </>
                     ) : enumRecallMode === "assisted" ? (
@@ -3778,7 +3911,7 @@ export function MemorizeStudio({
                             </div>
                           </>
                         ) : (
-                          <>
+                          <div ref={sequenceResultRef} className="space-y-4">
                             <div className="space-y-3 rounded-[16px] border border-border bg-surface-subtle/45 p-4">
                               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                                 <span className="font-semibold text-foreground tabular-nums">
@@ -3895,7 +4028,7 @@ export function MemorizeStudio({
                                 />
                               </Button>
                             </div>
-                          </>
+                          </div>
                         )}
                       </div>
                     ) : (
@@ -4032,7 +4165,7 @@ export function MemorizeStudio({
                             </div>
                           </>
                         ) : (
-                          <>
+                          <div ref={sequenceResultRef} className="space-y-4">
                             <div className="space-y-3 rounded-[16px] border border-border bg-surface-subtle/45 p-4">
                               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                                 <span className="font-semibold text-foreground tabular-nums">
@@ -4146,7 +4279,7 @@ export function MemorizeStudio({
                                 />
                               </Button>
                             </div>
-                          </>
+                          </div>
                         )}
                       </div>
                     )}
@@ -4297,6 +4430,28 @@ export function MemorizeStudio({
                 />
               </div>
             ) : null}
+
+            <div className="flex items-center justify-between gap-3 rounded-[14px] border border-border bg-surface-subtle/35 px-3.5 py-3">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-foreground">
+                  Smart auto-scroll
+                </p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  Bring recall results, rating controls, and next items into view.
+                </p>
+              </div>
+              <Switch
+                checked={smartAutoScrollEnabled}
+                onCheckedChange={(checked) => {
+                  playSound("navTap");
+                  setQuizPreferences(userId, {
+                    ...study.quizPreferences,
+                    smartAutoScroll: checked,
+                  });
+                }}
+                aria-label="Smart auto-scroll"
+              />
+            </div>
           </div>
 
           {/* Custom Priority Keywords */}

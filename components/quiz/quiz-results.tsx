@@ -14,6 +14,7 @@ import type { CompletedQuizReport } from "@/types/quiz";
 import { QUESTION_TYPE_LABELS } from "@/types/database";
 import { useCatalog } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
+import { useSmartAutoScroll } from "@/hooks/use-smart-scroll";
 import { toggleQuestionBookmark } from "@/lib/storage/local-store";
 import { Card, CardContent } from "@/components/ui/card";
 import { RichTextViewer } from "@/components/editor/rich-text-viewer";
@@ -42,6 +43,12 @@ export function QuizResults({
   const { userId, topicById } = useCatalog();
   const study = useLocalStudy();
   const [filter, setFilter] = React.useState<"all" | "incorrect" | "correct">("all");
+  const resultsTopRef = React.useRef<HTMLDivElement | null>(null);
+  const smartScroll = useSmartAutoScroll(study.quizPreferences.smartAutoScroll);
+
+  React.useEffect(() => {
+    smartScroll.scrollToReadingStart(resultsTopRef.current);
+  }, [report.summary.id, smartScroll]);
 
   const bookmarkedIds = React.useMemo(
     () => new Set(study.bookmarkedQuestions.map((b) => b.questionId)),
@@ -105,6 +112,7 @@ export function QuizResults({
   return (
     <div className={cn("mx-auto w-full max-w-[1040px]", PAGE_STACK_CLASS)}>
       {/* Score Summary Bento */}
+      <div ref={resultsTopRef}>
       <Card className="folio-stage-enter">
         <CardContent className="p-6 sm:p-8 space-y-6">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
@@ -202,6 +210,7 @@ export function QuizResults({
           </div>
         </CardContent>
       </Card>
+      </div>
 
       {/* Answer Review Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

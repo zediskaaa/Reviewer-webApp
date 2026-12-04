@@ -25,6 +25,10 @@ import { useCatalog } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
 import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
 import {
+  useSmartAutoScroll,
+  useVirtualKeyboardScroll,
+} from "@/hooks/use-smart-scroll";
+import {
   recordQuestionAnswers,
   toggleQuestionBookmark,
 } from "@/lib/storage/local-store";
@@ -77,6 +81,19 @@ export function QuizPlayer({
   const [navDirection, setNavDirection] = React.useState<
     "forward" | "backward" | "neutral"
   >("neutral");
+
+  const smartAutoScrollEnabled = study.quizPreferences.smartAutoScroll;
+  const smartScroll = useSmartAutoScroll(smartAutoScrollEnabled);
+
+  const topBarRef = React.useRef<HTMLDivElement | null>(null);
+  const questionCardRef = React.useRef<HTMLDivElement | null>(null);
+  const feedbackRef = React.useRef<HTMLDivElement | null>(null);
+  const footerRef = React.useRef<HTMLDivElement | null>(null);
+  const justCheckedQuestionIdRef = React.useRef<string | null>(null);
+  const pendingQuestionScrollRef = React.useRef(true);
+  const prevStartedAtRef = React.useRef(session.startedAt);
+
+  useVirtualKeyboardScroll(questionCardRef, smartAutoScrollEnabled);
 
   // Warn before accidental page reload/close during an active quiz attempt
   useBeforeUnloadWarning(true);
@@ -240,6 +257,7 @@ export function QuizPlayer({
         ]);
       }
 
+      justCheckedQuestionIdRef.current = currentQuestion.id;
       onUpdateSession({
         ...session,
         checkedIds: [...session.checkedIds, currentQuestion.id],
@@ -252,11 +270,45 @@ export function QuizPlayer({
     const clamped = Math.max(0, Math.min(session.questions.length - 1, idx));
     if (clamped !== session.currentIndex) {
       playSound("navTap");
+      pendingQuestionScrollRef.current = true;
     }
     setNavDirection(resolveDirectionalStep(session.currentIndex, clamped));
     onUpdateSession({ ...session, currentIndex: clamped });
     setNavigatorOpen(false);
   };
+
+  // Smart Auto-scroll: position newly opened / navigated / restarted question cleanly at reading start
+  // Waits until mobile question navigator sheet closes before scrolling the main container.
+  React.useEffect(() => {
+    if (prevStartedAtRef.current !== session.startedAt) {
+      prevStartedAtRef.current = session.startedAt;
+      pendingQuestionScrollRef.current = true;
+    }
+    if (navigatorOpen || !pendingQuestionScrollRef.current) return;
+    pendingQuestionScrollRef.current = false;
+    smartScroll.scrollToReadingStart(
+      questionCardRef.current,
+      topBarRef.current,
+      { topPadding: 12, bottomPadding: 18 }
+    );
+  }, [session.startedAt, session.currentIndex, navigatorOpen, smartScroll]);
+
+  // Smart Auto-scroll: Practice Mode Check Answer -> smoothly bring feedback & Next into view
+  React.useEffect(() => {
+    if (
+      !isPracticeMode ||
+      !isCheckedInPractice ||
+      justCheckedQuestionIdRef.current !== currentQuestion.id
+    ) {
+      return;
+    }
+    justCheckedQuestionIdRef.current = null;
+    smartScroll.bringPairIntoView(feedbackRef.current, footerRef.current, {
+      topPadding: 14,
+      bottomPadding: 22,
+      trackLiveBounds: true,
+    });
+  }, [isPracticeMode, isCheckedInPractice, currentQuestion.id, smartScroll]);
 
   const handleToggleBookmark = () => {
     const added = toggleQuestionBookmark(userId, {
@@ -349,6 +401,7 @@ export function QuizPlayer({
   return (
     <div className={cn("mx-auto w-full max-w-[1120px]", PAGE_STACK_CLASS)}>
       {/* Top Progress & Controls Bar */}
+      <div ref={topBarRef}>
       <Card className="rounded-[20px]">
         <CardContent className="p-5 md:px-5 md:pt-[18px] md:pb-5">
           {/* Mobile Quiz Header (< md) */}
@@ -553,10 +606,11 @@ export function QuizPlayer({
           </div>
         </CardContent>
       </Card>
+      </div>
 
       <div className={cn("grid grid-cols-1 lg:grid-cols-12 items-start", CARD_GRID_GAP_CLASS)}>
         {/* Active Question Card */}
-        <Card className="lg:col-span-8 overflow-hidden">
+        <Card ref={questionCardRef} className="lg:col-span-8 overflow-hidden">
           <CardContent className="space-y-6 p-5 sm:p-8">
             <div
               key={currentQuestion.id}
@@ -575,26 +629,43 @@ export function QuizPlayer({
                 {topic ? <Badge variant="outline">{topic.name}</Badge> : null}
               </div>
 
-              <IconTooltip
-                label={isBookmarked ? "Remove bookmark" : "Bookmark question"}
-              >
-                <Button
-                  variant={isBookmarked ? "soft" : "ghost"}
-                  size="iconSm"
-                  onClick={handleToggleBookmark}
-                  aria-label={
-                    isBookmarked
-                      ? "Remove question bookmark"
-                      : "Bookmark question"
-                  }
-                  aria-pressed={isBookmarked}
-                >
-                  <Bookmark
-                    className={`h-4 w-4 ${isBookmarked ? "fill-current" : ""}`}
+              <div className="flex items-center gap-1.5 shrink-0">
+                {session.remainingSeconds !== null ? (
+                  <span
                     aria-hidden="true"
-                  />
-                </Button>
-              </IconTooltip>
+                    className={cn(
+                      "md:hidden inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums",
+                      session.remainingSeconds <= 60
+                        ? "bg-destructive-soft text-destructive-text"
+                        : "bg-highlight-soft text-highlight-text"
+                    )}
+                  >
+                    <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>{formatDuration(session.remainingSeconds)}</span>
+                  </span>
+                ) : null}
+
+                <IconTooltip
+                  label={isBookmarked ? "Remove bookmark" : "Bookmark question"}
+                >
+                  <Button
+                    variant={isBookmarked ? "soft" : "ghost"}
+                    size="iconSm"
+                    onClick={handleToggleBookmark}
+                    aria-label={
+                      isBookmarked
+                        ? "Remove question bookmark"
+                        : "Bookmark question"
+                    }
+                    aria-pressed={isBookmarked}
+                  >
+                    <Bookmark
+                      className={`h-4 w-4 ${isBookmarked ? "fill-current" : ""}`}
+                      aria-hidden="true"
+                    />
+                  </Button>
+                </IconTooltip>
+              </div>
             </div>
 
             {currentQuestion.question_json ? (
@@ -613,11 +684,13 @@ export function QuizPlayer({
               onChange={handleAnswerChange}
               disabled={isCheckedInPractice}
               feedback={practiceFeedback}
+              smartAutoScroll={smartAutoScrollEnabled}
             />
 
             {/* Practice Mode Immediate Feedback Panel */}
             {practiceFeedback ? (
               <div
+                ref={feedbackRef}
                 role="status"
                 aria-live="polite"
                 className={cn(
@@ -684,7 +757,10 @@ export function QuizPlayer({
             </div>
 
             {/* Navigation Footer */}
-            <div className="flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
+            <div
+              ref={footerRef}
+              className="flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between"
+            >
               <Button
                 variant="outline"
                 onClick={() => goToIndex(session.currentIndex - 1)}

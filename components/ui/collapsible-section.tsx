@@ -2,6 +2,8 @@
 
 import * as React from "react";
 import { ChevronDown } from "lucide-react";
+import { getGlobalSmartAutoScroll } from "@/lib/storage/local-store";
+import { scrollElementIntoViewSmart } from "@/lib/ui/smart-scroll";
 import { cn } from "@/lib/utils";
 
 export interface CollapsibleSectionProps {
@@ -10,6 +12,8 @@ export interface CollapsibleSectionProps {
   summary?: string;
   icon?: React.ComponentType<{ className?: string }>;
   defaultOpen?: boolean;
+  /** Gently scroll newly expanded content into view when Smart Auto-scroll is enabled (defaults to true) */
+  autoScrollOnExpand?: boolean;
   children: React.ReactNode;
   className?: string;
   contentClassName?: string;
@@ -24,15 +28,33 @@ export function CollapsibleSection({
   summary,
   icon: Icon,
   defaultOpen = false,
+  autoScrollOnExpand = true,
   children,
   className,
   contentClassName,
 }: CollapsibleSectionProps) {
   const [open, setOpen] = React.useState(defaultOpen);
   const contentId = React.useId();
+  const sectionRef = React.useRef<HTMLDivElement | null>(null);
+  const gridRef = React.useRef<HTMLDivElement | null>(null);
+  const userToggledRef = React.useRef(false);
+
+  React.useEffect(() => {
+    if (!open || !userToggledRef.current) return;
+    userToggledRef.current = false;
+    if (!autoScrollOnExpand || !getGlobalSmartAutoScroll()) return;
+    scrollElementIntoViewSmart(sectionRef.current, {
+      topPadding: 14,
+      bottomPadding: 20,
+      tallPreference: "start",
+      waitForTransitionEl: gridRef.current,
+      trackLiveBounds: true,
+    });
+  }, [open, autoScrollOnExpand]);
 
   return (
     <div
+      ref={sectionRef}
       className={cn(
         "rounded-[20px] border border-border bg-card overflow-hidden",
         className
@@ -42,7 +64,10 @@ export function CollapsibleSection({
         type="button"
         aria-expanded={open}
         aria-controls={contentId}
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={() => {
+          userToggledRef.current = true;
+          setOpen((prev) => !prev);
+        }}
         className="flex w-full min-h-[52px] items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-surface-subtle/50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5"
       >
         <div className="flex min-w-0 items-center gap-2.5">
@@ -69,6 +94,7 @@ export function CollapsibleSection({
       </button>
 
       <div
+        ref={gridRef}
         id={contentId}
         className={cn(
           "grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none",

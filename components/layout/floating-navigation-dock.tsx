@@ -349,6 +349,8 @@ export function FloatingNavigationDock() {
 
       {/* Adaptive Floating Dock Region (Mobile, Tablet & iPad only; Desktop uses collapsible sidebar) */}
       <div
+        data-folion-floating-dock="true"
+        data-hidden={dockHidden ? "true" : "false"}
         aria-hidden={dockHidden || undefined}
         className={cn(
           "pointer-events-none fixed inset-x-0 z-40 flex justify-center px-3 transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:hidden",

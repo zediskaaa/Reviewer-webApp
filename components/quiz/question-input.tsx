@@ -14,6 +14,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { scrollElementIntoViewSmart } from "@/lib/ui/smart-scroll";
 
 interface QuestionInputProps {
   question: QuestionRecord;
@@ -21,6 +22,7 @@ interface QuestionInputProps {
   onChange: (next: QuizUserAnswer) => void;
   disabled?: boolean;
   feedback?: QuestionCheckResult | null;
+  smartAutoScroll?: boolean;
 }
 
 const OPTION_LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H"];
@@ -31,7 +33,25 @@ export function QuestionInput({
   onChange,
   disabled = false,
   feedback = null,
+  smartAutoScroll = true,
 }: QuestionInputProps) {
+  const mtfCorrectionRef = React.useRef<HTMLDivElement | null>(null);
+  const mtfIsFalse =
+    question.type === "modified_true_or_false" &&
+    value?.type === "modified_true_or_false" &&
+    value.isTrue === false;
+  const prevMtfFalseRef = React.useRef(mtfIsFalse);
+
+  React.useEffect(() => {
+    const justExpandedCorrection = mtfIsFalse && !prevMtfFalseRef.current;
+    prevMtfFalseRef.current = mtfIsFalse;
+    if (justExpandedCorrection && smartAutoScroll && mtfCorrectionRef.current) {
+      scrollElementIntoViewSmart(mtfCorrectionRef.current, {
+        topPadding: 14,
+        bottomPadding: 26,
+      });
+    }
+  }, [mtfIsFalse, smartAutoScroll, question.id]);
   switch (question.type) {
     case "multiple_choice": {
       const selectedId =
@@ -272,7 +292,7 @@ export function QuestionInput({
           </div>
 
           {current.isTrue === false ? (
-            <div className="folio-panel-reveal space-y-2">
+            <div ref={mtfCorrectionRef} className="folio-panel-reveal space-y-2">
               <Label htmlFor={`mtf-corr-${question.id}`} className="text-sm font-medium">
                 Replacement term or correction
               </Label>

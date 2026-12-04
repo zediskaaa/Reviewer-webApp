@@ -68,6 +68,7 @@ export const DEFAULT_QUIZ_PREFERENCES: QuizPreferences = {
   randomizeOrder: true,
   shuffleChoices: true,
   defaultTimeLimitMinutes: null,
+  smartAutoScroll: true,
 };
 
 export const DEFAULT_SOUND_PREFERENCES: SoundPreferences = {
@@ -81,6 +82,7 @@ export const DEFAULT_SOUND_PREFERENCES: SoundPreferences = {
 };
 
 const GLOBAL_SOUND_PREFS_KEY = "folionz:global_sound_prefs";
+const GLOBAL_SMART_AUTOSCROLL_KEY = "folionz:global_smart_autoscroll";
 
 function getStorage(): Storage | null {
   if (typeof window === "undefined") return null;
@@ -188,7 +190,16 @@ export function getQuizPreferences(userId: string): QuizPreferences {
       stored.defaultTimeLimitMinutes <= 180
         ? Math.floor(stored.defaultTimeLimitMinutes)
         : null,
+    smartAutoScroll:
+      typeof stored.smartAutoScroll === "boolean"
+        ? stored.smartAutoScroll
+        : DEFAULT_QUIZ_PREFERENCES.smartAutoScroll,
   };
+}
+
+export function getGlobalSmartAutoScroll(): boolean {
+  const stored = readStorageJson<unknown>(GLOBAL_SMART_AUTOSCROLL_KEY, true);
+  return typeof stored === "boolean" ? stored : true;
 }
 
 export function setQuizPreferences(
@@ -196,6 +207,17 @@ export function setQuizPreferences(
   prefs: QuizPreferences
 ): void {
   writeStorageJson(getUserStorageKeys(userId).quizPreferences, prefs);
+  const storage = getStorage();
+  if (storage) {
+    try {
+      storage.setItem(
+        GLOBAL_SMART_AUTOSCROLL_KEY,
+        JSON.stringify(prefs.smartAutoScroll !== false)
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
 }
 
 // User-namespaced Sound & Feedback Preferences

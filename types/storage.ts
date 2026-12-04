@@ -14,6 +14,7 @@ export interface QuizPreferences {
   randomizeOrder: boolean;
   shuffleChoices: boolean;
   defaultTimeLimitMinutes: number | null;
+  smartAutoScroll: boolean;
 }
 
 export interface SoundPreferences {

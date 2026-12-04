@@ -670,6 +670,7 @@ export const localStudyExportSchema = z.object({
     randomizeOrder: z.boolean(),
     shuffleChoices: z.boolean(),
     defaultTimeLimitMinutes: z.number().int().min(1).max(180).nullable(),
+    smartAutoScroll: z.boolean().optional().default(true),
   }),
   soundPreferences: soundPreferencesSchema.optional(),
   memorizePreferences: memorizePreferencesSchema.optional(),

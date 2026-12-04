@@ -64,8 +64,10 @@ import {
 } from "@/lib/study/spaced-repetition";
 import {
   recordSrsCardReview,
+  setQuizPreferences,
   toggleQuestionBookmark,
 } from "@/lib/storage/local-store";
+import { useSmartAutoScroll } from "@/hooks/use-smart-scroll";
 import { playSound } from "@/lib/audio/sound-engine";
 import { notifyError, notifySuccess } from "@/lib/ui/toast";
 import { RichTextViewer } from "@/components/editor/rich-text-viewer";
@@ -286,6 +288,14 @@ export function FlashcardStudio() {
   const [focusMode, setFocusMode] = useState(false);
   const [filtersSheetOpen, setFiltersSheetOpen] = useState(false);
   const [studyOptionsSheetOpen, setStudyOptionsSheetOpen] = useState(false);
+
+  const smartAutoScrollEnabled = study.quizPreferences.smartAutoScroll;
+  const smartScroll = useSmartAutoScroll(smartAutoScrollEnabled);
+
+  const stageTopRef = useRef<HTMLDivElement | null>(null);
+  const cardSurfaceRef = useRef<HTMLDivElement | null>(null);
+  const ratingBarRef = useRef<HTMLDivElement | null>(null);
+  const sessionCompleteRef = useRef<HTMLDivElement | null>(null);
 
   useSuppressFloatingDock(focusMode);
   useBackNavigationLayer(focusMode, () => {
@@ -617,6 +627,48 @@ export function FlashcardStudio() {
       ? Math.min(currentIndex, sessionQueue.length - 1)
       : 0;
   const currentUnit = sessionQueue[safeIndex] ?? null;
+
+  // Smart Auto-scroll: bring all 4 rating buttons cleanly into view after revealing answer
+  const prevRevealedForScrollRef = useRef(revealed);
+  useEffect(() => {
+    const justRevealed = revealed && !prevRevealedForScrollRef.current;
+    prevRevealedForScrollRef.current = revealed;
+    if (!justRevealed || !currentUnit) return;
+
+    const flipInnerEl =
+      cardSurfaceRef.current?.querySelector<HTMLElement>(".folio-flip-inner") ??
+      null;
+
+    smartScroll.bringIntoView(ratingBarRef.current, {
+      topPadding: 14,
+      bottomPadding: 24,
+      tallPreference: "end",
+      waitForTransitionEl: flipInnerEl,
+      trackLiveBounds: true,
+    });
+  }, [revealed, currentUnit, smartScroll]);
+
+  // Smart Auto-scroll: smoothly return to the new flashcard starting position after rating / navigation
+  const prevCardTransitionNonceRef = useRef(cardTransition.nonce);
+  useEffect(() => {
+    if (cardTransition.nonce === prevCardTransitionNonceRef.current) return;
+    prevCardTransitionNonceRef.current = cardTransition.nonce;
+    if (sessionCompleted || !currentUnit) return;
+
+    smartScroll.scrollToReadingStart(cardSurfaceRef.current, stageTopRef.current, {
+      topPadding: 12,
+      bottomPadding: 18,
+    });
+  }, [cardTransition.nonce, sessionCompleted, currentUnit, smartScroll]);
+
+  // Smart Auto-scroll: bring Session Complete summary into view cleanly
+  const prevCompletedForScrollRef = useRef(sessionCompleted);
+  useEffect(() => {
+    const justCompleted = sessionCompleted && !prevCompletedForScrollRef.current;
+    prevCompletedForScrollRef.current = sessionCompleted;
+    if (!justCompleted) return;
+    smartScroll.scrollToReadingStart(sessionCompleteRef.current);
+  }, [sessionCompleted, smartScroll]);
 
   const toggleReveal = () => {
     if (!currentUnit) return;
@@ -1325,7 +1377,8 @@ export function FlashcardStudio() {
         {loadingCards ? (
           <FlashcardStageSkeleton />
         ) : sessionCompleted ? (
-          <Card className="folio-stage-enter">
+          <div ref={sessionCompleteRef}>
+            <Card className="folio-stage-enter">
             <CardContent className="flex flex-col items-center justify-center gap-4 px-6 py-12 text-center">
               <SuccessIcon
                 className="folio-icon-pop h-11 w-11 text-success-text"
@@ -1368,6 +1421,7 @@ export function FlashcardStudio() {
               </div>
             </CardContent>
           </Card>
+          </div>
         ) : !currentUnit ? (
           <EmptyState
             icon={FlashcardsIcon}
@@ -1427,7 +1481,7 @@ export function FlashcardStudio() {
         ) : (
           <div className="space-y-4">
             {/* Progress Bar */}
-            <div className="space-y-2">
+            <div ref={stageTopRef} className="space-y-2">
               <div className="flex items-center justify-between text-xs text-muted-foreground tabular-nums">
                 <span>
                   Card {safeIndex + 1} of {sessionQueue.length}
@@ -1452,6 +1506,7 @@ export function FlashcardStudio() {
 
             {/* Interactive Card Surface with directional transition & tactile rating feedback */}
             <div
+              ref={cardSurfaceRef}
               key={`${currentUnit.cardKey}-${cardTransition.nonce}`}
               className={cn("relative", cardMotionClass)}
             >
@@ -1663,7 +1718,10 @@ export function FlashcardStudio() {
 
             {/* SM-2 Confidence Rating Bar (shown once answer is revealed) + Navigation */}
             {revealed ? (
-              <div className="folio-panel-reveal space-y-2.5">
+              <div
+                ref={ratingBarRef}
+                className="folio-panel-reveal space-y-2.5"
+              >
                 <p className="text-center text-xs font-medium text-muted-foreground">
                   How well did you recall this card?
                 </p>
@@ -1903,6 +1961,33 @@ export function FlashcardStudio() {
                     nonce: prev.nonce + 1,
                     direction: "reverse",
                   }));
+                }}
+              />
+            </label>
+
+            <label className="flex items-center justify-between gap-3 px-4 py-3.5 cursor-pointer">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <Eye
+                  className="mt-0.5 h-4 w-4 shrink-0 text-brand-text"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-foreground">
+                    Smart auto-scroll
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Bring rating buttons and new flashcards into view smoothly.
+                  </p>
+                </div>
+              </div>
+              <Switch
+                checked={smartAutoScrollEnabled}
+                onCheckedChange={(checked) => {
+                  playSound("navTap");
+                  setQuizPreferences(userId, {
+                    ...study.quizPreferences,
+                    smartAutoScroll: checked,
+                  });
                 }}
               />
             </label>
