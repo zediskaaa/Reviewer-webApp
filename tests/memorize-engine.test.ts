@@ -1,3 +1,5 @@
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   computeMemorizeContentHash,
@@ -25,6 +27,8 @@ import {
 import {
   buildShuffledSequenceOrder,
   evaluateSequenceOrder,
+  evaluateUnorderedEnumerationRecall,
+  reorderSequenceIndices,
 } from "@/lib/memorize/sequence";
 import {
   computeMemorizeProgressPercent,
@@ -127,6 +131,77 @@ describe("Memorize tokenizer & extractor", () => {
     expect(items[2]?.title).toBe("Definition");
   });
 
+  it("excludes Tiptap tableHeader rows and Markdown table headers from sequence/data items", () => {
+    const richTableDoc: RichTextDoc = {
+      type: "doc",
+      content: [
+        {
+          type: "heading",
+          attrs: { level: 2 },
+          content: [{ type: "text", text: "Subnetting Reference" }],
+        },
+        {
+          type: "table",
+          content: [
+            {
+              type: "tableRow",
+              content: [
+                { type: "tableHeader", content: [{ type: "paragraph", content: [{ type: "text", text: "CIDR" }] }] },
+                { type: "tableHeader", content: [{ type: "paragraph", content: [{ type: "text", text: "Subnet Mask" }] }] },
+                { type: "tableHeader", content: [{ type: "paragraph", content: [{ type: "text", text: "Usable Hosts" }] }] },
+              ],
+            },
+            {
+              type: "tableRow",
+              content: [
+                { type: "tableCell", content: [{ type: "paragraph", content: [{ type: "text", text: "/24" }] }] },
+                { type: "tableCell", content: [{ type: "paragraph", content: [{ type: "text", text: "255.255.255.0" }] }] },
+                { type: "tableCell", content: [{ type: "paragraph", content: [{ type: "text", text: "254" }] }] },
+              ],
+            },
+            {
+              type: "tableRow",
+              content: [
+                { type: "tableCell", content: [{ type: "paragraph", content: [{ type: "text", text: "/26" }] }] },
+                { type: "tableCell", content: [{ type: "paragraph", content: [{ type: "text", text: "255.255.255.192" }] }] },
+                { type: "tableCell", content: [{ type: "paragraph", content: [{ type: "text", text: "62" }] }] },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    const richItems = extractMemorizeItemsFromReviewer({
+      reviewerId: "rev-table",
+      reviewerTitle: "Networking",
+      content: "",
+      content_json: richTableDoc,
+    });
+
+    expect(richItems).toHaveLength(1);
+    expect(richItems[0]?.kind).toBe("passage");
+    expect(richItems[0]?.sequenceItems).toBeUndefined();
+    expect(richItems[0]?.tableHeaders).toEqual(["CIDR", "Subnet Mask", "Usable Hosts"]);
+    expect(richItems[0]?.text).not.toContain("CIDR: Subnet Mask");
+    expect(richItems[0]?.text).toContain("/24: 255.255.255.0 · 254");
+    expect(richItems[0]?.text).toContain("/26: 255.255.255.192 · 62");
+
+    const mdItems = extractMemorizeItemsFromReviewer({
+      reviewerId: "rev-md-table",
+      reviewerTitle: "Networking MD",
+      content:
+        "## Subnet Table\n\n| CIDR | Subnet Mask | Usable Hosts |\n| --- | --- | --- |\n| /24 | 255.255.255.0 | 254 |\n| /25 | 255.255.255.128 | 126 |",
+    });
+
+    expect(mdItems).toHaveLength(1);
+    expect(mdItems[0]?.kind).toBe("passage");
+    expect(mdItems[0]?.tableHeaders).toEqual(["CIDR", "Subnet Mask", "Usable Hosts"]);
+    expect(mdItems[0]?.text).not.toContain("CIDR: Subnet Mask");
+    expect(mdItems[0]?.text).not.toContain("---");
+    expect(mdItems[0]?.text).toContain("/25: 255.255.255.128 · 126");
+  });
+
   it("handles empty or trivially short selections gracefully", () => {
     expect(buildMemorizeItemFromSelection({ text: "   " })).toBeNull();
     expect(buildMemorizeItemFromSelection({ text: "hi" })).toBeNull();
@@ -197,6 +272,31 @@ describe("First Letter Mode", () => {
     const hiddenInKeywords = keywordTokens.filter((t) => t.fullyHidden).length;
     const hiddenInMinimal = minimalTokens.filter((t) => t.fullyHidden).length;
     expect(hiddenInMinimal).toBeGreaterThanOrEqual(hiddenInKeywords);
+  });
+
+  it("handles CIDR, IP addresses, abbreviations, colons, and chemical formulas cleanly for inline completion", () => {
+    const text = "CIDR : Subnet Mask\n/26 uses 192.168.1.0 and H₂O";
+    const tokens = tokenizeMemorizeText(text);
+    const fl = buildFirstLetterTokens(tokens, "full");
+
+    const cidr = fl.find((e) => e.token.raw === "CIDR");
+    const colon = fl.find((e) => e.token.raw === ":");
+    const subnet = fl.find((e) => e.token.raw === "Subnet");
+    const slash26 = fl.find((e) => e.token.raw === "/26");
+    const ip = fl.find((e) => e.token.raw === "192.168.1.0");
+    const water = fl.find((e) => e.token.raw === "H₂O");
+
+    expect(cidr?.leading).toBe("C");
+    expect(cidr?.hiddenTailLength).toBe(3);
+    expect(colon?.interactive).toBe(false);
+    expect(subnet?.leading).toBe("S");
+    expect(subnet?.hiddenTailLength).toBe(5);
+    expect(slash26?.leading).toBe("/2");
+    expect(slash26?.hiddenTailLength).toBe(1);
+    expect(ip?.leading).toBe("1");
+    expect(ip?.interactive).toBe(true);
+    expect(water?.leading).toBe("H");
+    expect(water?.hiddenTailLength).toBe(2);
   });
 });
 
@@ -300,6 +400,111 @@ describe("Sequence Memorization", () => {
     const unorderedEval = evaluateSequenceOrder(items, reversed, false);
     expect(unorderedEval.passed).toBe(true);
     expect(unorderedEval.accuracy).toBe(100);
+  });
+
+  it("rejects duplicate, missing, and invalid indices in sequence evaluation", () => {
+    const items = ["Physical", "Data Link", "Network", "Transport"];
+    const res = evaluateSequenceOrder(items, [0, 0, -1, 99], true);
+
+    expect(res.passed).toBe(false);
+    expect(res.correctCount).toBe(1);
+    expect(res.duplicateCount).toBe(1);
+    expect(res.missingCount).toBe(1);
+    expect(res.invalidCount).toBe(1);
+    expect(res.slots[1]?.issue).toBe("duplicate");
+    expect(res.slots[2]?.issue).toBe("missing");
+    expect(res.slots[3]?.issue).toBe("invalid");
+  });
+
+  it("reorders indices immutably across rapid drags, boundary positions, and out-of-range moves", () => {
+    const original = [2, 0, 3, 1];
+    // Move last item to first position
+    const step1 = reorderSequenceIndices(original, 3, 0);
+    expect(step1).toEqual([1, 2, 0, 3]);
+    // Original snapshot stays unmutated for safe cancel/restore
+    expect(original).toEqual([2, 0, 3, 1]);
+
+    // Move first item to last position
+    const step2 = reorderSequenceIndices(step1, 0, 3);
+    expect(step2).toEqual([2, 0, 3, 1]);
+
+    // Rapid consecutive reorders preserve all unique indices
+    let cur = [...original];
+    cur = reorderSequenceIndices(cur, 0, 2);
+    cur = reorderSequenceIndices(cur, 2, 1);
+    cur = reorderSequenceIndices(cur, 1, 99); // clamped to last
+    cur = reorderSequenceIndices(cur, 3, -5); // clamped to first
+    expect([...cur].sort((a, b) => a - b)).toEqual([0, 1, 2, 3]);
+  });
+
+  it("evaluates Any-order mode through genuine active recall (handling order independence, duplicates, missing & invalid entries)", () => {
+    const canonical = ["HTTP", "DNS", "SMTP", "FTP"];
+
+    // Recalling in completely different order passes
+    const fullRecall = evaluateUnorderedEnumerationRecall(canonical, [
+      "ftp",
+      "SMTP",
+      "dns",
+      "HTTP",
+    ]);
+    expect(fullRecall.passed).toBe(true);
+    expect(fullRecall.accuracy).toBe(100);
+    expect(fullRecall.missingItems).toEqual([]);
+
+    // Duplicates do not inflate score; missing & invalid entries are tracked accurately
+    const partialWithDup = evaluateUnorderedEnumerationRecall(canonical, [
+      "HTTP",
+      "http",
+      "DNS",
+      "InvalidProtocol",
+    ]);
+    expect(partialWithDup.passed).toBe(false);
+    expect(partialWithDup.matchedCount).toBe(2);
+    expect(partialWithDup.duplicateCount).toBe(1);
+    expect(partialWithDup.unmatchedCount).toBe(1);
+    expect(partialWithDup.missingItems).toEqual(["SMTP", "FTP"]);
+    expect(partialWithDup.accuracy).toBeLessThan(60);
+
+    // Protected CIDR / numeric rows are never fuzzy-forgiven
+    const cidrRecall = evaluateUnorderedEnumerationRecall(
+      ["/24: 255.255.255.0 · 254", "/26: 255.255.255.192 · 62"],
+      ["/25"],
+      { allowMinorSpelling: true }
+    );
+    expect(cidrRecall.matchedCount).toBe(0);
+    expect(cidrRecall.passed).toBe(false);
+  });
+
+  it("enforces inline First Letter completion, breathable Progressive masks, and Pointer-based Sequence DnD in UI source", () => {
+    const root = path.resolve(__dirname, "..");
+    const studioSrc = fs.readFileSync(
+      path.join(root, "components/memorize/memorize-studio.tsx"),
+      "utf8"
+    );
+    const cssSrc = fs.readFileSync(path.join(root, "app/globals.css"), "utf8");
+    const sortableSrc = fs.readFileSync(
+      path.join(root, "components/memorize/sequence-sortable-list.tsx"),
+      "utf8"
+    );
+
+    // First Letter mode uses continuous inline letter completion (folio-fl-lead + folio-fl-chars + folio-fl-underline)
+    expect(studioSrc).toContain("folio-fl-word");
+    expect(studioSrc).toContain("folio-fl-lead");
+    expect(studioSrc).toContain("folio-fl-chars");
+    expect(studioSrc).toContain("folio-fl-underline");
+    expect(cssSrc).toContain("clip-path: inset(0 100% 0 0)");
+    expect(cssSrc).toContain("clip-path: inset(0 0% 0 0)");
+
+    // Progressive masks enforce compact line-height inside tall readable paragraphs so lines never collide
+    expect(cssSrc).toContain(".folio-mem-mask");
+    expect(cssSrc).toContain("line-height: 1.35;");
+
+    // Sequence uses Pointer Events + FLIP (not legacy HTML5 draggable) with Escape cancel & touch long-press
+    expect(sortableSrc).toContain("onPointerDown");
+    expect(sortableSrc).toContain("pointercancel");
+    expect(sortableSrc).toContain("Escape");
+    expect(sortableSrc).toContain("touchAction: \"none\"");
+    expect(sortableSrc).not.toContain("onDragStart");
   });
 });
 

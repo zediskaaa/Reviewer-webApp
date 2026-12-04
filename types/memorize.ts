@@ -70,6 +70,8 @@ export interface MemorizeItem {
   sequenceItems?: string[];
   /** True for ordered steps/layers/timelines; false for unordered enumerations */
   orderRequired?: boolean;
+  /** Optional column header names when extracted from a structured table (never mixed into sequence items) */
+  tableHeaders?: string[];
   /** Auto-extracted or user-defined keywords for Keywords-only checking & priority hiding */
   keywords: string[];
   sourceKind: MemorizeSourceKind;

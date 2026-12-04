@@ -4,14 +4,12 @@ import * as React from "react";
 import {
   ArrowLeft,
   ArrowRight,
-  ArrowUp,
-  ArrowDown,
   Check,
   CheckCircle2,
   Eye,
   EyeOff,
-  GripVertical,
   Keyboard,
+  Lightbulb,
   ListOrdered,
   Maximize2,
   Minimize2,
@@ -21,15 +19,19 @@ import {
   X,
 } from "lucide-react";
 import { MemorizeIcon } from "@/components/icons/folion-icons";
+import { SequenceSortableList } from "@/components/memorize/sequence-sortable-list";
 import { useSuppressFloatingDock } from "@/components/providers/workspace-provider";
 import { useBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
-import { tokenizeMemorizeText } from "@/lib/memorize/tokenizer";
+import { tokenizeMemorizeText, type MemorizeToken } from "@/lib/memorize/tokenizer";
 import {
   PROGRESSIVE_LEVELS,
   computeHiddenWordIndices,
   getNextProgressiveLevel,
 } from "@/lib/memorize/progressive";
-import { buildFirstLetterTokens } from "@/lib/memorize/first-letter";
+import {
+  buildFirstLetterTokens,
+  type FirstLetterDisplayToken,
+} from "@/lib/memorize/first-letter";
 import {
   evaluateTypeFromMemory,
   type TypeMemoryEvaluationResult,
@@ -37,7 +39,9 @@ import {
 import {
   buildShuffledSequenceOrder,
   evaluateSequenceOrder,
+  evaluateUnorderedEnumerationRecall,
   type SequenceEvaluationResult,
+  type UnorderedEnumerationEvaluationResult,
 } from "@/lib/memorize/sequence";
 import {
   formatNextReviewLabel,
@@ -108,7 +112,7 @@ function createSeededRandom(seedStr: string): () => number {
     hash ^= seedStr.charCodeAt(i);
     hash = Math.imul(hash, 16777619);
   }
-  let state = (hash >>> 0) || 1;
+  let state = hash >>> 0 || 1;
   return () => {
     state = (Math.imul(1664525, state) + 1013904223) >>> 0;
     return state / 4294967296;
@@ -122,13 +126,47 @@ function deriveSequenceParts(item: MemorizeItem): string[] {
   const lines = item.text
     .split(/\r?\n/)
     .map((l) => l.replace(/^(?:\d+[.)]\s+|[-*•]\s+)/, "").trim())
-    .filter(Boolean);
+    .filter((l) => l.length > 0 && !/^\|?(?:\s*:?-{2,}:?\s*\|?)+$/.test(l));
   if (lines.length >= 2) return lines;
   const sentences = item.text
     .split(/(?<=[.!?])\s+/)
     .map((s) => s.trim())
     .filter((s) => s.length >= 4);
   return sentences.length >= 2 ? sentences : [];
+}
+
+/**
+ * Splits a token stream into paragraph groups on double-newlines (`\n\n`)
+ * so paragraph boundaries render with natural document rhythm while single
+ * line breaks remain intact inside each paragraph.
+ */
+function splitTokensIntoParagraphs<T>(
+  list: readonly T[],
+  getNewlineRaw: (item: T) => string | null
+): T[][] {
+  const paragraphs: T[][] = [];
+  let current: T[] = [];
+
+  for (const item of list) {
+    const nl = getNewlineRaw(item);
+    if (nl !== null) {
+      const breakCount = (nl.match(/\n/g) ?? []).length;
+      if (breakCount >= 2) {
+        if (current.length > 0) {
+          paragraphs.push(current);
+          current = [];
+        }
+        continue;
+      }
+    }
+    current.push(item);
+  }
+
+  if (current.length > 0) {
+    paragraphs.push(current);
+  }
+
+  return paragraphs;
 }
 
 export function MemorizeStudio({
@@ -150,7 +188,6 @@ export function MemorizeStudio({
   const itemProgress = currentItem ? progressMap[currentItem.id] : undefined;
   const isGuided = session.config.mode === "guided";
 
-  // Active concrete mode (switchable on the fly in non-guided sessions)
   const [overrideMode, setOverrideMode] =
     React.useState<MemorizeConcreteMode | null>(null);
 
@@ -158,15 +195,24 @@ export function MemorizeStudio({
     if (isGuided) {
       if (session.guidedStage === "first_letter") return "first_letter";
       if (session.guidedStage === "type_memory") {
-        return currentItem?.sequenceItems && currentItem.sequenceItems.length >= 2
+        return currentItem?.sequenceItems &&
+          currentItem.sequenceItems.length >= 2
           ? "sequence"
           : "type_memory";
       }
       return "progressive";
     }
     if (overrideMode) return overrideMode;
-    return session.config.mode === "guided" ? "progressive" : session.config.mode;
-  }, [isGuided, session.guidedStage, session.config.mode, overrideMode, currentItem]);
+    return session.config.mode === "guided"
+      ? "progressive"
+      : session.config.mode;
+  }, [
+    isGuided,
+    session.guidedStage,
+    session.config.mode,
+    overrideMode,
+    currentItem,
+  ]);
 
   // Progressive hiding state
   const [hideLevel, setHideLevel] = React.useState<ProgressiveHideLevel>(() =>
@@ -188,9 +234,9 @@ export function MemorizeStudio({
   );
 
   // Type from memory state
-  const [typePhase, setTypePhase] = React.useState<"study" | "recall" | "result">(
-    "study"
-  );
+  const [typePhase, setTypePhase] = React.useState<
+    "study" | "recall" | "result"
+  >("study");
   const [typedInput, setTypedInput] = React.useState("");
   const [typeCheckMethod, setTypeCheckMethod] = React.useState<TypeCheckMethod>(
     session.config.checking.method
@@ -203,7 +249,7 @@ export function MemorizeStudio({
     React.useState<TypeMemoryEvaluationResult | null>(null);
   const textareaRef = React.useRef<HTMLTextAreaElement | null>(null);
 
-  // Sequence state
+  // Sequence state (Drag-to-sort + optional Tap-in-order + Active Any-order recall)
   const sequenceParts = React.useMemo(
     () => (currentItem ? deriveSequenceParts(currentItem) : []),
     [currentItem]
@@ -211,22 +257,37 @@ export function MemorizeStudio({
   const [orderRequired, setOrderRequired] = React.useState<boolean>(
     currentItem?.orderRequired !== false
   );
-  const [bankOrder, setBankOrder] = React.useState<number[]>(() =>
+  const [sequenceInputStyle, setSequenceInputStyle] = React.useState<
+    "drag" | "tap"
+  >("drag");
+  const [initialSequenceOrder, setInitialSequenceOrder] = React.useState<
+    number[]
+  >(() =>
     buildShuffledSequenceOrder(
       sequenceParts.length,
-      createSeededRandom(`${currentItem?.contentHash ?? "init"}:${session.currentIndex}`)
+      createSeededRandom(
+        `${currentItem?.contentHash ?? "init"}:${session.currentIndex}`
+      )
     )
   );
-  const [placedSlots, setPlacedSlots] = React.useState<Array<number | null>>(() =>
-    new Array<number | null>(sequenceParts.length).fill(null)
+  const [sequenceOrder, setSequenceOrder] = React.useState<number[]>(
+    () => initialSequenceOrder
   );
-  const [dragPayload, setDragPayload] = React.useState<
-    { from: "bank"; origIdx: number } | { from: "slot"; slotIdx: number } | null
-  >(null);
+  const [tapPlacedSlots, setTapPlacedSlots] = React.useState<
+    Array<number | null>
+  >(() => new Array<number | null>(sequenceParts.length).fill(null));
   const [sequenceResult, setSequenceResult] =
     React.useState<SequenceEvaluationResult | null>(null);
 
-  // Latest recorded feedback banner for current item
+  // Any-order (Unordered Enumeration) active recall state
+  const [enumEntries, setEnumEntries] = React.useState<string[]>([]);
+  const [enumDraft, setEnumDraft] = React.useState("");
+  const [enumRevealedHints, setEnumRevealedHints] = React.useState<string[]>(
+    []
+  );
+  const [enumResult, setEnumResult] =
+    React.useState<UnorderedEnumerationEvaluationResult | null>(null);
+
   const [latestFeedback, setLatestFeedback] = React.useState<{
     recommendation: string;
     nextReviewLabel: string;
@@ -263,7 +324,6 @@ export function MemorizeStudio({
     setClueLevel(session.config.firstLetterClueLevel);
     setFirstLetterHints(new Set());
 
-    // In Guided Flow stage 04 (Recall), skip redundant Study screen since user already studied
     setTypePhase(
       isGuided && session.guidedStage === "type_memory" ? "recall" : "study"
     );
@@ -280,21 +340,37 @@ export function MemorizeStudio({
     setTypeResult(null);
 
     const parts = deriveSequenceParts(currentItem);
-    setOrderRequired(currentItem.orderRequired !== false);
-    setBankOrder(
-      buildShuffledSequenceOrder(
-        parts.length,
-        createSeededRandom(`${currentItem.contentHash}:${currentIndex}:${stageResetKey}`)
+    const nextShuffled = buildShuffledSequenceOrder(
+      parts.length,
+      createSeededRandom(
+        `${currentItem.contentHash}:${currentIndex}:${stageResetKey}`
       )
     );
-    setPlacedSlots(new Array<number | null>(parts.length).fill(null));
+    setOrderRequired(currentItem.orderRequired !== false);
+    setSequenceInputStyle("drag");
+    setInitialSequenceOrder(nextShuffled);
+    setSequenceOrder(nextShuffled);
+    setTapPlacedSlots(new Array<number | null>(parts.length).fill(null));
     setSequenceResult(null);
+
+    setEnumEntries([]);
+    setEnumDraft("");
+    setEnumRevealedHints([]);
+    setEnumResult(null);
     setLatestFeedback(null);
   }
 
   const tokens = React.useMemo(
     () => (currentItem ? tokenizeMemorizeText(currentItem.text) : []),
     [currentItem]
+  );
+
+  const progressiveParagraphs = React.useMemo(
+    () =>
+      splitTokensIntoParagraphs<MemorizeToken>(tokens, (tok) =>
+        tok.kind === "newline" ? tok.raw : null
+      ),
+    [tokens]
   );
 
   const hiddenWordIndices = React.useMemo(
@@ -310,14 +386,49 @@ export function MemorizeStudio({
     [tokens, hideLevel, currentItem, session.config.keywordPriorityHiding]
   );
 
+  // Ordered rank for subtle coordinated wave reveal on Progressive "Reveal all"
+  const hiddenOrderRank = React.useMemo(() => {
+    const map = new Map<number, number>();
+    let rank = 0;
+    for (const tok of tokens) {
+      if (tok.eligible && hiddenWordIndices.has(tok.wordIndex)) {
+        map.set(tok.wordIndex, rank);
+        rank += 1;
+      }
+    }
+    return map;
+  }, [tokens, hiddenWordIndices]);
+
   const firstLetterTokens = React.useMemo(
     () => buildFirstLetterTokens(tokens, clueLevel),
     [tokens, clueLevel]
   );
 
-  const placedSet = React.useMemo(
-    () => new Set(placedSlots.filter((v): v is number => v !== null)),
-    [placedSlots]
+  const firstLetterParagraphs = React.useMemo(
+    () =>
+      splitTokensIntoParagraphs<FirstLetterDisplayToken>(
+        firstLetterTokens,
+        (entry) => (entry.token.kind === "newline" ? entry.token.raw : null)
+      ),
+    [firstLetterTokens]
+  );
+
+  // Ordered rank for coordinated smooth left-to-right wave reveal on First Letter "Reveal original text"
+  const firstLetterRank = React.useMemo(() => {
+    const map = new Map<number, number>();
+    let rank = 0;
+    for (const entry of firstLetterTokens) {
+      if (entry.interactive) {
+        map.set(entry.token.wordIndex, rank);
+        rank += 1;
+      }
+    }
+    return map;
+  }, [firstLetterTokens]);
+
+  const tapPlacedSet = React.useMemo(
+    () => new Set(tapPlacedSlots.filter((v): v is number => v !== null)),
+    [tapPlacedSlots]
   );
 
   const advanceGuidedStage = React.useCallback(
@@ -370,7 +481,6 @@ export function MemorizeStudio({
       stateLabel: MEMORIZE_STATE_LABELS[res.record.state],
     });
 
-    // Requeue incorrect items once or twice later in the session for active reinforcement
     let nextItems = session.items;
     const nextRequeueCounts = { ...session.requeueCounts };
     const existingRequeues = nextRequeueCounts[currentItem.id] ?? 0;
@@ -446,6 +556,7 @@ export function MemorizeStudio({
 
   // Progressive Hiding handlers
   const handleToggleProgressiveHint = (wordIndex: number) => {
+    if (revealAll) return;
     setRevealedWordHints((prev) => {
       const next = new Set(prev);
       if (next.has(wordIndex)) {
@@ -482,7 +593,6 @@ export function MemorizeStudio({
       setHideLevel(next);
       setRevealedWordHints(new Set());
       setRevealAll(false);
-      // In Guided flow, once user reaches 75% and steps forward, proceed to First Letter!
       if (isGuided && hideLevel >= 75) {
         advanceGuidedStage("first_letter");
       }
@@ -491,6 +601,7 @@ export function MemorizeStudio({
 
   // First letter handlers
   const handleToggleFirstLetterHint = (wordIndex: number) => {
+    if (revealAll) return;
     setFirstLetterHints((prev) => {
       const next = new Set(prev);
       if (next.has(wordIndex)) {
@@ -548,74 +659,58 @@ export function MemorizeStudio({
     setNewKeywordDraft("");
   };
 
-  // Sequence handlers (BOTH Tap-in-Order AND Drag-and-Drop)
+  // Sequence handlers (Order required: Drag-to-sort + Tap-in-order)
   const handleTapBankChip = (origIdx: number) => {
     if (sequenceResult) return;
-    const openIdx = placedSlots.findIndex((s) => s === null);
+    const openIdx = tapPlacedSlots.findIndex((s) => s === null);
     if (openIdx === -1) return;
-    setPlacedSlots((prev) => {
+    setTapPlacedSlots((prev) => {
       const next = [...prev];
       next[openIdx] = origIdx;
       return next;
     });
   };
 
-  const handleRemoveSlot = (slotIdx: number) => {
+  const handleRemoveTapSlot = (slotIdx: number) => {
     if (sequenceResult) return;
-    setPlacedSlots((prev) => {
+    setTapPlacedSlots((prev) => {
       const next = [...prev];
       next[slotIdx] = null;
       return next;
     });
   };
 
-  const handleMoveSlot = (slotIdx: number, delta: -1 | 1) => {
-    if (sequenceResult) return;
-    const targetIdx = slotIdx + delta;
-    if (targetIdx < 0 || targetIdx >= placedSlots.length) return;
-    setPlacedSlots((prev) => {
-      const next = [...prev];
-      const tmp = next[slotIdx] ?? null;
-      next[slotIdx] = next[targetIdx] ?? null;
-      next[targetIdx] = tmp;
-      return next;
-    });
-  };
-
-  const handleDropOnSlot = (targetSlotIdx: number) => {
-    if (sequenceResult || !dragPayload) return;
-    setPlacedSlots((prev) => {
-      const next = [...prev];
-      if (dragPayload.from === "bank") {
-        // If already placed somewhere else, clear old slot first
-        const existingSlot = next.indexOf(dragPayload.origIdx);
-        if (existingSlot >= 0) next[existingSlot] = null;
-        next[targetSlotIdx] = dragPayload.origIdx;
-      } else {
-        const tmp = next[targetSlotIdx] ?? null;
-        next[targetSlotIdx] = next[dragPayload.slotIdx] ?? null;
-        next[dragPayload.slotIdx] = tmp;
-      }
-      return next;
-    });
-    setDragPayload(null);
-  };
-
   const handleResetSequence = (reshuffle = false) => {
-    setPlacedSlots(new Array<number | null>(sequenceParts.length).fill(null));
     setSequenceResult(null);
+    setLatestFeedback(null);
     if (reshuffle) {
-      setBankOrder(buildShuffledSequenceOrder(sequenceParts.length));
+      const fresh = buildShuffledSequenceOrder(sequenceParts.length);
+      setInitialSequenceOrder(fresh);
+      setSequenceOrder(fresh);
+      setTapPlacedSlots(new Array<number | null>(sequenceParts.length).fill(null));
+    } else if (sequenceInputStyle === "tap") {
+      setTapPlacedSlots(new Array<number | null>(sequenceParts.length).fill(null));
+    } else {
+      setSequenceOrder([...initialSequenceOrder]);
     }
   };
 
-  const handleCheckSequence = () => {
-    if (placedSlots.some((s) => s === null)) return;
-    const indices = placedSlots.map((s) => s ?? -1);
+  const handleCheckOrderedSequence = () => {
+    const submittedIndices =
+      sequenceInputStyle === "tap"
+        ? tapPlacedSlots.map((s) => s ?? -1)
+        : sequenceOrder;
+    if (
+      sequenceInputStyle === "tap" &&
+      tapPlacedSlots.some((s) => s === null)
+    ) {
+      return;
+    }
+
     const evaluation = evaluateSequenceOrder(
       sequenceParts,
-      indices,
-      orderRequired
+      submittedIndices,
+      true
     );
     setSequenceResult(evaluation);
     recordOutcomeAndAdvance(
@@ -630,12 +725,65 @@ export function MemorizeStudio({
     );
   };
 
+  // Sequence handlers (Any order: Active Unordered Enumeration Recall)
+  const handleAddEnumEntry = () => {
+    const cleaned = enumDraft.trim();
+    if (!cleaned || enumResult) return;
+    setEnumEntries((prev) => [...prev, cleaned]);
+    setEnumDraft("");
+  };
+
+  const handleRevealOneEnumHint = () => {
+    if (enumResult) return;
+    const nextHint = sequenceParts.find(
+      (part) =>
+        !enumRevealedHints.includes(part) &&
+        !enumEntries.some(
+          (entry) => entry.trim().toLowerCase() === part.trim().toLowerCase()
+        )
+    );
+    if (!nextHint) return;
+    setEnumRevealedHints((prev) => [...prev, nextHint]);
+    setHintsUsed((h) => h + 1);
+  };
+
+  const handleResetEnum = () => {
+    setEnumEntries([]);
+    setEnumDraft("");
+    setEnumRevealedHints([]);
+    setEnumResult(null);
+    setLatestFeedback(null);
+  };
+
+  const handleCheckEnumRecall = () => {
+    if (enumEntries.length === 0) return;
+    const evaluation = evaluateUnorderedEnumerationRecall(
+      sequenceParts,
+      enumEntries,
+      { allowMinorSpelling: session.config.checking.allowMinorSpelling }
+    );
+    setEnumResult(evaluation);
+    const totalHints = hintsUsed;
+    recordOutcomeAndAdvance(
+      {
+        mode: "sequence",
+        accuracy: evaluation.accuracy,
+        hintsUsed: totalHints,
+        wasIndependent: evaluation.passed && totalHints === 0,
+        wasPassiveReveal: false,
+      },
+      false
+    );
+  };
+
   // ============================================================================
   // SESSION COMPLETION SUMMARY VIEW
   // ============================================================================
   if (finished) {
     const practicedCount = sessionResults.length;
-    const independentCount = sessionResults.filter((r) => r.wasIndependent).length;
+    const independentCount = sessionResults.filter(
+      (r) => r.wasIndependent
+    ).length;
     const totalHints = sessionResults.reduce((sum, r) => sum + r.hintsUsed, 0);
     const avgAccuracy =
       practicedCount > 0
@@ -769,8 +917,11 @@ export function MemorizeStudio({
       .join(" · ") ||
     (currentItem.sourceKind === "manual" ? "MANUAL MATERIAL" : "SELECTED NOTE");
 
-  const progressRatio = Math.round(
-    ((session.currentIndex + 1) / Math.max(1, session.items.length)) * 100
+  // Only show the progress bar on multi-item sessions where it communicates
+  // genuine session completion rather than duplicating a static 1 / 1 counter.
+  const showSessionProgress = session.items.length > 1;
+  const completedRatio = Math.round(
+    (session.completedItemIds.length / Math.max(1, session.items.length)) * 100
   );
 
   return (
@@ -778,11 +929,11 @@ export function MemorizeStudio({
       className={cn(
         focusMode
           ? "fixed inset-0 z-40 overflow-y-auto bg-background px-3.5 py-4 sm:px-6 sm:py-6"
-          : "mx-auto w-full max-w-3xl space-y-4"
+          : "mx-auto w-full max-w-3xl"
       )}
     >
-      <div className={cn(focusMode && "mx-auto max-w-3xl space-y-4")}>
-        {/* Compact Studio Header */}
+      <div className={cn("flex flex-col gap-3.5", focusMode && "mx-auto max-w-3xl")}>
+        {/* Studio Header */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Button
@@ -828,22 +979,35 @@ export function MemorizeStudio({
           </div>
         </div>
 
-        {/* Thin Session Progress Bar */}
-        <div
-          aria-hidden="true"
-          className="h-1 w-full overflow-hidden rounded-full bg-surface-subtle"
-        >
-          <div
-            className="h-full rounded-full bg-brand transition-[width] duration-300 ease-out motion-reduce:transition-none"
-            style={{ width: `${progressRatio}%` }}
-          />
-        </div>
+        {/* Multi-Item Session Completion Bar (omitted on single-item sessions to avoid clutter) */}
+        {showSessionProgress ? (
+          <div className="space-y-1 px-0.5">
+            <div
+              role="progressbar"
+              aria-label="Session completion"
+              aria-valuemin={0}
+              aria-valuemax={session.items.length}
+              aria-valuenow={session.completedItemIds.length}
+              className="h-1.5 w-full overflow-hidden rounded-full bg-surface-subtle ring-1 ring-inset ring-border/70"
+            >
+              <div
+                className="h-full rounded-full bg-brand transition-[width] duration-300 ease-out motion-reduce:transition-none"
+                style={{
+                  width: `${Math.max(
+                    completedRatio,
+                    session.completedItemIds.length > 0 ? 6 : 0
+                  )}%`,
+                }}
+              />
+            </div>
+          </div>
+        ) : null}
 
-        {/* Guided Learning Flow Stepper OR Free Mode Switcher */}
+        {/* Guided Learning Flow Stepper OR Free Mode Tabs — clearly separated from both header and main card */}
         {isGuided ? (
           <nav
             aria-label="Guided memorization stages"
-            className="grid grid-cols-5 gap-1.5"
+            className="grid grid-cols-5 gap-2"
           >
             {GUIDED_STEPS.map((step, idx) => {
               const currentStepIdx = GUIDED_STEPS.findIndex(
@@ -858,7 +1022,7 @@ export function MemorizeStudio({
                   disabled={step.id === "complete" && !latestFeedback}
                   onClick={() => advanceGuidedStage(step.id)}
                   className={cn(
-                    "flex flex-col items-center rounded-[12px] border px-1.5 py-2 text-center transition-colors cursor-pointer disabled:cursor-default",
+                    "flex flex-col items-center rounded-[13px] border px-1.5 py-2 text-center transition-colors cursor-pointer disabled:cursor-default",
                     isCurrent
                       ? "border-brand bg-brand-soft/65 text-brand-text"
                       : isPast
@@ -880,7 +1044,7 @@ export function MemorizeStudio({
           <div
             role="tablist"
             aria-label="Memorization mode"
-            className="grid grid-cols-4 gap-1.5"
+            className="grid grid-cols-4 gap-2"
           >
             {CONCRETE_MODES.map((m) => {
               const Icon = m.icon;
@@ -893,9 +1057,9 @@ export function MemorizeStudio({
                   aria-selected={active}
                   onClick={() => setOverrideMode(m.id)}
                   className={cn(
-                    "flex min-h-[40px] items-center justify-center gap-1.5 rounded-[12px] border px-2 text-xs font-medium transition-colors cursor-pointer",
+                    "flex min-h-[42px] items-center justify-center gap-1.5 rounded-[13px] border px-2 text-xs font-medium transition-colors cursor-pointer",
                     active
-                      ? "border-brand bg-brand-soft/65 text-brand-text"
+                      ? "border-brand bg-brand-soft/65 text-brand-text shadow-2xs"
                       : "border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground"
                   )}
                 >
@@ -907,8 +1071,8 @@ export function MemorizeStudio({
           </div>
         )}
 
-        {/* MAIN LEARNING CARD */}
-        <Card className="overflow-hidden">
+        {/* MAIN LEARNING CARD — clear visual breathing room from controls above */}
+        <Card className="mt-0.5 overflow-hidden">
           <CardContent className="space-y-5 p-4 sm:p-6">
             {/* Item Identity & Context Header */}
             <div className="flex flex-wrap items-start justify-between gap-2">
@@ -919,6 +1083,12 @@ export function MemorizeStudio({
                 <h2 className="text-lg sm:text-xl font-semibold leading-snug tracking-tight text-foreground break-words">
                   {currentItem.title}
                 </h2>
+                {currentItem.tableHeaders &&
+                currentItem.tableHeaders.length > 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    Columns: {currentItem.tableHeaders.join(" · ")}
+                  </p>
+                ) : null}
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 {itemProgress && itemProgress.state !== "new" ? (
@@ -947,8 +1117,8 @@ export function MemorizeStudio({
                ============================================================ */}
             {isGuided && session.guidedStage === "study" ? (
               <div className="space-y-4">
-                <div className="rounded-[18px] border border-border bg-surface-subtle/45 p-4 sm:p-5">
-                  <p className="whitespace-pre-wrap text-[15px] sm:text-base leading-relaxed text-foreground">
+                <div className="rounded-[18px] border border-border bg-surface-subtle/45 p-4 sm:p-6">
+                  <p className="whitespace-pre-wrap text-[15.5px] sm:text-[16.5px] leading-[1.85] text-foreground">
                     {currentItem.text}
                   </p>
                 </div>
@@ -966,7 +1136,9 @@ export function MemorizeStudio({
                   </Button>
                 </div>
               </div>
-            ) : isGuided && session.guidedStage === "complete" && latestFeedback ? (
+            ) : isGuided &&
+              session.guidedStage === "complete" &&
+              latestFeedback ? (
               <div className="space-y-4">
                 <div className="rounded-[18px] border border-brand/25 bg-brand-soft/45 p-4 sm:p-5">
                   <div className="flex items-center justify-between gap-2">
@@ -993,78 +1165,79 @@ export function MemorizeStudio({
               </div>
             ) : effectiveMode === "progressive" ? (
               /* ============================================================
-                 MODE 1: PROGRESSIVE WORD HIDING (ZERO LAYOUT SHIFT)
+                 MODE 1: PROGRESSIVE WORD HIDING (ZERO-SHIFT, BREATHABLE LINES)
                  ============================================================ */
               <div className="space-y-5">
-                <div className="rounded-[18px] border border-border bg-surface-subtle/45 p-4 sm:p-5">
-                  <p className="text-[15px] sm:text-[16px] leading-[1.95] text-foreground break-words">
-                    {tokens.map((tok) => {
-                      if (tok.kind === "newline") {
-                        return (
-                          <React.Fragment key={tok.index}>
-                            {tok.raw.split("").map((_, i) => (
-                              <br key={i} />
-                            ))}
-                          </React.Fragment>
-                        );
-                      }
-
-                      const isHidden =
-                        !revealAll &&
-                        tok.eligible &&
-                        hiddenWordIndices.has(tok.wordIndex);
-
-                      if (!isHidden) {
-                        return (
-                          <React.Fragment key={tok.index}>
-                            {tok.raw}
-                          </React.Fragment>
-                        );
-                      }
-
-                      const isHinted = revealedWordHints.has(tok.wordIndex);
-                      return (
-                        <button
-                          key={tok.index}
-                          type="button"
-                          onClick={() =>
-                            handleToggleProgressiveHint(tok.wordIndex)
+                <div className="rounded-[18px] border border-border bg-surface-subtle/45 p-4 sm:p-6">
+                  <div className="space-y-3.5 text-[15.5px] sm:text-[16.5px] leading-[2.3] text-foreground break-words">
+                    {progressiveParagraphs.map((para, paraIdx) => (
+                      <p key={paraIdx} className="m-0">
+                        {para.map((tok) => {
+                          if (tok.kind === "newline") {
+                            return <br key={tok.index} />;
                           }
-                          aria-label={
-                            isHinted
-                              ? `Hide revealed hint ${tok.raw}`
-                              : "Tap to reveal word hint"
+
+                          const isMaskSlot =
+                            tok.eligible && hiddenWordIndices.has(tok.wordIndex);
+
+                          if (!isMaskSlot) {
+                            return (
+                              <React.Fragment key={tok.index}>
+                                {tok.raw}
+                              </React.Fragment>
+                            );
                           }
-                          aria-pressed={isHinted}
-                          className={cn(
-                            "relative inline-grid align-baseline rounded-[7px] px-1.5 py-0.5 mx-[1px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer",
-                            isHinted
-                              ? "bg-brand-soft/85 text-brand-text ring-1 ring-brand/35"
-                              : "bg-brand-soft/75 dark:bg-brand/22 hover:bg-brand-soft dark:hover:bg-brand/32 ring-1 ring-brand/25"
-                          )}
-                        >
-                          <span
-                            className={cn(
-                              "col-start-1 row-start-1",
-                              !isHinted && "invisible select-none"
-                            )}
-                            aria-hidden={!isHinted}
-                          >
-                            {tok.raw}
-                          </span>
-                          {!isHinted ? (
-                            <span
-                              aria-hidden="true"
-                              className="col-start-1 row-start-1 flex items-center justify-center px-1"
+
+                          const isIndividuallyHinted = revealedWordHints.has(
+                            tok.wordIndex
+                          );
+                          const isRevealed = revealAll || isIndividuallyHinted;
+                          const waveDelayMs =
+                            isRevealed && revealAll && !isIndividuallyHinted
+                              ? Math.min(
+                                  (hiddenOrderRank.get(tok.wordIndex) ?? 0) * 12,
+                                  140
+                                )
+                              : 0;
+
+                          return (
+                            <button
+                              key={tok.index}
+                              type="button"
+                              data-revealed={isRevealed ? "true" : "false"}
+                              onClick={() =>
+                                handleToggleProgressiveHint(tok.wordIndex)
+                              }
+                              aria-label={
+                                isRevealed
+                                  ? `Revealed word ${tok.raw}`
+                                  : "Tap to reveal hidden word hint"
+                              }
+                              aria-pressed={isRevealed}
+                              className="folio-mem-mask focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
                             >
-                              <span className="h-[1.5px] w-full rounded-full bg-brand/55 dark:bg-brand/70" />
-                            </span>
-                          ) : null}
-                        </button>
-                      );
-                    })}
-                  </p>
-                  <p className="mt-3 text-xs text-subtle-foreground">
+                              <span
+                                aria-hidden={!isRevealed}
+                                style={
+                                  waveDelayMs > 0
+                                    ? { transitionDelay: `${waveDelayMs}ms` }
+                                    : undefined
+                                }
+                                className="folio-mem-mask-text"
+                              >
+                                {tok.raw}
+                              </span>
+                              <span
+                                aria-hidden="true"
+                                className="folio-mem-mask-bar"
+                              />
+                            </button>
+                          );
+                        })}
+                      </p>
+                    ))}
+                  </div>
+                  <p className="mt-4 text-xs text-subtle-foreground">
                     {hideLevel === 0
                       ? "Read through once, then increase the hiding level."
                       : "Tap any hidden word if you need a hint."}
@@ -1118,7 +1291,6 @@ export function MemorizeStudio({
                   </div>
                 </div>
 
-                {/* Honest passive-reveal note */}
                 {usedRevealAll ? (
                   <p className="rounded-[12px] border border-border bg-surface-subtle/60 px-3 py-2 text-xs text-muted-foreground">
                     Full reveal is great for reviewing, but does not count as
@@ -1167,7 +1339,9 @@ export function MemorizeStudio({
                         }
                       }}
                     >
-                      {hideLevel < 75 ? "Next level" : "Continue to First letter"}
+                      {hideLevel < 75
+                        ? "Next level"
+                        : "Continue to First letter"}
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </Button>
                   ) : hideLevel < 100 ? (
@@ -1241,7 +1415,9 @@ export function MemorizeStudio({
               </div>
             ) : effectiveMode === "first_letter" ? (
               /* ============================================================
-                 MODE 2: FIRST LETTER MODE (PRESERVES PUNCTUATION & UNICODE)
+                 MODE 2: FIRST LETTER MODE — INLINE LETTER-COMPLETION REVEAL
+                 First letters & underlines NEVER shift or swap to plain text;
+                 only remaining hidden characters smoothly animate left-to-right!
                  ============================================================ */
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1266,7 +1442,7 @@ export function MemorizeStudio({
                         className={cn(
                           "rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer",
                           clueLevel === opt.id
-                            ? "bg-card text-foreground shadow-xs"
+                            ? "bg-card text-foreground shadow-2xs"
                             : "text-muted-foreground hover:text-foreground"
                         )}
                       >
@@ -1276,82 +1452,104 @@ export function MemorizeStudio({
                   </div>
                 </div>
 
-                <div className="rounded-[18px] border border-border bg-surface-subtle/45 p-4 sm:p-5">
-                  <p className="text-[15px] sm:text-[16px] leading-[2] text-foreground break-words">
-                    {firstLetterTokens.map((entry) => {
-                      const { token } = entry;
-                      if (token.kind === "newline") {
-                        return (
-                          <React.Fragment key={token.index}>
-                            {token.raw.split("").map((_, i) => (
-                              <br key={i} />
-                            ))}
-                          </React.Fragment>
-                        );
-                      }
-
-                      if (!entry.interactive || revealAll) {
-                        return (
-                          <React.Fragment key={token.index}>
-                            {token.raw}
-                          </React.Fragment>
-                        );
-                      }
-
-                      const isHinted = firstLetterHints.has(token.wordIndex);
-                      const tailChars = Array.from(token.raw)
-                        .slice(Array.from(entry.leading).length)
-                        .join("");
-
-                      return (
-                        <button
-                          key={token.index}
-                          type="button"
-                          onClick={() =>
-                            handleToggleFirstLetterHint(token.wordIndex)
+                <div className="rounded-[18px] border border-border bg-surface-subtle/45 p-4 sm:p-6">
+                  <div className="space-y-3.5 text-[15.5px] sm:text-[16.5px] leading-[2.3] text-foreground break-words">
+                    {firstLetterParagraphs.map((para, paraIdx) => (
+                      <p key={paraIdx} className="m-0">
+                        {para.map((entry) => {
+                          const { token } = entry;
+                          if (token.kind === "newline") {
+                            return <br key={token.index} />;
                           }
-                          aria-label={
-                            isHinted
-                              ? `Hide revealed word ${token.raw}`
-                              : `Reveal word starting with ${entry.leading || "hidden letter"}`
+
+                          if (!entry.interactive) {
+                            if (token.kind === "word" && token.eligible) {
+                              return (
+                                <span
+                                  key={token.index}
+                                  className="folio-fl-lead"
+                                >
+                                  {token.raw}
+                                </span>
+                              );
+                            }
+                            return (
+                              <React.Fragment key={token.index}>
+                                {token.raw}
+                              </React.Fragment>
+                            );
                           }
-                          className={cn(
-                            "inline-flex items-baseline rounded-md px-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer",
-                            isHinted
-                              ? "bg-brand-soft/85 text-brand-text px-1"
-                              : "hover:bg-brand-soft/50"
-                          )}
-                        >
-                          {isHinted ? (
-                            <span>{token.raw}</span>
-                          ) : (
-                            <>
+
+                          const isIndividuallyHinted = firstLetterHints.has(
+                            token.wordIndex
+                          );
+                          const isRevealed = revealAll || isIndividuallyHinted;
+                          const leadCharCount = Array.from(entry.leading).length;
+                          const tailChars = Array.from(token.raw)
+                            .slice(leadCharCount)
+                            .join("");
+                          const waveDelayMs =
+                            isRevealed && revealAll && !isIndividuallyHinted
+                              ? Math.min(
+                                  (firstLetterRank.get(token.wordIndex) ?? 0) *
+                                    14,
+                                  160
+                                )
+                              : 0;
+
+                          return (
+                            <button
+                              key={token.index}
+                              type="button"
+                              data-revealed={isRevealed ? "true" : "false"}
+                              onClick={() =>
+                                handleToggleFirstLetterHint(token.wordIndex)
+                              }
+                              aria-label={
+                                isRevealed
+                                  ? `Revealed ${token.raw}`
+                                  : `Reveal word starting with ${entry.leading || "hidden letter"}`
+                              }
+                              aria-pressed={isRevealed}
+                              className="folio-fl-word focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+                            >
                               {entry.leading ? (
-                                <span className="font-semibold text-brand-text">
+                                <span className="folio-fl-lead">
                                   {entry.leading}
                                 </span>
                               ) : null}
-                              <span className="relative inline-grid align-baseline">
+                              <span className="folio-fl-tail">
                                 <span
                                   aria-hidden="true"
-                                  className="col-start-1 row-start-1 invisible select-none"
+                                  className="folio-fl-sizer"
+                                >
+                                  {tailChars || token.raw}
+                                </span>
+                                <span
+                                  aria-hidden={!isRevealed}
+                                  style={
+                                    waveDelayMs > 0
+                                      ? { transitionDelay: `${waveDelayMs}ms` }
+                                      : undefined
+                                  }
+                                  className="folio-fl-chars"
                                 >
                                   {tailChars || token.raw}
                                 </span>
                                 <span
                                   aria-hidden="true"
-                                  className="col-start-1 row-start-1 mb-[3px] self-end border-b-[1.5px] border-brand/60"
+                                  className="folio-fl-underline"
                                 />
                               </span>
-                            </>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </p>
-                  <p className="mt-3 text-xs text-subtle-foreground">
-                    Recite out loud or in your head. Tap any word for a quick
-                    hint.
+                            </button>
+                          );
+                        })}
+                      </p>
+                    ))}
+                  </div>
+                  <p className="mt-4 text-xs text-subtle-foreground">
+                    Recite out loud or in your head. Tap any word to complete
+                    its remaining letters inline.
                   </p>
                 </div>
 
@@ -1359,7 +1557,7 @@ export function MemorizeStudio({
                   type="button"
                   variant="outline"
                   onClick={handleToggleRevealAll}
-                  className="w-full rounded-full"
+                  className="w-full h-10 rounded-full"
                 >
                   {revealAll ? (
                     <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -1385,6 +1583,7 @@ export function MemorizeStudio({
                       type="button"
                       variant="outline"
                       size="sm"
+                      className="rounded-full"
                       onClick={() =>
                         recordOutcomeAndAdvance(
                           {
@@ -1404,6 +1603,7 @@ export function MemorizeStudio({
                       type="button"
                       variant="outline"
                       size="sm"
+                      className="rounded-full"
                       onClick={() =>
                         recordOutcomeAndAdvance(
                           {
@@ -1422,6 +1622,7 @@ export function MemorizeStudio({
                     <Button
                       type="button"
                       size="sm"
+                      className="rounded-full"
                       disabled={usedRevealAll}
                       title={
                         usedRevealAll
@@ -1451,7 +1652,6 @@ export function MemorizeStudio({
                  MODE 3: TYPE FROM MEMORY (WORD-ALIGNED DIFF & KEYWORDS)
                  ============================================================ */
               <div className="space-y-4">
-                {/* Inline Checking Method Selector */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="inline-flex rounded-full border border-border bg-surface-subtle/50 p-0.5">
                     <button
@@ -1463,7 +1663,7 @@ export function MemorizeStudio({
                       className={cn(
                         "rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer",
                         typeCheckMethod === "exact"
-                          ? "bg-card text-foreground shadow-xs"
+                          ? "bg-card text-foreground shadow-2xs"
                           : "text-muted-foreground hover:text-foreground"
                       )}
                     >
@@ -1478,7 +1678,7 @@ export function MemorizeStudio({
                       className={cn(
                         "rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer",
                         typeCheckMethod === "keywords"
-                          ? "bg-card text-foreground shadow-xs"
+                          ? "bg-card text-foreground shadow-2xs"
                           : "text-muted-foreground hover:text-foreground"
                       )}
                     >
@@ -1495,7 +1695,6 @@ export function MemorizeStudio({
                   </span>
                 </div>
 
-                {/* Editable Required Keywords Bar (Keywords-only mode) */}
                 {typeCheckMethod === "keywords" && typePhase !== "result" ? (
                   <div className="space-y-2 rounded-[14px] border border-border bg-surface-subtle/40 p-3">
                     <div className="flex items-center justify-between gap-2">
@@ -1554,8 +1753,8 @@ export function MemorizeStudio({
 
                 {typePhase === "study" ? (
                   <div className="space-y-4">
-                    <div className="rounded-[18px] border border-border bg-surface-subtle/45 p-4 sm:p-5">
-                      <p className="whitespace-pre-wrap text-[15px] sm:text-base leading-relaxed text-foreground">
+                    <div className="rounded-[18px] border border-border bg-surface-subtle/45 p-4 sm:p-6">
+                      <p className="whitespace-pre-wrap text-[15.5px] sm:text-[16.5px] leading-[1.85] text-foreground">
                         {currentItem.text}
                       </p>
                     </div>
@@ -1574,7 +1773,9 @@ export function MemorizeStudio({
                         <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-brand-text">
                           Original text (counts as assisted)
                         </p>
-                        <p className="whitespace-pre-wrap">{currentItem.text}</p>
+                        <p className="whitespace-pre-wrap">
+                          {currentItem.text}
+                        </p>
                       </div>
                     ) : null}
 
@@ -1637,7 +1838,6 @@ export function MemorizeStudio({
                     </div>
                   </div>
                 ) : typeResult ? (
-                  /* DIFF & METRICS RESULT */
                   <div className="space-y-4">
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 tabular-nums">
                       <div className="rounded-[14px] border border-border bg-surface-subtle/50 p-3">
@@ -1806,6 +2006,7 @@ export function MemorizeStudio({
                       <Button
                         type="button"
                         variant="outline"
+                        className="rounded-full"
                         onClick={() => {
                           setTypedInput("");
                           setTypeResult(null);
@@ -1823,6 +2024,7 @@ export function MemorizeStudio({
 
                       <Button
                         type="button"
+                        className="rounded-full"
                         onClick={() => {
                           if (isGuided) {
                             advanceGuidedStage("complete");
@@ -1844,13 +2046,15 @@ export function MemorizeStudio({
               </div>
             ) : (
               /* ============================================================
-                 MODE 4: SEQUENCE MEMORIZATION (TAP-IN-ORDER + DRAG & DROP)
+                 MODE 4: SEQUENCE MEMORIZATION
+                 - Order required: Premium Pointer + FLIP Drag-to-Sort (or Tap-in-order)
+                 - Any order: Genuine active enumeration recall (never auto-passes!)
                  ============================================================ */
               <div className="space-y-4">
                 {sequenceParts.length < 2 ? (
                   <div className="space-y-3 rounded-[16px] border border-dashed border-border p-5 text-center">
                     <p className="text-sm font-medium text-foreground">
-                      This item is a single paragraph rather than a multi-step
+                      This item is a single passage rather than a multi-step
                       list.
                     </p>
                     <p className="text-xs text-muted-foreground">
@@ -1861,6 +2065,7 @@ export function MemorizeStudio({
                       <Button
                         type="button"
                         size="sm"
+                        className="rounded-full"
                         onClick={() => setOverrideMode("progressive")}
                       >
                         Progressive hiding
@@ -1869,6 +2074,7 @@ export function MemorizeStudio({
                         type="button"
                         variant="outline"
                         size="sm"
+                        className="rounded-full"
                         onClick={() => setOverrideMode("type_memory")}
                       >
                         Type from memory
@@ -1877,222 +2083,494 @@ export function MemorizeStudio({
                   </div>
                 ) : (
                   <>
+                    {/* Ordering Mode + Drag/Tap Switcher */}
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-xs text-muted-foreground">
                         {orderRequired
-                          ? "Tap items in order or drag them into the numbered slots."
-                          : "Place all items into the list (any order accepted)."}
+                          ? sequenceInputStyle === "drag"
+                            ? "Drag the handle (or long-press on touch) to arrange items in order."
+                            : "Tap chips in the right order to fill each numbered slot."
+                          : `Recall all ${sequenceParts.length} items from memory in any order.`}
                       </p>
-                      <div className="inline-flex rounded-full border border-border bg-surface-subtle/50 p-0.5">
-                        <button
-                          type="button"
-                          disabled={Boolean(sequenceResult)}
-                          onClick={() => setOrderRequired(true)}
-                          className={cn(
-                            "rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-60",
-                            orderRequired
-                              ? "bg-card text-foreground shadow-xs"
-                              : "text-muted-foreground hover:text-foreground"
-                          )}
-                        >
-                          Order required
-                        </button>
-                        <button
-                          type="button"
-                          disabled={Boolean(sequenceResult)}
-                          onClick={() => setOrderRequired(false)}
-                          className={cn(
-                            "rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-60",
-                            !orderRequired
-                              ? "bg-card text-foreground shadow-xs"
-                              : "text-muted-foreground hover:text-foreground"
-                          )}
-                        >
-                          Any order
-                        </button>
-                      </div>
-                    </div>
 
-                    {/* Numbered Target Slots */}
-                    <ol className="space-y-2 rounded-[18px] border border-border bg-surface-subtle/40 p-3.5 sm:p-4">
-                      {placedSlots.map((origIdx, slotIdx) => {
-                        const evalSlot = sequenceResult?.slots[slotIdx];
-                        const itemText =
-                          origIdx !== null ? sequenceParts[origIdx] : null;
-                        return (
-                          <li
-                            key={slotIdx}
-                            onDragOver={(e) => {
-                              if (!sequenceResult) e.preventDefault();
-                            }}
-                            onDrop={(e) => {
-                              e.preventDefault();
-                              handleDropOnSlot(slotIdx);
-                            }}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {orderRequired && !sequenceResult ? (
+                          <div className="inline-flex rounded-full border border-border bg-surface-subtle/50 p-0.5">
+                            <button
+                              type="button"
+                              onClick={() => setSequenceInputStyle("drag")}
+                              className={cn(
+                                "rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer",
+                                sequenceInputStyle === "drag"
+                                  ? "bg-card text-foreground shadow-2xs"
+                                  : "text-muted-foreground hover:text-foreground"
+                              )}
+                            >
+                              Drag to sort
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setSequenceInputStyle("tap")}
+                              className={cn(
+                                "rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer",
+                                sequenceInputStyle === "tap"
+                                  ? "bg-card text-foreground shadow-2xs"
+                                  : "text-muted-foreground hover:text-foreground"
+                              )}
+                            >
+                              Tap in order
+                            </button>
+                          </div>
+                        ) : null}
+
+                        <div className="inline-flex rounded-full border border-border bg-surface-subtle/50 p-0.5">
+                          <button
+                            type="button"
+                            disabled={Boolean(sequenceResult || enumResult)}
+                            onClick={() => setOrderRequired(true)}
                             className={cn(
-                              "flex min-h-[46px] items-center gap-2.5 rounded-[12px] border px-3 py-2 transition-colors",
-                              evalSlot
-                                ? evalSlot.correct
-                                  ? "border-success/50 bg-success-soft/45"
-                                  : "border-destructive/50 bg-destructive-soft/45"
-                                : itemText
-                                  ? "border-brand/40 bg-card"
-                                  : "border-dashed border-border bg-transparent"
+                              "rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-60",
+                              orderRequired
+                                ? "bg-card text-foreground shadow-2xs"
+                                : "text-muted-foreground hover:text-foreground"
                             )}
                           >
-                            <span className="w-5 shrink-0 text-xs font-semibold text-subtle-foreground tabular-nums">
-                              {slotIdx + 1}.
+                            Order required
+                          </button>
+                          <button
+                            type="button"
+                            disabled={Boolean(sequenceResult || enumResult)}
+                            onClick={() => setOrderRequired(false)}
+                            className={cn(
+                              "rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-60",
+                              !orderRequired
+                                ? "bg-card text-foreground shadow-2xs"
+                                : "text-muted-foreground hover:text-foreground"
+                            )}
+                          >
+                            Any order
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {orderRequired ? (
+                      /* ORDER REQUIRED: Pointer + FLIP Sortable List OR Tap-in-Order Bank */
+                      <>
+                        {sequenceInputStyle === "drag" ? (
+                          <SequenceSortableList
+                            items={sequenceParts}
+                            order={sequenceOrder}
+                            onReorder={setSequenceOrder}
+                            evaluation={sequenceResult}
+                          />
+                        ) : (
+                          <>
+                            <ol className="space-y-2 rounded-[18px] border border-border bg-surface-subtle/40 p-3 sm:p-4">
+                              {tapPlacedSlots.map((origIdx, slotIdx) => {
+                                const evalSlot =
+                                  sequenceResult?.slots[slotIdx];
+                                const itemText =
+                                  origIdx !== null
+                                    ? sequenceParts[origIdx]
+                                    : null;
+                                return (
+                                  <li
+                                    key={slotIdx}
+                                    className={cn(
+                                      "flex min-h-[46px] items-center gap-2.5 rounded-[13px] border px-3 py-2 transition-colors",
+                                      evalSlot
+                                        ? evalSlot.correct
+                                          ? "border-success/50 bg-success-soft/45"
+                                          : "border-destructive/50 bg-destructive-soft/45"
+                                        : itemText
+                                          ? "border-brand/40 bg-card"
+                                          : "border-dashed border-border bg-transparent"
+                                    )}
+                                  >
+                                    <span className="w-5 shrink-0 text-xs font-semibold text-subtle-foreground tabular-nums">
+                                      {slotIdx + 1}.
+                                    </span>
+                                    {itemText !== null ? (
+                                      <button
+                                        type="button"
+                                        disabled={Boolean(sequenceResult)}
+                                        onClick={() =>
+                                          handleRemoveTapSlot(slotIdx)
+                                        }
+                                        className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left text-sm font-medium text-foreground cursor-pointer disabled:cursor-default"
+                                      >
+                                        <span className="break-words">
+                                          {itemText}
+                                        </span>
+                                        {evalSlot ? (
+                                          evalSlot.correct ? (
+                                            <Check
+                                              className="h-4 w-4 shrink-0 text-success-text"
+                                              aria-hidden="true"
+                                            />
+                                          ) : (
+                                            <span className="shrink-0 text-[11px] font-medium text-destructive-text">
+                                              Expected: {evalSlot.expectedText}
+                                            </span>
+                                          )
+                                        ) : (
+                                          <X
+                                            className="h-3.5 w-3.5 shrink-0 text-subtle-foreground"
+                                            aria-hidden="true"
+                                          />
+                                        )}
+                                      </button>
+                                    ) : (
+                                      <span
+                                        aria-hidden="true"
+                                        className="h-[1.5px] flex-1 rounded-full bg-border"
+                                      />
+                                    )}
+                                  </li>
+                                );
+                              })}
+                            </ol>
+
+                            {!sequenceResult ? (
+                              <div className="flex flex-wrap gap-2">
+                                {initialSequenceOrder
+                                  .filter((origIdx) => !tapPlacedSet.has(origIdx))
+                                  .map((origIdx) => (
+                                    <button
+                                      key={origIdx}
+                                      type="button"
+                                      onClick={() => handleTapBankChip(origIdx)}
+                                      className="inline-flex min-h-[40px] items-center rounded-full border border-brand/30 bg-brand-soft/65 px-3.5 py-1.5 text-xs sm:text-[13px] font-medium text-brand-text transition-all hover:bg-brand-soft active:scale-95 cursor-pointer"
+                                    >
+                                      {sequenceParts[origIdx]}
+                                    </button>
+                                  ))}
+                              </div>
+                            ) : null}
+                          </>
+                        )}
+
+                        {sequenceResult ? (
+                          <div className="rounded-[14px] border border-border bg-surface-subtle/50 px-3.5 py-2.5 text-xs text-muted-foreground">
+                            <span className="font-semibold text-foreground">
+                              {sequenceResult.correctCount} of{" "}
+                              {sequenceResult.totalCount} in exact order (
+                              {sequenceResult.accuracy}%)
                             </span>
+                            {latestFeedback
+                              ? ` · ${latestFeedback.recommendation}`
+                              : ""}
+                          </div>
+                        ) : null}
 
-                            {itemText !== null && origIdx !== null ? (
-                              <div
-                                draggable={!sequenceResult}
-                                onDragStart={() =>
-                                  setDragPayload({ from: "slot", slotIdx })
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              handleResetSequence(Boolean(sequenceResult))
+                            }
+                            className="rounded-full"
+                          >
+                            <RotateCcw
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                            {sequenceResult ? "Shuffle & retry" : "Reset"}
+                          </Button>
+
+                          {!sequenceResult ? (
+                            <Button
+                              type="button"
+                              onClick={handleCheckOrderedSequence}
+                              disabled={
+                                sequenceInputStyle === "tap" &&
+                                tapPlacedSlots.some((s) => s === null)
+                              }
+                              className="rounded-full px-5"
+                            >
+                              Check order
+                            </Button>
+                          ) : (
+                            <Button
+                              type="button"
+                              className="rounded-full"
+                              onClick={() => {
+                                if (isGuided) {
+                                  advanceGuidedStage("complete");
+                                } else {
+                                  goToNextItem();
                                 }
-                                className="flex min-w-0 flex-1 items-center justify-between gap-2"
-                              >
-                                <button
+                              }}
+                            >
+                              {isGuided
+                                ? "View schedule"
+                                : session.currentIndex + 1 <
+                                    session.items.length
+                                  ? "Next item"
+                                  : "Finish session"}
+                              <ArrowRight
+                                className="h-4 w-4"
+                                aria-hidden="true"
+                              />
+                            </Button>
+                          )}
+                        </div>
+                      </>
+                    ) : (
+                      /* ANY ORDER (UNORDERED ENUMERATION): GENUINE ACTIVE RECALL */
+                      <div className="space-y-4">
+                        {!enumResult ? (
+                          <>
+                            <div className="rounded-[16px] border border-border bg-surface-subtle/40 p-4 space-y-3">
+                              <div className="flex items-center justify-between text-xs">
+                                <span className="font-medium text-foreground tabular-nums">
+                                  Entered: {enumEntries.length} /{" "}
+                                  {sequenceParts.length}
+                                </span>
+                                <Button
                                   type="button"
-                                  disabled={Boolean(sequenceResult)}
-                                  onClick={() => handleRemoveSlot(slotIdx)}
-                                  className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm font-medium text-foreground cursor-pointer disabled:cursor-default"
+                                  variant="ghost"
+                                  size="sm"
+                                  disabled={
+                                    enumRevealedHints.length >=
+                                    sequenceParts.length
+                                  }
+                                  onClick={handleRevealOneEnumHint}
+                                  className="h-7 rounded-full px-2.5 text-xs text-brand-text hover:bg-brand-soft/60"
                                 >
-                                  {!sequenceResult ? (
-                                    <GripVertical
-                                      className="h-3.5 w-3.5 shrink-0 text-subtle-foreground"
-                                      aria-hidden="true"
-                                    />
-                                  ) : null}
-                                  <span className="break-words">{itemText}</span>
-                                </button>
-
-                                {!sequenceResult ? (
-                                  <div className="flex items-center gap-0.5 shrink-0">
-                                    <button
-                                      type="button"
-                                      disabled={slotIdx === 0}
-                                      onClick={() =>
-                                        handleMoveSlot(slotIdx, -1)
-                                      }
-                                      aria-label={`Move item ${slotIdx + 1} up`}
-                                      className="inline-flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:bg-surface-subtle hover:text-foreground disabled:opacity-30 cursor-pointer"
-                                    >
-                                      <ArrowUp
-                                        className="h-3.5 w-3.5"
-                                        aria-hidden="true"
-                                      />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      disabled={
-                                        slotIdx === placedSlots.length - 1
-                                      }
-                                      onClick={() => handleMoveSlot(slotIdx, 1)}
-                                      aria-label={`Move item ${slotIdx + 1} down`}
-                                      className="inline-flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:bg-surface-subtle hover:text-foreground disabled:opacity-30 cursor-pointer"
-                                    >
-                                      <ArrowDown
-                                        className="h-3.5 w-3.5"
-                                        aria-hidden="true"
-                                      />
-                                    </button>
-                                  </div>
-                                ) : evalSlot?.correct ? (
-                                  <Check
-                                    className="h-4 w-4 shrink-0 text-success-text"
+                                  <Lightbulb
+                                    className="h-3.5 w-3.5"
                                     aria-hidden="true"
                                   />
-                                ) : (
-                                  <span className="shrink-0 text-[11px] font-medium text-destructive-text">
-                                    Expected: {evalSlot?.expectedText}
-                                  </span>
-                                )}
+                                  Reveal 1 hint
+                                </Button>
                               </div>
-                            ) : (
-                              <span
-                                aria-hidden="true"
-                                className="h-[1.5px] flex-1 rounded-full bg-border"
-                              />
-                            )}
-                          </li>
-                        );
-                      })}
-                    </ol>
 
-                    {/* Randomized Chip Bank */}
-                    {!sequenceResult ? (
-                      <div className="flex flex-wrap gap-2">
-                        {bankOrder
-                          .filter((origIdx) => !placedSet.has(origIdx))
-                          .map((origIdx) => (
-                            <button
-                              key={origIdx}
-                              type="button"
-                              draggable
-                              onDragStart={() =>
-                                setDragPayload({ from: "bank", origIdx })
-                              }
-                              onClick={() => handleTapBankChip(origIdx)}
-                              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-brand/30 bg-brand-soft/65 px-3.5 py-1.5 text-xs sm:text-[13px] font-medium text-brand-text transition-all hover:bg-brand-soft active:scale-95 cursor-pointer"
-                            >
-                              {sequenceParts[origIdx]}
-                            </button>
-                          ))}
-                      </div>
-                    ) : (
-                      <div className="rounded-[14px] border border-border bg-surface-subtle/50 px-3.5 py-2.5 text-xs text-muted-foreground">
-                        <span className="font-semibold text-foreground">
-                          {sequenceResult.correctCount} of{" "}
-                          {sequenceResult.totalCount} correct (
-                          {sequenceResult.accuracy}%)
-                        </span>
-                        {latestFeedback ? ` · ${latestFeedback.recommendation}` : ""}
+                              {enumRevealedHints.length > 0 ? (
+                                <div className="flex flex-wrap gap-1.5">
+                                  {enumRevealedHints.map((hintText) => (
+                                    <span
+                                      key={hintText}
+                                      className="inline-flex items-center rounded-full border border-brand/30 bg-brand-soft/50 px-2.5 py-0.5 text-xs text-brand-text"
+                                    >
+                                      Hint: {hintText}
+                                    </span>
+                                  ))}
+                                </div>
+                              ) : null}
+
+                              <div className="flex items-center gap-2">
+                                <Input
+                                  value={enumDraft}
+                                  onChange={(e) => setEnumDraft(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter") {
+                                      e.preventDefault();
+                                      handleAddEnumEntry();
+                                    }
+                                  }}
+                                  placeholder="Type a recalled item and press Enter..."
+                                  aria-label="Enter recalled enumeration item"
+                                  className="h-10 rounded-full text-sm"
+                                />
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  onClick={handleAddEnumEntry}
+                                  disabled={!enumDraft.trim()}
+                                  className="h-10 shrink-0 rounded-full px-4"
+                                >
+                                  <Plus
+                                    className="h-4 w-4"
+                                    aria-hidden="true"
+                                  />
+                                  Add
+                                </Button>
+                              </div>
+
+                              {enumEntries.length > 0 ? (
+                                <ul className="space-y-1.5 pt-1">
+                                  {enumEntries.map((entry, idx) => (
+                                    <li
+                                      key={`${entry}-${idx}`}
+                                      className="flex items-center justify-between gap-2 rounded-[12px] border border-border bg-card px-3 py-2 text-sm text-foreground"
+                                    >
+                                      <span className="min-w-0 flex-1 break-words">
+                                        {entry}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setEnumEntries((prev) =>
+                                            prev.filter((_, i) => i !== idx)
+                                          )
+                                        }
+                                        aria-label={`Remove ${entry}`}
+                                        className="rounded-full p-1 text-muted-foreground hover:bg-surface-subtle hover:text-foreground cursor-pointer"
+                                      >
+                                        <X
+                                          className="h-3.5 w-3.5"
+                                          aria-hidden="true"
+                                        />
+                                      </button>
+                                    </li>
+                                  ))}
+                                </ul>
+                              ) : (
+                                <p className="text-xs text-subtle-foreground">
+                                  Enter each item from memory — order does not
+                                  matter, and duplicates are flagged
+                                  automatically.
+                                </p>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={handleResetEnum}
+                                className="rounded-full"
+                              >
+                                <RotateCcw
+                                  className="h-3.5 w-3.5"
+                                  aria-hidden="true"
+                                />
+                                Reset
+                              </Button>
+                              <Button
+                                type="button"
+                                onClick={handleCheckEnumRecall}
+                                disabled={enumEntries.length === 0}
+                                className="rounded-full px-5"
+                              >
+                                Check items
+                              </Button>
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div className="space-y-3 rounded-[16px] border border-border bg-surface-subtle/45 p-4">
+                              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <span className="font-semibold text-foreground tabular-nums">
+                                  Recalled {enumResult.matchedCount} of{" "}
+                                  {enumResult.totalCount} items (
+                                  {enumResult.accuracy}%)
+                                </span>
+                                {enumResult.duplicateCount > 0 ? (
+                                  <Badge variant="highlight">
+                                    {enumResult.duplicateCount} duplicate
+                                  </Badge>
+                                ) : null}
+                              </div>
+
+                              <ul className="space-y-1.5">
+                                {enumResult.entries.map((entry, idx) => (
+                                  <li
+                                    key={`${entry.raw}-${idx}`}
+                                    className={cn(
+                                      "flex items-center justify-between gap-2 rounded-[12px] border px-3 py-2 text-sm",
+                                      entry.status === "matched"
+                                        ? "border-success/45 bg-success-soft/45 text-foreground"
+                                        : entry.status === "duplicate"
+                                          ? "border-highlight/45 bg-highlight-soft/45 text-foreground"
+                                          : "border-destructive/45 bg-destructive-soft/45 text-foreground"
+                                    )}
+                                  >
+                                    <span className="min-w-0 flex-1 break-words">
+                                      {entry.raw}
+                                    </span>
+                                    <span
+                                      className={cn(
+                                        "shrink-0 text-[11px] font-medium",
+                                        entry.status === "matched"
+                                          ? "text-success-text"
+                                          : entry.status === "duplicate"
+                                            ? "text-highlight-text"
+                                            : "text-destructive-text"
+                                      )}
+                                    >
+                                      {entry.status === "matched"
+                                        ? "Matched"
+                                        : entry.status === "duplicate"
+                                          ? "Duplicate"
+                                          : "Not in list"}
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+
+                              {enumResult.missingItems.length > 0 ? (
+                                <div className="space-y-1.5 border-t border-border/75 pt-3">
+                                  <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-subtle-foreground">
+                                    Missed items (
+                                    {enumResult.missingItems.length})
+                                  </p>
+                                  <ul className="space-y-1">
+                                    {enumResult.missingItems.map((missed) => (
+                                      <li
+                                        key={missed}
+                                        className="rounded-[10px] border border-dashed border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground"
+                                      >
+                                        {missed}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              ) : null}
+
+                              {latestFeedback ? (
+                                <p className="text-xs text-muted-foreground">
+                                  {latestFeedback.recommendation}
+                                </p>
+                              ) : null}
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={handleResetEnum}
+                                className="rounded-full"
+                              >
+                                <RotateCcw
+                                  className="h-3.5 w-3.5"
+                                  aria-hidden="true"
+                                />
+                                Try again
+                              </Button>
+                              <Button
+                                type="button"
+                                className="rounded-full"
+                                onClick={() => {
+                                  if (isGuided) {
+                                    advanceGuidedStage("complete");
+                                  } else {
+                                    goToNextItem();
+                                  }
+                                }}
+                              >
+                                {isGuided
+                                  ? "View schedule"
+                                  : session.currentIndex + 1 <
+                                      session.items.length
+                                    ? "Next item"
+                                    : "Finish session"}
+                                <ArrowRight
+                                  className="h-4 w-4"
+                                  aria-hidden="true"
+                                />
+                              </Button>
+                            </div>
+                          </>
+                        )}
                       </div>
                     )}
-
-                    {/* Sequence Actions Footer */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleResetSequence(Boolean(sequenceResult))}
-                        className="rounded-full"
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                        {sequenceResult ? "Shuffle & retry" : "Reset"}
-                      </Button>
-
-                      {!sequenceResult ? (
-                        <Button
-                          type="button"
-                          onClick={handleCheckSequence}
-                          disabled={placedSlots.some((s) => s === null)}
-                          className="rounded-full px-5"
-                        >
-                          Check order
-                        </Button>
-                      ) : (
-                        <Button
-                          type="button"
-                          onClick={() => {
-                            if (isGuided) {
-                              advanceGuidedStage("complete");
-                            } else {
-                              goToNextItem();
-                            }
-                          }}
-                        >
-                          {isGuided
-                            ? "View schedule"
-                            : session.currentIndex + 1 < session.items.length
-                              ? "Next item"
-                              : "Finish session"}
-                          <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                        </Button>
-                      )}
-                    </div>
                   </>
                 )}
               </div>

@@ -59,21 +59,83 @@ function extractListItemLines(listNode: RichTextNode): string[] {
   return items;
 }
 
-function extractTableSummaryLines(tableNode: RichTextNode): string[] {
-  if (!Array.isArray(tableNode.content)) return [];
+interface ExtractedTableData {
+  headers: string[];
+  rows: string[];
+}
+
+function isTableHeaderRow(row: RichTextNode): boolean {
+  if (!Array.isArray(row.content) || row.content.length === 0) return false;
+  const headerCells = row.content.filter((c) => c.type === "tableHeader").length;
+  return headerCells > 0 && headerCells >= Math.ceil(row.content.length / 2);
+}
+
+function extractTableData(tableNode: RichTextNode): ExtractedTableData {
+  if (!Array.isArray(tableNode.content)) return { headers: [], rows: [] };
+  const headers: string[] = [];
   const rows: string[] = [];
-  for (const row of tableNode.content) {
-    if (row.type !== "tableRow" || !Array.isArray(row.content)) continue;
+
+  for (let rowIdx = 0; rowIdx < tableNode.content.length; rowIdx += 1) {
+    const row = tableNode.content[rowIdx];
+    if (!row || row.type !== "tableRow" || !Array.isArray(row.content)) continue;
     const cells = row.content
       .map((cell) => cleanLine(nodeToPlainText(cell)))
       .filter(Boolean);
+    if (cells.length === 0) continue;
+
+    // Exclude table header rows (<th>) from memorizable data/sequence rows
+    if (isTableHeaderRow(row)) {
+      if (headers.length === 0) {
+        headers.push(...cells);
+      }
+      continue;
+    }
+
     if (cells.length >= 2) {
       rows.push(`${cells[0]}: ${cells.slice(1).join(" · ")}`);
-    } else if (cells.length === 1 && cells[0]) {
+    } else if (cells[0]) {
       rows.push(cells[0]);
     }
   }
-  return rows;
+
+  return { headers, rows };
+}
+
+function parseMarkdownPipeTable(block: string): ExtractedTableData | null {
+  const lines = block
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (lines.length < 3) return null;
+
+  const isSeparatorLine = (line: string) =>
+    /^\|?(?:\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?$/.test(line);
+
+  if (!lines[1] || !isSeparatorLine(lines[1])) return null;
+
+  const splitCells = (line: string) =>
+    line
+      .replace(/^\|/, "")
+      .replace(/\|$/, "")
+      .split("|")
+      .map((c) => cleanLine(c))
+      .filter(Boolean);
+
+  const headers = splitCells(lines[0] ?? "");
+  const rows: string[] = [];
+  for (let i = 2; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (!line || isSeparatorLine(line)) continue;
+    const cells = splitCells(line);
+    if (cells.length >= 2) {
+      rows.push(`${cells[0]}: ${cells.slice(1).join(" · ")}`);
+    } else if (cells[0]) {
+      rows.push(cells[0]);
+    }
+  }
+
+  if (rows.length === 0) return null;
+  return { headers, rows };
 }
 
 function inferTextKind(text: string): {
@@ -149,6 +211,7 @@ function buildItem(
     kind?: MemorizeItemKind;
     sequenceItems?: string[];
     orderRequired?: boolean;
+    tableHeaders?: string[];
     keywords?: string[];
     reviewerId?: string;
     reviewerTitle?: string;
@@ -181,6 +244,10 @@ function buildItem(
     kind: inferred.kind,
     sequenceItems: inferred.sequenceItems,
     orderRequired: inferred.orderRequired,
+    tableHeaders:
+      opts.tableHeaders && opts.tableHeaders.length > 0
+        ? opts.tableHeaders
+        : undefined,
     keywords:
       opts.keywords && opts.keywords.length > 0
         ? opts.keywords
@@ -389,19 +456,20 @@ function extractFromRichTextDoc(
 
     if (node.type === "table") {
       flushParagraphBuffer();
-      const rows = extractTableSummaryLines(node);
-      if (rows.length >= 2) {
+      const tableData = extractTableData(node);
+      if (tableData.rows.length >= 1) {
         const idx = sectionIndex++;
         results.push(
           buildItem(
             `rev:${reviewer.reviewerId}:s${idx}`,
             currentHeading,
-            rows.join("\n"),
+            tableData.rows.join("\n"),
             "section",
             {
-              kind: "enumeration",
-              sequenceItems: rows,
-              orderRequired: false,
+              // Structured tables are study passages by default; table headers are
+              // preserved as column context and NEVER injected as sequence items.
+              kind: "passage",
+              tableHeaders: tableData.headers,
               reviewerId: reviewer.reviewerId,
               reviewerTitle: reviewer.reviewerTitle,
               topicId: reviewer.topicId,
@@ -506,6 +574,33 @@ function extractFromMarkdown(
       .trim();
 
     if (cleanedBlock.length < MIN_ITEM_CHARS) continue;
+
+    // Parse Markdown pipe tables cleanly, stripping header & separator lines from data rows
+    const mdTable = parseMarkdownPipeTable(cleanedBlock);
+    if (mdTable) {
+      flushBuffer();
+      const idx = sectionIndex++;
+      results.push(
+        buildItem(
+          `rev:${reviewer.reviewerId}:s${idx}`,
+          currentHeading,
+          mdTable.rows.join("\n"),
+          "section",
+          {
+            kind: "passage",
+            tableHeaders: mdTable.headers,
+            reviewerId: reviewer.reviewerId,
+            reviewerTitle: reviewer.reviewerTitle,
+            topicId: reviewer.topicId,
+            topicName: reviewer.topicName,
+            subjectId: reviewer.subjectId,
+            subjectName: reviewer.subjectName,
+            sectionIndex: idx,
+          }
+        )
+      );
+      continue;
+    }
 
     const inferred = inferTextKind(cleanedBlock);
     if (inferred.kind === "sequence" || inferred.kind === "enumeration") {

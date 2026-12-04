@@ -656,20 +656,28 @@ export function MemorizeConfigSheet({
         return;
       }
 
-      // If Sequence mode was explicitly selected, prefer sequence/enumeration items when available
+      // If Sequence mode was explicitly selected, prefer genuine sequence/enumeration lists first
+      // and never pull table headers or unrelated tables ahead of real lists unless explicitly selected
       if (finalConfig.mode === "sequence") {
-        const sequenceCandidates = candidateItems.filter(
-          (item) =>
-            (item.sequenceItems && item.sequenceItems.length >= 2) ||
-            item.text.split(/\r?\n/).filter((l) => l.trim().length > 0).length >= 2
+        const explicitSequences = candidateItems.filter(
+          (item) => item.sequenceItems && item.sequenceItems.length >= 2
         );
-        if (sequenceCandidates.length > 0) {
-          candidateItems = sequenceCandidates;
+        if (explicitSequences.length > 0) {
+          candidateItems = explicitSequences;
         } else {
-          notifyInfo("No multi-step lists in this source", {
-            description:
-              "You can practice sequences from ordered lists, enumerations, or Manual entry.",
-          });
+          const multiLineCandidates = candidateItems.filter(
+            (item) =>
+              (!item.tableHeaders || sourceTab === "reviewer") &&
+              item.text.split(/\r?\n/).filter((l) => l.trim().length > 0).length >= 2
+          );
+          if (multiLineCandidates.length > 0) {
+            candidateItems = multiLineCandidates;
+          } else {
+            notifyInfo("No multi-step lists in this source", {
+              description:
+                "You can practice sequences from ordered lists, enumerations, or Manual entry.",
+            });
+          }
         }
       }
 

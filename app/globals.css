@@ -112,6 +112,18 @@
   --folion-space-tablet: 20px;
   --folion-space-desktop: 24px;
   --folion-space-section: 32px;
+
+  /* Memorize semantic tokens (Light Theme) */
+  --memorize-mask-bg: rgba(112, 84, 232, 0.085);
+  --memorize-mask-bg-hover: rgba(112, 84, 232, 0.145);
+  --memorize-mask-border: rgba(112, 84, 232, 0.2);
+  --memorize-mask-dash: rgba(91, 63, 214, 0.42);
+  --memorize-mask-revealed-bg: rgba(112, 84, 232, 0.065);
+  --memorize-mask-revealed-border: rgba(112, 84, 232, 0.17);
+  --memorize-fl-lead: #5b3fd6;
+  --memorize-fl-revealed-ink: #6e52db;
+  --memorize-fl-underline: rgba(112, 84, 232, 0.46);
+  --memorize-drag-shadow: 0 18px 38px -12px rgba(91, 63, 214, 0.28), 0 4px 12px -4px rgba(17, 17, 24, 0.12);
 }
 
 .dark {
@@ -159,6 +171,18 @@
   --border-strong: #393947;
   --input: #2c2c38;
   --ring: #8b72f5;
+
+  /* Memorize semantic tokens (Dark Theme) */
+  --memorize-mask-bg: rgba(139, 114, 245, 0.145);
+  --memorize-mask-bg-hover: rgba(139, 114, 245, 0.22);
+  --memorize-mask-border: rgba(167, 146, 255, 0.24);
+  --memorize-mask-dash: rgba(196, 181, 253, 0.52);
+  --memorize-mask-revealed-bg: rgba(139, 114, 245, 0.11);
+  --memorize-mask-revealed-border: rgba(167, 146, 255, 0.2);
+  --memorize-fl-lead: #c4b5fd;
+  --memorize-fl-revealed-ink: #d6cbff;
+  --memorize-fl-underline: rgba(196, 181, 253, 0.48);
+  --memorize-drag-shadow: 0 20px 42px -12px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(167, 146, 255, 0.25);
 }
 
 @theme inline {
@@ -2541,4 +2565,192 @@ html[data-folion-shell="pwa"] .folio-app-header {
 
 html[data-folion-shell="android"] .folio-app-header {
   padding-top: 4px;
+}
+
+/* ============================================================================
+   Folionz Memorize Studio — Zero-Shift Masks, Inline Letter Completion & DnD
+   ============================================================================ */
+
+/* Progressive Word Hiding — compact baseline-aligned mask pill with smooth
+   in-place reveal (never inherits tall paragraph line-height so adjacent lines
+   never touch or collide vertically) */
+.folio-mem-mask {
+  position: relative;
+  display: inline-grid;
+  align-items: baseline;
+  vertical-align: baseline;
+  line-height: 1.35;
+  padding: 2px 6px;
+  margin: 0 2.5px;
+  border-radius: 7px;
+  border: 1px solid var(--memorize-mask-border);
+  background-color: var(--memorize-mask-bg);
+  color: var(--accent-brand-text);
+  transition:
+    background-color 200ms var(--ease-standard),
+    border-color 200ms var(--ease-standard);
+}
+
+.folio-mem-mask:hover {
+  background-color: var(--memorize-mask-bg-hover);
+}
+
+.folio-mem-mask[data-revealed="true"] {
+  background-color: var(--memorize-mask-revealed-bg);
+  border-color: var(--memorize-mask-revealed-border);
+}
+
+.folio-mem-mask-text {
+  grid-column: 1;
+  grid-row: 1;
+  opacity: 0;
+  transform: translate3d(0, 2px, 0);
+  transition:
+    opacity 200ms var(--ease-standard),
+    transform 200ms var(--ease-standard);
+  will-change: opacity, transform;
+}
+
+.folio-mem-mask[data-revealed="true"] .folio-mem-mask-text {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.folio-mem-mask-bar {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 3px;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 160ms ease-out;
+}
+
+.folio-mem-mask[data-revealed="true"] .folio-mem-mask-bar {
+  opacity: 0;
+}
+
+.folio-mem-mask-bar::after {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 1.5px;
+  border-radius: 999px;
+  background-color: var(--memorize-mask-dash);
+}
+
+/* First Letter Mode — stationary purple first letter + inline left-to-right
+   character completion over the exact-width underline foundation */
+.folio-fl-word {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  vertical-align: baseline;
+  line-height: 1.4;
+  padding: 1px 2px;
+  margin: 0 2px;
+  border-radius: 6px;
+  transition: background-color 160ms var(--ease-standard);
+}
+
+.folio-fl-word:hover {
+  background-color: var(--memorize-mask-bg);
+}
+
+.folio-fl-lead {
+  color: var(--memorize-fl-lead);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.folio-fl-tail {
+  position: relative;
+  display: inline-grid;
+  align-items: baseline;
+  vertical-align: baseline;
+}
+
+.folio-fl-sizer {
+  grid-column: 1;
+  grid-row: 1;
+  visibility: hidden;
+  user-select: none;
+  white-space: pre;
+  padding: 0 2px;
+  font-weight: 500;
+}
+
+.folio-fl-chars {
+  grid-column: 1;
+  grid-row: 1;
+  white-space: pre;
+  padding: 0 2px;
+  font-weight: 500;
+  color: var(--memorize-fl-revealed-ink);
+  clip-path: inset(0 100% 0 0);
+  opacity: 0;
+  transform: translate3d(-2px, 0, 0);
+  transition:
+    clip-path 215ms var(--ease-standard),
+    opacity 175ms ease-out,
+    transform 215ms var(--ease-standard);
+  will-change: clip-path, opacity, transform;
+}
+
+.folio-fl-word[data-revealed="true"] .folio-fl-chars {
+  clip-path: inset(0 0% 0 0);
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.folio-fl-underline {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: end;
+  height: 1.5px;
+  margin-bottom: 1px;
+  border-radius: 999px;
+  background-color: var(--memorize-fl-underline);
+  pointer-events: none;
+  opacity: 0.9;
+  transition: opacity 200ms var(--ease-standard);
+}
+
+.folio-fl-word[data-revealed="true"] .folio-fl-underline {
+  opacity: 0.56;
+}
+
+/* Sequence Memorization — pointer-tracked elevated drag surface */
+.folio-seq-floating {
+  position: fixed;
+  z-index: 90;
+  pointer-events: none;
+  box-shadow: var(--memorize-drag-shadow);
+  will-change: transform;
+}
+
+.folio-seq-dragging-body,
+.folio-seq-dragging-body * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  -webkit-touch-callout: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .folio-mem-mask,
+  .folio-mem-mask-text,
+  .folio-mem-mask-bar,
+  .folio-fl-word,
+  .folio-fl-underline {
+    transition-duration: 1ms !important;
+    transform: none !important;
+  }
+
+  .folio-fl-chars {
+    clip-path: none !important;
+    transform: none !important;
+    transition: opacity 110ms ease-out !important;
+  }
 }
