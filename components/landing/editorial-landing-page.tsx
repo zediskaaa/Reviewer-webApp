@@ -1,403 +1,412 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { BrandMark } from "@/components/ui/brand-mark";
-import { Button } from "@/components/ui/button";
 import { ThemeToggleButton } from "@/components/ui/theme-toggle-button";
+import { MailIcon } from "@/components/icons/folion-icons";
 import { HeroLogoCenterpiece } from "@/components/landing/hero-logo-centerpiece";
-import {
-  FlashcardsIcon,
-  PracticeQuizIcon,
-  ReviewersIcon,
-  type FolionIconComponent,
-} from "@/components/icons/folion-icons";
+import { ScrollReveal } from "@/components/landing/scroll-reveal";
+import { EditorialFeatureShowcases } from "@/components/landing/feature-showcases";
+import { isInstalledAppShellClient } from "@/lib/routing/entry-policy";
 
-interface CraftPillar {
-  index: string;
-  title: string;
-  description: string;
-  detail: string;
-  icon: FolionIconComponent;
-}
+const InteractiveLandingDemos = dynamic(
+  () =>
+    import("@/components/landing/interactive-demos").then(
+      (mod) => mod.InteractiveLandingDemos
+    ),
+  {
+    loading: () => (
+      <section
+        id="experience"
+        aria-label="Loading interactive preview"
+        className="border-t border-[var(--landing-border)]"
+      >
+        <div className="mx-auto max-w-[1180px] px-6 py-24 sm:px-10 sm:py-32">
+          <div className="h-[440px] rounded-[28px] border border-[var(--landing-border)] bg-[var(--landing-surface)]" />
+        </div>
+      </section>
+    ),
+  }
+);
 
-const CRAFT_PILLARS: CraftPillar[] = [
-  {
-    index: "01",
-    title: "Structured Reviewers",
-    description:
-      "Compose long-form study notes with clear hierarchy, tables, callouts, and high-detail diagrams inside a distraction-free reading surface.",
-    detail: "Focus Mode · Instant Find · Local-first cache",
-    icon: ReviewersIcon,
-  },
-  {
-    index: "02",
-    title: "Active Recall Studio",
-    description:
-      "Turn selected passages into Basic, Cloze deletion, or Image Occlusion flashcards guided by calibrated SM-2 spaced repetition.",
-    detail: "Instant Cloze · Diagram masking · Daily queue",
-    icon: FlashcardsIcon,
-  },
-  {
-    index: "03",
-    title: "Exam Readiness",
-    description:
-      "Practice across six question formats, isolate recurring mistakes automatically, and keep bookmarked concepts one tap away.",
-    detail: "6 question modes · Mistake log · Private workspace",
-    icon: PracticeQuizIcon,
-  },
-];
+const HERO_CHAPTER_INDEX = [
+  { number: "01", label: "Organize", href: "#showcase-organize" },
+  { number: "02", label: "Review", href: "#showcase-review" },
+  { number: "03", label: "Remember", href: "#showcase-remember" },
+  { number: "04", label: "Practice", href: "#showcase-practice" },
+] as const;
 
-const METHOD_STEPS = [
+const ABOUT_PRINCIPLES = [
   {
-    step: "I",
-    heading: "Distill without clutter",
-    body: "Organize subjects and topics cleanly so complex syllabi read like a curated editorial monograph.",
+    label: "Private by architecture",
+    body: "Subjects, reviewer notes, flashcards, and quiz records stay scoped strictly to your authenticated workspace.",
   },
   {
-    step: "II",
-    heading: "Highlight straight into memory",
-    body: "Select any sentence in your notes to apply semantic formatting, Cloze blanks, or convert directly into a card.",
+    label: "Built for deep study flow",
+    body: "Move from reading structured notes in Focus Mode straight into spaced flashcards and targeted exam drills.",
   },
   {
-    step: "III",
-    heading: "Review at the exact moment",
-    body: "Spaced intervals and focused practice exams surface only what is due—preserving your energy for deep mastery.",
+    label: "Calm across light and dark",
+    body: "Warm editorial daylight and calibrated deep charcoal dark mode switch seamlessly without interrupting concentration.",
   },
 ] as const;
 
 export function EditorialLandingPage() {
+  const router = useRouter();
+
+  // Safety guard for installed standalone PWAs or future native mobile wrappers
+  // so installed shells bypass the landing surface and enter /login cleanly.
+  React.useEffect(() => {
+    if (isInstalledAppShellClient()) {
+      router.replace("/login");
+    }
+  }, [router]);
+
   return (
-    <div className="relative min-h-screen bg-background text-foreground selection:bg-brand-soft selection:text-brand-text">
-      {/* Subtle architectural top editorial luminance */}
+    <div className="folio-landing-surface relative min-h-screen selection:bg-[var(--landing-accent-soft)] selection:text-[var(--landing-accent-text)]">
+      {/* Skip Navigation Link for Keyboard Users */}
+      <a
+        href="#landing-main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-full focus:bg-[var(--landing-cta-bg)] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-[var(--landing-cta-fg)]"
+      >
+        Skip to content
+      </a>
+
+      {/* Soft Calibrated Top Ambient Luminance */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellipse_70%_55%_at_68%_0%,rgba(112,84,232,0.08),transparent_72%)] dark:bg-[radial-gradient(ellipse_70%_55%_at_68%_0%,rgba(139,114,245,0.12),transparent_72%)]"
+        style={{ background: "var(--landing-ambient-top)" }}
+        className="pointer-events-none fixed inset-x-0 top-0 h-[520px]"
       />
 
-      {/* Minimal Editorial Top Header */}
-      <header className="sticky top-0 z-30 border-b border-border/70 bg-background/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-[1160px] items-center justify-between gap-4 px-5 sm:px-8">
+      {/* =====================================================================
+          NAVIGATION — Compact Minimal Editorial Header
+          ===================================================================== */}
+      <header className="sticky top-0 z-30 border-b border-[var(--landing-border)] bg-[var(--landing-canvas)]/84 backdrop-blur-md">
+        <div className="mx-auto flex h-[68px] max-w-[1180px] items-center justify-between gap-4 px-6 sm:px-10">
           <Link
             href="/"
-            className="group inline-flex items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            className="group inline-flex items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--landing-canvas)]"
           >
             <BrandMark size="sm" />
-            <span className="text-[19px] font-bold leading-none tracking-[-0.03em] text-foreground">
-              folion<span className="text-brand">z</span>
+            <span className="font-landing-display text-[19px] font-extrabold leading-none tracking-[-0.04em] text-[var(--landing-ink)]">
+              folion<span className="text-[var(--landing-accent)]">z</span>
             </span>
           </Link>
 
           <nav
             aria-label="Primary landing navigation"
-            className="hidden items-center gap-7 md:flex"
+            className="hidden items-center gap-8 md:flex"
           >
             <a
-              href="#craft"
-              className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+              href="#features"
+              className="text-[13.5px] font-medium text-[var(--landing-muted)] transition-colors duration-200 hover:text-[var(--landing-ink)] focus-visible:rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              Craft
+              Features
             </a>
             <a
-              href="#method"
-              className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+              href="#experience"
+              className="text-[13.5px] font-medium text-[var(--landing-muted)] transition-colors duration-200 hover:text-[var(--landing-ink)] focus-visible:rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              Method
+              Experience
+            </a>
+            <a
+              href="#about"
+              className="text-[13.5px] font-medium text-[var(--landing-muted)] transition-colors duration-200 hover:text-[var(--landing-ink)] focus-visible:rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              About
             </a>
           </nav>
 
-          <div className="flex items-center gap-2 sm:gap-2.5">
+          <div className="flex items-center gap-2 sm:gap-3">
             <ThemeToggleButton size="iconSm" withTooltip />
 
             <Link
               href="/login"
-              className="inline-flex min-h-[40px] items-center rounded-full px-3.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-[40px] items-center rounded-full px-3.5 text-[13.5px] font-medium text-[var(--landing-muted)] transition-colors duration-200 hover:text-[var(--landing-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Sign in
             </Link>
 
-            <Button asChild size="sm" className="min-h-[40px] px-4">
-              <Link href="/register">Get started</Link>
-            </Button>
+            <Link
+              href="/register"
+              className="group inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--landing-cta-bg)] px-4.5 text-[13.5px] font-semibold text-[var(--landing-cta-fg)] transition-all duration-200 hover:bg-[var(--landing-cta-hover)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--landing-canvas)]"
+            >
+              <span>Get started</span>
+              <ArrowUpRight
+                className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none"
+                aria-hidden="true"
+              />
+            </Link>
           </div>
         </div>
       </header>
 
-      <main>
-        {/* HERO SECTION — Minimal Editorial Luxury with Dimensional Official Logo Centerpiece */}
+      <main id="landing-main">
+        {/* ===================================================================
+            HERO SECTION — Minimal Editorial Luxury Split Composition
+            =================================================================== */}
         <section
           aria-labelledby="hero-heading"
-          className="relative mx-auto max-w-[1160px] px-5 pt-10 pb-16 sm:px-8 sm:pt-14 sm:pb-24 lg:pt-20 lg:pb-28"
+          className="relative mx-auto max-w-[1180px] px-6 pt-12 pb-12 sm:px-10 sm:pt-18 sm:pb-16 lg:pt-22 lg:pb-18"
         >
-          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-8">
-            {/* Editorial Copy Column */}
-            <div className="order-2 text-center lg:order-1 lg:col-span-7 lg:text-left">
-              <div className="folio-editorial-reveal-1 inline-flex items-center gap-2.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-text">
-                <span
-                  aria-hidden="true"
-                  className="h-1.5 w-1.5 rounded-full bg-brand"
-                />
-                <span>Private Study Sanctuary</span>
-              </div>
+          <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-8">
+            {/* Left Side: Expressive Editorial Typography */}
+            <div className="order-2 text-center lg:order-1 lg:col-span-6 lg:text-left">
+              <p className="folio-editorial-reveal-1 text-[11px] font-semibold uppercase tracking-[0.24em] text-[var(--landing-subtle)]">
+                Your Personal Study Workspace
+              </p>
 
               <h1
                 id="hero-heading"
-                className="folio-editorial-reveal-2 mt-5 text-[2.6rem] font-semibold leading-[1.06] tracking-[-0.035em] text-foreground sm:text-[3.5rem] lg:text-[4.15rem]"
+                className="mt-6 text-[3.1rem] leading-[0.98] tracking-[-0.045em] text-[var(--landing-ink)] sm:text-[4.2rem] lg:text-[4.85rem]"
               >
-                Your knowledge,{" "}
-                <span className="block">
-                  composed for{" "}
-                  <span className="font-editorial font-normal italic tracking-[-0.01em] text-brand-text">
-                    lasting clarity.
+                <span className="folio-line-mask">
+                  <span className="folio-mask-line-1 font-landing-display font-extrabold">
+                    Make room
+                  </span>
+                </span>
+                <span className="folio-line-mask">
+                  <span className="folio-mask-line-2 font-landing-display font-extrabold">
+                    for what
+                  </span>
+                </span>
+                <span className="folio-line-mask mt-0.5">
+                  <span className="folio-mask-line-3 font-editorial text-[1.12em] font-normal italic leading-[0.96] tracking-[-0.015em] text-[var(--landing-accent)] dark:text-[var(--landing-lavender)]">
+                    matters.
                   </span>
                 </span>
               </h1>
 
-              <p className="folio-editorial-reveal-3 mx-auto mt-6 max-w-[46ch] text-[15.5px] leading-[1.7] text-muted-foreground sm:text-[17px] lg:mx-0">
-                A quiet, private workspace uniting structured reviewer notes,
-                active-recall flashcards, and focused practice exams—crafted so
-                nothing stands between you and deep understanding.
+              <p className="folio-editorial-reveal-3 mx-auto mt-7 max-w-[40ch] text-[16px] leading-[1.72] text-[var(--landing-muted)] sm:text-[17.5px] lg:mx-0">
+                Your notes, flashcards, and practice quizzes. One thoughtfully
+                organized space for learning.
               </p>
 
-              <div className="folio-editorial-reveal-4 mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row lg:justify-start">
-                <Button
-                  asChild
-                  size="lg"
-                  className="min-h-[48px] w-full px-6 text-[15px] sm:w-auto"
+              <div className="folio-editorial-reveal-4 mt-9 flex flex-col items-center justify-center gap-4 sm:flex-row sm:gap-6 lg:justify-start">
+                <Link
+                  href="/register"
+                  className="group inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full bg-[var(--landing-cta-bg)] px-7 text-[15px] font-semibold text-[var(--landing-cta-fg)] shadow-[0_14px_30px_-14px_rgba(37,28,50,0.45)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--landing-cta-hover)] active:translate-y-0 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--landing-canvas)] sm:w-auto"
                 >
-                  <Link href="/register">
-                    <span>Begin your workspace</span>
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </Link>
-                </Button>
+                  <span>Open your workspace</span>
+                  <ArrowUpRight
+                    className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none"
+                    aria-hidden="true"
+                  />
+                </Link>
 
-                <Button
-                  asChild
-                  variant="outline"
-                  size="lg"
-                  className="min-h-[48px] w-full px-6 text-[15px] sm:w-auto"
+                <a
+                  href="#features"
+                  className="group inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-2 text-[14.5px] font-medium text-[var(--landing-muted)] transition-colors duration-200 hover:text-[var(--landing-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <Link href="/login">Sign in to existing account</Link>
-                </Button>
-              </div>
-
-              {/* Quiet Editorial Spec Strip */}
-              <div className="folio-editorial-reveal-5 mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 border-t border-border/80 pt-6 text-xs font-medium tracking-[0.02em] text-subtle-foreground lg:justify-start">
-                <span>Offline-ready notes</span>
-                <span aria-hidden="true" className="text-border-strong">
-                  /
-                </span>
-                <span>SM-2 spaced recall</span>
-                <span aria-hidden="true" className="text-border-strong">
-                  /
-                </span>
-                <span>Private by design</span>
+                  <span>Explore features</span>
+                  <ArrowDown
+                    className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-y-0.5 motion-reduce:transform-none"
+                    aria-hidden="true"
+                  />
+                </a>
               </div>
             </div>
 
-            {/* Dimensional Official Logo Visual Centerpiece */}
-            <div className="order-1 flex items-center justify-center lg:order-2 lg:col-span-5">
+            {/* Right Side: Sculptural Dimensional Official Logo Centerpiece */}
+            <div className="order-1 flex items-center justify-center lg:order-2 lg:col-span-6">
               <HeroLogoCenterpiece />
             </div>
           </div>
-        </section>
 
-        {/* SECTION 01 — THE CRAFT */}
-        <section
-          id="craft"
-          aria-labelledby="craft-heading"
-          className="border-t border-border/80"
-        >
-          <div className="mx-auto max-w-[1160px] px-5 py-16 sm:px-8 sm:py-24">
-            <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-subtle-foreground">
-                  01 — The Craft
-                </p>
-                <h2
-                  id="craft-heading"
-                  className="mt-3 text-2xl font-semibold tracking-[-0.025em] text-foreground sm:text-[2.1rem]"
-                >
-                  Three instruments,{" "}
-                  <span className="font-editorial font-normal italic text-brand-text">
-                    one quiet rhythm.
-                  </span>
-                </h2>
-              </div>
-              <p className="max-w-[40ch] text-sm leading-relaxed text-muted-foreground">
-                Every tool in folionz shares a single private library—moving
-                effortlessly from reading to recall without duplicate effort.
-              </p>
-            </div>
-
-            <div className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-3">
-              {CRAFT_PILLARS.map((pillar) => {
-                const Icon = pillar.icon;
-                return (
-                  <article
-                    key={pillar.index}
-                    className="group flex flex-col justify-between rounded-[22px] border border-border bg-card p-6 sm:p-7 transition-colors duration-200 hover:border-border-strong"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft/80 text-brand-text">
-                          <Icon className="h-5 w-5" aria-hidden="true" />
-                        </span>
-                        <span className="text-xs font-medium tracking-[0.14em] text-subtle-foreground tabular-nums">
-                          {pillar.index}
-                        </span>
-                      </div>
-
-                      <h3 className="mt-6 text-lg font-semibold tracking-[-0.015em] text-foreground">
-                        {pillar.title}
-                      </h3>
-
-                      <p className="mt-2.5 text-sm leading-[1.68] text-muted-foreground">
-                        {pillar.description}
-                      </p>
-                    </div>
-
-                    <p className="mt-6 border-t border-border/75 pt-4 text-[11.5px] font-medium tracking-[0.02em] text-subtle-foreground">
-                      {pillar.detail}
-                    </p>
-                  </article>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-
-        {/* SECTION 02 — THE METHOD */}
-        <section
-          id="method"
-          aria-labelledby="method-heading"
-          className="border-t border-border/80"
-        >
-          <div className="mx-auto max-w-[1160px] px-5 py-16 sm:px-8 sm:py-24">
-            <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
-              <div className="lg:col-span-5">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-subtle-foreground">
-                  02 — The Method
-                </p>
-                <h2
-                  id="method-heading"
-                  className="mt-3 text-2xl font-semibold leading-[1.16] tracking-[-0.025em] text-foreground sm:text-[2.1rem]"
-                >
-                  Designed for{" "}
-                  <span className="font-editorial font-normal italic text-brand-text">
-                    uninterrupted
-                  </span>{" "}
-                  concentration.
-                </h2>
-                <p className="mt-4 max-w-[40ch] text-sm leading-[1.7] text-muted-foreground">
-                  No feeds, streaks that punish rest, or cluttered sidebars.
-                  Just crisp typography, responsive editing on every screen, and
-                  fast local-first study sessions.
-                </p>
-              </div>
-
-              <ol className="divide-y divide-border/80 lg:col-span-7">
-                {METHOD_STEPS.map((item) => (
-                  <li
-                    key={item.step}
-                    className="flex items-start gap-5 py-6 first:pt-0 last:pb-0 sm:gap-7"
-                  >
-                    <span className="font-editorial mt-0.5 w-8 shrink-0 text-xl italic text-brand-text">
-                      {item.step}
-                    </span>
-                    <div>
-                      <h3 className="text-base font-semibold tracking-[-0.01em] text-foreground">
-                        {item.heading}
-                      </h3>
-                      <p className="mt-1.5 text-sm leading-[1.68] text-muted-foreground">
-                        {item.body}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          </div>
-        </section>
-
-        {/* EDITORIAL CLOSING INVITATION */}
-        <section aria-labelledby="closing-cta-heading" className="border-t border-border/80">
-          <div className="mx-auto max-w-[1160px] px-5 py-16 sm:px-8 sm:py-24">
-            <div className="rounded-[24px] border border-border bg-card px-6 py-12 text-center sm:px-12 sm:py-16">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-text">
-                Start Today
-              </p>
-              <h2
-                id="closing-cta-heading"
-                className="mx-auto mt-3 max-w-[18ch] text-3xl font-semibold leading-[1.12] tracking-[-0.03em] text-foreground sm:text-[2.6rem]"
+          {/* Editorial Chapter Index Strip (01 — Organize ... 04 — Practice) */}
+          <nav
+            aria-label="Study workflow overview"
+            className="folio-editorial-reveal-5 mt-14 grid grid-cols-2 gap-4 border-t border-[var(--landing-border)] pt-6 sm:mt-18 sm:grid-cols-4"
+          >
+            {HERO_CHAPTER_INDEX.map((chapter) => (
+              <a
+                key={chapter.number}
+                href={chapter.href}
+                className="group flex items-center gap-2.5 py-1 text-[13px] font-medium text-[var(--landing-muted)] transition-colors duration-200 hover:text-[var(--landing-ink)] focus-visible:rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                Enter a calmer way{" "}
-                <span className="font-editorial font-normal italic text-brand-text">
-                  to study.
+                <span className="font-mono text-[11.5px] text-[var(--landing-subtle)] transition-colors group-hover:text-[var(--landing-accent-text)] tabular-nums">
+                  {chapter.number}
                 </span>
-              </h2>
-              <p className="mx-auto mt-4 max-w-[44ch] text-sm leading-[1.7] text-muted-foreground sm:text-[15px]">
-                Create your private workspace in seconds and organize every
-                subject, reviewer, and exam set in one refined place.
-              </p>
-              <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-                <Button
-                  asChild
-                  size="lg"
-                  className="min-h-[48px] w-full px-6 text-[15px] sm:w-auto"
+                <span
+                  aria-hidden="true"
+                  className="h-px w-3.5 bg-[var(--landing-border-strong)] transition-all duration-200 group-hover:w-5 group-hover:bg-[var(--landing-accent)]"
+                />
+                <span>{chapter.label}</span>
+              </a>
+            ))}
+          </nav>
+        </section>
+
+        {/* ===================================================================
+            PRODUCT INTRODUCTION (#about)
+            =================================================================== */}
+        <section
+          id="about"
+          aria-labelledby="about-heading"
+          className="border-t border-[var(--landing-border)]"
+        >
+          <div className="mx-auto max-w-[1180px] px-6 py-24 sm:px-10 sm:py-32">
+            <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
+              <ScrollReveal variant="rise" className="lg:col-span-4">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--landing-subtle)]">
+                  About folionz
+                </p>
+                <p className="mt-4 max-w-[28ch] text-sm leading-[1.7] text-[var(--landing-muted)]">
+                  A personal study workspace built to remove friction between taking
+                  clear notes and remembering them when it counts.
+                </p>
+              </ScrollReveal>
+
+              <ScrollReveal variant="mask" delayMs={80} className="lg:col-span-8">
+                <h2
+                  id="about-heading"
+                  className="font-landing-display text-[1.75rem] font-bold leading-[1.2] tracking-[-0.03em] text-[var(--landing-ink)] sm:text-[2.35rem]"
                 >
-                  <Link href="/register">
-                    <span>Create free account</span>
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </Link>
-                </Button>
-                <Button
-                  asChild
-                  variant="ghost"
-                  size="lg"
-                  className="min-h-[48px] w-full px-5 text-[15px] text-muted-foreground hover:text-foreground sm:w-auto"
-                >
-                  <Link href="/login">Already have an account? Sign in</Link>
-                </Button>
-              </div>
+                  Most study tools scatter your focus across disconnected apps.{" "}
+                  <span className="font-editorial font-normal italic tracking-[-0.01em] text-[var(--landing-accent-text)]">
+                    folionz brings your library together
+                  </span>
+                  —from structured subjects to spaced recall and exam rehearsal.
+                </h2>
+
+                <dl className="mt-12 grid grid-cols-1 gap-8 border-t border-[var(--landing-border)] pt-9 sm:grid-cols-3">
+                  {ABOUT_PRINCIPLES.map((item) => (
+                    <div key={item.label}>
+                      <dt className="font-landing-display text-sm font-bold tracking-[-0.015em] text-[var(--landing-ink)]">
+                        {item.label}
+                      </dt>
+                      <dd className="mt-2 text-[13.5px] leading-[1.68] text-[var(--landing-muted)]">
+                        {item.body}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </ScrollReveal>
             </div>
+          </div>
+        </section>
+
+        {/* ===================================================================
+            ALTERNATING EDITORIAL FEATURE SHOWCASES (#features)
+            =================================================================== */}
+        <EditorialFeatureShowcases />
+
+        {/* ===================================================================
+            INTERACTIVE LOCAL DEMONSTRATIONS (#experience)
+            =================================================================== */}
+        <InteractiveLandingDemos />
+
+        {/* ===================================================================
+            FINAL CALL TO ACTION
+            =================================================================== */}
+        <section
+          aria-labelledby="closing-cta-heading"
+          className="border-t border-[var(--landing-border)]"
+        >
+          <div className="mx-auto max-w-[1180px] px-6 py-24 sm:px-10 sm:py-32">
+            <ScrollReveal variant="scale">
+              <div className="relative overflow-hidden rounded-[30px] border border-[var(--landing-border)] bg-[var(--landing-surface)] px-7 py-16 text-center shadow-[0_28px_72px_-40px_rgba(37,28,50,0.22)] dark:shadow-[0_32px_78px_-34px_rgba(0,0,0,0.72)] sm:px-14 sm:py-22">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_62%_56%_at_50%_0%,rgba(198,172,238,0.24),transparent_72%)] dark:bg-[radial-gradient(ellipse_62%_56%_at_50%_0%,rgba(166,133,232,0.16),transparent_72%)]"
+                />
+
+                <div className="relative z-10 mx-auto max-w-[34rem]">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--landing-accent-text)]">
+                    Begin Quietly
+                  </p>
+                  <h2
+                    id="closing-cta-heading"
+                    className="font-landing-display mt-4 text-[2.2rem] font-extrabold leading-[1.06] tracking-[-0.04em] text-[var(--landing-ink)] sm:text-[3.1rem]"
+                  >
+                    Ready when{" "}
+                    <span className="font-editorial font-normal italic tracking-[-0.015em] text-[var(--landing-accent)] dark:text-[var(--landing-lavender)]">
+                      you are.
+                    </span>
+                  </h2>
+                  <p className="mx-auto mt-5 max-w-[42ch] text-[15px] leading-[1.72] text-[var(--landing-muted)] sm:text-[16px]">
+                    Open your private study workspace and keep every subject,
+                    reviewer note, flashcard, and practice quiz in one calm place.
+                  </p>
+
+                  <div className="mt-9 flex flex-col items-center justify-center gap-3.5 sm:flex-row sm:gap-5">
+                    <Link
+                      href="/register"
+                      className="group inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full bg-[var(--landing-cta-bg)] px-7 text-[15px] font-semibold text-[var(--landing-cta-fg)] shadow-[0_14px_30px_-14px_rgba(37,28,50,0.45)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--landing-cta-hover)] active:translate-y-0 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--landing-surface)] sm:w-auto"
+                    >
+                      <span>Open your workspace</span>
+                      <ArrowUpRight
+                        className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none"
+                        aria-hidden="true"
+                      />
+                    </Link>
+
+                    <Link
+                      href="/login"
+                      className="inline-flex min-h-[44px] items-center justify-center rounded-full px-4 text-[14.5px] font-medium text-[var(--landing-muted)] transition-colors duration-200 hover:text-[var(--landing-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      Already have an account? Sign in
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            </ScrollReveal>
           </div>
         </section>
       </main>
 
-      {/* Minimal Editorial Footer */}
-      <footer className="border-t border-border/80">
-        <div className="mx-auto flex max-w-[1160px] flex-col items-center justify-between gap-4 px-5 py-8 text-xs text-subtle-foreground sm:flex-row sm:px-8">
-          <div className="flex items-center gap-2.5">
+      {/* =====================================================================
+          COMPACT EDITORIAL FOOTER
+          ===================================================================== */}
+      <footer className="border-t border-[var(--landing-border)]">
+        <div className="mx-auto flex max-w-[1180px] flex-col items-start justify-between gap-6 px-6 py-10 text-xs text-[var(--landing-subtle)] sm:px-10 md:flex-row md:items-center">
+          <div className="flex flex-wrap items-center gap-2.5">
             <BrandMark size="sm" />
-            <span className="text-sm font-bold tracking-[-0.02em] text-foreground">
-              folion<span className="text-brand">z</span>
+            <span className="font-landing-display text-[15px] font-extrabold tracking-[-0.03em] text-[var(--landing-ink)]">
+              folion<span className="text-[var(--landing-accent)]">z</span>
             </span>
-            <span aria-hidden="true" className="text-border-strong">
+            <span aria-hidden="true" className="text-[var(--landing-border-strong)]">
               ·
             </span>
             <span>Your knowledge, organized.</span>
           </div>
 
-          <div className="flex items-center gap-5">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5">
+            <a
+              href="mailto:zediskaaa@gmail.com"
+              className="inline-flex items-center gap-1.5 font-medium text-[var(--landing-muted)] transition-colors hover:text-[var(--landing-ink)] focus-visible:rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <MailIcon className="h-3.5 w-3.5 text-[var(--landing-accent-text)]" />
+              <span>zediskaaa@gmail.com</span>
+            </a>
             <Link
               href="/terms"
-              className="transition-colors hover:text-foreground"
+              className="transition-colors hover:text-[var(--landing-ink)] focus-visible:rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              Terms
+              Terms &amp; Conditions
             </Link>
             <Link
               href="/privacy"
-              className="transition-colors hover:text-foreground"
+              className="transition-colors hover:text-[var(--landing-ink)] focus-visible:rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              Privacy
+              Privacy Policy
             </Link>
             <Link
               href="/login"
-              className="transition-colors hover:text-foreground"
+              className="transition-colors hover:text-[var(--landing-ink)] focus-visible:rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Sign in
+            </Link>
+            <Link
+              href="/register"
+              className="font-medium text-[var(--landing-ink)] transition-colors hover:text-[var(--landing-accent-text)] focus-visible:rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Get started
             </Link>
           </div>
         </div>

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { DM_Sans, Instrument_Serif } from "next/font/google";
+import { DM_Sans, Instrument_Serif, Manrope } from "next/font/google";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { AppToaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -13,6 +13,13 @@ const dmSans = DM_Sans({
   display: "swap",
 });
 
+const manrope = Manrope({
+  subsets: ["latin"],
+  weight: ["500", "600", "700", "800"],
+  variable: "--font-manrope",
+  display: "swap",
+});
+
 const instrumentSerif = Instrument_Serif({
   subsets: ["latin"],
   weight: ["400"],
@@ -22,12 +29,53 @@ const instrumentSerif = Instrument_Serif({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://folionz.vercel.app"),
+  applicationName: "folionz",
   title: {
     default: "folionz — Your knowledge, organized.",
     template: "%s · folionz",
   },
   description:
-    "Your knowledge, organized. Lightweight, private study workspace for structured reviewer notes, active recall flashcards, and practice examinations.",
+    "Your notes, flashcards, and practice quizzes. One thoughtfully organized personal study workspace for structured reviewer notes, active recall, and focused exam prep.",
+  keywords: [
+    "folionz",
+    "personal study workspace",
+    "reviewer notes",
+    "spaced repetition flashcards",
+    "cloze flashcards",
+    "image occlusion",
+    "practice quiz",
+    "exam preparation",
+  ],
+  creator: "folionz",
+  openGraph: {
+    type: "website",
+    locale: "en_US",
+    url: "https://folionz.vercel.app",
+    siteName: "folionz",
+    title: "folionz — Make room for what matters.",
+    description:
+      "Your notes, flashcards, and practice quizzes. One thoughtfully organized space for learning.",
+    images: [
+      {
+        url: "/folion-logo.png",
+        width: 256,
+        height: 256,
+        alt: "folionz official logo",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary",
+    title: "folionz — Make room for what matters.",
+    description:
+      "Your notes, flashcards, and practice quizzes. One thoughtfully organized space for learning.",
+    images: ["/folion-logo.png"],
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
 };
 
 export const viewport: Viewport = {
@@ -35,7 +83,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F2F2F2" },
+    { media: "(prefers-color-scheme: light)", color: "#F8F6F9" },
     { media: "(prefers-color-scheme: dark)", color: "#0E0E11" },
   ],
 };
@@ -66,7 +114,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${dmSans.variable} ${instrumentSerif.variable}`}
+      className={`${dmSans.variable} ${manrope.variable} ${instrumentSerif.variable}`}
       suppressHydrationWarning
     >
       <head>

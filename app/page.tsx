@@ -1,6 +1,12 @@
 import type { Metadata } from "next";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getVerifiedAuthState } from "@/lib/supabase/auth";
+import {
+  APP_SHELL_COOKIE,
+  extractEntrySignalsFromHeaders,
+  resolveUnauthenticatedRootSurface,
+} from "@/lib/routing/entry-policy";
 import { WorkspaceProvider } from "@/components/providers/workspace-provider";
 import { AppShell } from "@/components/layout/app-shell";
 import { OverviewBento } from "@/components/dashboard/overview-bento";
@@ -10,7 +16,35 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: {
-    absolute: "folionz — Your knowledge, organized.",
+    absolute: "folionz — Make room for what matters.",
+  },
+  description:
+    "Your notes, flashcards, and practice quizzes. One thoughtfully organized personal study workspace for structured reviewer notes, spaced recall, and focused exam prep.",
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    url: "https://folionz.vercel.app/",
+    siteName: "folionz",
+    title: "folionz — Make room for what matters.",
+    description:
+      "Your notes, flashcards, and practice quizzes. One thoughtfully organized space for learning.",
+    images: [
+      {
+        url: "/folion-logo.png",
+        width: 256,
+        height: 256,
+        alt: "folionz official emblem",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary",
+    title: "folionz — Make room for what matters.",
+    description:
+      "Your notes, flashcards, and practice quizzes. One thoughtfully organized space for learning.",
+    images: ["/folion-logo.png"],
   },
 };
 
@@ -40,6 +74,19 @@ export default async function RootPage() {
         </AppShell>
       </WorkspaceProvider>
     );
+  }
+
+  // Defense-in-depth entry check matching proxy.ts: mobile browsers & future native
+  // mobile shells proceed directly to the login panel while desktop browsers see the landing page.
+  const [headerStore, cookieStore] = await Promise.all([headers(), cookies()]);
+  const decision = resolveUnauthenticatedRootSurface(
+    extractEntrySignalsFromHeaders(
+      headerStore,
+      cookieStore.get(APP_SHELL_COOKIE)?.value ?? null
+    )
+  );
+  if (decision.surface === "login") {
+    redirect("/login");
   }
 
   return <EditorialLandingPage />;

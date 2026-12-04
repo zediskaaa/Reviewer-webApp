@@ -7,6 +7,10 @@ import {
   isUserSuspended,
   sanitizeRedirectPath,
 } from "@/lib/supabase/auth-helpers";
+import {
+  extractEntrySignalsFromRequest,
+  resolveUnauthenticatedRootSurface,
+} from "@/lib/routing/entry-policy";
 
 const PUBLIC_LEGAL_ROUTES = new Set(["/terms", "/privacy"]);
 
@@ -93,7 +97,21 @@ export async function updateAppSession(request: NextRequest) {
 
   // 2. Unauthenticated visitor
   if (!user) {
-    if (pathname === "/" || isAuthPage) return supabaseResponse;
+    if (pathname === "/") {
+      const entryDecision = resolveUnauthenticatedRootSurface(
+        extractEntrySignalsFromRequest(request)
+      );
+      if (entryDecision.surface === "login") {
+        const target = request.nextUrl.clone();
+        target.pathname = "/login";
+        target.search = "";
+        return applyCookies(supabaseResponse, NextResponse.redirect(target));
+      }
+      supabaseResponse.headers.set("Accept-CH", "Sec-CH-UA-Mobile");
+      return supabaseResponse;
+    }
+
+    if (isAuthPage) return supabaseResponse;
 
     const target = request.nextUrl.clone();
     target.pathname = "/login";

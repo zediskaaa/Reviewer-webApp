@@ -20,13 +20,14 @@ export interface HeroLogoCenterpieceProps {
 }
 
 /**
- * Dimensional, museum-grade presentation of the official folionz brand emblem
- * (`public/folion-logo.png`).
+ * Dimensional, editorial centerpiece framing the exact official folionz brand
+ * emblem (`public/folion-logo.png`).
  *
- * Strictly preserves the original symbol, shape, proportions, and colors while
- * elevating it through a precision-machined optical plinth, Z-stacked beveled
- * depth, spring-interpolated cursor tilt, directional studio sheen, calm
- * seamless ambient breathing, and viewport-aware GPU-accelerated rendering.
+ * Strictly preserves the original logo symbol, proportions, and colors while
+ * presenting it as a sculpted layered product object: a canted lavender archival
+ * folio backplate in Z-depth, machined extrusion edges, an optical beveled
+ * plinth, critically-damped cursor-reactive perspective, directional studio
+ * lighting, and off-screen rAF pausing.
  */
 export function HeroLogoCenterpiece({ className }: HeroLogoCenterpieceProps) {
   const stageRef = React.useRef<HTMLDivElement | null>(null);
@@ -56,8 +57,8 @@ export function HeroLogoCenterpiece({ className }: HeroLogoCenterpieceProps) {
 
     const aura = auraRef.current;
     if (aura) {
-      const auraX = (-pose.rotateY * 1.9).toFixed(2);
-      const auraY = (pose.rotateX * 1.9 + pose.translateY * 0.45).toFixed(2);
+      const auraX = (-pose.rotateY * 2.1).toFixed(2);
+      const auraY = (pose.rotateX * 2.1 + pose.translateY * 0.45).toFixed(2);
       const auraScale = (1 + pose.translateZ * 0.0045).toFixed(4);
       aura.style.transform = `translate3d(${auraX}px, ${auraY}px, 0) scale(${auraScale})`;
     }
@@ -65,7 +66,10 @@ export function HeroLogoCenterpiece({ className }: HeroLogoCenterpieceProps) {
     const shadow = shadowRef.current;
     if (shadow) {
       const shadowX = (-pose.rotateY * 1.6).toFixed(2);
-      const liftRatio = Math.max(0, Math.min(1, (pose.translateZ - pose.translateY + 4) / 16));
+      const liftRatio = Math.max(
+        0,
+        Math.min(1, (pose.translateZ - pose.translateY + 4) / 16)
+      );
       const shadowScale = (1 - liftRatio * 0.06).toFixed(4);
       const shadowOpacity = (0.94 - liftRatio * 0.16).toFixed(3);
       shadow.style.transform = `translate3d(${shadowX}px, 0, 0) scaleX(${shadowScale})`;
@@ -202,7 +206,6 @@ export function HeroLogoCenterpiece({ className }: HeroLogoCenterpieceProps) {
   }, [applyPoseToDom]);
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-    // Only engage subtle tilt on fine pointer (mouse/trackpad/stylus) to avoid mobile scroll conflict
     if (event.pointerType === "touch") return;
     if (prefersReducedMotion()) return;
     const stage = stageRef.current;
@@ -227,14 +230,14 @@ export function HeroLogoCenterpiece({ className }: HeroLogoCenterpieceProps) {
       onPointerLeave={handlePointerLeave}
       aria-label="folionz official brand emblem showcase"
       className={cn(
-        "folio-hero-stage relative mx-auto flex h-[300px] w-[300px] select-none items-center justify-center sm:h-[360px] sm:w-[360px] lg:h-[400px] lg:w-[400px]",
+        "folio-hero-stage relative mx-auto flex h-[320px] w-[320px] select-none items-center justify-center sm:h-[390px] sm:w-[390px] lg:h-[440px] lg:w-[440px]",
         className
       )}
     >
-      {/* Layer 0: Sophisticated Calibrated Lavender Ambient Atmosphere */}
+      {/* Layer 0: Soft Calibrated Lavender Ambient Atmosphere */}
       <div
         aria-hidden="true"
-        className="folio-hero-aura-enter pointer-events-none absolute inset-4"
+        className="folio-hero-aura-enter pointer-events-none absolute inset-2"
       >
         <div
           ref={auraRef}
@@ -242,69 +245,71 @@ export function HeroLogoCenterpiece({ className }: HeroLogoCenterpieceProps) {
         />
       </div>
 
-      {/* Layer 1: Quiet Architectural Editorial Registration Rings */}
+      {/* Layer 1: Quiet Editorial Registration Hairline */}
       <div
         aria-hidden="true"
-        className="folio-hero-ring pointer-events-none absolute inset-3 rounded-full border border-foreground/[0.055] dark:border-white/[0.06]"
-      />
-      <div
-        aria-hidden="true"
-        className="folio-hero-ring-inner pointer-events-none absolute inset-10 rounded-full border border-dashed border-brand/[0.14] dark:border-brand/[0.2]"
+        className="folio-hero-ring pointer-events-none absolute inset-6 rounded-full border border-[var(--landing-border)]"
       />
 
-      {/* Layer 2: Grounded Natural Contact & Ambient Shadow beneath floating plaque */}
+      {/* Layer 2: Grounded Natural Contact & Ambient Shadow */}
       <div
         aria-hidden="true"
-        className="folio-hero-shadow-enter pointer-events-none absolute bottom-5 sm:bottom-7 flex w-[176px] sm:w-[216px] justify-center"
+        className="folio-hero-shadow-enter pointer-events-none absolute bottom-5 sm:bottom-8 flex w-[186px] sm:w-[232px] justify-center"
       >
         <div
           ref={shadowRef}
-          className="folio-hero-contact-shadow h-9 w-full rounded-full will-change-[transform,opacity]"
+          className="folio-hero-contact-shadow h-10 w-full rounded-full will-change-[transform,opacity]"
         />
       </div>
 
-      {/* Entrance Wrapper: choreographed depth & opacity reveal synchronized with hero copy */}
+      {/* Entrance Wrapper: choreographed depth & gentle editorial cant */}
       <div className="folio-hero-entrance relative flex items-center justify-center">
-        {/* Interactive 3D Perspective Rig (GPU-accelerated spring-interpolated tilt + ambient float) */}
+        {/* Interactive 3D Perspective Rig (GPU-accelerated spring-interpolated tilt + ambient breath) */}
         <div
           ref={rigRef}
-          className="folio-hero-rig relative h-[204px] w-[204px] sm:h-[238px] sm:w-[238px] will-change-transform"
+          className="folio-hero-rig relative h-[214px] w-[214px] sm:h-[252px] sm:w-[252px] will-change-transform"
         >
-          {/* Layer 3: Sculpted Machined Extrusion Chassis (physical edge depth in 3D space) */}
+          {/* Layer 2.5: Sculpted Lavender Archival Backplate (layered folio depth in Z-space) */}
           <span
             aria-hidden="true"
-            className="folio-hero-extrusion folio-hero-extrusion-4 pointer-events-none absolute inset-0 rounded-[44px] sm:rounded-[50px]"
-          />
-          <span
-            aria-hidden="true"
-            className="folio-hero-extrusion folio-hero-extrusion-3 pointer-events-none absolute inset-0 rounded-[44px] sm:rounded-[50px]"
-          />
-          <span
-            aria-hidden="true"
-            className="folio-hero-extrusion folio-hero-extrusion-2 pointer-events-none absolute inset-0 rounded-[44px] sm:rounded-[50px]"
-          />
-          <span
-            aria-hidden="true"
-            className="folio-hero-extrusion folio-hero-extrusion-1 pointer-events-none absolute inset-0 rounded-[44px] sm:rounded-[50px]"
+            className="folio-hero-backplate pointer-events-none absolute inset-0 rounded-[46px] sm:rounded-[52px]"
           />
 
-          {/* Layer 4: Optical Glass Gallery Plinth housing the exact official folion-logo.png */}
-          <div className="folio-hero-plinth relative flex h-full w-full items-center justify-center rounded-[44px] sm:rounded-[50px] p-[14px] sm:p-[16px]">
+          {/* Layer 3: Precision Extrusion Chassis (physical edge thickness in 3D space) */}
+          <span
+            aria-hidden="true"
+            className="folio-hero-extrusion folio-hero-extrusion-4 pointer-events-none absolute inset-0 rounded-[46px] sm:rounded-[52px]"
+          />
+          <span
+            aria-hidden="true"
+            className="folio-hero-extrusion folio-hero-extrusion-3 pointer-events-none absolute inset-0 rounded-[46px] sm:rounded-[52px]"
+          />
+          <span
+            aria-hidden="true"
+            className="folio-hero-extrusion folio-hero-extrusion-2 pointer-events-none absolute inset-0 rounded-[46px] sm:rounded-[52px]"
+          />
+          <span
+            aria-hidden="true"
+            className="folio-hero-extrusion folio-hero-extrusion-1 pointer-events-none absolute inset-0 rounded-[46px] sm:rounded-[52px]"
+          />
+
+          {/* Layer 4: Optical Gallery Plinth housing the exact unmodified official folion-logo.png */}
+          <div className="folio-hero-plinth relative flex h-full w-full items-center justify-center rounded-[46px] sm:rounded-[52px] p-[14px] sm:p-[16px]">
             {/* Directional Fresnel Rim Highlight */}
             <div
               ref={rimRef}
               aria-hidden="true"
-              className="folio-hero-rim pointer-events-none absolute inset-0 rounded-[44px] sm:rounded-[50px]"
+              className="folio-hero-rim pointer-events-none absolute inset-0 rounded-[46px] sm:rounded-[52px]"
             />
 
-            {/* Subtle Architectural Material Micro-Grain */}
+            {/* Architectural Material Micro-Grain */}
             <div
               aria-hidden="true"
-              className="folio-hero-grain pointer-events-none absolute inset-[1px] rounded-[43px] sm:rounded-[49px]"
+              className="folio-hero-grain pointer-events-none absolute inset-[1px] rounded-[45px] sm:rounded-[51px]"
             />
 
-            {/* Elevated Inner Aperture holding the exact unmodified official folion-logo.png */}
-            <div className="folio-hero-aperture relative h-full w-full overflow-hidden rounded-[32px] sm:rounded-[36px]">
+            {/* Elevated Inner Aperture framing the official folion-logo.png faithfully */}
+            <div className="folio-hero-aperture relative h-full w-full overflow-hidden rounded-[34px] sm:rounded-[38px]">
               <Image
                 src="/folion-logo.png"
                 alt="folionz official logo"
@@ -312,27 +317,27 @@ export function HeroLogoCenterpiece({ className }: HeroLogoCenterpieceProps) {
                 height={256}
                 priority
                 draggable={false}
-                sizes="(max-width: 640px) 176px, 206px"
+                sizes="(max-width: 640px) 186px, 220px"
                 className="h-full w-full object-cover select-none"
               />
 
-              {/* Subtle Optical Lens Specular Reflection (preserves official logo colors faithfully) */}
+              {/* Subtle Directional Specular Sheen */}
               <div
                 ref={sheenRef}
                 aria-hidden="true"
-                className="folio-hero-sheen pointer-events-none absolute inset-0 rounded-[32px] sm:rounded-[36px]"
+                className="folio-hero-sheen pointer-events-none absolute inset-0 rounded-[34px] sm:rounded-[38px]"
               />
 
-              {/* Single Choreographed Studio Light Sweep during entrance settle */}
+              {/* Single Choreographed Studio Light Sweep on entry */}
               <div
                 aria-hidden="true"
-                className="folio-hero-light-sweep pointer-events-none absolute inset-0 rounded-[32px] sm:rounded-[36px]"
+                className="folio-hero-light-sweep pointer-events-none absolute inset-0 rounded-[34px] sm:rounded-[38px]"
               />
 
-              {/* Precision Optical Inner Glass Edge Highlight */}
+              {/* Precision Inner Optical Bezel */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 rounded-[32px] sm:rounded-[36px] ring-1 ring-inset ring-white/25 dark:ring-white/20"
+                className="pointer-events-none absolute inset-0 rounded-[34px] sm:rounded-[38px] ring-1 ring-inset ring-white/28 dark:ring-white/20"
               />
             </div>
           </div>
