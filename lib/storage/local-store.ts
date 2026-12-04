@@ -1,5 +1,14 @@
 import type { ActiveQuizSession, QuizResultSummary } from "@/types/quiz";
 import type {
+  MemorizeCustomItem,
+  MemorizeItem,
+  MemorizePendingLaunch,
+  MemorizeProgressRecord,
+  MemorizeRecallOutcome,
+  MemorizeSession,
+} from "@/types/memorize";
+import { recordMemorizeOutcome } from "@/lib/memorize/scheduler";
+import type {
   BookmarkQuestionEntry,
   BookmarkReviewerEntry,
   FlashcardProgressEntry,
@@ -36,6 +45,9 @@ export function getUserStorageKeys(userId: string) {
     questionHistory: `${p}question_history`,
     flashcardProgress: `${p}flashcard_progress`,
     srsProgress: `${p}srs_progress`,
+    memorizeProgress: `${p}memorize_progress`,
+    memorizeCustomItems: `${p}memorize_custom_items`,
+    activeMemorizeSession: `${p}active_memorize_session`,
     recentReviewers: `${p}recent_reviewers`,
     recentSubjects: `${p}recent_subjects`,
     quizHistory: `${p}quiz_history`,
@@ -575,6 +587,144 @@ export function saveActiveQuizSession(
   writeStorageJson(key, session);
 }
 
+// ============================================================================
+// MEMORIZE PROGRESS, CUSTOM ITEMS, ACTIVE SESSION & CONTEXTUAL LAUNCH HANDOFF
+// ============================================================================
+const PENDING_MEMORIZE_LAUNCH_KEY = "folionz:pending_memorize_launch";
+export const MAX_MEMORIZE_CUSTOM_ITEMS = 120;
+
+export function getMemorizeProgress(
+  userId: string
+): Record<string, MemorizeProgressRecord> {
+  const data = readStorageJson<unknown>(
+    getUserStorageKeys(userId).memorizeProgress,
+    {}
+  );
+  if (!data || typeof data !== "object" || Array.isArray(data)) return {};
+  return data as Record<string, MemorizeProgressRecord>;
+}
+
+export function saveMemorizeProgressMap(
+  userId: string,
+  next: Record<string, MemorizeProgressRecord>
+): void {
+  writeStorageJson(getUserStorageKeys(userId).memorizeProgress, next);
+}
+
+export function recordMemorizeItemOutcome(
+  userId: string,
+  item: MemorizeItem,
+  outcome: MemorizeRecallOutcome,
+  now = Date.now()
+): {
+  record: MemorizeProgressRecord;
+  shouldRepeatInSession: boolean;
+  nextRecommendedAction: string;
+} {
+  const current = getMemorizeProgress(userId);
+  const result = recordMemorizeOutcome(current[item.id], item, outcome, now);
+  saveMemorizeProgressMap(userId, {
+    ...current,
+    [item.id]: result.record,
+  });
+  return result;
+}
+
+export function getMemorizeCustomItems(userId: string): MemorizeCustomItem[] {
+  const list = readStorageJson<unknown>(
+    getUserStorageKeys(userId).memorizeCustomItems,
+    []
+  );
+  return Array.isArray(list) ? (list as MemorizeCustomItem[]) : [];
+}
+
+export function saveMemorizeCustomItem(
+  userId: string,
+  item: MemorizeCustomItem
+): MemorizeCustomItem[] {
+  const current = getMemorizeCustomItems(userId).filter(
+    (entry) => entry.id !== item.id
+  );
+  const next = [item, ...current].slice(0, MAX_MEMORIZE_CUSTOM_ITEMS);
+  writeStorageJson(getUserStorageKeys(userId).memorizeCustomItems, next);
+  return next;
+}
+
+export function deleteMemorizeCustomItem(
+  userId: string,
+  itemId: string
+): MemorizeCustomItem[] {
+  const next = getMemorizeCustomItems(userId).filter(
+    (entry) => entry.id !== itemId
+  );
+  writeStorageJson(getUserStorageKeys(userId).memorizeCustomItems, next);
+  const progress = getMemorizeProgress(userId);
+  if (progress[itemId]) {
+    const rest = { ...progress };
+    delete rest[itemId];
+    saveMemorizeProgressMap(userId, rest);
+  }
+  return next;
+}
+
+export function getActiveMemorizeSession(userId: string): MemorizeSession | null {
+  const session = readStorageJson<MemorizeSession | null>(
+    getUserStorageKeys(userId).activeMemorizeSession,
+    null
+  );
+  if (
+    !session ||
+    typeof session !== "object" ||
+    !Array.isArray(session.items) ||
+    session.items.length === 0
+  ) {
+    return null;
+  }
+  return session;
+}
+
+export function saveActiveMemorizeSession(
+  userId: string,
+  session: MemorizeSession | null
+): void {
+  const key = getUserStorageKeys(userId).activeMemorizeSession;
+  if (!session) {
+    removeStorageKey(key);
+    return;
+  }
+  writeStorageJson(key, session);
+}
+
+export function setPendingMemorizeLaunch(payload: MemorizePendingLaunch): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(
+      PENDING_MEMORIZE_LAUNCH_KEY,
+      JSON.stringify(payload)
+    );
+  } catch {
+    // Ignore storage errors in restricted contexts
+  }
+}
+
+export function consumePendingMemorizeLaunch(): MemorizePendingLaunch | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(PENDING_MEMORIZE_LAUNCH_KEY);
+    if (!raw) return null;
+    window.sessionStorage.removeItem(PENDING_MEMORIZE_LAUNCH_KEY);
+    const parsed = JSON.parse(raw) as MemorizePendingLaunch;
+    if (!parsed || typeof parsed !== "object" || !parsed.sourceKind) return null;
+    // Ignore stale payloads older than 10 minutes
+    if (typeof parsed.createdAt === "number" && Date.now() - parsed.createdAt > 600_000) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
 // Export / Import / Reset user-scoped local study progress
 export function exportLocalStudyData(userId: string): LocalStudyExportPayload {
   return {
@@ -589,6 +739,8 @@ export function exportLocalStudyData(userId: string): LocalStudyExportPayload {
     questionHistory: getQuestionHistory(userId),
     flashcardProgress: getFlashcardProgress(userId),
     srsProgress: getSrsProgress(userId),
+    memorizeProgress: getMemorizeProgress(userId),
+    memorizeCustomItems: getMemorizeCustomItems(userId),
     recentReviewers: getRecentReviewers(userId),
     recentSubjects: getRecentSubjects(userId),
     quizHistory: getQuizHistory(userId),
@@ -640,6 +792,15 @@ export function applyImportedLocalStudyData(
   if (data.srsProgress) {
     writeStorageJson(keys.srsProgress, data.srsProgress);
   }
+  if (data.memorizeProgress) {
+    writeStorageJson(keys.memorizeProgress, data.memorizeProgress);
+  }
+  if (Array.isArray(data.memorizeCustomItems)) {
+    writeStorageJson(
+      keys.memorizeCustomItems,
+      data.memorizeCustomItems.slice(0, MAX_MEMORIZE_CUSTOM_ITEMS)
+    );
+  }
   writeStorageJson(
     keys.recentReviewers,
     data.recentReviewers.slice(0, MAX_RECENT_REVIEWERS)
@@ -674,6 +835,9 @@ export function resetLocalStudyProgress(userId: string): void {
   removeStorageKey(keys.questionHistory);
   removeStorageKey(keys.flashcardProgress);
   removeStorageKey(keys.srsProgress);
+  removeStorageKey(keys.memorizeProgress);
+  removeStorageKey(keys.memorizeCustomItems);
+  removeStorageKey(keys.activeMemorizeSession);
   removeStorageKey(keys.recentReviewers);
   removeStorageKey(keys.recentSubjects);
   removeStorageKey(keys.quizHistory);

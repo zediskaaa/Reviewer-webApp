@@ -12,6 +12,7 @@ import {
   BookmarksIcon,
   FlashcardsIcon,
   LogoutIcon,
+  MemorizeIcon,
   MistakesIcon,
   OverviewIcon,
   PracticeQuizIcon,
@@ -45,6 +46,7 @@ const WORKSPACE_ITEMS: NavItem[] = [
 const STUDY_ITEMS: NavItem[] = [
   { label: "Practice Quiz", href: "/quiz", icon: PracticeQuizIcon },
   { label: "Flashcards", href: "/flashcards", icon: FlashcardsIcon },
+  { label: "Memorize", href: "/memorize", icon: MemorizeIcon },
   { label: "Mistakes", href: "/mistakes", icon: MistakesIcon },
   { label: "Bookmarks", href: "/bookmarks", icon: BookmarksIcon },
 ];

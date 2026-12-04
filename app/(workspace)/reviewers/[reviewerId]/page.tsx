@@ -27,6 +27,7 @@ import {
   DeleteIcon,
   EditIcon,
   FlashcardsIcon,
+  MemorizeIcon,
   OfflineIcon,
   PracticeQuizIcon,
   ReviewersIcon,
@@ -52,6 +53,7 @@ import { MOTION_DURATIONS } from "@/lib/ui/motion";
 import { loadReviewerContent } from "@/lib/cache/repository";
 import {
   recordRecentReviewer,
+  setPendingMemorizeLaunch,
   toggleReviewerBookmark,
 } from "@/lib/storage/local-store";
 import { deleteReviewerAction } from "@/features/study/actions";
@@ -339,14 +341,18 @@ export default function ReviewerDetailPage() {
       setSelectedSnippet(null);
       return;
     }
-    const left = Math.max(
-      110,
-      Math.min(
-        containerRect.width - 110,
-        rangeRect.left + rangeRect.width / 2 - containerRect.left
-      )
-    );
-    const top = Math.max(8, rangeRect.top - containerRect.top - 48);
+    const halfPill = Math.min(160, Math.max(96, containerRect.width / 2 - 8));
+    const left =
+      containerRect.width <= halfPill * 2 + 8
+        ? containerRect.width / 2
+        : Math.max(
+            halfPill,
+            Math.min(
+              containerRect.width - halfPill,
+              rangeRect.left + rangeRect.width / 2 - containerRect.left
+            )
+          );
+    const top = Math.max(8, rangeRect.top - containerRect.top - 52);
     setSelectedSnippet({ text, top, left });
   }, [editOpen, deleteOpen, flashcardDialogOpen]);
 
@@ -414,6 +420,41 @@ export default function ReviewerDetailPage() {
     setSelectedSnippet(null);
     window.getSelection()?.removeAllRanges();
     setFlashcardDialogOpen(true);
+  };
+
+  const openMemorizeFromSelection = () => {
+    if (!reviewer) return;
+    const snippet = selectedSnippet?.text?.trim() ?? "";
+    if (!snippet) return;
+    const matchedTopic = topicById.get(reviewer.topic_id);
+    setPendingMemorizeLaunch({
+      sourceKind: "selection",
+      selectedText: snippet,
+      reviewerId: reviewer.id,
+      topicId: reviewer.topic_id,
+      subjectId: matchedTopic?.subject_id,
+      title: reviewer.title,
+      autoOpenConfig: true,
+      createdAt: Date.now(),
+    });
+    setSelectedSnippet(null);
+    window.getSelection()?.removeAllRanges();
+    router.push("/memorize");
+  };
+
+  const openMemorizeReviewer = () => {
+    if (!reviewer) return;
+    const matchedTopic = topicById.get(reviewer.topic_id);
+    setPendingMemorizeLaunch({
+      sourceKind: "reviewer",
+      reviewerId: reviewer.id,
+      topicId: reviewer.topic_id,
+      subjectId: matchedTopic?.subject_id,
+      title: reviewer.title,
+      autoOpenConfig: true,
+      createdAt: Date.now(),
+    });
+    router.push("/memorize");
   };
 
   const topic = reviewer ? topicById.get(reviewer.topic_id) : undefined;
@@ -563,12 +604,12 @@ export default function ReviewerDetailPage() {
       onTouchEnd={handleReaderSelection}
       className="relative mx-auto max-w-[68ch]"
     >
-      {/* Floating Note-to-Flashcard Contextual Pill */}
+      {/* Floating Contextual Study Selection Pill (Memorize, Flashcard, Cloze) */}
       {snippetPresence.mounted && renderedSnippet ? (
         <div
           ref={snippetPillRef}
           role="toolbar"
-          aria-label="Convert selected notes to flashcard"
+          aria-label="Study actions for selected text"
           data-state={snippetPresence.state}
           style={{
             top: renderedSnippet.top,
@@ -576,12 +617,25 @@ export default function ReviewerDetailPage() {
             transform: "translateX(-50%)",
           }}
           className={cn(
-            "folio-selection-pill absolute z-20 flex items-center gap-1 rounded-full border border-border-strong px-2 py-1 shadow-md",
+            "folio-selection-pill absolute z-20 flex max-w-[calc(100%-8px)] flex-wrap items-center justify-center gap-0.5 rounded-full border border-border-strong px-1.5 py-1 shadow-md",
             snippetPresence.state === "closed"
               ? "folio-selection-exit-above pointer-events-none"
               : "folio-selection-enter-above"
           )}
         >
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-7 rounded-full bg-brand-soft/80 px-2.5 text-xs font-semibold text-brand-text hover:bg-brand-soft"
+            onPointerDown={(e) => e.preventDefault()}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={openMemorizeFromSelection}
+          >
+            <MemorizeIcon className="h-3.5 w-3.5" aria-hidden="true" />
+            Memorize
+          </Button>
+          <span className="h-3.5 w-px bg-border" aria-hidden="true" />
           <Button
             type="button"
             size="sm"
@@ -592,7 +646,8 @@ export default function ReviewerDetailPage() {
             onClick={() => openNoteToFlashcard("flashcard_basic")}
           >
             <FlashcardsIcon className="h-3.5 w-3.5" aria-hidden="true" />
-            Create flashcard
+            <span className="hidden min-[380px]:inline">Create flashcard</span>
+            <span className="min-[380px]:hidden">Card</span>
           </Button>
           <span className="h-3.5 w-px bg-border" aria-hidden="true" />
           <Button
@@ -605,7 +660,8 @@ export default function ReviewerDetailPage() {
             onClick={() => openNoteToFlashcard("flashcard_cloze")}
           >
             <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-            Create Cloze
+            <span className="hidden min-[380px]:inline">Create Cloze</span>
+            <span className="min-[380px]:hidden">Cloze</span>
           </Button>
         </div>
       ) : null}
@@ -860,94 +916,80 @@ export default function ReviewerDetailPage() {
                   </Button>
                 </div>
 
-                {/* Study Actions (Practice quiz & Flashcards) + Mobile/Tablet Right-Aligned Utility Strip */}
-                {hasBothStudyActions ? (
-                  <>
-                    <div
-                      role="group"
-                      aria-label="Study actions"
-                      className="grid grid-cols-2 gap-2 lg:flex lg:items-center lg:gap-2"
+                {/* Study Actions (Practice quiz, Flashcards & Memorize) */}
+                <div
+                  role="group"
+                  aria-label="Study actions"
+                  className={cn(
+                    hasBothStudyActions
+                      ? "grid grid-cols-2 sm:grid-cols-3 gap-2 lg:flex lg:items-center lg:gap-2"
+                      : hasSingleStudyAction
+                        ? "grid grid-cols-2 gap-2 lg:flex lg:items-center lg:gap-2"
+                        : "flex items-center gap-2"
+                  )}
+                >
+                  {hasQuizAction ? (
+                    <Button
+                      asChild
+                      size="sm"
+                      className="h-10 lg:h-9 w-full lg:w-auto px-3.5 lg:px-4 text-xs sm:text-[13px] justify-center"
                     >
-                      <Button
-                        asChild
-                        size="sm"
-                        className="h-10 lg:h-9 w-full lg:w-auto px-3.5 lg:px-4 text-xs sm:text-[13px] justify-center"
+                      <Link
+                        href={`/quiz?subject=${topic?.subject_id ?? "all"}&topic=${reviewer.topic_id}`}
+                        prefetch={false}
                       >
-                        <Link
-                          href={`/quiz?subject=${topic?.subject_id ?? "all"}&topic=${reviewer.topic_id}`}
-                          prefetch={false}
-                        >
-                          <PracticeQuizIcon
-                            className="h-4 w-4 shrink-0"
-                            aria-hidden="true"
-                          />
-                          <span className="truncate">Practice quiz</span>
-                        </Link>
-                      </Button>
+                        <PracticeQuizIcon
+                          className="h-4 w-4 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">Practice quiz</span>
+                      </Link>
+                    </Button>
+                  ) : null}
 
-                      <Button
-                        asChild
-                        variant="outline"
-                        size="sm"
-                        className="h-10 lg:h-9 w-full lg:w-auto px-3.5 lg:px-4 text-xs sm:text-[13px] justify-center"
+                  {hasFlashcardAction ? (
+                    <Button
+                      asChild
+                      variant="outline"
+                      size="sm"
+                      className="h-10 lg:h-9 w-full lg:w-auto px-3.5 lg:px-4 text-xs sm:text-[13px] justify-center"
+                    >
+                      <Link
+                        href={`/flashcards?subject=${topic?.subject_id ?? "all"}&topic=${reviewer.topic_id}`}
+                        prefetch={false}
                       >
-                        <Link
-                          href={`/flashcards?subject=${topic?.subject_id ?? "all"}&topic=${reviewer.topic_id}`}
-                          prefetch={false}
-                        >
-                          <FlashcardsIcon
-                            className="h-4 w-4 shrink-0 text-brand-text"
-                            aria-hidden="true"
-                          />
-                          <span className="truncate tabular-nums">
-                            Flashcards ({topicFlashcardCount})
-                          </span>
-                        </Link>
-                      </Button>
-                    </div>
-                  </>
-                ) : hasSingleStudyAction ? (
-                  <div className="flex items-center gap-2">
-                    {hasQuizAction ? (
-                      <Button
-                        asChild
-                        size="sm"
-                        className="h-10 lg:h-9 flex-1 sm:flex-none px-4 text-xs sm:text-[13px] justify-center"
-                      >
-                        <Link
-                          href={`/quiz?subject=${topic?.subject_id ?? "all"}&topic=${reviewer.topic_id}`}
-                          prefetch={false}
-                        >
-                          <PracticeQuizIcon
-                            className="h-4 w-4 shrink-0"
-                            aria-hidden="true"
-                          />
-                          <span className="truncate">Practice quiz</span>
-                        </Link>
-                      </Button>
-                    ) : (
-                      <Button
-                        asChild
-                        variant="outline"
-                        size="sm"
-                        className="h-10 lg:h-9 flex-1 sm:flex-none px-4 text-xs sm:text-[13px] justify-center"
-                      >
-                        <Link
-                          href={`/flashcards?subject=${topic?.subject_id ?? "all"}&topic=${reviewer.topic_id}`}
-                          prefetch={false}
-                        >
-                          <FlashcardsIcon
-                            className="h-4 w-4 shrink-0 text-brand-text"
-                            aria-hidden="true"
-                          />
-                          <span className="truncate tabular-nums">
-                            Flashcards ({topicFlashcardCount})
-                          </span>
-                        </Link>
-                      </Button>
+                        <FlashcardsIcon
+                          className="h-4 w-4 shrink-0 text-brand-text"
+                          aria-hidden="true"
+                        />
+                        <span className="truncate tabular-nums">
+                          Flashcards ({topicFlashcardCount})
+                        </span>
+                      </Link>
+                    </Button>
+                  ) : null}
+
+                  <Button
+                    type="button"
+                    variant="soft"
+                    size="sm"
+                    onClick={openMemorizeReviewer}
+                    className={cn(
+                      "h-10 lg:h-9 px-3.5 lg:px-4 text-xs sm:text-[13px] justify-center",
+                      hasBothStudyActions
+                        ? "col-span-2 sm:col-span-1 w-full lg:w-auto"
+                        : hasSingleStudyAction
+                          ? "w-full lg:w-auto"
+                          : "w-full sm:w-auto"
                     )}
-                  </div>
-                ) : null}
+                  >
+                    <MemorizeIcon
+                      className="h-4 w-4 shrink-0 text-brand-text"
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">Memorize</span>
+                  </Button>
+                </div>
               </div>
 
               {/* Unified Single-Row Search & Contents Bar */}

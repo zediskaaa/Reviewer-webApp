@@ -18,6 +18,7 @@ export const FOLION_ICON_TONES = {
   questions: "text-sky-600/90 dark:text-sky-300/90",
   quiz: "text-emerald-600/90 dark:text-emerald-300/90",
   flashcards: "text-violet-600/90 dark:text-violet-300/90",
+  memorize: "text-brand-text",
   mistakes: "text-highlight-text",
   bookmarks: "text-fuchsia-600/90 dark:text-fuchsia-300/90",
   upload: "text-brand-text",
@@ -303,6 +304,30 @@ export function FlashcardsIcon({ className, ...props }: FolionIconProps) {
         stroke="none"
         className="transition-transform duration-200 ease-out group-hover:scale-110 motion-reduce:transform-none"
       />
+    </svg>
+  );
+}
+
+/**
+ * Memorize — Sculpted dual-hemisphere neural recall node with subtle duotone core.
+ */
+export function MemorizeIcon({ className, ...props }: FolionIconProps) {
+  return (
+    <svg
+      {...SHARED_SVG_ATTRS}
+      className={cn(BASE_SVG_CLASS, className)}
+      {...props}
+    >
+      <path
+        d="M9.5 4.5 C6.8 4.5 5 6.4 5 8.8 C5 9.8 5.4 10.7 6 11.4 C5.1 12.2 4.6 13.4 4.6 14.7 C4.6 17.2 6.6 19.2 9.1 19.2 C10.4 19.2 11.4 18.7 12 17.9 C12.6 18.7 13.6 19.2 14.9 19.2 C17.4 19.2 19.4 17.2 19.4 14.7 C19.4 13.4 18.9 12.2 18 11.4 C18.6 10.7 19 9.8 19 8.8 C19 6.4 17.2 4.5 14.5 4.5 C13.4 4.5 12.5 5 12 5.8 C11.5 5 10.6 4.5 9.5 4.5 Z"
+        fill="currentColor"
+        fillOpacity="0.14"
+      />
+      <path d="M12 5.8 V17.9" strokeOpacity="0.55" />
+      <path d="M8.5 9.4 C9.3 9.4 9.9 10 9.9 10.8" strokeOpacity="0.78" />
+      <path d="M15.5 9.4 C14.7 9.4 14.1 10 14.1 10.8" strokeOpacity="0.78" />
+      <circle cx="8.8" cy="14.5" r="1.05" fill="currentColor" stroke="none" />
+      <circle cx="15.2" cy="14.5" r="1.05" fill="currentColor" stroke="none" />
     </svg>
   );
 }

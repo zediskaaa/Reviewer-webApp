@@ -1,4 +1,9 @@
 import type { ActiveQuizSession, QuizMode, QuizResultSummary } from "@/types/quiz";
+import type {
+  MemorizeCustomItem,
+  MemorizeProgressRecord,
+  MemorizeSession,
+} from "@/types/memorize";
 
 export type ThemePreference = "light" | "dark" | "system";
 
@@ -98,6 +103,9 @@ export interface LocalStudyExportPayload {
   questionHistory?: Record<string, QuestionAnswerHistoryEntry>;
   flashcardProgress: Record<string, FlashcardProgressEntry>;
   srsProgress?: Record<string, SrsCardState>;
+  memorizeProgress?: Record<string, MemorizeProgressRecord>;
+  memorizeCustomItems?: MemorizeCustomItem[];
+  activeMemorizeSession?: MemorizeSession | null;
   recentReviewers: RecentReviewerEntry[];
   recentSubjects?: RecentSubjectEntry[];
   quizHistory: QuizResultSummary[];

@@ -19,6 +19,7 @@ const ROUTE_TITLES: Array<{ match: (path: string) => boolean; title: string }> =
   { match: (p) => p.startsWith("/reviewers/"), title: "Reviewer Notes" },
   { match: (p) => p.startsWith("/quiz"), title: "Practice Quiz" },
   { match: (p) => p.startsWith("/flashcards"), title: "Flashcards" },
+  { match: (p) => p.startsWith("/memorize"), title: "Memorize" },
   { match: (p) => p.startsWith("/mistakes"), title: "Mistakes" },
   { match: (p) => p.startsWith("/bookmarks"), title: "Bookmarks" },
   { match: (p) => p.startsWith("/settings"), title: "Settings" },

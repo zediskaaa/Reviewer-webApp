@@ -13,6 +13,7 @@ import {
   BookmarksIcon,
   FlashcardsIcon,
   FOLION_ICON_TONES,
+  MemorizeIcon,
   MistakesIcon,
   OfflineIcon,
   PracticeQuizIcon,
@@ -170,6 +171,8 @@ export function OverviewBento() {
   const activeQuizAnswered = study.activeQuiz
     ? Object.keys(study.activeQuiz.answers).length
     : 0;
+  const activeMemorizeSession = study.activeMemorizeSession;
+  const hasActiveSession = Boolean(study.activeQuiz || activeMemorizeSession);
 
   return (
     <div className={PAGE_STACK_CLASS}>
@@ -241,7 +244,7 @@ export function OverviewBento() {
               <CardTitle className="text-lg sm:text-xl font-semibold">
                 Continue reviewing
               </CardTitle>
-              {study.activeQuiz ? (
+              {hasActiveSession ? (
                 <Badge variant="brand">Session in progress</Badge>
               ) : null}
             </div>
@@ -266,6 +269,29 @@ export function OverviewBento() {
                     <Link href="/quiz" prefetch={false}>
                       <Play className="h-4 w-4" aria-hidden="true" />
                       Resume quiz
+                    </Link>
+                  </Button>
+                </div>
+              </div>
+            ) : activeMemorizeSession ? (
+              <div className="rounded-[18px] border border-brand/25 bg-brand-soft/60 p-4 sm:p-5">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="space-y-1 min-w-0">
+                    <p className="text-xs font-medium uppercase tracking-wide text-brand-text">
+                      Unfinished Memorize Session
+                    </p>
+                    <p className="truncate text-base font-medium text-foreground">
+                      {activeMemorizeSession.sourceLabel || "Active Memorize Session"}
+                    </p>
+                    <p className="text-xs text-muted-foreground tabular-nums">
+                      {activeMemorizeSession.completedItemIds.length} of{" "}
+                      {activeMemorizeSession.items.length} items practiced
+                    </p>
+                  </div>
+                  <Button asChild size="default" className="shrink-0">
+                    <Link href="/memorize" prefetch={false}>
+                      <Play className="h-4 w-4" aria-hidden="true" />
+                      Resume memorizing
                     </Link>
                   </Button>
                 </div>
@@ -319,23 +345,23 @@ export function OverviewBento() {
               </div>
             ) : null}
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <Link
                 href="/quiz"
                 prefetch={false}
                 className="group flex items-center justify-between gap-3 rounded-[18px] border border-border bg-card px-4 py-4 transition-colors duration-150 hover:border-border-strong hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <div className="flex items-center gap-3.5 min-w-0">
+                <div className="flex items-center gap-3 min-w-0">
                   <PracticeQuizIcon
                     className={cn(
-                      "h-[26px] w-[26px] shrink-0 transition-transform duration-200 ease-out group-hover:scale-[1.06] group-active:scale-95 motion-reduce:transform-none",
+                      "h-[24px] w-[24px] shrink-0 transition-transform duration-200 ease-out group-hover:scale-[1.06] group-active:scale-95 motion-reduce:transform-none",
                       FOLION_ICON_TONES.quiz
                     )}
                     aria-hidden="true"
                   />
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-foreground">Practice Quiz</p>
-                    <p className="text-xs text-muted-foreground">Practice or Exam mode</p>
+                    <p className="truncate text-sm font-semibold text-foreground">Practice Quiz</p>
+                    <p className="truncate text-xs text-muted-foreground">Practice or Exam</p>
                   </div>
                 </div>
                 <ArrowRight
@@ -349,17 +375,41 @@ export function OverviewBento() {
                 prefetch={false}
                 className="group flex items-center justify-between gap-3 rounded-[18px] border border-border bg-card px-4 py-4 transition-colors duration-150 hover:border-border-strong hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <div className="flex items-center gap-3.5 min-w-0">
+                <div className="flex items-center gap-3 min-w-0">
                   <FlashcardsIcon
                     className={cn(
-                      "h-[26px] w-[26px] shrink-0 transition-transform duration-200 ease-out group-hover:scale-[1.06] group-active:scale-95 motion-reduce:transform-none",
+                      "h-[24px] w-[24px] shrink-0 transition-transform duration-200 ease-out group-hover:scale-[1.06] group-active:scale-95 motion-reduce:transform-none",
                       FOLION_ICON_TONES.flashcards
                     )}
                     aria-hidden="true"
                   />
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-foreground">Flashcards</p>
-                    <p className="text-xs text-muted-foreground">Active recall cards</p>
+                    <p className="truncate text-sm font-semibold text-foreground">Flashcards</p>
+                    <p className="truncate text-xs text-muted-foreground">Active recall cards</p>
+                  </div>
+                </div>
+                <ArrowRight
+                  className="h-4 w-4 shrink-0 text-subtle-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
+                  aria-hidden="true"
+                />
+              </Link>
+
+              <Link
+                href="/memorize"
+                prefetch={false}
+                className="group flex items-center justify-between gap-3 rounded-[18px] border border-border bg-card px-4 py-4 transition-colors duration-150 hover:border-border-strong hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <MemorizeIcon
+                    className={cn(
+                      "h-[24px] w-[24px] shrink-0 transition-transform duration-200 ease-out group-hover:scale-[1.06] group-active:scale-95 motion-reduce:transform-none",
+                      FOLION_ICON_TONES.memorize
+                    )}
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-foreground">Memorize</p>
+                    <p className="truncate text-xs text-muted-foreground">Guided recall</p>
                   </div>
                 </div>
                 <ArrowRight

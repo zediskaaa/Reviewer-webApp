@@ -1,0 +1,438 @@
+import type { MemorizeTypeCheckOptions } from "@/types/memorize";
+import {
+  extractKeywordsFromText,
+  normalizeWordForCompare,
+  tokenizeMemorizeText,
+  type MemorizeToken,
+} from "@/lib/memorize/tokenizer";
+
+export type DiffSegmentStatus =
+  | "correct"
+  | "minor_typo"
+  | "missing"
+  | "incorrect"
+  | "extra"
+  | "out_of_order";
+
+export interface WordDiffSegment {
+  status: DiffSegmentStatus;
+  expected?: string;
+  actual?: string;
+}
+
+export interface KeywordCheckDetail {
+  keyword: string;
+  matched: boolean;
+}
+
+export interface TypeMemoryEvaluationResult {
+  method: "exact" | "keywords";
+  /** 0..100 integer percentage */
+  accuracy: number;
+  correctCount: number;
+  totalExpected: number;
+  missingCount: number;
+  incorrectCount: number;
+  extraCount: number;
+  outOfOrderCount: number;
+  segments: WordDiffSegment[];
+  /** Populated in Keywords-only mode */
+  keywordDetails?: KeywordCheckDetail[];
+  /** Explicit honesty note when using keyword-only checking */
+  disclaimer?: string;
+  passed: boolean;
+}
+
+function damerauLevenshtein(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  if (m === 0) return n;
+  if (n === 0) return m;
+  if (Math.abs(m - n) > 2) return Math.abs(m - n);
+
+  const dp: number[][] = Array.from({ length: m + 1 }, () =>
+    new Array<number>(n + 1).fill(0)
+  );
+  for (let i = 0; i <= m; i += 1) dp[i]![0] = i;
+  for (let j = 0; j <= n; j += 1) dp[0]![j] = j;
+
+  for (let i = 1; i <= m; i += 1) {
+    for (let j = 1; j <= n; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let val = Math.min(
+        dp[i - 1]![j]! + 1,
+        dp[i]![j - 1]! + 1,
+        dp[i - 1]![j - 1]! + cost
+      );
+      if (
+        i > 1 &&
+        j > 1 &&
+        a[i - 1] === b[j - 2] &&
+        a[i - 2] === b[j - 1]
+      ) {
+        val = Math.min(val, dp[i - 2]![j - 2]! + cost);
+      }
+      dp[i]![j] = val;
+    }
+  }
+  return dp[m]![n]!;
+}
+
+function prepareComparableToken(
+  token: MemorizeToken,
+  opts: MemorizeTypeCheckOptions
+): string {
+  const base = opts.ignorePunctuation
+    ? token.raw
+        .normalize("NFKC")
+        .replace(/[’`]/g, "'")
+        .replace(/^[^\p{L}\p{N}/]+|[^\p{L}\p{N}%+]+$/gu, "")
+    : token.raw.normalize("NFKC").replace(/[’`]/g, "'");
+  return opts.ignoreCase ? base.toLowerCase() : base;
+}
+
+function compareTokens(
+  expected: MemorizeToken,
+  actual: MemorizeToken,
+  opts: MemorizeTypeCheckOptions
+): "exact" | "minor_typo" | "mismatch" {
+  const expStr = prepareComparableToken(expected, opts);
+  const actStr = prepareComparableToken(actual, opts);
+
+  if (!expStr && !actStr) return "exact";
+  if (expStr === actStr) return "exact";
+
+  // STRICT RULE: Never fuzzy-forgive numbers, formulas, acronyms, scientific notation, or negations
+  if (expected.protectedTerm || actual.protectedTerm) {
+    // Allow case-insensitive match ONLY if ignoreCase is on and it's NOT mixed-case scientific notation
+    if (opts.ignoreCase && expStr.toLowerCase() === actStr.toLowerCase()) {
+      return "exact";
+    }
+    return "mismatch";
+  }
+
+  if (opts.allowMinorSpelling) {
+    const expLower = expected.normalized;
+    const actLower = actual.normalized;
+    if (expLower.length >= 5 && actLower.length >= 5) {
+      const dist = damerauLevenshtein(expLower, actLower);
+      if (dist <= 1) {
+        return "minor_typo";
+      }
+    }
+  }
+
+  return "mismatch";
+}
+
+function extractComparableWords(
+  text: string,
+  ignorePunctuation: boolean
+): MemorizeToken[] {
+  const all = tokenizeMemorizeText(text);
+  if (ignorePunctuation) {
+    return all.filter((t) => t.eligible && t.kind === "word");
+  }
+  return all.filter((t) => t.kind === "word" || t.kind === "punctuation");
+}
+
+/**
+ * Evaluates written recall in Exact Wording mode using optimal sequence alignment
+ * (Needleman-Wunsch dynamic programming), so omitting or inserting a word never
+ * shifts and falsely invalidates every subsequent word.
+ */
+export function evaluateExactWording(
+  originalText: string,
+  userInput: string,
+  opts: MemorizeTypeCheckOptions
+): TypeMemoryEvaluationResult {
+  const expectedWords = extractComparableWords(originalText, opts.ignorePunctuation);
+  const actualWords = extractComparableWords(userInput, opts.ignorePunctuation);
+
+  const m = expectedWords.length;
+  const n = actualWords.length;
+
+  if (m === 0) {
+    return {
+      method: "exact",
+      accuracy: 100,
+      correctCount: 0,
+      totalExpected: 0,
+      missingCount: 0,
+      incorrectCount: 0,
+      extraCount: 0,
+      outOfOrderCount: 0,
+      segments: [],
+      passed: true,
+    };
+  }
+
+  if (n === 0) {
+    return {
+      method: "exact",
+      accuracy: 0,
+      correctCount: 0,
+      totalExpected: m,
+      missingCount: m,
+      incorrectCount: 0,
+      extraCount: 0,
+      outOfOrderCount: 0,
+      segments: expectedWords.map((w) => ({ status: "missing", expected: w.raw })),
+      passed: false,
+    };
+  }
+
+  // Optimal alignment scores:
+  // exact match: +3, minor typo: +2, substitution: -2, gap (missing/extra): -1
+  const MATCH = 3;
+  const TYPO = 2;
+  const SUB = -2;
+  const GAP = -1;
+
+  const dp: Int32Array[] = Array.from(
+    { length: m + 1 },
+    () => new Int32Array(n + 1)
+  );
+  // Traceback codes: 1 = diag match/typo, 2 = diag sub, 3 = up (missing), 4 = left (extra)
+  const trace: Uint8Array[] = Array.from(
+    { length: m + 1 },
+    () => new Uint8Array(n + 1)
+  );
+
+  for (let i = 1; i <= m; i += 1) {
+    dp[i]![0] = i * GAP;
+    trace[i]![0] = 3;
+  }
+  for (let j = 1; j <= n; j += 1) {
+    dp[0]![j] = j * GAP;
+    trace[0]![j] = 4;
+  }
+
+  for (let i = 1; i <= m; i += 1) {
+    for (let j = 1; j <= n; j += 1) {
+      const cmp = compareTokens(expectedWords[i - 1]!, actualWords[j - 1]!, opts);
+      const diagScore =
+        dp[i - 1]![j - 1]! +
+        (cmp === "exact" ? MATCH : cmp === "minor_typo" ? TYPO : SUB);
+      const upScore = dp[i - 1]![j]! + GAP;
+      const leftScore = dp[i]![j - 1]! + GAP;
+
+      if (diagScore >= upScore && diagScore >= leftScore) {
+        dp[i]![j] = diagScore;
+        trace[i]![j] = cmp === "mismatch" ? 2 : 1;
+      } else if (upScore >= leftScore) {
+        dp[i]![j] = upScore;
+        trace[i]![j] = 3;
+      } else {
+        dp[i]![j] = leftScore;
+        trace[i]![j] = 4;
+      }
+    }
+  }
+
+  const rawSegments: WordDiffSegment[] = [];
+  let i = m;
+  let j = n;
+  while (i > 0 || j > 0) {
+    const dir = trace[i]![j]!;
+    if (i > 0 && j > 0 && (dir === 1 || dir === 2)) {
+      const exp = expectedWords[i - 1]!;
+      const act = actualWords[j - 1]!;
+      const cmp = compareTokens(exp, act, opts);
+      rawSegments.push({
+        status:
+          cmp === "exact"
+            ? "correct"
+            : cmp === "minor_typo"
+              ? "minor_typo"
+              : "incorrect",
+        expected: exp.raw,
+        actual: act.raw,
+      });
+      i -= 1;
+      j -= 1;
+    } else if (i > 0 && (j === 0 || dir === 3)) {
+      rawSegments.push({
+        status: "missing",
+        expected: expectedWords[i - 1]!.raw,
+      });
+      i -= 1;
+    } else {
+      rawSegments.push({
+        status: "extra",
+        actual: actualWords[j - 1]!.raw,
+      });
+      j -= 1;
+    }
+  }
+  rawSegments.reverse();
+
+  // Detect out-of-order words: when a "missing" word matches an "extra" word elsewhere
+  const missingByNorm = new Map<string, number[]>();
+  const extraByNorm = new Map<string, number[]>();
+  rawSegments.forEach((seg, idx) => {
+    if (seg.status === "missing" && seg.expected) {
+      const key = normalizeWordForCompare(seg.expected);
+      if (key) {
+        const list = missingByNorm.get(key) ?? [];
+        list.push(idx);
+        missingByNorm.set(key, list);
+      }
+    } else if (seg.status === "extra" && seg.actual) {
+      const key = normalizeWordForCompare(seg.actual);
+      if (key) {
+        const list = extraByNorm.get(key) ?? [];
+        list.push(idx);
+        extraByNorm.set(key, list);
+      }
+    }
+  });
+
+  const removedIndices = new Set<number>();
+  for (const [key, missingList] of missingByNorm.entries()) {
+    const extraList = extraByNorm.get(key);
+    if (!extraList || extraList.length === 0) continue;
+    const pairs = Math.min(missingList.length, extraList.length);
+    for (let k = 0; k < pairs; k += 1) {
+      const extraIdx = extraList[k]!;
+      const missIdx = missingList[k]!;
+      rawSegments[extraIdx] = {
+        status: "out_of_order",
+        expected: rawSegments[missIdx]?.expected,
+        actual: rawSegments[extraIdx]?.actual,
+      };
+      removedIndices.add(missIdx);
+    }
+  }
+
+  const segments = rawSegments.filter((_, idx) => !removedIndices.has(idx));
+
+  let correctCount = 0;
+  let missingCount = 0;
+  let incorrectCount = 0;
+  let extraCount = 0;
+  let outOfOrderCount = 0;
+
+  for (const seg of segments) {
+    if (seg.status === "correct" || seg.status === "minor_typo") {
+      correctCount += 1;
+    } else if (seg.status === "missing") {
+      missingCount += 1;
+    } else if (seg.status === "incorrect") {
+      incorrectCount += 1;
+    } else if (seg.status === "extra") {
+      extraCount += 1;
+    } else if (seg.status === "out_of_order") {
+      outOfOrderCount += 1;
+    }
+  }
+
+  // Penalize large extra noise mildly while keeping primary accuracy grounded in expected words
+  const effectiveDenominator = m + Math.floor(extraCount * 0.5);
+  const accuracy = Math.max(
+    0,
+    Math.min(100, Math.round((correctCount / Math.max(1, effectiveDenominator)) * 100))
+  );
+
+  return {
+    method: "exact",
+    accuracy,
+    correctCount,
+    totalExpected: m,
+    missingCount,
+    incorrectCount,
+    extraCount,
+    outOfOrderCount,
+    segments,
+    passed: accuracy >= 85 && missingCount + incorrectCount <= Math.max(1, Math.floor(m * 0.15)),
+  };
+}
+
+/**
+ * Evaluates written recall in Keywords-only mode.
+ * Clearly distinguishes keyword coverage from semantic or conceptual grading.
+ */
+export function evaluateKeywordsOnly(
+  originalText: string,
+  userInput: string,
+  opts: MemorizeTypeCheckOptions
+): TypeMemoryEvaluationResult {
+  const requiredKeywords =
+    opts.customKeywords && opts.customKeywords.length > 0
+      ? opts.customKeywords.map((k) => k.trim()).filter(Boolean)
+      : extractKeywordsFromText(originalText, 12);
+
+  const userTokens = tokenizeMemorizeText(userInput).filter((t) => t.eligible);
+
+  const keywordDetails: KeywordCheckDetail[] = requiredKeywords.map((kw) => {
+    const kwTokens = tokenizeMemorizeText(kw).filter((t) => t.eligible);
+    if (kwTokens.length === 0) return { keyword: kw, matched: false };
+
+    if (kwTokens.length === 1) {
+      const target = kwTokens[0]!;
+      const matched = userTokens.some(
+        (ut) => compareTokens(target, ut, opts) !== "mismatch"
+      );
+      return { keyword: kw, matched };
+    }
+
+    // Multi-word keyword phrase: match contiguous sequence
+    let matched = false;
+    for (let start = 0; start <= userTokens.length - kwTokens.length; start += 1) {
+      let allOk = true;
+      for (let offset = 0; offset < kwTokens.length; offset += 1) {
+        if (
+          compareTokens(kwTokens[offset]!, userTokens[start + offset]!, opts) ===
+          "mismatch"
+        ) {
+          allOk = false;
+          break;
+        }
+      }
+      if (allOk) {
+        matched = true;
+        break;
+      }
+    }
+    return { keyword: kw, matched };
+  });
+
+  const correctCount = keywordDetails.filter((d) => d.matched).length;
+  const totalExpected = keywordDetails.length;
+  const missingCount = totalExpected - correctCount;
+  const accuracy =
+    totalExpected === 0 ? 100 : Math.round((correctCount / totalExpected) * 100);
+
+  const segments: WordDiffSegment[] = keywordDetails.map((d) =>
+    d.matched
+      ? { status: "correct", expected: d.keyword, actual: d.keyword }
+      : { status: "missing", expected: d.keyword }
+  );
+
+  return {
+    method: "keywords",
+    accuracy,
+    correctCount,
+    totalExpected,
+    missingCount,
+    incorrectCount: 0,
+    extraCount: 0,
+    outOfOrderCount: 0,
+    segments,
+    keywordDetails,
+    disclaimer:
+      "Keyword coverage checks whether required terms appear in your response; it does not evaluate full sentence phrasing or conceptual understanding.",
+    passed: accuracy >= 80,
+  };
+}
+
+export function evaluateTypeFromMemory(
+  originalText: string,
+  userInput: string,
+  opts: MemorizeTypeCheckOptions
+): TypeMemoryEvaluationResult {
+  if (opts.method === "keywords") {
+    return evaluateKeywordsOnly(originalText, userInput, opts);
+  }
+  return evaluateExactWording(originalText, userInput, opts);
+}

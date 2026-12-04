@@ -4,10 +4,13 @@ import * as React from "react";
 import {
   DEFAULT_QUIZ_PREFERENCES,
   DEFAULT_SOUND_PREFERENCES,
+  getActiveMemorizeSession,
   getActiveQuizSession,
   getBookmarkedQuestions,
   getBookmarkedReviewers,
   getFlashcardProgress,
+  getMemorizeCustomItems,
+  getMemorizeProgress,
   getMistakes,
   getQuestionHistory,
   getQuizHistory,
@@ -20,6 +23,11 @@ import {
 } from "@/lib/storage/local-store";
 import { useWorkspaceAuth } from "@/components/providers/workspace-provider";
 import type { ActiveQuizSession, QuizResultSummary } from "@/types/quiz";
+import type {
+  MemorizeCustomItem,
+  MemorizeProgressRecord,
+  MemorizeSession,
+} from "@/types/memorize";
 import type {
   BookmarkQuestionEntry,
   BookmarkReviewerEntry,
@@ -44,6 +52,9 @@ export interface LocalStudySnapshot {
   questionHistory: Record<string, QuestionAnswerHistoryEntry>;
   flashcardProgress: Record<string, FlashcardProgressEntry>;
   srsProgress: Record<string, SrsCardState>;
+  memorizeProgress: Record<string, MemorizeProgressRecord>;
+  memorizeCustomItems: MemorizeCustomItem[];
+  activeMemorizeSession: MemorizeSession | null;
   recentReviewers: RecentReviewerEntry[];
   recentSubjects: RecentSubjectEntry[];
   quizHistory: QuizResultSummary[];
@@ -61,6 +72,9 @@ const SERVER_SNAPSHOT: LocalStudySnapshot = {
   questionHistory: {},
   flashcardProgress: {},
   srsProgress: {},
+  memorizeProgress: {},
+  memorizeCustomItems: [],
+  activeMemorizeSession: null,
   recentReviewers: [],
   recentSubjects: [],
   quizHistory: [],
@@ -81,6 +95,9 @@ function buildClientSnapshot(userId: string): LocalStudySnapshot {
     questionHistory: getQuestionHistory(userId),
     flashcardProgress: getFlashcardProgress(userId),
     srsProgress: getSrsProgress(userId),
+    memorizeProgress: getMemorizeProgress(userId),
+    memorizeCustomItems: getMemorizeCustomItems(userId),
+    activeMemorizeSession: getActiveMemorizeSession(userId),
     recentReviewers: getRecentReviewers(userId),
     recentSubjects: getRecentSubjects(userId),
     quizHistory: getQuizHistory(userId),

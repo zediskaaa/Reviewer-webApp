@@ -699,6 +699,9 @@ export const localStudyExportSchema = z.object({
     })
   ),
   srsProgress: z.record(z.string(), srsCardStateSchema).optional(),
+  memorizeProgress: z.record(z.string(), z.any()).optional(),
+  memorizeCustomItems: z.array(z.any()).max(200).optional(),
+  activeMemorizeSession: z.any().nullable().optional().transform(() => null),
   recentReviewers: z.array(
     z.object({
       reviewerId: uuidSchema,

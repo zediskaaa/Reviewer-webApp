@@ -6,6 +6,7 @@ const ALLOWED_REDIRECT_PREFIXES = [
   "/reviewers",
   "/quiz",
   "/flashcards",
+  "/memorize",
   "/mistakes",
   "/bookmarks",
   "/settings",

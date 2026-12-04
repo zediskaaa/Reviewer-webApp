@@ -21,6 +21,7 @@ import {
   FormatSuperscriptIcon,
   FormatTextColorIcon,
   FormatUnderlineIcon,
+  MemorizeIcon,
   MoreIcon,
 } from "@/components/icons/folion-icons";
 import { EditorColorPicker } from "@/components/editor/editor-color-picker";
@@ -68,6 +69,7 @@ export interface FloatingSelectionToolbarProps {
   enableCloze?: boolean;
   onOpenLinkBar: () => void;
   onOpenClozeBar: () => void;
+  onMemorizeSelection?: (selectedText: string) => void;
   onBeforeInteract?: () => void;
   onEnsureCursorVisible?: () => void;
 }
@@ -215,6 +217,7 @@ export function FloatingSelectionToolbar({
   enableCloze = false,
   onOpenLinkBar,
   onOpenClozeBar,
+  onMemorizeSelection,
   onBeforeInteract,
   onEnsureCursorVisible,
 }: FloatingSelectionToolbarProps) {
@@ -362,7 +365,13 @@ export function FloatingSelectionToolbar({
 
     const measuredWidth =
       pillRef.current?.offsetWidth ||
-      (enableCloze ? 264 : context === "reviewer" ? 268 : 236);
+      (enableCloze
+        ? 264
+        : context === "reviewer"
+          ? onMemorizeSelection
+            ? 336
+            : 268
+          : 236);
     const measuredHeight =
       pillRef.current?.offsetHeight || (isTouchInteractionRef.current ? 46 : 40);
 
@@ -412,7 +421,7 @@ export function FloatingSelectionToolbar({
       }
       return snapshot;
     });
-  }, [disabled, editor, containerRef, scrollContainerRef, enableCloze, context]);
+  }, [disabled, editor, containerRef, scrollContainerRef, enableCloze, context, onMemorizeSelection]);
 
   const scheduleUpdate = React.useCallback(() => {
     if (typeof window === "undefined") return;
@@ -1415,6 +1424,40 @@ export function FloatingSelectionToolbar({
               <FormatLinkIcon className={iconSizeClass} />
             </button>
           ) : null}
+        </>
+      ) : null}
+
+      {/* CONTEXTUAL MEMORIZE ACTION (Reviewer Notes Editor) */}
+      {!toolbarConfig.showCloze &&
+      context === "reviewer" &&
+      onMemorizeSelection ? (
+        <>
+          <span
+            className="mx-0.5 h-4 w-px shrink-0 bg-border/80"
+            aria-hidden="true"
+          />
+          <button
+            type="button"
+            onPointerDown={preventFocusLoss}
+            onMouseDown={preventFocusLoss}
+            onClick={() => {
+              const selectedText = editor.state.doc
+                .textBetween(activeRange.from, activeRange.to, "\n")
+                .trim();
+              if (!selectedText) return;
+              dismissToolbar("selection-cleared");
+              onMemorizeSelection(selectedText);
+            }}
+            aria-label="Memorize selected text"
+            title="Memorize selected text"
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full bg-brand-soft/85 px-2.5 text-xs font-semibold text-brand-text hover:bg-brand-soft transition-all duration-150 active:scale-95 cursor-pointer",
+              isTouchMode ? "h-10" : "h-8"
+            )}
+          >
+            <MemorizeIcon className={iconSizeClass} aria-hidden="true" />
+            <span>Memorize</span>
+          </button>
         </>
       ) : null}
 
