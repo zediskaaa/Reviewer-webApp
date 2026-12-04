@@ -31,7 +31,7 @@ function persistAppShellCookie(value: "android" | "pwa"): void {
  * Zero-cost no-op on ordinary desktop and mobile web browsers.
  */
 export function NativeAppBridge() {
-  const { resolvedTheme } = useTheme();
+  const { theme, resolvedTheme } = useTheme();
   const pathname = usePathname();
   const nativeSplashDismissedRef = React.useRef(false);
 
@@ -53,7 +53,7 @@ export function NativeAppBridge() {
     }
   }, []);
 
-  // 2. Sync Android native StatusBar & edge-to-edge inset container with Folionz's active theme
+  // 2. Sync Android native StatusBar, WebView background & persisted theme preference
   React.useEffect(() => {
     if (typeof window === "undefined" || !Capacitor.isNativePlatform()) return;
     let cancelled = false;
@@ -61,10 +61,18 @@ export function NativeAppBridge() {
 
     const nativeBridge = (
       window as Window & {
-        FolionNativeSplash?: { syncTheme?: (isDark: boolean) => void };
+        FolionNativeSplash?: {
+          syncTheme?: (isDark: boolean) => void;
+          syncThemeWithPreference?: (isDark: boolean, preference: string) => void;
+        };
       }
     ).FolionNativeSplash;
-    nativeBridge?.syncTheme?.(dark);
+
+    if (typeof nativeBridge?.syncThemeWithPreference === "function") {
+      nativeBridge.syncThemeWithPreference(dark, theme);
+    } else {
+      nativeBridge?.syncTheme?.(dark);
+    }
 
     void import("@capacitor/status-bar")
       .then(async ({ StatusBar, Style }) => {
@@ -82,40 +90,128 @@ export function NativeAppBridge() {
     return () => {
       cancelled = true;
     };
-  }, [resolvedTheme]);
+  }, [theme, resolvedTheme]);
 
-  // 2b. Dismiss native Android slow-heartbeat launch overlay once login/workspace paints
+  // 2b. Coordinate native Android 3-stage intro dismissal once destination UI is fully painted
   React.useEffect(() => {
     if (typeof window === "undefined" || !Capacitor.isNativePlatform()) return;
     if (nativeSplashDismissedRef.current) return;
 
     let cancelled = false;
-    const raf1 = window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
-        if (cancelled || nativeSplashDismissedRef.current) return;
-        if (pathname === "/" && document.getElementById("landing-main")) {
-          return;
+    let raf1 = 0;
+    let raf2 = 0;
+
+    const findBrandTarget = (): {
+      hasTarget: boolean;
+      centerXRatio: number;
+      centerYRatio: number;
+      targetSizeDp: number;
+    } => {
+      const nodes = document.querySelectorAll<HTMLElement>("[data-folion-brand-mark]");
+      const vw = window.innerWidth || 1;
+      const vh = window.innerHeight || 1;
+      for (const node of nodes) {
+        const rect = node.getBoundingClientRect();
+        if (
+          rect.width >= 24 &&
+          rect.height >= 24 &&
+          rect.width <= 96 &&
+          rect.bottom > 0 &&
+          rect.top < vh &&
+          rect.right > 0 &&
+          rect.left < vw
+        ) {
+          return {
+            hasTarget: true,
+            centerXRatio: (rect.left + rect.width / 2) / vw,
+            centerYRatio: (rect.top + rect.height / 2) / vh,
+            targetSizeDp: rect.width,
+          };
         }
-        nativeSplashDismissedRef.current = true;
-        const nativeSplashBridge = (
-          window as Window & {
-            FolionNativeSplash?: { dismiss?: () => void };
+      }
+      return {
+        hasTarget: false,
+        centerXRatio: 0.5,
+        centerYRatio: 0.5,
+        targetSizeDp: 0,
+      };
+    };
+
+    const signalNativeReady = async () => {
+      if (pathname === "/" && document.getElementById("landing-main")) {
+        return;
+      }
+
+      // Wait briefly for fonts & initial document layout so no unstyled text or blank frame shows
+      const waitDocumentLoad =
+        document.readyState === "complete"
+          ? Promise.resolve()
+          : new Promise<void>((resolve) => {
+              const timer = window.setTimeout(() => {
+                window.removeEventListener("load", onLoad);
+                resolve();
+              }, 900);
+              const onLoad = () => {
+                window.clearTimeout(timer);
+                resolve();
+              };
+              window.addEventListener("load", onLoad, { once: true });
+            });
+
+      const waitFonts =
+        typeof document.fonts?.ready?.then === "function"
+          ? Promise.race([
+              document.fonts.ready.catch(() => {}),
+              new Promise<void>((resolve) => window.setTimeout(resolve, 350)),
+            ])
+          : Promise.resolve();
+
+      await Promise.all([waitDocumentLoad, waitFonts]);
+      if (cancelled || nativeSplashDismissedRef.current) return;
+
+      raf1 = window.requestAnimationFrame(() => {
+        raf2 = window.requestAnimationFrame(() => {
+          if (cancelled || nativeSplashDismissedRef.current) return;
+          if (pathname === "/" && document.getElementById("landing-main")) {
+            return;
           }
-        ).FolionNativeSplash;
-        nativeSplashBridge?.dismiss?.();
-        void import("@capacitor/splash-screen")
-          .then(({ SplashScreen }) => {
-            if (!cancelled) {
-              void SplashScreen.hide({ fadeOutDuration: 180 }).catch(() => {});
+          nativeSplashDismissedRef.current = true;
+
+          const nativeSplashBridge = (
+            window as Window & {
+              FolionNativeSplash?: {
+                dismiss?: () => void;
+                dismissToTarget?: (
+                  centerXRatio: number,
+                  centerYRatio: number,
+                  targetSizeDp: number,
+                  hasTarget: boolean
+                ) => void;
+              };
             }
-          })
-          .catch(() => {});
+          ).FolionNativeSplash;
+
+          const target = findBrandTarget();
+          if (typeof nativeSplashBridge?.dismissToTarget === "function") {
+            nativeSplashBridge.dismissToTarget(
+              target.centerXRatio,
+              target.centerYRatio,
+              target.targetSizeDp,
+              target.hasTarget
+            );
+          } else {
+            nativeSplashBridge?.dismiss?.();
+          }
+        });
       });
-    });
+    };
+
+    void signalNativeReady();
 
     return () => {
       cancelled = true;
-      window.cancelAnimationFrame(raf1);
+      if (raf1) window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
     };
   }, [pathname]);
 

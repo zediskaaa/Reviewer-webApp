@@ -161,6 +161,7 @@ describe("PWA Manifest, Service Worker & Mobile Icon Assets", () => {
     expect(sw).toContain('request.headers.get("Next-Action")');
     expect(sw).toContain("CLEAR_RUNTIME_CACHES");
     expect(sw).toContain('"/offline"');
+    expect(sw).toContain('"/icons/folionz-splash-logo.png"');
     // Only caches immutable Next.js static bundles and public brand assets
     expect(sw).toContain('pathname.startsWith("/_next/static/")');
   });
@@ -178,6 +179,16 @@ describe("Android Capacitor project hardening & Play Store compliance invariants
     expect(capConfig).toContain("webContentsDebuggingEnabled: false");
     expect(capConfig).toContain('errorPath: "offline.html"');
     expect(capConfig).toContain(`appendUserAgent: "${FOLION_ANDROID_UA_TOKEN}/1.0"`);
+    // Must never hardcode a dark WebView/Splash background that causes black flashes in Light Mode
+    expect(capConfig).not.toContain("#0E0E11");
+
+    const syncedCapJsonPath = path.join(
+      ROOT,
+      "android/app/src/main/assets/capacitor.config.json"
+    );
+    if (fs.existsSync(syncedCapJsonPath)) {
+      expect(fs.readFileSync(syncedCapJsonPath, "utf8")).not.toContain("#0E0E11");
+    }
 
     const stringsXml = readRepoFile("android/app/src/main/res/values/strings.xml");
     expect(stringsXml).toContain('<string name="app_name">Folionz</string>');
@@ -227,13 +238,44 @@ describe("Android Capacitor project hardening & Play Store compliance invariants
     expect(mainActivity).toContain("setAllowFileAccess(false)");
     expect(mainActivity).toContain("setAllowUniversalAccessFromFileURLs(false)");
     expect(mainActivity).toContain("MIXED_CONTENT_NEVER_ALLOW");
-    expect(mainActivity).toContain("attachNativeHeartbeatSplash");
+    expect(mainActivity).toContain("SplashScreen.installSplashScreen(this)");
+    expect(mainActivity).toContain("attachNativeBrandIntro");
+    expect(mainActivity).toContain("R.drawable.folionz_splash_logo");
+    expect(mainActivity).toContain("LogoLightingSweepView");
+    expect(mainActivity).toContain("coldLaunchIntroCompleted");
+    expect(mainActivity).toContain("syncThemeWithPreference");
+    expect(mainActivity).toContain("dismissToTarget");
     expect(mainActivity).toContain("FolionNativeSplash");
     expect(mainActivity).toContain("configureSafeAreaSystemBars");
     expect(mainActivity).toContain("WindowInsetsCompat.Type.displayCutout()");
 
+    // Official complete rounded-square splash logo (Picture 1) must be used on Android & PWA
+    expect(
+      fs.existsSync(path.join(ROOT, "public/icons/folionz-splash-logo.png"))
+    ).toBe(true);
+    expect(
+      fs.existsSync(
+        path.join(
+          ROOT,
+          "android/app/src/main/res/drawable-nodpi/folionz_splash_logo.png"
+        )
+      )
+    ).toBe(true);
+    const splashDrawableXml = readRepoFile(
+      "android/app/src/main/res/drawable/ic_splash_logo.xml"
+    );
+    expect(splashDrawableXml).toContain("<layer-list");
+    expect(splashDrawableXml).toContain("@drawable/folionz_splash_logo");
+    expect(splashDrawableXml).not.toContain("<vector");
+
+    const pwaSplashSrc = readRepoFile("components/mobile/app-launch-splash.tsx");
+    expect(pwaSplashSrc).toContain("/icons/folionz-splash-logo.png");
+    expect(pwaSplashSrc).not.toContain("PAGE_1_BACK_PATH");
+
     const css = readRepoFile("app/globals.css");
-    expect(css).toContain("@keyframes folio-launch-heartbeat");
+    expect(css).toContain("@keyframes folio-launch-entrance");
+    expect(css).toContain("@keyframes folio-launch-settle");
+    expect(css).toContain("@keyframes folio-launch-sweep");
     expect(css).toContain("folio-app-launch-splash");
     expect(css).toContain(".folio-app-header");
     expect(css).toContain("env(safe-area-inset-top");

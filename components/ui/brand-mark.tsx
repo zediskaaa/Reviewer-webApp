@@ -16,6 +16,7 @@ export function BrandMark({ size = "md", className }: BrandMarkProps) {
   const spec = SIZE_STYLES[size];
   return (
     <span
+      data-folion-brand-mark=""
       className={cn(
         "relative inline-flex shrink-0 overflow-hidden ring-1 ring-black/10 dark:ring-white/15 shadow-xs",
         spec.box,

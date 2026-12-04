@@ -2,44 +2,63 @@
 
 import * as React from "react";
 import { usePathname } from "next/navigation";
+import { prefersReducedMotion } from "@/lib/ui/motion";
 
 const SPLASH_SEEN_KEY = "folion:launch_splash_seen";
-const MIN_PWA_SPLASH_MS = 1050;
-const EXIT_TRANSITION_MS = 460;
-const MAX_FAILSAFE_MS = 4500;
-
-const PAGE_1_BACK_PATH =
-  "M 33 96 C 33 69 44 55 68 47.5 L 149 19 C 158 15.8 164 19.5 164 28.5 L 164 176 L 56 204 L 38 192.5 C 34.4 190 33 187.2 33 182.5 Z";
-const PAGE_2_MID_PATH =
-  "M 53 108 C 53 84 64 72 89 65.5 L 189 40.5 C 197.8 38.3 202 42.2 202 51 L 202 184 L 86 224 L 58 205.5 C 54.4 203.1 53 200.2 53 195.5 Z";
-const PAGE_3_LOWER_LOBE_PATH =
-  "M 132.5 161 C 136.5 156 143 153.5 151 152 L 188 145.5 C 194.2 144.4 197 147.8 197 154 L 197 168 C 197 183 186 192 164 195.5 L 143 199.5 C 138.2 200.5 135 202.5 132.5 206 Z";
-const PAGE_3_FRONT_F_PATH =
-  "M 84 136 C 84 108 96 95 124 89 L 211 69.5 C 218.5 67.8 222 71.2 222 79 L 222 108 C 222 119 214.5 125 202 127.4 L 166 133.5 C 144 137 133 144 133 164 L 133 206 L 97 231 C 89.2 236 84 231.5 84 222 Z";
+const SPLASH_LOGO_SIZE_PX = 120;
+const MIN_PWA_SPLASH_MS = 780;
+const REDUCED_MOTION_MIN_MS = 220;
+const EXIT_TRANSITION_MS = 380;
+const REDUCED_EXIT_MS = 180;
+const MAX_FAILSAFE_MS = 5000;
 
 type SplashWindow = Window & {
   __FOLION_SPLASH_START__?: number;
 };
 
+function findVisibleBrandMarkRect(): DOMRect | null {
+  if (typeof document === "undefined" || typeof window === "undefined") {
+    return null;
+  }
+  const nodes = document.querySelectorAll<HTMLElement>("[data-folion-brand-mark]");
+  for (const node of nodes) {
+    const rect = node.getBoundingClientRect();
+    if (
+      rect.width >= 24 &&
+      rect.height >= 24 &&
+      rect.width <= 96 &&
+      rect.bottom > 0 &&
+      rect.top < window.innerHeight &&
+      rect.right > 0 &&
+      rect.left < window.innerWidth
+    ) {
+      return rect;
+    }
+  }
+  return null;
+}
+
 /**
- * Calm, luxury slow-heartbeat Folion launch overlay exclusively for installed
- * iPhone/iPad standalone PWAs (native Android uses an identical hardware-accelerated
- * overlay in MainActivity.java before the WebView even connects).
+ * Refined 3-stage Folionz launch intro exclusively for installed iPhone/iPad
+ * standalone PWAs (native Android uses an identical hardware-accelerated intro
+ * in MainActivity.java before the WebView connects).
  *
- * Hidden via critical CSS (`display: none`) on all ordinary desktop and mobile
- * web browsers — zero visual impact outside installed standalone app launches.
+ * Uses the exact complete official Folionz rounded-square purple logo asset
+ * (`/icons/folionz-splash-logo.png`, locally precached in `sw.js` and preloaded
+ * in `layout.tsx`) — never an isolated F symbol. Hidden via critical CSS on all
+ * ordinary desktop and mobile browsers, and never replayed on warm returns.
  */
 export function AppLaunchSplash() {
   const pathname = usePathname();
-  const uid = React.useId().replace(/:/g, "");
+  const splashRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
     if (typeof window === "undefined") return;
     const root = document.documentElement;
     if (root.dataset.folionPwaSplash !== "active") return;
 
-    // If a standalone PWA landed momentarily on the marketing landing DOM before
-    // redirecting to /login, keep the calm heartbeat up until /login paints.
+    // If a standalone PWA momentarily landed on the marketing landing DOM before
+    // redirecting to /login, keep the intro up until /login paints.
     if (pathname === "/" && document.getElementById("landing-main")) {
       return;
     }
@@ -52,6 +71,27 @@ export function AppLaunchSplash() {
       if (cancelled) return;
       if (root.dataset.folionPwaSplash !== "active") return;
 
+      const reduced = prefersReducedMotion();
+      const el = splashRef.current;
+
+      // Stage 3 — Coordinated handoff toward the rendered header BrandMark when visible
+      if (el && !reduced) {
+        const targetRect = findVisibleBrandMarkRect();
+        if (targetRect) {
+          const dx =
+            targetRect.left + targetRect.width / 2 - window.innerWidth / 2;
+          const dy =
+            targetRect.top + targetRect.height / 2 - window.innerHeight / 2;
+          const scale = Math.max(
+            0.25,
+            Math.min(0.85, targetRect.width / SPLASH_LOGO_SIZE_PX)
+          );
+          el.style.setProperty("--splash-exit-dx", `${dx.toFixed(1)}px`);
+          el.style.setProperty("--splash-exit-dy", `${dy.toFixed(1)}px`);
+          el.style.setProperty("--splash-exit-scale", scale.toFixed(3));
+        }
+      }
+
       root.dataset.folionPwaSplash = "exiting";
       try {
         window.sessionStorage.setItem(SPLASH_SEEN_KEY, "1");
@@ -59,28 +99,45 @@ export function AppLaunchSplash() {
         // Ignore storage errors in private contexts
       }
 
+      const exitMs = reduced ? REDUCED_EXIT_MS : EXIT_TRANSITION_MS;
       cleanupTimer = window.setTimeout(() => {
         delete root.dataset.folionPwaSplash;
-      }, EXIT_TRANSITION_MS + 40);
+      }, exitMs + 40);
     };
 
-    const startedAt =
-      (window as SplashWindow).__FOLION_SPLASH_START__ ?? Date.now();
-    const remainingMs = Math.max(0, MIN_PWA_SPLASH_MS - (Date.now() - startedAt));
+    const waitForReady = async () => {
+      const fontReady =
+        typeof document.fonts?.ready?.then === "function"
+          ? Promise.race([
+              document.fonts.ready.catch(() => {}),
+              new Promise<void>((resolve) => window.setTimeout(resolve, 350)),
+            ])
+          : Promise.resolve();
 
-    // Wait for two painted frames so the login panel or workspace is fully composited underneath
-    const raf1 = window.requestAnimationFrame(() => {
+      await fontReady;
+      if (cancelled) return;
+
+      const startedAt =
+        (window as SplashWindow).__FOLION_SPLASH_START__ ?? Date.now();
+      const minDuration = prefersReducedMotion()
+        ? REDUCED_MOTION_MIN_MS
+        : MIN_PWA_SPLASH_MS;
+      const remainingMs = Math.max(0, minDuration - (Date.now() - startedAt));
+
+      // Wait for two painted frames so the login panel or workspace is composited underneath
       window.requestAnimationFrame(() => {
-        if (cancelled) return;
-        dismissTimer = window.setTimeout(finishDismiss, remainingMs);
+        window.requestAnimationFrame(() => {
+          if (cancelled) return;
+          dismissTimer = window.setTimeout(finishDismiss, remainingMs);
+        });
       });
-    });
+    };
 
+    void waitForReady();
     const failsafeTimer = window.setTimeout(finishDismiss, MAX_FAILSAFE_MS);
 
     return () => {
       cancelled = true;
-      window.cancelAnimationFrame(raf1);
       if (dismissTimer !== null) window.clearTimeout(dismissTimer);
       if (cleanupTimer !== null) window.clearTimeout(cleanupTimer);
       window.clearTimeout(failsafeTimer);
@@ -89,67 +146,27 @@ export function AppLaunchSplash() {
 
   return (
     <div
+      ref={splashRef}
       id="folion-pwa-splash"
       aria-hidden="true"
       className="folio-app-launch-splash"
     >
       <div className="folio-app-launch-stage">
         <div className="folio-app-launch-aura" />
-        <svg
-          viewBox="0 0 256 256"
-          className="folio-app-launch-emblem"
-          focusable="false"
-        >
-          <defs>
-            <linearGradient
-              id={`${uid}-p1`}
-              x1="15%"
-              y1="10%"
-              x2="78%"
-              y2="92%"
-            >
-              <stop offset="0%" stopColor="#9d7af0" />
-              <stop offset="52%" stopColor="#7d56df" />
-              <stop offset="100%" stopColor="#5c36c4" />
-            </linearGradient>
-            <linearGradient
-              id={`${uid}-p2`}
-              x1="18%"
-              y1="14%"
-              x2="82%"
-              y2="90%"
-            >
-              <stop offset="0%" stopColor="#c2a5fb" />
-              <stop offset="54%" stopColor="#9a76ef" />
-              <stop offset="100%" stopColor="#734cd8" />
-            </linearGradient>
-            <linearGradient
-              id={`${uid}-lobe`}
-              x1="12%"
-              y1="14%"
-              x2="88%"
-              y2="88%"
-            >
-              <stop offset="0%" stopColor="#d9c1fc" />
-              <stop offset="100%" stopColor="#bc9bf6" />
-            </linearGradient>
-            <linearGradient
-              id={`${uid}-p3`}
-              x1="20%"
-              y1="16%"
-              x2="78%"
-              y2="94%"
-            >
-              <stop offset="0%" stopColor="#ffffff" />
-              <stop offset="58%" stopColor="#f5effe" />
-              <stop offset="100%" stopColor="#e6d8fc" />
-            </linearGradient>
-          </defs>
-          <path d={PAGE_1_BACK_PATH} fill={`url(#${uid}-p1)`} />
-          <path d={PAGE_2_MID_PATH} fill={`url(#${uid}-p2)`} />
-          <path d={PAGE_3_LOWER_LOBE_PATH} fill={`url(#${uid}-lobe)`} />
-          <path d={PAGE_3_FRONT_F_PATH} fill={`url(#${uid}-p3)`} />
-        </svg>
+        <div className="folio-app-launch-card">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/icons/folionz-splash-logo.png"
+            alt=""
+            width={120}
+            height={120}
+            loading="eager"
+            decoding="sync"
+            className="folio-app-launch-logo"
+          />
+          <span className="folio-app-launch-sweep" />
+        </div>
+        <span className="folio-app-launch-wordmark">Folionz</span>
       </div>
     </div>
   );

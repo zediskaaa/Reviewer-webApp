@@ -12,7 +12,7 @@
  *   (CLEAR_RUNTIME_CACHES) on logout or account switching.
  */
 
-const SW_VERSION = "folionz-sw-v1";
+const SW_VERSION = "folionz-sw-v2";
 const STATIC_CACHE = `${SW_VERSION}-static`;
 const OFFLINE_URL = "/offline";
 
@@ -20,6 +20,7 @@ const PRECACHE_URLS = [
   OFFLINE_URL,
   "/manifest.webmanifest",
   "/folion-logo.png",
+  "/icons/folionz-splash-logo.png",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
   "/icons/apple-touch-icon-180.png",

@@ -18,14 +18,12 @@ const config: CapacitorConfig = {
     appendUserAgent: "FolionAndroidApp/1.0",
     allowMixedContent: false,
     webContentsDebuggingEnabled: false,
-    backgroundColor: "#0E0E11",
     captureInput: false,
   },
   plugins: {
     SplashScreen: {
       launchShowDuration: 0,
       launchAutoHide: true,
-      backgroundColor: "#0E0E11",
       showSpinner: false,
     },
     Keyboard: {

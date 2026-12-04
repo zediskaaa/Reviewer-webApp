@@ -211,77 +211,25 @@ function buildAndroidMonochromeVectorXml() {
 }
 
 function buildAndroidSplashLogoXml() {
-  // Android 12+ SplashScreen icon fits cleanly inside a 288dp viewport with 160dp circular safe zone.
-  // 116dp emblem centered -> scale 116 / 256 = 0.453125, translate = (288 - 116) / 2 = 86
+  // Android 12+ SplashScreen icon sits in a 288dp viewport with a 160dp circular mask.
+  // Centering the complete official rounded-square Folionz logo at 120dp keeps all 4
+  // rounded corners comfortably inside the circular safe zone (max radius ~70.7dp < 80dp)
+  // and matches MainActivity's native intro logo 1:1 with zero resize jump.
   return `<?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
-    android:width="288dp"
-    android:height="288dp"
-    android:viewportWidth="288"
-    android:viewportHeight="288">
-    <group
-        android:translateX="86"
-        android:translateY="86"
-        android:scaleX="0.453125"
-        android:scaleY="0.453125">
-        <path android:pathData="${PAGE_1_BACK_PATH}">
-            <aapt:attr name="android:fillColor">
-                <gradient
-                    android:startX="38"
-                    android:startY="25"
-                    android:endX="164"
-                    android:endY="204"
-                    android:type="linear">
-                    <item android:offset="0" android:color="#FF9D7AF0" />
-                    <item android:offset="0.52" android:color="#FF7D56DF" />
-                    <item android:offset="1" android:color="#FF5C36C4" />
-                </gradient>
-            </aapt:attr>
-        </path>
-        <path android:pathData="${PAGE_2_MID_PATH}">
-            <aapt:attr name="android:fillColor">
-                <gradient
-                    android:startX="53"
-                    android:startY="40"
-                    android:endX="202"
-                    android:endY="224"
-                    android:type="linear">
-                    <item android:offset="0" android:color="#FFC2A5FB" />
-                    <item android:offset="0.54" android:color="#FF9A76EF" />
-                    <item android:offset="1" android:color="#FF734CD8" />
-                </gradient>
-            </aapt:attr>
-        </path>
-        <path android:pathData="${PAGE_3_LOWER_LOBE_PATH}">
-            <aapt:attr name="android:fillColor">
-                <gradient
-                    android:startX="132"
-                    android:startY="145"
-                    android:endX="197"
-                    android:endY="206"
-                    android:type="linear">
-                    <item android:offset="0" android:color="#FFD9C1FC" />
-                    <item android:offset="1" android:color="#FFBC9BF6" />
-                </gradient>
-            </aapt:attr>
-        </path>
-        <path android:pathData="${PAGE_3_FRONT_F_PATH}">
-            <aapt:attr name="android:fillColor">
-                <gradient
-                    android:startX="84"
-                    android:startY="69"
-                    android:endX="222"
-                    android:endY="231"
-                    android:type="linear">
-                    <item android:offset="0" android:color="#FFFFFFFF" />
-                    <item android:offset="0.6" android:color="#FFF5EFFE" />
-                    <item android:offset="1" android:color="#FFE2D4FC" />
-                </gradient>
-            </aapt:attr>
-        </path>
-    </group>
-</vector>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:width="288dp"
+        android:height="288dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@android:color/transparent" />
+        </shape>
+    </item>
+    <item
+        android:width="120dp"
+        android:height="120dp"
+        android:gravity="center"
+        android:drawable="@drawable/folionz_splash_logo" />
+</layer-list>
 `;
 }
 
@@ -352,6 +300,14 @@ async function main() {
     buildAndroidMonochromeVectorXml(),
     "utf8"
   );
+  // Sync official complete rounded-square splash logo to Android drawable-nodpi
+  const officialSplashSrc = path.join(ROOT, "public", "icons", "folionz-splash-logo.png");
+  const nodpiDir = path.join(androidResDir, "drawable-nodpi");
+  fs.mkdirSync(nodpiDir, { recursive: true });
+  if (fs.existsSync(officialSplashSrc)) {
+    fs.copyFileSync(officialSplashSrc, path.join(nodpiDir, "folionz_splash_logo.png"));
+  }
+
   fs.writeFileSync(
     path.join(drawableDir, "ic_splash_logo.xml"),
     buildAndroidSplashLogoXml(),
