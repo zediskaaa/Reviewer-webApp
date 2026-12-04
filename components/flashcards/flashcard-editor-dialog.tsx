@@ -900,7 +900,11 @@ function FlashcardEditorDialogInner({
                       enableFindReplace={false}
                       fillHeight={isEditingCloze}
                       activeStatusLabel={
-                        isEditingCloze ? "Editing Cloze text" : undefined
+                        isEditingCloze
+                          ? clozeGroups.length > 0
+                            ? `Editing Cloze text · ${clozeGroups.length} ${clozeGroups.length === 1 ? "group" : "groups"} (${clozeGroups.map((g) => `c${g.group}`).join(", ")})`
+                            : "Editing Cloze text · Select text to create Cloze"
+                          : undefined
                       }
                       placeholder="e.g., The mitochondria generates ATP through oxidative phosphorylation."
                       minHeightClassName={

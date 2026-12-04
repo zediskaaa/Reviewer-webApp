@@ -871,3 +871,65 @@
 .folio-no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* ============================================================================
+   Folion Selection-Aware Contextual Floating Toolbar (Glassmorphic Pill)
+   ============================================================================ */
+.folio-selection-pill {
+  background-color: color-mix(in srgb, var(--popover) 96%, transparent);
+  box-shadow:
+    0 10px 28px -8px rgba(0, 0, 0, 0.22),
+    0 2px 8px -2px rgba(0, 0, 0, 0.1);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .folio-selection-pill {
+    background-color: color-mix(in srgb, var(--popover) 85%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(155%);
+    backdrop-filter: blur(18px) saturate(155%);
+  }
+
+  .dark .folio-selection-pill {
+    background-color: rgba(24, 24, 33, 0.86);
+    box-shadow:
+      0 14px 34px -8px rgba(0, 0, 0, 0.58),
+      0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+  }
+}
+
+@keyframes folio-selection-enter-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes folio-selection-enter-down {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.folio-selection-enter-above {
+  animation: folio-selection-enter-up 175ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.folio-selection-enter-below {
+  animation: folio-selection-enter-down 175ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .folio-selection-enter-above,
+  .folio-selection-enter-below {
+    animation: none !important;
+  }
+}

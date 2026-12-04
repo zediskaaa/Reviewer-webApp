@@ -23,7 +23,11 @@ import { Placeholder } from "@tiptap/extensions";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
-import { isSafeUrl } from "@/lib/rich-text/schema";
+import {
+  extractClozeGroupsFromDoc,
+  isSafeUrl,
+  sanitizeRichTextDoc,
+} from "@/lib/rich-text/schema";
 import type { CalloutTone, ImageAlignment } from "@/types/database";
 
 // ============================================================================
@@ -327,7 +331,15 @@ export const ClozeExtension = Mark.create<{ enabled: boolean }>({
         if (this.editor.isActive("cloze")) {
           return this.editor.commands.unsetCloze();
         }
-        return this.editor.commands.setCloze({ group: 1, hint: null });
+        const existing = extractClozeGroupsFromDoc(
+          sanitizeRichTextDoc(this.editor.getJSON())
+        );
+        const used = new Set(existing.map((g) => g.group));
+        let nextGroup = 1;
+        while (used.has(nextGroup) && nextGroup < 20) {
+          nextGroup += 1;
+        }
+        return this.editor.commands.setCloze({ group: nextGroup, hint: null });
       },
     };
   },

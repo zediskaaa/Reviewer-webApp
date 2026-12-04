@@ -26,6 +26,10 @@ import {
   type FindReplaceStorage,
 } from "@/lib/editor/extensions";
 import {
+  computeNextClozeGroup,
+  inspectClozeSelection,
+} from "@/lib/editor/contextual-selection";
+import {
   EMPTY_RICH_TEXT_DOC,
   HIGHLIGHT_PRESETS,
   countImagesInDoc,
@@ -264,12 +268,18 @@ export function RichTextEditor({
     const ed = editorRef.current;
     if (!ed) return;
     markChromeInteraction?.(500);
+    const { from, to } = ed.state.selection;
+    const inspected = inspectClozeSelection(ed.state.doc, from, to);
     const current = ed.getAttributes("cloze");
-    if (current?.group) {
+    if (inspected.primaryGroup) {
+      setClozeGroup(inspected.primaryGroup);
+      setClozeHint(inspected.primaryHint ?? "");
+    } else if (current?.group) {
       setClozeGroup(Number(current.group));
       setClozeHint(String(current.hint ?? ""));
     } else {
-      setClozeGroup(1);
+      const nextGroup = computeNextClozeGroup(sanitizeRichTextDoc(ed.getJSON()));
+      setClozeGroup(nextGroup);
       setClozeHint("");
     }
     setClozeBarOpen(true);
@@ -575,14 +585,18 @@ export function RichTextEditor({
 
   const applyCloze = () => {
     if (!editor) return;
-    const { empty } = editor.state.selection;
+    const { from, to, empty } = editor.state.selection;
     if (empty && !editor.isActive("cloze")) {
       notifyInfo("Select the text you want to hide as a cloze deletion first.");
       return;
     }
-    editor
-      .chain()
-      .focus()
+    const inspected = inspectClozeSelection(editor.state.doc, from, to);
+    const targetRange = inspected.expandedClozeRange ?? inspected.trimmedRange;
+    const chain = editor.chain().focus();
+    if (targetRange) {
+      chain.setTextSelection(targetRange);
+    }
+    chain
       .setCloze({
         group: Math.min(20, Math.max(1, clozeGroup)),
         hint: clozeHint.trim() || null,
@@ -922,18 +936,27 @@ export function RichTextEditor({
         </div>
       ) : null}
 
-      {/* Floating Selection Toolbar (Desktop only — avoids mobile/tablet/iPad native selection clutter) */}
-      {editor && !isCompactViewport ? (
+      {/* Selection-Aware Contextual Floating Toolbar (Desktop, Mobile, Tablet & iPad) */}
+      {editor ? (
         <FloatingSelectionToolbar
           editor={editor}
           containerRef={wrapperRef}
-          disabled={isCompactViewport}
+          scrollContainerRef={scrollContainerRef}
+          disabled={Boolean(
+            activeCtx?.overflowSheetOpen ||
+              imagePickerOpen ||
+              linkBarOpen ||
+              clozeBarOpen ||
+              findOpen
+          )}
           lastHighlightColor={lastHighlightColor}
           onHighlightColorUsed={handleHighlightColorUsed}
+          onTextColorUsed={(color) => setLastTextColor?.(color)}
           enableCloze={enableCloze}
           onOpenLinkBar={openLinkPrompt}
           onOpenClozeBar={openClozePrompt}
           onBeforeInteract={handleBeforeChromeInteract}
+          onEnsureCursorVisible={() => ensureCursorVisible(false)}
         />
       ) : null}
 

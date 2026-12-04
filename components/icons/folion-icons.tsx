@@ -890,3 +890,398 @@ export function MoreIcon({ className, ...props }: FolionIconProps) {
     </svg>
   );
 }
+
+/**
+ * ClozeEyeOff — Borderless duotone concealed-term icon for instant Cloze creation.
+ */
+export function ClozeEyeOffIcon({ className, ...props }: FolionIconProps) {
+  return (
+    <svg
+      {...SHARED_SVG_ATTRS}
+      className={cn(BASE_SVG_CLASS, className)}
+      {...props}
+    >
+      <path
+        d="M3.5 12 C5.6 8.35 8.55 6.75 12 6.75 C15.45 6.75 18.4 8.35 20.5 12 C18.4 15.65 15.45 17.25 12 17.25 C8.55 17.25 5.6 15.65 3.5 12 Z"
+        fill="currentColor"
+        fillOpacity="0.14"
+        stroke="none"
+      />
+      <path d="M9.85 9.85 A3 3 0 0 0 14.15 14.15" />
+      <path d="M10.7 6.9 C11.12 6.8 11.55 6.75 12 6.75 C15.45 6.75 18.4 8.35 20.5 12 C19.72 13.35 18.75 14.48 17.6 15.32" />
+      <path d="M6.4 8.68 C5.25 9.52 4.28 10.65 3.5 12 C5.6 15.65 8.55 17.25 12 17.25 C12.88 17.25 13.73 17.13 14.54 16.9" />
+      <path d="M4.25 4.25 L19.75 19.75" />
+    </svg>
+  );
+}
+
+/**
+ * FormatBold — Sculpted borderless duotone Bold glyph.
+ */
+export function FormatBoldIcon({ className, ...props }: FolionIconProps) {
+  return (
+    <svg
+      {...SHARED_SVG_ATTRS}
+      strokeWidth={1.85}
+      className={cn(BASE_SVG_CLASS, className)}
+      {...props}
+    >
+      <path
+        d="M7 5 H13 C15.05 5 16.5 6.35 16.5 8.25 C16.5 9.7 15.6 10.85 14.35 11.35 C15.95 11.8 17.25 13.15 17.25 14.95 C17.25 17.25 15.55 19 13.25 19 H7 V5 Z"
+        fill="currentColor"
+        fillOpacity="0.13"
+        stroke="none"
+      />
+      <path d="M7 12 H13.5 C15.55 12 17 13.45 17 15.5 C17 17.45 15.55 19 13.5 19 H7 V5 H12.75 C14.65 5 16.1 6.4 16.1 8.4 C16.1 10.35 14.65 12 12.75 12" />
+    </svg>
+  );
+}
+
+/**
+ * FormatItalic — Minimal angled borderless duotone Italic glyph.
+ */
+export function FormatItalicIcon({ className, ...props }: FolionIconProps) {
+  return (
+    <svg
+      {...SHARED_SVG_ATTRS}
+      strokeWidth={1.75}
+      className={cn(BASE_SVG_CLASS, className)}
+      {...props}
+    >
+      <path
+        d="M11.75 5 H16.5 L12.25 19 H7.5 L11.75 5 Z"
+        fill="currentColor"
+        fillOpacity="0.12"
+        stroke="none"
+      />
+      <path d="M10.25 5 H17.5" />
+      <path d="M6.5 19 H13.75" />
+      <path d="M14.1 5 L9.9 19" />
+    </svg>
+  );
+}
+
+/**
+ * FormatUnderline — Balanced borderless duotone Underline glyph with soft baseline bar.
+ */
+export function FormatUnderlineIcon({ className, ...props }: FolionIconProps) {
+  return (
+    <svg
+      {...SHARED_SVG_ATTRS}
+      strokeWidth={1.75}
+      className={cn(BASE_SVG_CLASS, className)}
+      {...props}
+    >
+      <rect
+        x="6"
+        y="17.75"
+        width="12"
+        height="2.2"
+        rx="1.1"
+        fill="currentColor"
+        fillOpacity="0.28"
+        stroke="none"
+      />
+      <path d="M7.25 5 V10.75 C7.25 13.5 9.35 15.5 12 15.5 C14.65 15.5 16.75 13.5 16.75 10.75 V5" />
+      <path d="M6 19 H18" />
+    </svg>
+  );
+}
+
+/**
+ * FormatStrike — Crisp borderless duotone Strikethrough glyph.
+ */
+export function FormatStrikeIcon({ className, ...props }: FolionIconProps) {
+  return (
+    <svg
+      {...SHARED_SVG_ATTRS}
+      strokeWidth={1.7}
+      className={cn(BASE_SVG_CLASS, className)}
+      {...props}
+    >
+      <rect
+        x="4.25"
+        y="10.9"
+        width="15.5"
+        height="2.2"
+        rx="1.1"
+        fill="currentColor"
+        fillOpacity="0.18"
+        stroke="none"
+      />
+      <path d="M16 7.5 C15.3 6 13.85 5.25 12 5.25 C9.75 5.25 8.15 6.45 8.15 8.25 C8.15 9.4 8.75 10.25 10.1 10.8" />
+      <path d="M14.2 13.25 C15.4 13.85 16 14.65 16 15.75 C16 17.55 14.35 18.75 12 18.75 C10 18.75 8.5 17.95 7.85 16.45" />
+      <path d="M4.5 12 H19.5" />
+    </svg>
+  );
+}
+
+/**
+ * FormatHighlight — Sleek borderless duotone highlighter nib.
+ */
+export function FormatHighlightIcon({ className, ...props }: FolionIconProps) {
+  return (
+    <svg
+      {...SHARED_SVG_ATTRS}
+      className={cn(BASE_SVG_CLASS, className)}
+      {...props}
+    >
+      <path
+        d="M15.4 4.5 L19.5 8.6 L11.4 16.7 L6.5 17.5 L7.3 12.6 L15.4 4.5 Z"
+        fill="currentColor"
+        fillOpacity="0.16"
+      />
+      <path d="M12.75 7.15 L16.85 11.25" strokeOpacity="0.7" />
+      <path d="M4.5 19.75 H19.5" strokeOpacity="0.75" />
+    </svg>
+  );
+}
+
+/**
+ * FormatTextColor — Sculpted borderless duotone text color glyph.
+ */
+export function FormatTextColorIcon({ className, ...props }: FolionIconProps) {
+  return (
+    <svg
+      {...SHARED_SVG_ATTRS}
+      className={cn(BASE_SVG_CLASS, className)}
+      {...props}
+    >
+      <path
+        d="M12 4.75 L16.75 16.25 H7.25 L12 4.75 Z"
+        fill="currentColor"
+        fillOpacity="0.12"
+        stroke="none"
+      />
+      <path d="M6.75 16.25 L12 4.75 L17.25 16.25" />
+      <path d="M8.85 12.25 H15.15" />
+      <rect
+        x="5"
+        y="18.25"
+        width="14"
+        height="2.25"
+        rx="1.125"
+        fill="currentColor"
+        fillOpacity="0.35"
+        stroke="none"
+      />
+    </svg>
+  );
+}
+
+/**
+ * FormatSubscript — Minimal borderless duotone subscript glyph.
+ */
+export function FormatSubscriptIcon({ className, ...props }: FolionIconProps) {
+  return (
+    <svg
+      {...SHARED_SVG_ATTRS}
+      className={cn(BASE_SVG_CLASS, className)}
+      {...props}
+    >
+      <circle
+        cx="17.2"
+        cy="16.4"
+        r="2.8"
+        fill="currentColor"
+        fillOpacity="0.16"
+        stroke="none"
+      />
+      <path d="M5 7 L12 15.5" />
+      <path d="M12 7 L5 15.5" />
+      <path d="M15.2 14.9 C15.55 14.15 16.3 13.75 17.2 13.75 C18.25 13.75 19 14.4 19 15.25 C19 16.15 18.2 16.75 16.95 17.45 L15.2 18.5 H19.2" />
+    </svg>
+  );
+}
+
+/**
+ * FormatSuperscript — Minimal borderless duotone superscript glyph.
+ */
+export function FormatSuperscriptIcon({ className, ...props }: FolionIconProps) {
+  return (
+    <svg
+      {...SHARED_SVG_ATTRS}
+      className={cn(BASE_SVG_CLASS, className)}
+      {...props}
+    >
+      <circle
+        cx="17.2"
+        cy="7.8"
+        r="2.8"
+        fill="currentColor"
+        fillOpacity="0.16"
+        stroke="none"
+      />
+      <path d="M5 9.5 L12 18" />
+      <path d="M12 9.5 L5 18" />
+      <path d="M15.2 6.3 C15.55 5.55 16.3 5.15 17.2 5.15 C18.25 5.15 19 5.8 19 6.65 C19 7.55 18.2 8.15 16.95 8.85 L15.2 9.9 H19.2" />
+    </svg>
+  );
+}
+
+/**
+ * FormatCode — Minimalist borderless duotone inline code chevrons.
+ */
+export function FormatCodeIcon({ className, ...props }: FolionIconProps) {
+  return (
+    <svg
+      {...SHARED_SVG_ATTRS}
+      className={cn(BASE_SVG_CLASS, className)}
+      {...props}
+    >
+      <rect
+        x="4"
+        y="6.25"
+        width="16"
+        height="11.5"
+        rx="4"
+        fill="currentColor"
+        fillOpacity="0.1"
+        stroke="none"
+      />
+      <path d="M8.5 8.25 L4.75 12 L8.5 15.75" />
+      <path d="M15.5 8.25 L19.25 12 L15.5 15.75" />
+      <path d="M13.25 7.25 L10.75 16.75" strokeOpacity="0.7" />
+    </svg>
+  );
+}
+
+/**
+ * FormatLink — Clean borderless duotone interlocking link glyph.
+ */
+export function FormatLinkIcon({ className, ...props }: FolionIconProps) {
+  return (
+    <svg
+      {...SHARED_SVG_ATTRS}
+      className={cn(BASE_SVG_CLASS, className)}
+      {...props}
+    >
+      <circle
+        cx="12"
+        cy="12"
+        r="3.25"
+        fill="currentColor"
+        fillOpacity="0.15"
+        stroke="none"
+      />
+      <path d="M9.5 15.5 H7.75 C5.68 15.5 4 13.82 4 11.75 C4 9.68 5.68 8 7.75 8 H9.5" />
+      <path d="M14.5 8 H16.25 C18.32 8 20 9.68 20 11.75 C20 13.82 18.32 15.5 16.25 15.5 H14.5" />
+      <path d="M8.75 11.75 H15.25" />
+    </svg>
+  );
+}
+
+/**
+ * FormatClear — Clean borderless duotone remove-formatting glyph.
+ */
+export function FormatClearIcon({ className, ...props }: FolionIconProps) {
+  return (
+    <svg
+      {...SHARED_SVG_ATTRS}
+      className={cn(BASE_SVG_CLASS, className)}
+      {...props}
+    >
+      <path
+        d="M5.5 5.5 H18.5 V8.5 H13.4 L11.4 18.5 H8.9 L10.9 8.5 H5.5 V5.5 Z"
+        fill="currentColor"
+        fillOpacity="0.12"
+        stroke="none"
+      />
+      <path d="M5.5 5.5 H18.5" />
+      <path d="M12.25 5.5 L10.75 12" />
+      <path d="M9.75 16.25 L9.25 18.5" />
+      <path d="M4.5 4.5 L19.5 19.5" />
+    </svg>
+  );
+}
+
+/**
+ * ClipboardCopy — Minimal borderless duotone copy glyph.
+ */
+export function ClipboardCopyIcon({ className, ...props }: FolionIconProps) {
+  return (
+    <svg
+      {...SHARED_SVG_ATTRS}
+      className={cn(BASE_SVG_CLASS, className)}
+      {...props}
+    >
+      <rect
+        x="8.5"
+        y="8.25"
+        width="11"
+        height="11.5"
+        rx="2.75"
+        fill="currentColor"
+        fillOpacity="0.15"
+      />
+      <path
+        d="M6.25 15.5 C5.15 15.5 4.5 14.85 4.5 13.75 V6.75 C4.5 5.45 5.45 4.5 6.75 4.5 H13.75 C14.85 4.5 15.5 5.15 15.5 6.25"
+        strokeOpacity="0.72"
+      />
+    </svg>
+  );
+}
+
+/**
+ * ClipboardCut — Minimal borderless duotone scissors cut glyph.
+ */
+export function ClipboardCutIcon({ className, ...props }: FolionIconProps) {
+  return (
+    <svg
+      {...SHARED_SVG_ATTRS}
+      className={cn(BASE_SVG_CLASS, className)}
+      {...props}
+    >
+      <circle
+        cx="7"
+        cy="7.25"
+        r="2.5"
+        fill="currentColor"
+        fillOpacity="0.16"
+      />
+      <circle
+        cx="7"
+        cy="16.75"
+        r="2.5"
+        fill="currentColor"
+        fillOpacity="0.16"
+      />
+      <path d="M9 8.75 L19.25 15.5" />
+      <path d="M9 15.25 L19.25 8.5" />
+    </svg>
+  );
+}
+
+/**
+ * ClipboardPaste — Minimal borderless duotone clipboard paste glyph.
+ */
+export function ClipboardPasteIcon({ className, ...props }: FolionIconProps) {
+  return (
+    <svg
+      {...SHARED_SVG_ATTRS}
+      className={cn(BASE_SVG_CLASS, className)}
+      {...props}
+    >
+      <rect
+        x="5.25"
+        y="6.25"
+        width="13.5"
+        height="14"
+        rx="3"
+        fill="currentColor"
+        fillOpacity="0.14"
+      />
+      <rect
+        x="8.75"
+        y="3.75"
+        width="6.5"
+        height="3.5"
+        rx="1.5"
+        fill="currentColor"
+        fillOpacity="0.24"
+      />
+      <path d="M9 12.25 H15" strokeOpacity="0.75" />
+      <path d="M9 15.5 H13.25" strokeOpacity="0.65" />
+    </svg>
+  );
+}
