@@ -8,11 +8,17 @@ import {
   sanitizeRedirectPath,
 } from "@/lib/supabase/auth-helpers";
 import {
+  APP_SHELL_COOKIE,
   extractEntrySignalsFromRequest,
   resolveUnauthenticatedRootSurface,
 } from "@/lib/routing/entry-policy";
 
-const PUBLIC_LEGAL_ROUTES = new Set(["/terms", "/privacy"]);
+const PUBLIC_UNAUTH_ROUTES = new Set([
+  "/terms",
+  "/privacy",
+  "/delete-account",
+  "/offline",
+]);
 
 const PUBLIC_AUTH_ROUTES = new Set([
   "/login",
@@ -64,8 +70,13 @@ export async function updateAppSession(request: NextRequest) {
 
   const pathname = request.nextUrl.pathname;
 
-  // Allow auth confirmation, signout handlers, and public legal policy pages directly
-  if (pathname.startsWith("/auth/") || PUBLIC_LEGAL_ROUTES.has(pathname)) {
+  // Allow auth confirmation, signout handlers, public legal/account-deletion/offline pages,
+  // and public Android release download endpoints directly with zero redundant auth queries
+  if (
+    pathname.startsWith("/auth/") ||
+    pathname.startsWith("/api/download/") ||
+    PUBLIC_UNAUTH_ROUTES.has(pathname)
+  ) {
     return supabaseResponse;
   }
 
@@ -114,7 +125,16 @@ export async function updateAppSession(request: NextRequest) {
         const target = request.nextUrl.clone();
         target.pathname = "/login";
         target.search = "";
-        return createNoStoreRedirect(supabaseResponse, target);
+        const redirectResponse = createNoStoreRedirect(supabaseResponse, target);
+        if (entryDecision.reason === "installed-pwa-start-url") {
+          redirectResponse.cookies.set(APP_SHELL_COOKIE, "pwa", {
+            path: "/",
+            maxAge: 60 * 60 * 24 * 365,
+            sameSite: "lax",
+            secure: request.nextUrl.protocol === "https:",
+          });
+        }
+        return redirectResponse;
       }
       supabaseResponse.headers.set("Accept-CH", "Sec-CH-UA-Mobile");
       return supabaseResponse;

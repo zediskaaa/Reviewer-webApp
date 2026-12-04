@@ -388,20 +388,22 @@ describe("Landing scroll-spy active navigation & authentic product previews", ()
     { id: "features" as const, top: 820 },
     { id: "experience" as const, top: 3200 },
     { id: "about" as const, top: 4300 },
+    { id: "download" as const, top: 5100 },
   ];
 
-  it("keeps Hero clear, tracks Features -> Experience -> About monotonically, and activates final section at page bottom", () => {
+  it("keeps Hero clear, tracks Features -> Experience -> About -> Download monotonically, and activates final section at page bottom", () => {
     expect(LANDING_NAV_SECTIONS.map((s) => s.id)).toEqual([
       "features",
       "experience",
       "about",
+      "download",
     ]);
 
     expect(
       resolveActiveLandingSection({
         scrollY: 0,
         viewportHeight: 900,
-        documentHeight: 5400,
+        documentHeight: 6200,
         headerHeight: 68,
         sections,
       })
@@ -411,7 +413,7 @@ describe("Landing scroll-spy active navigation & authentic product previews", ()
       resolveActiveLandingSection({
         scrollY: 900,
         viewportHeight: 900,
-        documentHeight: 5400,
+        documentHeight: 6200,
         headerHeight: 68,
         sections,
       })
@@ -421,7 +423,7 @@ describe("Landing scroll-spy active navigation & authentic product previews", ()
       resolveActiveLandingSection({
         scrollY: 3100,
         viewportHeight: 900,
-        documentHeight: 5400,
+        documentHeight: 6200,
         headerHeight: 68,
         sections,
       })
@@ -429,13 +431,23 @@ describe("Landing scroll-spy active navigation & authentic product previews", ()
 
     expect(
       resolveActiveLandingSection({
-        scrollY: 4490,
+        scrollY: 4200,
         viewportHeight: 900,
-        documentHeight: 5400,
+        documentHeight: 6200,
         headerHeight: 68,
         sections,
       })
     ).toBe("about");
+
+    expect(
+      resolveActiveLandingSection({
+        scrollY: 5300,
+        viewportHeight: 900,
+        documentHeight: 6200,
+        headerHeight: 68,
+        sections,
+      })
+    ).toBe("download");
   });
 
   it("validates authentic reusable component payloads and prevents torn inline Cloze marks", () => {

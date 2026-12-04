@@ -4,6 +4,7 @@ import * as React from "react";
 import { loadCatalog, type CatalogLoadResult } from "@/lib/cache/repository";
 import { clearAllContentCache } from "@/lib/cache/indexed-db";
 import { revokeAllStudyImageObjectUrls } from "@/lib/images/storage";
+import { clearServiceWorkerCaches } from "@/components/pwa/pwa-runtime";
 import { getSoundPreferences, STUDY_STORE_EVENT } from "@/lib/storage/local-store";
 import { soundEngine } from "@/lib/audio/sound-engine";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
@@ -148,7 +149,10 @@ export function WorkspaceProvider({
   const signOutClientCleanup = React.useCallback(async () => {
     soundEngine.stopAll();
     revokeAllStudyImageObjectUrls();
-    await clearAllContentCache();
+    await Promise.allSettled([
+      clearAllContentCache(),
+      clearServiceWorkerCaches(),
+    ]);
   }, []);
 
   // Synchronize user-scoped Sound & Feedback preferences + browser audio lifecycle

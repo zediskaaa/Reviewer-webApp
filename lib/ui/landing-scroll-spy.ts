@@ -7,6 +7,7 @@ export const LANDING_NAV_SECTIONS = [
   { id: "features", label: "Features" },
   { id: "experience", label: "Experience" },
   { id: "about", label: "About" },
+  { id: "download", label: "Download" },
 ] as const;
 
 export type LandingSectionId = (typeof LANDING_NAV_SECTIONS)[number]["id"];

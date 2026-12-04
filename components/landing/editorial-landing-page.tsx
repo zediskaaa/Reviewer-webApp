@@ -4,13 +4,18 @@ import * as React from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Download } from "lucide-react";
 import { BrandMark } from "@/components/ui/brand-mark";
 import { ThemeToggleButton } from "@/components/ui/theme-toggle-button";
 import { MailIcon } from "@/components/icons/folion-icons";
 import { HeroLogoCenterpiece } from "@/components/landing/hero-logo-centerpiece";
 import { ScrollReveal } from "@/components/landing/scroll-reveal";
 import { EditorialFeatureShowcases } from "@/components/landing/feature-showcases";
+import { MobileAppDownloadSection } from "@/components/landing/mobile-app-download";
+import {
+  FALLBACK_ANDROID_RELEASE,
+  type AndroidReleaseInfo,
+} from "@/lib/mobile/android-release-shared";
 import { isInstalledAppShellClient } from "@/lib/routing/entry-policy";
 import {
   LANDING_NAV_SECTIONS,
@@ -61,7 +66,13 @@ const ABOUT_PRINCIPLES = [
   },
 ] as const;
 
-export function EditorialLandingPage() {
+interface EditorialLandingPageProps {
+  androidRelease?: AndroidReleaseInfo;
+}
+
+export function EditorialLandingPage({
+  androidRelease = FALLBACK_ANDROID_RELEASE,
+}: EditorialLandingPageProps) {
   const router = useRouter();
   const headerRef = React.useRef<HTMLElement | null>(null);
   const navRef = React.useRef<HTMLElement | null>(null);
@@ -173,7 +184,8 @@ export function EditorialLandingPage() {
     if (
       initialHash === "features" ||
       initialHash === "experience" ||
-      initialHash === "about"
+      initialHash === "about" ||
+      initialHash === "download"
     ) {
       window.requestAnimationFrame(() => {
         const headerHeight =
@@ -391,6 +403,28 @@ export function EditorialLandingPage() {
                 Your notes, flashcards, and practice quizzes. One thoughtfully
                 organized space for learning.
               </p>
+
+              <div className="folio-editorial-reveal-3 mt-8 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
+                <Link
+                  href="/register"
+                  className="group inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-[var(--landing-cta-bg)] px-6 text-[14.5px] font-semibold text-[var(--landing-cta-fg)] shadow-[0_14px_28px_-14px_rgba(37,28,50,0.45)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--landing-cta-hover)] active:translate-y-0 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--landing-canvas)]"
+                >
+                  <span>Open workspace</span>
+                  <ArrowUpRight
+                    className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none"
+                    aria-hidden="true"
+                  />
+                </Link>
+
+                <a
+                  href="#download"
+                  onClick={(event) => handleSectionLinkClick(event, "download")}
+                  className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full border border-[var(--landing-border-strong)] bg-[var(--landing-surface)] px-5 text-[14px] font-medium text-[var(--landing-ink)] transition-colors duration-200 hover:border-[var(--landing-accent)] hover:text-[var(--landing-accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  <span>Download for Android</span>
+                </a>
+              </div>
             </div>
 
             {/* Right Side: Borderless 3-Layer Floating Official Logo Sculpture */}
@@ -458,6 +492,11 @@ export function EditorialLandingPage() {
             </div>
           </div>
         </section>
+
+        {/* ===================================================================
+            04 — ANDROID APK DOWNLOAD & IPHONE / IPAD PWA INSTALL (#download)
+            =================================================================== */}
+        <MobileAppDownloadSection release={androidRelease} />
 
         {/* ===================================================================
             FINAL CALL TO ACTION
@@ -558,6 +597,12 @@ export function EditorialLandingPage() {
               className="transition-colors hover:text-[var(--landing-ink)] focus-visible:rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Privacy Policy
+            </Link>
+            <Link
+              href="/delete-account"
+              className="transition-colors hover:text-[var(--landing-ink)] focus-visible:rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Delete Account
             </Link>
             <Link
               href="/login"

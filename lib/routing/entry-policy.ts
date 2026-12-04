@@ -7,21 +7,27 @@ import type { NextRequest } from "next/server";
  */
 export const APP_SHELL_HEADER = "x-folion-app-shell";
 export const APP_SHELL_COOKIE = "folion_app_shell";
+export const FOLION_ANDROID_UA_TOKEN = "FolionAndroidApp";
+export const PWA_START_SOURCE_PARAM = "pwa";
 
 export type RootEntrySurface = "landing" | "login";
 
 export type RootEntryReason =
   | "native-app-shell-header"
   | "native-app-shell-cookie"
+  | "native-app-shell-ua"
+  | "installed-pwa-start-url"
   | "client-hint-mobile"
   | "mobile-browser-ua"
   | "desktop-browser";
 
 export interface RootEntrySignals {
-  /** Explicit signal injected by a future native or installed mobile app shell. */
+  /** Explicit signal injected by a native or installed mobile app shell. */
   appShellHeader?: string | null;
-  /** Persistent cookie that an installed mobile shell can set on session bootstrap. */
+  /** Persistent cookie set by the installed Android app or standalone PWA. */
   appShellCookie?: string | null;
+  /** Launch query parameter (`?source=pwa`) from the installed PWA manifest start_url. */
+  sourceParam?: string | null;
   /** Structured Chromium Client Hint (`?1` for mobile handheld, `?0` for desktop/tablet). */
   secChUaMobile?: string | null;
   /** Conservative fallback User-Agent string for browsers without Client Hints (e.g., iOS Safari). */
@@ -73,6 +79,15 @@ export function resolveUnauthenticatedRootSurface(
     return { surface: "login", reason: "native-app-shell-cookie" };
   }
 
+  const ua = signals.userAgent ?? "";
+  if (ua && ua.includes(FOLION_ANDROID_UA_TOKEN)) {
+    return { surface: "login", reason: "native-app-shell-ua" };
+  }
+
+  if (signals.sourceParam?.trim().toLowerCase() === PWA_START_SOURCE_PARAM) {
+    return { surface: "login", reason: "installed-pwa-start-url" };
+  }
+
   const chMobile = signals.secChUaMobile?.trim();
   if (chMobile === "?1") {
     return { surface: "login", reason: "client-hint-mobile" };
@@ -81,7 +96,6 @@ export function resolveUnauthenticatedRootSurface(
     return { surface: "landing", reason: "desktop-browser" };
   }
 
-  const ua = signals.userAgent ?? "";
   if (ua && MOBILE_HANDHELD_UA_REGEX.test(ua)) {
     return { surface: "login", reason: "mobile-browser-ua" };
   }
@@ -91,11 +105,13 @@ export function resolveUnauthenticatedRootSurface(
 
 export function extractEntrySignalsFromHeaders(
   headersLike: { get(name: string): string | null },
-  appShellCookie?: string | null
+  appShellCookie?: string | null,
+  sourceParam?: string | null
 ): RootEntrySignals {
   return {
     appShellHeader: headersLike.get(APP_SHELL_HEADER),
     appShellCookie: appShellCookie ?? null,
+    sourceParam: sourceParam ?? null,
     secChUaMobile: headersLike.get("sec-ch-ua-mobile"),
     userAgent: headersLike.get("user-agent"),
   };
@@ -106,7 +122,8 @@ export function extractEntrySignalsFromRequest(
 ): RootEntrySignals {
   return extractEntrySignalsFromHeaders(
     request.headers,
-    request.cookies.get(APP_SHELL_COOKIE)?.value ?? null
+    request.cookies.get(APP_SHELL_COOKIE)?.value ?? null,
+    request.nextUrl.searchParams.get("source")
   );
 }
 

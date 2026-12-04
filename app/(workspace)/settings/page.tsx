@@ -67,6 +67,11 @@ import type {
   QuizPreferences,
   ThemePreference,
 } from "@/types/storage";
+import { deleteOwnAccountAction } from "@/features/auth/actions";
+import { PasswordInput } from "@/components/auth/password-input";
+import { clearServiceWorkerCaches } from "@/components/pwa/pwa-runtime";
+import { navigateAcrossAuthBoundary } from "@/lib/routing/auth-navigation";
+import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -102,6 +107,7 @@ type ActiveSettingsSheet =
   | "backup"
   | "storage"
   | "cache"
+  | "delete-account"
   | null;
 
 export default function SettingsPage() {
@@ -113,6 +119,23 @@ export default function SettingsPage() {
     React.useState<ActiveSettingsSheet>(null);
   const [legalOpen, setLegalOpen] = React.useState(false);
   const [legalDoc, setLegalDoc] = React.useState<LegalDocId>("terms");
+  const [deletePassword, setDeletePassword] = React.useState("");
+  const [deleteConfirmText, setDeleteConfirmText] = React.useState("");
+  const [deleteError, setDeleteError] = React.useState<string | null>(null);
+  const [isDeletingAccount, setIsDeletingAccount] = React.useState(false);
+  const deleteLockRef = React.useRef(false);
+
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("deleteAccount") !== "1") return;
+    const frame = window.requestAnimationFrame(() => {
+      setActiveSheet("delete-account");
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+    };
+  }, []);
 
   const openLegal = (doc: LegalDocId) => {
     setLegalDoc(doc);
@@ -272,6 +295,52 @@ export default function SettingsPage() {
     });
   };
 
+  const resetDeleteAccountForm = () => {
+    setDeletePassword("");
+    setDeleteConfirmText("");
+    setDeleteError(null);
+  };
+
+  const handleDeleteAccount = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (deleteLockRef.current) return;
+    deleteLockRef.current = true;
+    setIsDeletingAccount(true);
+    setDeleteError(null);
+
+    try {
+      const res = await deleteOwnAccountAction({
+        password: deletePassword,
+        confirmation: deleteConfirmText,
+      });
+
+      if (!res.ok) {
+        deleteLockRef.current = false;
+        setIsDeletingAccount(false);
+        playSound("error");
+        setDeleteError(res.error ?? "Unable to delete your account.");
+        return;
+      }
+
+      // Wipe local device data & caches before leaving the authenticated boundary
+      resetLocalStudyProgress(userId);
+      revokeAllStudyImageObjectUrls();
+      await Promise.allSettled([
+        clearAllContentCache(),
+        clearServiceWorkerCaches(),
+      ]);
+
+      navigateAcrossAuthBoundary("/login?deleted=1");
+    } catch {
+      deleteLockRef.current = false;
+      setIsDeletingAccount(false);
+      playSound("error");
+      setDeleteError(
+        "Unable to reach the server right now. Check your connection and try again."
+      );
+    }
+  };
+
   const pendingImportBookmarks = pendingImport
     ? pendingImport.bookmarkedReviewers.length +
       pendingImport.bookmarkedQuestions.length
@@ -392,6 +461,21 @@ export default function SettingsPage() {
           value={`v${LEGAL_VERSIONS.privacy}`}
           icon={PrivacyDocIcon}
           onClick={() => openLegal("privacy")}
+        />
+      </ConfigRowGroup>
+
+      {/* Account Management Group */}
+      <ConfigRowGroup heading="Account">
+        <ConfigRow
+          label="Delete account"
+          hint="Permanently remove your account, study materials, and uploaded images"
+          value="Permanent"
+          icon={DeleteIcon}
+          tone="destructive"
+          onClick={() => {
+            resetDeleteAccountForm();
+            setActiveSheet("delete-account");
+          }}
         />
       </ConfigRowGroup>
 
@@ -798,6 +882,107 @@ export default function SettingsPage() {
             </Button>
           </div>
         </div>
+      </AdaptiveSheet>
+
+      {/* Delete Account Sheet */}
+      <AdaptiveSheet
+        open={activeSheet === "delete-account"}
+        onOpenChange={(open) => {
+          if (isDeletingAccount) return;
+          if (!open) {
+            resetDeleteAccountForm();
+          }
+          setActiveSheet(open ? "delete-account" : null);
+        }}
+        title="Delete your account?"
+        description="This permanently deletes your Folion account and cannot be undone."
+        size="sm"
+      >
+        <form onSubmit={handleDeleteAccount} className="space-y-4" noValidate>
+          <div className="rounded-[14px] border border-destructive/30 bg-destructive-soft px-3.5 py-3 text-xs leading-relaxed text-destructive-text">
+            <p className="font-semibold">What will be permanently deleted:</p>
+            <ul className="mt-1.5 list-disc space-y-1 pl-4">
+              <li>Your account credentials and authentication record</li>
+              <li>
+                All subjects, topics, reviewer notes, quiz questions, and
+                flashcards
+              </li>
+              <li>
+                All private images uploaded to Cloudflare R2 and legacy storage
+              </li>
+              <li>
+                Local study progress, drafts, and offline caches on this device
+              </li>
+            </ul>
+          </div>
+
+          {deleteError ? (
+            <div
+              role="alert"
+              className="rounded-[12px] border border-destructive/35 bg-destructive-soft px-3.5 py-2.5 text-xs text-destructive-text"
+            >
+              {deleteError}
+            </div>
+          ) : null}
+
+          <div className="space-y-2">
+            <Label htmlFor="delete-account-password">Current password</Label>
+            <PasswordInput
+              id="delete-account-password"
+              autoComplete="current-password"
+              placeholder="Enter your current password"
+              value={deletePassword}
+              onChange={(e) => setDeletePassword(e.target.value)}
+              disabled={isDeletingAccount}
+              required
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="delete-account-confirm">
+              Type <span className="font-semibold text-foreground">DELETE</span>{" "}
+              to confirm
+            </Label>
+            <Input
+              id="delete-account-confirm"
+              type="text"
+              autoComplete="off"
+              autoCapitalize="characters"
+              placeholder="DELETE"
+              value={deleteConfirmText}
+              onChange={(e) => setDeleteConfirmText(e.target.value)}
+              disabled={isDeletingAccount}
+              required
+            />
+          </div>
+
+          <ModalActionFooter layout="pair">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                resetDeleteAccountForm();
+                setActiveSheet(null);
+              }}
+              disabled={isDeletingAccount}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="destructive"
+              loading={isDeletingAccount}
+              loadingText="Deleting account..."
+              disabled={
+                isDeletingAccount ||
+                deletePassword.length === 0 ||
+                deleteConfirmText.trim() !== "DELETE"
+              }
+            >
+              Delete permanently
+            </Button>
+          </ModalActionFooter>
+        </form>
       </AdaptiveSheet>
 
       <LegalCenterDialog

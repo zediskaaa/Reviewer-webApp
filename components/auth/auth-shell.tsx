@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BrandMark } from "@/components/ui/brand-mark";
 import { ThemeToggleButton } from "@/components/ui/theme-toggle-button";
+import { MobileInstallPromptLink } from "@/components/landing/mobile-app-download";
 
 interface AuthShellProps {
   title: string;
@@ -73,8 +74,11 @@ export function AuthShell({
         {footer ? (
           <div className="folio-auth-footer text-center text-sm text-muted-foreground">
             {footer}
+            <MobileInstallPromptLink />
           </div>
-        ) : null}
+        ) : (
+          <MobileInstallPromptLink className="mt-4" />
+        )}
       </div>
     </div>
   );

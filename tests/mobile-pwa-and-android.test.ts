@@ -1,0 +1,331 @@
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { describe, expect, it } from "vitest";
+import manifest from "@/app/manifest";
+import {
+  extractEntrySignalsFromHeaders,
+  FOLION_ANDROID_UA_TOKEN,
+  PWA_START_SOURCE_PARAM,
+  resolveUnauthenticatedRootSurface,
+} from "@/lib/routing/entry-policy";
+import {
+  formatApkFileSize,
+  parseGitHubReleaseToAndroidInfo,
+} from "@/lib/mobile/android-release";
+import { deleteAccountSchema } from "@/lib/validation/schemas";
+import { BackNavigationStack } from "@/hooks/use-back-navigation-layer";
+import { LEGAL_DOCUMENTS } from "@/lib/legal/policies";
+
+const ROOT = path.resolve(__dirname, "..");
+
+function readRepoFile(relativePath: string): string {
+  return fs.readFileSync(path.join(ROOT, relativePath), "utf8");
+}
+
+describe("Android & installed iPhone/iPad PWA entry routing policy", () => {
+  it("routes FolionAndroidApp user-agent directly to /login regardless of desktop-like UA flags", () => {
+    const decision = resolveUnauthenticatedRootSurface({
+      userAgent: `Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 ${FOLION_ANDROID_UA_TOKEN}/1.0`,
+      secChUaMobile: "?0",
+    });
+
+    expect(decision).toEqual({
+      surface: "login",
+      reason: "native-app-shell-ua",
+    });
+  });
+
+  it("routes installed iPhone/iPad PWA start_url (?source=pwa) directly to /login even on iPadOS desktop-class UA", () => {
+    const headers = new Headers({
+      "user-agent":
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+      "sec-ch-ua-mobile": "?0",
+    });
+
+    const signals = extractEntrySignalsFromHeaders(
+      headers,
+      null,
+      PWA_START_SOURCE_PARAM
+    );
+
+    expect(resolveUnauthenticatedRootSurface(signals)).toEqual({
+      surface: "login",
+      reason: "installed-pwa-start-url",
+    });
+  });
+
+  it("still shows the editorial landing page on ordinary desktop and iPad Safari without PWA source or app-shell cookie", () => {
+    const headers = new Headers({
+      "user-agent":
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+      "sec-ch-ua-mobile": "?0",
+    });
+
+    const signals = extractEntrySignalsFromHeaders(headers, null, null);
+    expect(resolveUnauthenticatedRootSurface(signals)).toEqual({
+      surface: "landing",
+      reason: "desktop-browser",
+    });
+  });
+});
+
+describe("Native Android Back button integration with BackNavigationStack", () => {
+  it("unwinds nested sheets/dialogs in LIFO order and respects dirty-editor 'stay' guards", () => {
+    const pushed: string[] = [];
+    const popped: Array<string | undefined> = [];
+    const stack = new BackNavigationStack({
+      pushSentinel: (id) => {
+        pushed.push(id);
+        return true;
+      },
+      popSentinel: (id) => {
+        popped.push(id);
+        return true;
+      },
+    });
+    const closed: string[] = [];
+    let guardBlocks = true;
+
+    stack.register("base-sheet", () => {
+      closed.push("base-sheet");
+    });
+    stack.register("editor", () => {
+      if (guardBlocks) {
+        closed.push("prompt-unsaved");
+        return "stay";
+      }
+      closed.push("editor-closed");
+    });
+
+    expect(stack.depth).toBe(2);
+
+    // First Back press hits dirty editor guard -> keeps layer open
+    expect(stack.handleNativeBack()).toBe(true);
+    expect(closed).toEqual(["prompt-unsaved"]);
+    expect(stack.depth).toBe(2);
+
+    // Once user confirms discard -> Back closes editor layer
+    guardBlocks = false;
+    expect(stack.handleNativeBack()).toBe(true);
+    expect(closed).toEqual(["prompt-unsaved", "editor-closed"]);
+    expect(stack.depth).toBe(1);
+
+    // Next Back press closes base sheet
+    expect(stack.handleNativeBack()).toBe(true);
+    expect(closed).toEqual(["prompt-unsaved", "editor-closed", "base-sheet"]);
+    expect(stack.depth).toBe(0);
+
+    // Empty stack returns false so NativeAppBridge can fall back to history.back / minimizeApp
+    expect(stack.handleNativeBack()).toBe(false);
+    expect(pushed).toEqual(["base-sheet", "editor"]);
+    expect(popped.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("PWA Manifest, Service Worker & Mobile Icon Assets", () => {
+  it("exposes a valid standalone web app manifest with official icons and ?source=pwa start_url", () => {
+    const m = manifest();
+    expect(m.name).toContain("Folion");
+    expect(m.short_name).toBe("Folion");
+    expect(m.display).toBe("standalone");
+    expect(m.start_url).toBe(`/?source=${PWA_START_SOURCE_PARAM}`);
+    expect(Array.isArray(m.icons)).toBe(true);
+    expect(m.icons?.some((icon) => icon.sizes === "192x192")).toBe(true);
+    expect(m.icons?.some((icon) => icon.sizes === "512x512")).toBe(true);
+    expect(m.icons?.some((icon) => icon.purpose === "maskable")).toBe(true);
+
+    // Verify all declared public icon files exist on disk
+    for (const icon of m.icons ?? []) {
+      const filePath = path.join(ROOT, "public", icon.src.replace(/^\//, ""));
+      expect(fs.existsSync(filePath)).toBe(true);
+    }
+    expect(
+      fs.existsSync(path.join(ROOT, "public/icons/apple-touch-icon-180.png"))
+    ).toBe(true);
+  });
+
+  it("enforces strict static-only Service Worker caching (never caches /api, /auth, or RSC payloads)", () => {
+    const sw = readRepoFile("public/sw.js");
+    expect(sw).toContain('pathname.startsWith("/api/")');
+    expect(sw).toContain('pathname.startsWith("/auth/")');
+    expect(sw).toContain('request.headers.get("RSC")');
+    expect(sw).toContain('request.headers.get("Next-Action")');
+    expect(sw).toContain("CLEAR_RUNTIME_CACHES");
+    expect(sw).toContain('"/offline"');
+    // Only caches immutable Next.js static bundles and public brand assets
+    expect(sw).toContain('pathname.startsWith("/_next/static/")');
+  });
+});
+
+describe("Android Capacitor project hardening & Play Store compliance invariants", () => {
+  it("enforces HTTPS-only Capacitor config with production debugging disabled and offline fallback", () => {
+    const capConfig = readRepoFile("capacitor.config.ts");
+    expect(capConfig).toContain('appId: "app.folionz.android"');
+    expect(capConfig).toContain('url: PRODUCTION_URL');
+    expect(capConfig).toContain('https://folionz.vercel.app');
+    expect(capConfig).toContain("cleartext: false");
+    expect(capConfig).toContain("allowMixedContent: false");
+    expect(capConfig).toContain("webContentsDebuggingEnabled: false");
+    expect(capConfig).toContain('errorPath: "offline.html"');
+    expect(capConfig).toContain(`appendUserAgent: "${FOLION_ANDROID_UA_TOKEN}/1.0"`);
+  });
+
+  it("targets Android 16 (API 36), minSdk 24, minimal permissions, no cleartext, no backup, and BuildConfig.DEBUG guard", () => {
+    const vars = readRepoFile("android/variables.gradle");
+    expect(vars).toContain("minSdkVersion = 24");
+    expect(vars).toContain("compileSdkVersion = 36");
+    expect(vars).toContain("targetSdkVersion = 36");
+
+    const manifestXml = readRepoFile("android/app/src/main/AndroidManifest.xml");
+    const permissions = Array.from(
+      manifestXml.matchAll(/<uses-permission\s+android:name="([^"]+)"/g),
+      (m) => m[1]
+    );
+    expect(permissions.sort()).toEqual([
+      "android.permission.ACCESS_NETWORK_STATE",
+      "android.permission.INTERNET",
+    ]);
+    expect(manifestXml).toContain('android:allowBackup="false"');
+    expect(manifestXml).toContain('android:usesCleartextTraffic="false"');
+    expect(manifestXml).toContain('android:networkSecurityConfig="@xml/network_security_config"');
+    expect(manifestXml).toContain('android:windowSoftInputMode="adjustResize"');
+
+    const netSec = readRepoFile(
+      "android/app/src/main/res/xml/network_security_config.xml"
+    );
+    expect(netSec).toContain('cleartextTrafficPermitted="false"');
+
+    const mainActivity = readRepoFile(
+      "android/app/src/main/java/app/folionz/android/MainActivity.java"
+    );
+    expect(mainActivity).toContain(
+      "WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)"
+    );
+    expect(mainActivity).toContain("setAllowFileAccess(false)");
+    expect(mainActivity).toContain("setAllowUniversalAccessFromFileURLs(false)");
+    expect(mainActivity).toContain("MIXED_CONTENT_NEVER_ALLOW");
+
+    const appGradle = readRepoFile("android/app/build.gradle");
+    expect(appGradle).toContain("minifyEnabled true");
+    expect(appGradle).toContain("shrinkResources true");
+    expect(appGradle).toContain("debuggable false");
+    expect(appGradle).toContain("Release signing credentials are missing");
+
+    // Ensure Capacitor's stock Android robot drawable-v24 never overrides Folion's official adaptive icon
+    expect(
+      fs.existsSync(
+        path.join(
+          ROOT,
+          "android/app/src/main/res/drawable-v24/ic_launcher_foreground.xml"
+        )
+      )
+    ).toBe(false);
+    expect(
+      readRepoFile(
+        "android/app/src/main/res/drawable/ic_launcher_foreground.xml"
+      )
+    ).toContain("M 84 136 C 84 108");
+  });
+
+  it("excludes Android keystores, signing properties, and binary artifacts from Git", () => {
+    const gitignore = readRepoFile(".gitignore");
+    expect(gitignore).toContain("android/keystore/");
+    expect(gitignore).toContain("android/keystore.properties");
+    expect(gitignore).toContain("*.jks");
+    expect(gitignore).toContain("*.keystore");
+    expect(gitignore).toContain("*.apk");
+    expect(gitignore).toContain("*.aab");
+  });
+
+  it("publishes valid Digital Asset Links for app.folionz.android", () => {
+    const assetLinks = JSON.parse(
+      readRepoFile("public/.well-known/assetlinks.json")
+    ) as Array<{
+      target: {
+        namespace: string;
+        package_name: string;
+        sha256_cert_fingerprints: string[];
+      };
+    }>;
+    expect(assetLinks).toHaveLength(1);
+    expect(assetLinks[0]?.target.namespace).toBe("android_app");
+    expect(assetLinks[0]?.target.package_name).toBe("app.folionz.android");
+    expect(assetLinks[0]?.target.sha256_cert_fingerprints[0]).toMatch(
+      /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/
+    );
+  });
+});
+
+describe("Self-service account deletion & Android APK release metadata", () => {
+  it("validates strict password + uppercase DELETE confirmation for self-service account deletion", () => {
+    expect(
+      deleteAccountSchema.safeParse({
+        password: "MyPassword123",
+        confirmation: "DELETE",
+      }).success
+    ).toBe(true);
+
+    expect(
+      deleteAccountSchema.safeParse({
+        password: "MyPassword123",
+        confirmation: "delete",
+      }).success
+    ).toBe(false);
+
+    expect(
+      deleteAccountSchema.safeParse({
+        password: "",
+        confirmation: "DELETE",
+      }).success
+    ).toBe(false);
+  });
+
+  it("reflects Android app, iPhone/iPad PWA, SW static cache, and self-service account deletion in legal policies", () => {
+    const privacyText = JSON.stringify(LEGAL_DOCUMENTS.privacy);
+    const termsText = JSON.stringify(LEGAL_DOCUMENTS.terms);
+    expect(privacyText).toContain("/delete-account");
+    expect(privacyText).toContain("Service Worker");
+    expect(privacyText).toContain("Android application");
+    expect(privacyText).toContain("Progressive Web App");
+    expect(termsText).toContain("/delete-account");
+  });
+
+  it("parses GitHub Releases rolling android-latest payload cleanly with zero Supabase dependency", () => {
+    const parsed = parseGitHubReleaseToAndroidInfo(
+      {
+        tag_name: "android-latest",
+        name: "Folion Android v1.0.14",
+        html_url:
+          "https://github.com/zediskaaa/Reviewer-webApp/releases/tag/android-latest",
+        published_at: "2026-12-04T11:00:00Z",
+        body: "SHA-256: `0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef`",
+        assets: [
+          {
+            name: "folion-android-latest.apk",
+            size: 4_850_000,
+            updated_at: "2026-12-04T11:01:00Z",
+            browser_download_url:
+              "https://github.com/zediskaaa/Reviewer-webApp/releases/download/android-latest/folion-android-latest.apk",
+          },
+        ],
+      },
+      "https://github.com/zediskaaa/Reviewer-webApp/releases/tag/android-latest",
+      {
+        versionName: "1.0.14",
+        versionCode: 114,
+        sizeBytes: 4_850_000,
+        sha256:
+          "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        updatedAt: "2026-12-04T11:01:00Z",
+        commitSha: "abcdef1234567890",
+      }
+    );
+
+    expect(parsed.available).toBe(true);
+    expect(parsed.source).toBe("github-release");
+    expect(parsed.versionName).toBe("1.0.14");
+    expect(parsed.versionCode).toBe(114);
+    expect(formatApkFileSize(parsed.sizeBytes)).toBe("4.6 MB");
+    expect(parsed.apkUrl).toContain("folion-android-latest.apk");
+  });
+});

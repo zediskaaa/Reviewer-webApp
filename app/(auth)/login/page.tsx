@@ -37,6 +37,7 @@ function LoginFormContent() {
   const nextParam = searchParams.get("next");
   const errorParam = searchParams.get("error");
   const resetSuccess = searchParams.get("reset") === "1";
+  const deletedSuccess = searchParams.get("deleted") === "1";
 
   const initialBannerError =
     errorParam === "suspended"
@@ -202,6 +203,18 @@ function LoginFormContent() {
         </>
       }
     >
+      {deletedSuccess && !formError && phase === "idle" ? (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-[14px] border border-success/30 bg-success-soft px-4 py-3 text-sm text-success-text"
+        >
+          <SuccessIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>
+            Your account and associated study data have been permanently deleted.
+          </span>
+        </div>
+      ) : null}
+
       {resetSuccess && !formError && phase === "idle" ? (
         <div
           role="status"

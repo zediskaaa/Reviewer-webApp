@@ -11,6 +11,7 @@ import { WorkspaceProvider } from "@/components/providers/workspace-provider";
 import { AppShell } from "@/components/layout/app-shell";
 import { OverviewBento } from "@/components/dashboard/overview-bento";
 import { EditorialLandingPage } from "@/components/landing/editorial-landing-page";
+import { resolveLatestAndroidRelease } from "@/lib/mobile/android-release";
 
 export const dynamic = "force-dynamic";
 
@@ -48,7 +49,11 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function RootPage() {
+export default async function RootPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ source?: string | string[] }>;
+}) {
   const auth = await getVerifiedAuthState();
 
   if (auth.status === "suspended") {
@@ -76,18 +81,26 @@ export default async function RootPage() {
     );
   }
 
-  // Defense-in-depth entry check matching proxy.ts: mobile browsers & future native
-  // mobile shells proceed directly to the login panel while desktop browsers see the landing page.
-  const [headerStore, cookieStore] = await Promise.all([headers(), cookies()]);
+  // Defense-in-depth entry check matching proxy.ts: mobile browsers, Android app,
+  // and installed iPhone/iPad PWAs proceed directly to login while desktop browsers see the landing page.
+  const [headerStore, cookieStore, resolvedSearch] = await Promise.all([
+    headers(),
+    cookies(),
+    searchParams ?? Promise.resolve(undefined),
+  ]);
+  const rawSource = resolvedSearch?.source;
+  const sourceParam = Array.isArray(rawSource) ? rawSource[0] : rawSource;
   const decision = resolveUnauthenticatedRootSurface(
     extractEntrySignalsFromHeaders(
       headerStore,
-      cookieStore.get(APP_SHELL_COOKIE)?.value ?? null
+      cookieStore.get(APP_SHELL_COOKIE)?.value ?? null,
+      sourceParam ?? null
     )
   );
   if (decision.surface === "login") {
     redirect("/login");
   }
 
-  return <EditorialLandingPage />;
+  const androidRelease = await resolveLatestAndroidRelease();
+  return <EditorialLandingPage androidRelease={androidRelease} />;
 }

@@ -1,13 +1,17 @@
 "use server";
 
 import { headers } from "next/headers";
-import type { User } from "@supabase/supabase-js";
+import { createClient as createSupabaseJsClient, type User } from "@supabase/supabase-js";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
-import { hasSupabaseSecretKey } from "@/lib/supabase/env";
+import { getVerifiedAuthState } from "@/lib/supabase/auth";
+import { getSupabaseEnv, hasSupabaseSecretKey } from "@/lib/supabase/env";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
 import {
   isUserEmailVerified,
   isUserSuspended,
 } from "@/lib/supabase/auth-helpers";
+import { deleteAllUserR2Objects } from "@/lib/r2/client";
+import { getFriendlyErrorMessage } from "@/lib/ui/errors";
 import {
   getBrevoConfig,
   getMissingBrevoDeliveryVars,
@@ -19,6 +23,7 @@ import {
 } from "@/lib/email/templates";
 import { checkEmailRateLimit } from "@/lib/email/rate-limit";
 import {
+  deleteAccountSchema,
   forgotPasswordSchema,
   registerSchema,
 } from "@/lib/validation/schemas";
@@ -444,4 +449,147 @@ export async function requestPasswordResetAction(input: {
   }
 
   return { ok: true, message: genericSuccess, provider: "brevo" };
+}
+
+export interface DeleteOwnAccountResult {
+  ok: boolean;
+  error?: string;
+  message?: string;
+}
+
+/**
+ * Permanently deletes the currently authenticated user's account and all
+ * associated study data (Supabase Auth user, cascading PostgreSQL records,
+ * private Cloudflare R2 objects, and legacy Supabase Storage objects).
+ *
+ * Requires current password re-authentication and explicit "DELETE" keyword
+ * confirmation. Satisfies Google Play's in-app self-service account deletion
+ * policy without exposing admin credentials to the client.
+ */
+export async function deleteOwnAccountAction(input: {
+  password: string;
+  confirmation: string;
+}): Promise<DeleteOwnAccountResult> {
+  const parsed = deleteAccountSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error:
+        parsed.error.issues[0]?.message ??
+        'Enter your password and type "DELETE" to confirm.',
+    };
+  }
+
+  const auth = await getVerifiedAuthState();
+  if (auth.status !== "verified" || !auth.userId || !auth.email) {
+    return {
+      ok: false,
+      error: "Sign in to a verified account before deleting your account.",
+    };
+  }
+
+  const rate = checkEmailRateLimit(`delete-account:${auth.userId}`, {
+    maxAttempts: 5,
+    windowMs: 15 * 60 * 1000,
+  });
+  if (!rate.allowed) {
+    return {
+      ok: false,
+      error:
+        "Too many deletion attempts. Wait a few minutes before trying again.",
+    };
+  }
+
+  if (!hasSupabaseSecretKey()) {
+    return {
+      ok: false,
+      error:
+        "Self-service account deletion is temporarily unavailable because server admin credentials are not configured.",
+    };
+  }
+
+  // Re-verify the caller's current password using an ephemeral, non-persisting
+  // Supabase client so cookies are never mutated before deletion succeeds.
+  const { url, publishableKey } = getSupabaseEnv();
+  const verifyClient = createSupabaseJsClient(url, publishableKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  });
+
+  const { data: reauthData, error: reauthError } =
+    await verifyClient.auth.signInWithPassword({
+      email: auth.email,
+      password: parsed.data.password,
+    });
+
+  if (reauthError || !reauthData.user || reauthData.user.id !== auth.userId) {
+    return {
+      ok: false,
+      error: "Incorrect password. Enter your current password to confirm.",
+    };
+  }
+
+  const adminClient = createAdminSupabaseClient();
+
+  // 1. Purge all private files belonging to this user in Cloudflare R2.
+  try {
+    await deleteAllUserR2Objects(auth.userId);
+  } catch {
+    // Proceed even if user has no uploaded R2 files
+  }
+
+  // 2. Remove any pre-migration legacy files in Supabase Storage (`study-images`).
+  try {
+    let offset = 0;
+    const limit = 100;
+    for (let page = 0; page < 20; page += 1) {
+      const { data: objects } = await adminClient.storage
+        .from("study-images")
+        .list(auth.userId, { limit, offset });
+      if (!objects || objects.length === 0) break;
+      const paths = objects
+        .filter((obj) => Boolean(obj.name))
+        .map((obj) => `${auth.userId}/${obj.name}`);
+      if (paths.length > 0) {
+        await adminClient.storage.from("study-images").remove(paths);
+      }
+      if (objects.length < limit) break;
+      offset += limit;
+    }
+  } catch {
+    // Proceed even if legacy storage bucket is empty
+  }
+
+  // 3. Hard-delete the Supabase Auth account (cascades all PostgreSQL rows).
+  const { error: deleteError } = await adminClient.auth.admin.deleteUser(
+    auth.userId,
+    false
+  );
+
+  if (deleteError) {
+    return {
+      ok: false,
+      error: getFriendlyErrorMessage(
+        deleteError.message,
+        "Unable to delete your account right now. Please try again."
+      ),
+    };
+  }
+
+  // 4. Clear server-side auth session cookies cleanly.
+  try {
+    const serverClient = await createServerSupabaseClient();
+    await serverClient.auth.signOut();
+  } catch {
+    // Session is already invalidated by user deletion
+  }
+
+  return {
+    ok: true,
+    message:
+      "Your account and associated study data have been permanently deleted.",
+  };
 }

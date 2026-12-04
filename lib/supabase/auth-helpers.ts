@@ -12,6 +12,7 @@ const ALLOWED_REDIRECT_PREFIXES = [
   "/reset-password",
   "/terms",
   "/privacy",
+  "/delete-account",
   "/admin",
 ] as const;
 

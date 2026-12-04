@@ -4,6 +4,8 @@ import { ThemeProvider } from "@/components/providers/theme-provider";
 import { AppToaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { NavigationProgress } from "@/components/ui/navigation-progress";
+import { PwaRuntime } from "@/components/pwa/pwa-runtime";
+import { NativeAppBridge } from "@/components/mobile/native-app-bridge";
 import "./globals.css";
 
 const dmSans = DM_Sans({
@@ -31,6 +33,28 @@ const instrumentSerif = Instrument_Serif({
 export const metadata: Metadata = {
   metadataBase: new URL("https://folionz.vercel.app"),
   applicationName: "folionz",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: "Folion",
+    statusBarStyle: "black-translucent",
+  },
+  formatDetection: {
+    telephone: false,
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [
+      {
+        url: "/icons/apple-touch-icon-180.png",
+        sizes: "180x180",
+        type: "image/png",
+      },
+    ],
+  },
   title: {
     default: "folionz — Your knowledge, organized.",
     template: "%s · folionz",
@@ -128,6 +152,8 @@ export default function RootLayout({
         <ThemeProvider>
           <TooltipProvider delayDuration={250} skipDelayDuration={120}>
             <NavigationProgress />
+            <NativeAppBridge />
+            <PwaRuntime />
             {children}
             <AppToaster />
           </TooltipProvider>

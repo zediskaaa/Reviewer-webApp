@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <title>folionz — Offline</title>
+    <style>
+      :root {
+        --bg: #f8f6f9;
+        --surface: #ffffff;
+        --ink: #141414;
+        --muted: #595959;
+        --border: #e5e5e5;
+        --brand: #7054e8;
+        --brand-soft: #ede8fc;
+        --brand-text: #5b3fd6;
+        --primary: #141414;
+        --primary-fg: #ffffff;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0e0e11;
+          --surface: #17171c;
+          --ink: #f5f5f7;
+          --muted: #b0b0bc;
+          --border: #272731;
+          --brand: #8b72f5;
+          --brand-soft: rgba(139, 114, 245, 0.16);
+          --brand-text: #c4b5fd;
+          --primary: #f5f5f7;
+          --primary-fg: #141414;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      main {
+        min-height: 100dvh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: calc(24px + env(safe-area-inset-top, 0px)) 20px
+          calc(24px + env(safe-area-inset-bottom, 0px));
+      }
+      .card {
+        width: 100%;
+        max-width: 390px;
+        border-radius: 24px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        padding: 32px 24px;
+        text-align: center;
+      }
+      .mark {
+        width: 56px;
+        height: 56px;
+        border-radius: 16px;
+        margin: 0 auto 16px;
+        display: block;
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 12px;
+        border-radius: 999px;
+        background: var(--brand-soft);
+        color: var(--brand-text);
+        font-size: 12px;
+        font-weight: 600;
+        margin-bottom: 12px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 20px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+      }
+      p {
+        margin: 0;
+        font-size: 14px;
+        line-height: 1.6;
+        color: var(--muted);
+      }
+      button {
+        margin-top: 22px;
+        width: 100%;
+        min-height: 46px;
+        border: 0;
+        border-radius: 999px;
+        background: var(--primary);
+        color: var(--primary-fg);
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: opacity 150ms ease, transform 120ms ease;
+      }
+      button:active {
+        transform: scale(0.985);
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: default;
+      }
+      .status {
+        margin-top: 12px;
+        min-height: 18px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="card" aria-labelledby="offline-title">
+        <img
+          src="./folion-icon.png"
+          alt="folionz"
+          width="56"
+          height="56"
+          class="mark"
+        />
+        <span class="pill">No internet connection</span>
+        <h1 id="offline-title">Unable to reach folionz</h1>
+        <p>
+          Check your Wi-Fi or mobile data connection. Your locally saved drafts
+          and study progress remain safe on this device and will reconnect
+          automatically once you are back online.
+        </p>
+        <button id="retry-btn" type="button">Try again</button>
+        <p id="status-msg" class="status" role="status" aria-live="polite"></p>
+      </section>
+    </main>
+    <script>
+      (function () {
+        var TARGET = "https://folionz.vercel.app/";
+        var btn = document.getElementById("retry-btn");
+        var status = document.getElementById("status-msg");
+        var busy = false;
+
+        function attemptReconnect() {
+          if (busy) return;
+          busy = true;
+          btn.disabled = true;
+          btn.textContent = "Reconnecting…";
+          status.textContent = "";
+
+          fetch(TARGET + "manifest.webmanifest", {
+            mode: "no-cors",
+            cache: "no-store",
+          })
+            .then(function () {
+              window.location.replace(TARGET);
+            })
+            .catch(function () {
+              busy = false;
+              btn.disabled = false;
+              btn.textContent = "Try again";
+              status.textContent = "Still offline. Waiting for connection…";
+            });
+        }
+
+        btn.addEventListener("click", attemptReconnect);
+        window.addEventListener("online", attemptReconnect);
+      })();
+    </script>
+  </body>
+</html>

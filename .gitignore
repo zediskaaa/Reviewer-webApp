@@ -38,3 +38,19 @@ yarn-error.log*
 # TypeScript
 *.tsbuildinfo
 next-env.d.ts
+
+# Android / Capacitor build outputs & signing secrets (NEVER commit keystores or binaries)
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/build/
+android/local.properties
+android/keystore/
+android/keystore.properties
+*.jks
+*.keystore
+*.apk
+*.aab
+*.idsig
+public/downloads/*.apk
+public/downloads/*.aab

@@ -122,6 +122,16 @@ export const resetPasswordSchema = z
     message: "Passwords do not match",
   });
 
+export const deleteAccountSchema = z.object({
+  password: z.string().min(1, "Enter your current password to confirm."),
+  confirmation: z
+    .string()
+    .trim()
+    .refine((val) => val === "DELETE", {
+      message: 'Type "DELETE" in all caps to confirm permanent deletion.',
+    }),
+});
+
 // ============================================================================
 // USER STUDY CONTENT SCHEMAS
 // ============================================================================

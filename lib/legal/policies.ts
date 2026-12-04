@@ -1,8 +1,8 @@
 export type LegalDocId = "terms" | "privacy";
 
 export const LEGAL_VERSIONS = {
-  terms: "1.0",
-  privacy: "1.0",
+  terms: "1.1",
+  privacy: "1.1",
 } as const;
 
 export const LEGAL_DATES = {
@@ -129,7 +129,7 @@ export const TERMS_DOCUMENT: LegalDocument = {
       blocks: [
         {
           type: "paragraph",
-          text: `These Terms and Conditions ("Terms") govern your access to and use of ${LEGAL_ENTITY.appName}, a web-based personal study workspace for organizing subjects, topics, rich-text reviewers, practice quizzes, and flashcards, operated by ${LEGAL_ENTITY.operatorName} ("we", "us", or "our").`,
+          text: `These Terms and Conditions ("Terms") govern your access to and use of ${LEGAL_ENTITY.appName} (Folion), a personal study workspace available via web browsers, the Folion Android application, and the installable iPhone/iPad Progressive Web App (PWA) for organizing subjects, topics, rich-text reviewers, practice quizzes, and flashcards, operated by ${LEGAL_ENTITY.operatorName} ("we", "us", or "our").`,
         },
         {
           type: "paragraph",
@@ -356,11 +356,11 @@ export const TERMS_DOCUMENT: LegalDocument = {
             },
             {
               lead: "Permanent account deletion:",
-              text: "When an account is permanently deleted by an administrator, the authentication account is removed, all database records owned by that account (subjects, topics, reviewers, questions, flashcards, and media metadata) cascade-delete, and all associated private image objects stored in Cloudflare R2 (and any legacy Supabase Storage objects) are deleted. Permanent deletion cannot be undone.",
+              text: "When you permanently delete your own account from Settings (or when an account is permanently deleted by an administrator), the authentication account is removed, all database records owned by that account (subjects, topics, reviewers, questions, flashcards, and media metadata) cascade-delete, and all associated private image objects stored in Cloudflare R2 (and any legacy Supabase Storage objects) are deleted. Permanent deletion cannot be undone.",
             },
             {
-              lead: "Voluntary stop or deletion request:",
-              text: "You may stop using folionz at any time, delete individual study items yourself, clear local browser data in Settings, or request permanent account deletion through our administrator contact channel.",
+              lead: "Voluntary stop or self-service deletion:",
+              text: "You may stop using folionz at any time, delete individual study items yourself, clear local browser data in Settings, or permanently delete your entire account directly from Settings → Delete account (or via `/delete-account` from any web browser).",
             },
           ],
         },
@@ -441,7 +441,7 @@ export const PRIVACY_DOCUMENT: LegalDocument = {
       blocks: [
         {
           type: "paragraph",
-          text: `This Privacy Policy explains how ${LEGAL_ENTITY.appName}, operated by ${LEGAL_ENTITY.operatorName}, collects, stores, processes, and protects information when you create an account or use our web application across desktop and mobile browsers.`,
+          text: `This Privacy Policy explains how ${LEGAL_ENTITY.appName} (Folion), operated by ${LEGAL_ENTITY.operatorName}, collects, stores, processes, and protects information when you create an account or use our application across desktop browsers, mobile browsers, the Folion Android application, and the installable iPhone/iPad Progressive Web App (PWA).`,
         },
         {
           type: "paragraph",
@@ -577,7 +577,11 @@ export const PRIVACY_DOCUMENT: LegalDocument = {
             },
             {
               lead: "IndexedDB offline cache:",
-              text: "Temporarily caches your workspace catalog (default 15-minute refresh TTL), up to 50 reviewers, up to 50 topic question banks, and up to 60 image blobs (16 MB cap, 7-day TTL) locally in your browser. Signing out automatically clears the IndexedDB content and image caches, and you can also clear cached data or reset local study progress anytime from Settings.",
+              text: "Temporarily caches your workspace catalog (default 15-minute refresh TTL), up to 50 reviewers, up to 50 topic question banks, and up to 60 image blobs (16 MB cap, 7-day TTL) locally in your browser or installed app. Signing out automatically clears the IndexedDB content and image caches, and you can also clear cached data or reset local study progress anytime from Settings.",
+            },
+            {
+              lead: "Static-asset Service Worker cache (PWA):",
+              text: "When used in supported browsers or installed as a Progressive Web App on iPhone or iPad, folionz registers a restricted Service Worker that caches only static UI bundles, brand icons, and the branded offline fallback page. It never caches private `/api/*` endpoints, `/auth/*` routes, authenticated HTML pages, signed image URLs, or personal study content, and its caches are cleared automatically on Sign Out.",
             },
           ],
         },
@@ -676,8 +680,8 @@ export const PRIVACY_DOCUMENT: LegalDocument = {
               text: "You can export local progress as JSON, clear IndexedDB cached content and images, clear quiz history, or reset local study progress directly from Settings at any time.",
             },
             {
-              lead: "Full account deletion:",
-              text: "Self-service one-click account deletion is not yet available inside Settings. To permanently delete your account, submit a request through our privacy contact channel below. When an administrator deletes your account, your authentication record is permanently removed, all owned database rows cascade-delete automatically, and your private files in Cloudflare R2 (and any legacy Supabase Storage files) are purged.",
+              lead: "Full self-service account deletion:",
+              text: "You can permanently delete your entire account at any time inside Settings → Account → Delete account (on web, Android app, or installed iPhone/iPad PWA) or through our public web deletion page at `/delete-account` after confirming your current password and typing DELETE. Deletion immediately removes your authentication record, cascade-deletes all owned database rows, purges your private files in Cloudflare R2 (and any legacy Supabase Storage files), and wipes local study progress and caches on that device. If you cannot access your password, you may reset it via `/forgot-password` or contact our privacy channel below.",
             },
           ],
         },

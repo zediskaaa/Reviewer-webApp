@@ -1,0 +1,177 @@
+name: Android Signed Release (APK & AAB)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "Optional semantic version name (defaults to 1.0.<run_number>)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-android-release:
+    name: Build, Sign & Publish Folion Android Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify Android signing secrets are configured
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASS" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASS" ]; then
+            echo "::error::Missing Android signing secrets. Add ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD in GitHub repository secrets (see docs/MOBILE_RELEASE_AND_PLAY_GUIDE.md)."
+            exit 1
+          fi
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Set up JDK 21 (Eclipse Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Set up Android SDK (API 36)
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0"
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Regenerate official icons and sync Capacitor Android shell
+        run: |
+          npm run assets:mobile
+          npx cap sync android
+
+      - name: Decode upload keystore into ephemeral runner path
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          mkdir -p android/keystore
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/keystore/folion-upload.jks
+          chmod 600 android/keystore/folion-upload.jks
+
+      - name: Compute monotonic release version metadata
+        id: version
+        run: |
+          VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
+          if [ -n "${{ inputs.version_name }}" ]; then
+            VERSION_NAME="${{ inputs.version_name }}"
+          else
+            VERSION_NAME="1.0.${GITHUB_RUN_NUMBER}"
+          fi
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Build signed release APK and Play Store AAB
+        working-directory: android
+        env:
+          FOLION_KEYSTORE_PATH: keystore/folion-upload.jks
+          FOLION_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          FOLION_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          FOLION_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          FOLION_VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          FOLION_VERSION_NAME: ${{ steps.version.outputs.version_name }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease bundleRelease --no-daemon
+
+      - name: Verify signed APK & AAB and generate release metadata
+        id: verify
+        run: |
+          APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
+          AAB_PATH="android/app/build/outputs/bundle/release/app-release.aab"
+          APKSIGNER="${ANDROID_HOME}/build-tools/36.0.0/apksigner"
+
+          "$APKSIGNER" verify --verbose --print-certs "$APK_PATH"
+          jarsigner -verify "$AAB_PATH"
+
+          mkdir -p release-dist
+          cp "$APK_PATH" release-dist/folion-android-latest.apk
+          cp "$AAB_PATH" "release-dist/folion-android-${{ steps.version.outputs.version_name }}.aab"
+
+          SHA256=$(sha256sum release-dist/folion-android-latest.apk | awk '{print $1}')
+          SIZE_BYTES=$(stat -c%s release-dist/folion-android-latest.apk)
+          UPDATED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+
+          cat <<EOF > release-dist/android-release.json
+          {
+            "versionName": "${{ steps.version.outputs.version_name }}",
+            "versionCode": ${{ steps.version.outputs.version_code }},
+            "sizeBytes": ${SIZE_BYTES},
+            "sha256": "${SHA256}",
+            "updatedAt": "${UPDATED_AT}",
+            "commitSha": "${GITHUB_SHA}"
+          }
+          EOF
+
+          echo "sha256=${SHA256}" >> "$GITHUB_OUTPUT"
+          echo "size_bytes=${SIZE_BYTES}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish rolling android-latest GitHub Release for automatic web download updates
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="android-latest"
+          TITLE="Folion Android v${{ steps.version.outputs.version_name }}"
+          NOTES=$(cat <<EOF
+          Automated signed Android release build for **Folion** (\`app.folionz.android\`).
+
+          - **Version**: \`${{ steps.version.outputs.version_name }}\` (versionCode \`${{ steps.version.outputs.version_code }}\`)
+          - **Target SDK**: Android 16 (API 36), Min SDK: Android 7.0 (API 24)
+          - **APK Size**: \`${{ steps.verify.outputs.size_bytes }}\` bytes
+          - **SHA-256**: \`${{ steps.verify.outputs.sha256 }}\`
+          - **Commit**: \`${GITHUB_SHA}\`
+
+          This rolling release is served automatically by the landing page **Download for Android** button (\`/api/download/android\`).
+          EOF
+          )
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES"
+            gh release upload "$TAG" \
+              release-dist/folion-android-latest.apk \
+              release-dist/android-release.json \
+              --clobber
+          else
+            gh release create "$TAG" \
+              release-dist/folion-android-latest.apk \
+              release-dist/android-release.json \
+              --title "$TITLE" \
+              --notes "$NOTES"
+          fi
+
+      - name: Upload signed APK & Play Store AAB workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: folion-android-${{ steps.version.outputs.version_name }}
+          path: |
+            release-dist/folion-android-latest.apk
+            release-dist/folion-android-${{ steps.version.outputs.version_name }}.aab
+            release-dist/android-release.json
+          retention-days: 30
+
+      - name: Clean up ephemeral keystore
+        if: always()
+        run: rm -f android/keystore/folion-upload.jks

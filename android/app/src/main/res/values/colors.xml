@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorPrimary">#6D45BE</color>
+    <color name="colorPrimaryDark">#5B37A6</color>
+    <color name="colorAccent">#9D7CE8</color>
+    <color name="folion_splash_bg">#F8F6F9</color>
+    <color name="folion_window_bg">#F8F6F9</color>
+</resources>

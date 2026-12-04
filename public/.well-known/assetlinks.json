@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.folionz.android",
+      "sha256_cert_fingerprints": [
+        "64:BF:D5:04:18:79:21:95:24:65:81:DA:5F:9C:09:7E:29:7A:2D:C9:8B:15:2A:01:DA:BC:D8:42:67:E0:F7:27"
+      ]
+    }
+  }
+]
