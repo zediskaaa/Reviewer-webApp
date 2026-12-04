@@ -9,6 +9,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import {
   ArrowRight,
   FilePlus2,
+  MoreHorizontal,
   Plus,
   X,
 } from "lucide-react";
@@ -49,7 +50,13 @@ import { Label } from "@/components/ui/label";
 import { SubjectDetailSkeleton } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { IconTooltip } from "@/components/ui/tooltip";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   IncrementalListFooter,
   useIncrementalList,
@@ -525,33 +532,43 @@ function SubjectDetailContent() {
                       <CardTitle className="text-lg font-semibold break-words">
                         {topic.name}
                       </CardTitle>
-                      <IconTooltip label="Edit topic">
-                        <Button
-                          variant="ghost"
-                          size="iconSm"
-                          aria-label={`Edit ${topic.name}`}
-                          onClick={() => openEditTopic(topic)}
-                        >
-                          <EditIcon
-                            className="h-4 w-4 text-muted-foreground"
-                            aria-hidden="true"
-                          />
-                        </Button>
-                      </IconTooltip>
-                      <IconTooltip label="Delete topic">
-                        <Button
-                          variant="ghost"
-                          size="iconSm"
-                          className="text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
-                          aria-label={`Delete ${topic.name}`}
-                          onClick={() => setDeleteTarget(topic)}
-                        >
-                          <DeleteIcon
-                            className="h-4 w-4"
-                            aria-hidden="true"
-                          />
-                        </Button>
-                      </IconTooltip>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="iconSm"
+                            aria-label={`More actions for ${topic.name}`}
+                            className="rounded-full text-muted-foreground hover:text-foreground"
+                          >
+                            <MoreHorizontal
+                              className="h-4 w-4"
+                              aria-hidden="true"
+                            />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start" className="w-40">
+                          <DropdownMenuItem
+                            onSelect={() => openEditTopic(topic)}
+                          >
+                            <EditIcon
+                              className="h-4 w-4 text-muted-foreground"
+                              aria-hidden="true"
+                            />
+                            Edit topic
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            destructive
+                            onSelect={() => setDeleteTarget(topic)}
+                          >
+                            <DeleteIcon
+                              className="h-4 w-4"
+                              aria-hidden="true"
+                            />
+                            Delete topic
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </div>
                     {topic.description ? (
                       <p className="text-sm text-muted-foreground">

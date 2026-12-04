@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import {
-  ArrowRight,
+  Check,
   Database,
   Download,
   History,
@@ -10,6 +10,7 @@ import {
   Monitor,
   Moon,
   RotateCcw,
+  SlidersHorizontal,
   Sparkles,
   Sun,
 } from "lucide-react";
@@ -17,6 +18,7 @@ import {
   DeleteIcon,
   LegalDocumentIcon,
   PrivacyDocIcon,
+  SoundIcon,
   UploadIcon,
   WarningIcon,
 } from "@/components/icons/folion-icons";
@@ -65,12 +67,6 @@ import type {
   QuizPreferences,
   ThemePreference,
 } from "@/types/storage";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -83,7 +79,8 @@ import {
 } from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CollapsibleSection } from "@/components/ui/collapsible-section";
+import { AdaptiveSheet } from "@/components/ui/adaptive-sheet";
+import { ConfigRow, ConfigRowGroup } from "@/components/ui/config-row";
 import { PAGE_STACK_CLASS, PageHeader } from "@/components/layout/page-header";
 import { cn, formatRelativeDate } from "@/lib/utils";
 
@@ -97,11 +94,22 @@ const THEME_OPTIONS: Array<{
   { value: "system", label: "System", icon: Monitor },
 ];
 
+type ActiveSettingsSheet =
+  | "appearance"
+  | "sound"
+  | "study"
+  | "backup"
+  | "storage"
+  | "cache"
+  | null;
+
 export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
   const { userId, refreshCatalog } = useCatalog();
   const { legalConsent } = useWorkspaceAuth();
   const study = useLocalStudy();
+  const [activeSheet, setActiveSheet] =
+    React.useState<ActiveSettingsSheet>(null);
   const [legalOpen, setLegalOpen] = React.useState(false);
   const [legalDoc, setLegalDoc] = React.useState<LegalDocId>("terms");
 
@@ -268,83 +276,213 @@ export default function SettingsPage() {
       pendingImport.bookmarkedQuestions.length
     : 0;
 
+  const themeLabel =
+    THEME_OPTIONS.find((opt) => opt.value === theme)?.label ?? "System";
+  const ThemeIcon =
+    THEME_OPTIONS.find((opt) => opt.value === theme)?.icon ?? Monitor;
+
+  const soundPrefs = study.soundPreferences;
+  const soundSummary =
+    !soundPrefs.enabled || soundPrefs.volume === 0
+      ? "Muted"
+      : `On · ${soundPrefs.volume}%`;
+
+  const studySummary = `${
+    prefs.defaultMode === "exam" ? "Exam" : "Practice"
+  } · ${prefs.defaultQuestionCount} Qs${
+    prefs.defaultTimeLimitMinutes ? ` · ${prefs.defaultTimeLimitMinutes}m` : ""
+  }`;
+
   const totalLocalBookmarks =
     study.bookmarkedReviewers.length + study.bookmarkedQuestions.length;
-  const localProgressSummary = `${totalLocalBookmarks} ${
-    totalLocalBookmarks === 1 ? "bookmark" : "bookmarks"
-  } · ${study.mistakes.length} ${
-    study.mistakes.length === 1 ? "mistake" : "mistakes"
-  } · ${study.quizHistory.length} ${
+  const localProgressSummary = `${totalLocalBookmarks} saved · ${study.quizHistory.length} ${
     study.quizHistory.length === 1 ? "quiz" : "quizzes"
   }`;
 
   const storageSummary = storageUsage
     ? `${formatBytes(storageUsage.usedBytes)} / ${formatBytes(
         storageUsage.quotaBytes || getUserImageQuotaBytes()
-      )} · ${storageUsage.imageCount} ${
-        storageUsage.imageCount === 1 ? "image" : "images"
-      }`
-    : "Check quota & unused image cleanup";
+      )}`
+    : "Loading...";
 
   const cacheSummary = cacheStats
-    ? `${cacheStats.reviewerCount} ${
-        cacheStats.reviewerCount === 1 ? "reviewer" : "reviewers"
-      } · ${cacheStats.totalCachedQuestions} cached questions`
-    : "IndexedDB cache & local reset tools";
-
-  const legalSummary = `Terms v${LEGAL_VERSIONS.terms} · Privacy v${LEGAL_VERSIONS.privacy} · Effective ${LEGAL_DATES.effectiveDate}`;
+    ? `${cacheStats.reviewerCount} notes · ${cacheStats.totalCachedQuestions} Qs`
+    : "Loading...";
 
   return (
-    <div className={cn("mx-auto w-full max-w-[880px]", PAGE_STACK_CLASS)}>
+    <div className={cn("mx-auto w-full max-w-[760px]", PAGE_STACK_CLASS)}>
       <PageHeader title="Settings" />
 
-      {/* Appearance */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle>Appearance</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-            {THEME_OPTIONS.map((opt) => {
-              const Icon = opt.icon;
-              const active = theme === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={(event) => {
-                    const origin = extractElementOrigin(event.currentTarget, {
-                      clientX: event.clientX,
-                      clientY: event.clientY,
-                    });
-                    setTheme(opt.value, origin);
-                  }}
-                  aria-pressed={active}
-                  className={cn(
-                    "flex items-center justify-center gap-2.5 rounded-[16px] border px-4 py-3.5 text-sm font-medium transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.985] cursor-pointer min-h-[48px]",
-                    active
-                      ? "border-brand bg-brand-soft text-brand-text"
-                      : "border-border bg-surface-subtle/60 text-foreground hover:border-border-strong hover:bg-surface-subtle"
-                  )}
-                >
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                  {opt.label}
-                </button>
-              );
-            })}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="application/json,.json"
+        onChange={handleImportFile}
+        className="sr-only"
+        aria-label="Import local study progress JSON file"
+      />
+
+      {/* Preferences Group */}
+      <ConfigRowGroup heading="Preferences">
+        <ConfigRow
+          label="Appearance"
+          value={themeLabel}
+          icon={ThemeIcon}
+          onClick={() => setActiveSheet("appearance")}
+        />
+        <ConfigRow
+          label="Sound & feedback"
+          value={soundSummary}
+          icon={SoundIcon}
+          tone={soundPrefs.enabled && soundPrefs.volume > 0 ? "accent" : "default"}
+          onClick={() => setActiveSheet("sound")}
+        />
+        <ConfigRow
+          label="Default study preferences"
+          value={studySummary}
+          icon={SlidersHorizontal}
+          onClick={() => setActiveSheet("study")}
+        />
+      </ConfigRowGroup>
+
+      {/* Data & Storage Group */}
+      <ConfigRowGroup heading="Data & storage">
+        <ConfigRow
+          label="Local study progress"
+          hint="Export or restore bookmarks, mistakes, and history"
+          value={localProgressSummary}
+          icon={Download}
+          onClick={() => setActiveSheet("backup")}
+        />
+        <ConfigRow
+          label="Private Cloudflare R2 storage"
+          hint={
+            storageUsage
+              ? `${storageUsage.imageCount} uploaded ${
+                  storageUsage.imageCount === 1 ? "image" : "images"
+                }`
+              : "Account image quota and cleanup"
+          }
+          value={storageSummary}
+          icon={ImageIcon}
+          onClick={() => setActiveSheet("storage")}
+        />
+        <ConfigRow
+          label="Cache & device storage"
+          hint="Offline IndexedDB cache and reset controls"
+          value={cacheSummary}
+          icon={Database}
+          onClick={() => setActiveSheet("cache")}
+        />
+      </ConfigRowGroup>
+
+      {/* Legal & Privacy Group */}
+      <ConfigRowGroup heading="Legal & privacy">
+        <ConfigRow
+          label="Terms & Conditions"
+          hint={`Effective ${LEGAL_DATES.effectiveDate}`}
+          value={`v${LEGAL_VERSIONS.terms}`}
+          icon={LegalDocumentIcon}
+          onClick={() => openLegal("terms")}
+        />
+        <ConfigRow
+          label="Privacy Policy"
+          hint="Data storage, cookies & privacy rights"
+          value={`v${LEGAL_VERSIONS.privacy}`}
+          icon={PrivacyDocIcon}
+          onClick={() => openLegal("privacy")}
+        />
+      </ConfigRowGroup>
+
+      {legalConsent ? (
+        <p className="px-1 text-xs text-subtle-foreground tabular-nums">
+          Accepted Terms v{legalConsent.termsVersion} &amp; Privacy v
+          {legalConsent.privacyVersion} on{" "}
+          {new Date(legalConsent.acceptedAt).toLocaleDateString(undefined, {
+            year: "numeric",
+            month: "short",
+            day: "numeric",
+          })}
+          .
+        </p>
+      ) : null}
+
+      {/* Appearance Selection Sheet */}
+      <AdaptiveSheet
+        open={activeSheet === "appearance"}
+        onOpenChange={(open) => setActiveSheet(open ? "appearance" : null)}
+        title="Appearance"
+        description="Choose how Folion looks on this device."
+        size="sm"
+      >
+        <div className="space-y-2">
+          {THEME_OPTIONS.map((opt) => {
+            const Icon = opt.icon;
+            const active = theme === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={(event) => {
+                  const origin = extractElementOrigin(event.currentTarget, {
+                    clientX: event.clientX,
+                    clientY: event.clientY,
+                  });
+                  setTheme(opt.value, origin);
+                }}
+                aria-pressed={active}
+                className={cn(
+                  "flex w-full min-h-[52px] items-center justify-between gap-3 rounded-[16px] border px-4 py-3 text-sm font-medium transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.99] cursor-pointer",
+                  active
+                    ? "border-brand bg-brand-soft/50 text-brand-text"
+                    : "border-border bg-surface-subtle/50 text-foreground hover:border-border-strong hover:bg-surface-subtle"
+                )}
+              >
+                <span className="inline-flex items-center gap-3">
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{opt.label}</span>
+                </span>
+                {active ? (
+                  <Check className="h-4 w-4 shrink-0 text-brand-text" aria-hidden="true" />
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      </AdaptiveSheet>
+
+      {/* Sound & Feedback Sheet */}
+      <AdaptiveSheet
+        open={activeSheet === "sound"}
+        onOpenChange={(open) => setActiveSheet(open ? "sound" : null)}
+        title="Sound & feedback"
+        description="Customize subtle audio cues for quizzes and flashcards."
+        size="md"
+      >
+        <SoundSettingsCard embedded />
+      </AdaptiveSheet>
+
+      {/* Default Study Preferences Sheet */}
+      <AdaptiveSheet
+        open={activeSheet === "study"}
+        onOpenChange={(open) => setActiveSheet(open ? "study" : null)}
+        title="Default study preferences"
+        description="Pre-filled defaults when starting a new Practice Quiz or Exam."
+        size="md"
+        footer={
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setActiveSheet(null)}
+              className="h-10 rounded-full px-5"
+            >
+              Done
+            </Button>
           </div>
-        </CardContent>
-      </Card>
-
-      {/* Sound & Feedback */}
-      <SoundSettingsCard />
-
-      {/* Default Quiz Preferences */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle>Default quiz preferences</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-5">
+        }
+      >
+        <div className="space-y-5">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div className="space-y-2">
               <Label htmlFor="pref-mode">Default mode</Label>
@@ -442,52 +580,71 @@ export default function SettingsPage() {
               />
             </div>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </AdaptiveSheet>
 
-      {/* Local Study Data Export & Import */}
-      <CollapsibleSection
+      {/* Local Backup & Restore Sheet */}
+      <AdaptiveSheet
+        open={activeSheet === "backup"}
+        onOpenChange={(open) => setActiveSheet(open ? "backup" : null)}
         title="Local study progress"
-        summary={localProgressSummary}
-        icon={Download}
-        defaultOpen={false}
+        description="Back up or restore bookmarks, mistakes, and quiz history as JSON."
+        size="sm"
       >
-        <div className="space-y-3">
-          <p className="text-xs text-muted-foreground">
-            Back up or restore bookmarks, mistakes, and quiz history as JSON.
-          </p>
-          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-            <Button variant="outline" onClick={handleExport} className="h-11 w-full sm:h-10 sm:w-auto">
+        <div className="space-y-4">
+          <div className="grid grid-cols-3 gap-2 text-center tabular-nums">
+            <div className="rounded-[14px] border border-border bg-surface-subtle/55 p-3">
+              <p className="text-base font-semibold text-foreground">
+                {totalLocalBookmarks}
+              </p>
+              <p className="text-[11px] text-muted-foreground">Bookmarks</p>
+            </div>
+            <div className="rounded-[14px] border border-border bg-surface-subtle/55 p-3">
+              <p className="text-base font-semibold text-foreground">
+                {study.mistakes.length}
+              </p>
+              <p className="text-[11px] text-muted-foreground">Mistakes</p>
+            </div>
+            <div className="rounded-[14px] border border-border bg-surface-subtle/55 p-3">
+              <p className="text-base font-semibold text-foreground">
+                {study.quizHistory.length}
+              </p>
+              <p className="text-[11px] text-muted-foreground">Quizzes</p>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2.5">
+            <Button
+              variant="outline"
+              onClick={handleExport}
+              className="h-11 w-full"
+            >
               <Download className="h-4 w-4" aria-hidden="true" />
               Export local progress
             </Button>
 
             <Button
               variant="outline"
-              onClick={() => fileInputRef.current?.click()}
-              className="h-11 w-full sm:h-10 sm:w-auto"
+              onClick={() => {
+                setActiveSheet(null);
+                fileInputRef.current?.click();
+              }}
+              className="h-11 w-full"
             >
               <UploadIcon className="h-4 w-4" aria-hidden="true" />
               Import local progress
             </Button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="application/json,.json"
-              onChange={handleImportFile}
-              className="sr-only"
-              aria-label="Import local study progress JSON file"
-            />
           </div>
         </div>
-      </CollapsibleSection>
+      </AdaptiveSheet>
 
-      {/* Private Image Storage & Quota */}
-      <CollapsibleSection
+      {/* Private Cloudflare R2 Storage Sheet */}
+      <AdaptiveSheet
+        open={activeSheet === "storage"}
+        onOpenChange={(open) => setActiveSheet(open ? "storage" : null)}
         title="Private Cloudflare R2 storage"
-        summary={storageSummary}
-        icon={ImageIcon}
-        defaultOpen={false}
+        description="Account image quota and browser cache usage."
+        size="sm"
       >
         <div className="space-y-4">
           {storageUsage ? (
@@ -495,8 +652,8 @@ export default function SettingsPage() {
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-muted-foreground">
-                    Account image quota ({storageUsage.imageCount} image
-                    {storageUsage.imageCount === 1 ? "" : "s"}
+                    Account quota ({storageUsage.imageCount}{" "}
+                    {storageUsage.imageCount === 1 ? "image" : "images"}
                     {storageUsage.pendingBytes > 0
                       ? ` · ${formatBytes(storageUsage.pendingBytes)} pending`
                       : ""}
@@ -533,59 +690,62 @@ export default function SettingsPage() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <p className="text-xs text-muted-foreground">
-                  Local browser image cache:{" "}
-                  <strong className="font-medium text-foreground">
-                    {imageCacheStats?.count ?? 0} images (
-                    {formatBytes(imageCacheStats?.totalBytes ?? 0)})
-                  </strong>
-                </p>
-                <Button
-                  variant="destructiveOutline"
-                  size="sm"
-                  onClick={() => setCleanupImagesOpen(true)}
-                  disabled={
-                    storageUsage.imageCount === 0 &&
-                    storageUsage.pendingBytes === 0
-                  }
-                >
-                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                  Clean up unused images
-                </Button>
+              <div className="rounded-[14px] border border-border bg-surface-subtle/55 px-3.5 py-3 text-xs text-muted-foreground">
+                Local browser image cache:{" "}
+                <strong className="font-medium text-foreground">
+                  {imageCacheStats?.count ?? 0} images (
+                  {formatBytes(imageCacheStats?.totalBytes ?? 0)})
+                </strong>
               </div>
+
+              <Button
+                variant="destructiveOutline"
+                onClick={() => {
+                  setActiveSheet(null);
+                  setCleanupImagesOpen(true);
+                }}
+                disabled={
+                  storageUsage.imageCount === 0 &&
+                  storageUsage.pendingBytes === 0
+                }
+                className="h-11 w-full"
+              >
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                Clean up unused images
+              </Button>
             </>
           ) : (
-            <Skeleton className="h-16 w-full rounded-[16px]" />
+            <Skeleton className="h-20 w-full rounded-[16px]" />
           )}
         </div>
-      </CollapsibleSection>
+      </AdaptiveSheet>
 
-      {/* Cache & Device Data Management */}
-      <CollapsibleSection
+      {/* Cache & Device Data Sheet */}
+      <AdaptiveSheet
+        open={activeSheet === "cache"}
+        onOpenChange={(open) => setActiveSheet(open ? "cache" : null)}
         title="Cache & device storage"
-        summary={cacheSummary}
-        icon={Database}
-        defaultOpen={false}
+        description="Manage offline cached notes, question banks, and local browser state."
+        size="md"
       >
         <div className="space-y-5">
           {cacheStats ? (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="rounded-[16px] border border-border bg-surface-subtle p-4">
-                <p className="text-xs text-muted-foreground">Cached reviewers</p>
-                <p className="mt-1 text-xl font-semibold tabular-nums text-foreground">
+            <div className="grid grid-cols-3 gap-2.5 tabular-nums">
+              <div className="rounded-[14px] border border-border bg-surface-subtle/55 p-3">
+                <p className="text-[11px] text-muted-foreground">Reviewers</p>
+                <p className="mt-1 text-lg font-semibold text-foreground">
                   {cacheStats.reviewerCount}
                 </p>
               </div>
-              <div className="rounded-[16px] border border-border bg-surface-subtle p-4">
-                <p className="text-xs text-muted-foreground">Cached questions</p>
-                <p className="mt-1 text-xl font-semibold tabular-nums text-foreground">
+              <div className="rounded-[14px] border border-border bg-surface-subtle/55 p-3">
+                <p className="text-[11px] text-muted-foreground">Questions</p>
+                <p className="mt-1 text-lg font-semibold text-foreground">
                   {cacheStats.totalCachedQuestions}
                 </p>
               </div>
-              <div className="rounded-[16px] border border-border bg-surface-subtle p-4">
-                <p className="text-xs text-muted-foreground">Catalog synced</p>
-                <p className="mt-1 text-sm font-medium text-foreground">
+              <div className="rounded-[14px] border border-border bg-surface-subtle/55 p-3">
+                <p className="text-[11px] text-muted-foreground">Synced</p>
+                <p className="mt-1 text-xs font-medium text-foreground">
                   {cacheStats.catalogCachedAt
                     ? formatRelativeDate(
                         new Date(cacheStats.catalogCachedAt).toISOString()
@@ -595,18 +755,21 @@ export default function SettingsPage() {
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <Skeleton className="h-[74px] rounded-[16px]" />
-              <Skeleton className="h-[74px] rounded-[16px]" />
-              <Skeleton className="h-[74px] rounded-[16px]" />
+            <div className="grid grid-cols-3 gap-2.5">
+              <Skeleton className="h-[68px] rounded-[14px]" />
+              <Skeleton className="h-[68px] rounded-[14px]" />
+              <Skeleton className="h-[68px] rounded-[14px]" />
             </div>
           )}
 
-          <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="flex flex-col gap-2.5 border-t border-border pt-4">
             <Button
               variant="destructiveOutline"
-              onClick={() => setClearCacheOpen(true)}
-              className="h-11 w-full sm:h-10 sm:w-auto"
+              onClick={() => {
+                setActiveSheet(null);
+                setClearCacheOpen(true);
+              }}
+              className="h-11 w-full"
             >
               <Database className="h-4 w-4" aria-hidden="true" />
               Clear cached content
@@ -615,8 +778,11 @@ export default function SettingsPage() {
             {study.quizHistory.length > 0 ? (
               <Button
                 variant="destructiveOutline"
-                onClick={() => setClearQuizHistoryOpen(true)}
-                className="h-11 w-full sm:h-10 sm:w-auto"
+                onClick={() => {
+                  setActiveSheet(null);
+                  setClearQuizHistoryOpen(true);
+                }}
+                className="h-11 w-full"
               >
                 <History className="h-4 w-4" aria-hidden="true" />
                 Clear quiz history ({study.quizHistory.length})
@@ -625,90 +791,18 @@ export default function SettingsPage() {
 
             <Button
               variant="destructiveOutline"
-              onClick={() => setResetProgressOpen(true)}
-              className="h-11 w-full sm:h-10 sm:w-auto"
+              onClick={() => {
+                setActiveSheet(null);
+                setResetProgressOpen(true);
+              }}
+              className="h-11 w-full"
             >
               <DeleteIcon className="h-4 w-4" aria-hidden="true" />
               Reset local study progress
             </Button>
           </div>
         </div>
-      </CollapsibleSection>
-
-      {/* Legal & Privacy */}
-      <CollapsibleSection
-        title="Legal & privacy"
-        summary={legalSummary}
-        icon={LegalDocumentIcon}
-        defaultOpen={false}
-      >
-        <div className="space-y-3">
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => openLegal("terms")}
-              className="group flex items-center justify-between gap-3 rounded-[16px] border border-border bg-surface-subtle/60 px-4 py-3.5 text-left transition-colors hover:border-border-strong hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <LegalDocumentIcon
-                  className="h-5 w-5 shrink-0 text-brand-text"
-                  aria-hidden="true"
-                />
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-foreground">
-                    Terms &amp; Conditions
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Usage rules &amp; content ownership
-                  </p>
-                </div>
-              </div>
-              <ArrowRight
-                className="h-4 w-4 shrink-0 text-subtle-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
-                aria-hidden="true"
-              />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => openLegal("privacy")}
-              className="group flex items-center justify-between gap-3 rounded-[16px] border border-border bg-surface-subtle/60 px-4 py-3.5 text-left transition-colors hover:border-border-strong hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <PrivacyDocIcon
-                  className="h-5 w-5 shrink-0 text-brand-text"
-                  aria-hidden="true"
-                />
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-foreground">
-                    Privacy Policy
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Data storage, cookies &amp; privacy rights
-                  </p>
-                </div>
-              </div>
-              <ArrowRight
-                className="h-4 w-4 shrink-0 text-subtle-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
-                aria-hidden="true"
-              />
-            </button>
-          </div>
-
-          {legalConsent ? (
-            <p className="text-xs text-subtle-foreground tabular-nums">
-              Recorded acceptance: Terms v{legalConsent.termsVersion} &amp; Privacy v
-              {legalConsent.privacyVersion} on{" "}
-              {new Date(legalConsent.acceptedAt).toLocaleDateString(undefined, {
-                year: "numeric",
-                month: "short",
-                day: "numeric",
-              })}
-              .
-            </p>
-          ) : null}
-        </div>
-      </CollapsibleSection>
+      </AdaptiveSheet>
 
       <LegalCenterDialog
         open={legalOpen}

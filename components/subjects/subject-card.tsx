@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, MoreHorizontal } from "lucide-react";
 import {
   DeleteIcon,
   EditIcon,
@@ -16,7 +16,13 @@ import { SUBJECT_COVER_GRADIENT } from "@/components/subjects/subject-cover-fiel
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { IconTooltip } from "@/components/ui/tooltip";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
 export interface SubjectCardItem {
@@ -32,6 +38,7 @@ interface SubjectCardProps {
   userId: string;
   subject: SubjectCardItem;
   topicCount: number;
+  topicNames?: readonly string[];
   reviewerCount: number;
   questionCount: number;
   accentTintClass: string;
@@ -39,10 +46,13 @@ interface SubjectCardProps {
   onDelete: () => void;
 }
 
+const MAX_TOPIC_PREVIEW_PILLS = 3;
+
 export function SubjectCard({
   userId,
   subject,
   topicCount,
+  topicNames,
   reviewerCount,
   questionCount,
   accentTintClass,
@@ -116,56 +126,44 @@ export function SubjectCard({
             <Badge
               variant="default"
               className={cn(
-                "mr-1 tabular-nums",
+                "mr-0.5 tabular-nums",
                 hasCover &&
                   "border border-white/15 bg-black/55 text-white/95 backdrop-blur-md"
               )}
             >
               {topicCount} {topicCount === 1 ? "topic" : "topics"}
             </Badge>
-            <IconTooltip label="Edit subject">
-              <Button
-                variant="ghost"
-                size="iconSm"
-                className={cn(
-                  "relative z-10",
-                  hasCover &&
-                    "text-white/85 hover:bg-black/40 hover:text-white"
-                )}
-                aria-label={`Edit ${subject.name}`}
-                onClick={onEdit}
-              >
-                <EditIcon
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="iconSm"
                   className={cn(
-                    "h-4 w-4",
-                    hasCover ? "text-current drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]" : "text-muted-foreground"
+                    "relative z-10 rounded-full",
+                    hasCover
+                      ? "text-white/90 hover:bg-black/45 hover:text-white"
+                      : "text-muted-foreground hover:text-foreground"
                   )}
-                  aria-hidden="true"
-                />
-              </Button>
-            </IconTooltip>
-            <IconTooltip label="Delete subject">
-              <Button
-                variant="ghost"
-                size="iconSm"
-                className={cn(
-                  "relative z-10",
-                  hasCover
-                    ? "text-rose-300 hover:bg-rose-500/25 hover:text-rose-200"
-                    : "text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
-                )}
-                aria-label={`Delete ${subject.name}`}
-                onClick={onDelete}
-              >
-                <DeleteIcon
-                  className={cn(
-                    "h-4 w-4 text-current",
-                    hasCover && "drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]"
-                  )}
-                  aria-hidden="true"
-                />
-              </Button>
-            </IconTooltip>
+                  aria-label={`More actions for ${subject.name}`}
+                >
+                  <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-40">
+                <DropdownMenuItem onSelect={onEdit}>
+                  <EditIcon
+                    className="h-4 w-4 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  Edit subject
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem destructive onSelect={onDelete}>
+                  <DeleteIcon className="h-4 w-4" aria-hidden="true" />
+                  Delete subject
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
 
@@ -190,6 +188,36 @@ export function SubjectCard({
           >
             {subject.description}
           </p>
+        ) : null}
+
+        {topicNames && topicNames.length > 0 ? (
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            {topicNames.slice(0, MAX_TOPIC_PREVIEW_PILLS).map((name, idx) => (
+              <span
+                key={`${name}-${idx}`}
+                className={cn(
+                  "max-w-[140px] truncate rounded-full px-2 py-0.5 text-[11px] font-medium",
+                  hasCover
+                    ? "border border-white/15 bg-black/45 text-white/90 backdrop-blur-xs"
+                    : "bg-surface-subtle text-muted-foreground"
+                )}
+              >
+                {name}
+              </span>
+            ))}
+            {topicNames.length > MAX_TOPIC_PREVIEW_PILLS ? (
+              <span
+                className={cn(
+                  "rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums",
+                  hasCover
+                    ? "bg-white/15 text-white/90"
+                    : "bg-brand-soft/60 text-brand-text"
+                )}
+              >
+                +{topicNames.length - MAX_TOPIC_PREVIEW_PILLS} more
+              </span>
+            ) : null}
+          </div>
         ) : null}
       </CardHeader>
 

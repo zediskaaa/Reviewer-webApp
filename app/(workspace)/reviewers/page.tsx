@@ -7,7 +7,9 @@ import {
   ArrowRight,
   Bookmark,
   Hash,
+  MoreHorizontal,
   Plus,
+  SlidersHorizontal,
   X,
 } from "lucide-react";
 import {
@@ -15,6 +17,7 @@ import {
   EditIcon,
   ReviewersIcon,
   SearchIcon,
+  SubjectsIcon,
 } from "@/components/icons/folion-icons";
 import { useCatalog } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
@@ -34,6 +37,15 @@ import { IconTooltip } from "@/components/ui/tooltip";
 import { ReviewerGridSkeleton } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
 import { AdaptiveMultiSelect } from "@/components/ui/adaptive-multi-select";
+import { AdaptiveSheet } from "@/components/ui/adaptive-sheet";
+import { ConfigRowGroup } from "@/components/ui/config-row";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   IncrementalListFooter,
   useIncrementalList,
@@ -68,6 +80,7 @@ export default function ReviewersPage() {
   const study = useLocalStudy();
 
   const [query, setQuery] = React.useState("");
+  const [filtersOpen, setFiltersOpen] = React.useState(false);
   const [subjectSelection, setSubjectSelection] =
     React.useState<MultiSelectionState>(() => selectAllItems());
   const [tagSelection, setTagSelection] =
@@ -262,10 +275,11 @@ export default function ReviewersPage() {
     setDeleteTarget(null);
   };
 
-  const hasActiveFilters =
-    Boolean(query.trim()) ||
-    (subjectEligibleIds.length > 0 && subjectStatus !== "all") ||
-    (tagEligibleIds.length > 0 && tagStatus !== "all");
+  const activeFilterCount =
+    (subjectEligibleIds.length > 0 && subjectStatus !== "all" ? 1 : 0) +
+    (tagEligibleIds.length > 0 && tagStatus !== "all" ? 1 : 0);
+
+  const hasActiveFilters = Boolean(query.trim()) || activeFilterCount > 0;
 
   return (
     <div className={PAGE_STACK_CLASS}>
@@ -282,7 +296,7 @@ export default function ReviewersPage() {
       />
 
       <Card>
-        <CardContent className="flex flex-col gap-2.5 p-3.5 sm:p-4 md:flex-row md:items-center md:gap-2">
+        <CardContent className="flex items-center gap-2 p-3.5 sm:p-4">
           <div className="relative min-w-0 flex-1 md:max-w-sm">
             <SearchIcon
               className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
@@ -308,45 +322,23 @@ export default function ReviewersPage() {
             ) : null}
           </div>
 
-          <div className="flex items-center gap-2 md:ml-auto">
-            <div
-              className={cn(
-                "grid min-w-0 flex-1 gap-2 md:flex md:flex-none md:items-center",
-                tagOptions.length > 0 ? "grid-cols-2" : "grid-cols-1"
-              )}
+          <div className="flex items-center gap-1.5 ml-auto shrink-0">
+            <Button
+              type="button"
+              variant={activeFilterCount > 0 ? "soft" : "outline"}
+              size="sm"
+              onClick={() => setFiltersOpen(true)}
+              aria-label="Filter reviewers"
+              className="h-10 sm:h-9 rounded-full px-3.5 gap-1.5 text-xs sm:text-[13px]"
             >
-              <AdaptiveMultiSelect
-                variant="pill"
-                sheetTitle="Filter by subjects"
-                options={subjectOptions}
-                value={subjectSelection}
-                onApply={setSubjectSelection}
-                allLabel="All subjects"
-                emptyLabel="No subjects"
-                singularNoun="subject"
-                pluralNoun="subjects"
-                searchPlaceholder="Search subjects..."
-                ariaLabel="Filter by subject"
-                className="w-full min-w-0 md:w-48"
-              />
-
-              {tagOptions.length > 0 ? (
-                <AdaptiveMultiSelect
-                  variant="pill"
-                  sheetTitle="Filter by tags"
-                  options={tagOptions}
-                  value={tagSelection}
-                  onApply={setTagSelection}
-                  allLabel="All tags"
-                  emptyLabel="No tags"
-                  singularNoun="tag"
-                  pluralNoun="tags"
-                  searchPlaceholder="Search tags..."
-                  ariaLabel="Filter by tag"
-                  className="w-full min-w-0 md:w-40"
-                />
+              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Filters</span>
+              {activeFilterCount > 0 ? (
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-semibold text-white tabular-nums">
+                  {activeFilterCount}
+                </span>
               ) : null}
-            </div>
+            </Button>
 
             {hasActiveFilters ? (
               <Button
@@ -464,45 +456,55 @@ export default function ReviewersPage() {
                             />
                           </Button>
                         </IconTooltip>
-                        <IconTooltip label="Edit reviewer">
-                          <Button
-                            variant="ghost"
-                            size="iconSm"
-                            aria-label={`Edit ${reviewer.title}`}
-                            onClick={() => {
-                              setEditingReviewer({
-                                id: reviewer.id,
-                                topic_id: reviewer.topic_id,
-                                title: reviewer.title,
-                              });
-                              setEditorOpen(true);
-                            }}
-                          >
-                            <EditIcon
-                              className="h-4 w-4 text-muted-foreground"
-                              aria-hidden="true"
-                            />
-                          </Button>
-                        </IconTooltip>
-                        <IconTooltip label="Delete reviewer">
-                          <Button
-                            variant="ghost"
-                            size="iconSm"
-                            className="text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
-                            aria-label={`Delete ${reviewer.title}`}
-                            onClick={() =>
-                              setDeleteTarget({
-                                id: reviewer.id,
-                                title: reviewer.title,
-                              })
-                            }
-                          >
-                            <DeleteIcon
-                              className="h-4 w-4"
-                              aria-hidden="true"
-                            />
-                          </Button>
-                        </IconTooltip>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="iconSm"
+                              aria-label={`More actions for ${reviewer.title}`}
+                              className="text-muted-foreground hover:text-foreground"
+                            >
+                              <MoreHorizontal
+                                className="h-4 w-4"
+                                aria-hidden="true"
+                              />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-40">
+                            <DropdownMenuItem
+                              onSelect={() => {
+                                setEditingReviewer({
+                                  id: reviewer.id,
+                                  topic_id: reviewer.topic_id,
+                                  title: reviewer.title,
+                                });
+                                setEditorOpen(true);
+                              }}
+                            >
+                              <EditIcon
+                                className="h-4 w-4 text-muted-foreground"
+                                aria-hidden="true"
+                              />
+                              Edit
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              destructive
+                              onSelect={() =>
+                                setDeleteTarget({
+                                  id: reviewer.id,
+                                  title: reviewer.title,
+                                })
+                              }
+                            >
+                              <DeleteIcon
+                                className="h-4 w-4"
+                                aria-hidden="true"
+                              />
+                              Delete
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </div>
                     </div>
 
@@ -565,6 +567,75 @@ export default function ReviewersPage() {
           />
         </div>
       )}
+
+      {/* Unified Reviewer Filters Adaptive Sheet */}
+      <AdaptiveSheet
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        title="Filter reviewers"
+        description="Filter your reviewer library by subjects or tags."
+        size="sm"
+        footer={
+          <div className="flex items-center justify-between gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={activeFilterCount === 0}
+              onClick={() => {
+                setSubjectSelection(selectAllItems());
+                setTagSelection(selectAllItems());
+              }}
+              className="h-10 rounded-full px-3 text-xs text-muted-foreground hover:text-foreground"
+            >
+              Reset filters
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setFiltersOpen(false)}
+              className="h-10 rounded-full px-5"
+            >
+              Show {filteredReviewers.length}
+            </Button>
+          </div>
+        }
+      >
+        <ConfigRowGroup>
+          <AdaptiveMultiSelect
+            variant="row"
+            label="Subjects"
+            sheetTitle="Filter by subjects"
+            options={subjectOptions}
+            value={subjectSelection}
+            onApply={setSubjectSelection}
+            allLabel="All subjects"
+            emptyLabel="Select subjects"
+            singularNoun="subject"
+            pluralNoun="subjects"
+            icon={SubjectsIcon}
+            searchPlaceholder="Search subjects..."
+            grouped={false}
+          />
+          {tagOptions.length > 0 ? (
+            <AdaptiveMultiSelect
+              variant="row"
+              label="Tags"
+              sheetTitle="Filter by tags"
+              options={tagOptions}
+              value={tagSelection}
+              onApply={setTagSelection}
+              allLabel="All tags"
+              emptyLabel="Select tags"
+              singularNoun="tag"
+              pluralNoun="tags"
+              icon={Hash}
+              searchPlaceholder="Search tags..."
+              grouped={false}
+            />
+          ) : null}
+        </ConfigRowGroup>
+      </AdaptiveSheet>
 
       {editorOpen ? (
         <ReviewerEditorDialog

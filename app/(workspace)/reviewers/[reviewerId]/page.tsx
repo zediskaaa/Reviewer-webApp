@@ -10,9 +10,11 @@ import {
   ChevronUp,
   EyeOff,
   Hash,
+  Info,
   List,
   Maximize2,
   Minimize2,
+  MoreHorizontal,
   RefreshCw,
   Sparkles,
   X,
@@ -75,6 +77,14 @@ import { ReviewerDetailSkeleton } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { IconTooltip } from "@/components/ui/tooltip";
+import { AdaptiveSheet } from "@/components/ui/adaptive-sheet";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { CARD_GRID_GAP_CLASS, PAGE_STACK_CLASS } from "@/components/layout/page-header";
 import { cn, formatRelativeDate } from "@/lib/utils";
 
@@ -123,6 +133,8 @@ export default function ReviewerDetailPage() {
   const [matchCount, setMatchCount] = React.useState(0);
   const [activeMatch, setActiveMatch] = React.useState(0);
   const [mobileTocOpen, setMobileTocOpen] = React.useState(false);
+  const [tocQuery, setTocQuery] = React.useState("");
+  const [detailsSheetOpen, setDetailsSheetOpen] = React.useState(false);
   const [focusMode, setFocusMode] = React.useState(false);
 
   useSuppressFloatingDock(focusMode);
@@ -137,8 +149,6 @@ export default function ReviewerDetailPage() {
   // Convert Reviewer Notes -> Flashcard contextual selection state
   const articleRef = React.useRef<HTMLDivElement | null>(null);
   const snippetPillRef = React.useRef<HTMLDivElement | null>(null);
-  const mobileTocRef = React.useRef<HTMLElement | null>(null);
-  const mobileTocButtonRef = React.useRef<HTMLButtonElement | null>(null);
   const snippetDismissGuardRef = React.useRef(createSelectionDismissGuard());
   const [selectedSnippet, setSelectedSnippet] = React.useState<{
     text: string;
@@ -386,17 +396,6 @@ export default function ReviewerDetailPage() {
   const renderedSnippet = useRetainedValue(
     effectiveSelectedSnippet,
     snippetPresence.mounted
-  );
-
-  useFloatingDismiss({
-    open: mobileTocOpen,
-    refs: [mobileTocRef, mobileTocButtonRef],
-    onDismiss: () => setMobileTocOpen(false),
-  });
-
-  const mobileTocPresence = useAnimatedPresence(
-    mobileTocOpen,
-    MOTION_DURATIONS.dismissMs
   );
 
   const openNoteToFlashcard = (mode: "flashcard_basic" | "flashcard_cloze") => {
@@ -707,7 +706,7 @@ export default function ReviewerDetailPage() {
                     {source === "offline-cache" ? (
                       <Badge variant="highlight">Offline copy</Badge>
                     ) : null}
-                    {reviewerTags.map((tag) => (
+                    {reviewerTags.slice(0, 3).map((tag) => (
                       <Badge
                         key={tag}
                         variant="default"
@@ -717,19 +716,80 @@ export default function ReviewerDetailPage() {
                         {tag}
                       </Badge>
                     ))}
+                    {reviewerTags.length > 3 ? (
+                      <button
+                        type="button"
+                        onClick={() => setDetailsSheetOpen(true)}
+                        className="inline-flex items-center rounded-full border border-border bg-surface-subtle px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground hover:border-border-strong hover:text-foreground transition-colors cursor-pointer tabular-nums"
+                      >
+                        +{reviewerTags.length - 3} more
+                      </button>
+                    ) : null}
                   </div>
                   <h1 className="text-[22px] sm:text-[28px] lg:text-[30px] font-semibold leading-tight tracking-tight text-foreground break-words">
                     {reviewer.title}
                   </h1>
                   <p className="text-xs text-subtle-foreground">
-                    Created {formatRelativeDate(reviewer.created_at)} · Updated{" "}
-                    {formatRelativeDate(reviewer.updated_at)}
+                    Updated {formatRelativeDate(reviewer.updated_at)}
                   </p>
                 </div>
 
-                {/* Desktop right-aligned compact utility actions (integrated without adding a row) */}
+                {/* Desktop right-aligned compact utility actions */}
                 <div className="hidden lg:flex lg:items-center lg:pt-0.5">
                   {utilityActionsCluster}
+                </div>
+
+                {/* Mobile & Tablet compact More actions menu (eliminates extra utility row) */}
+                <div className="flex items-center lg:hidden shrink-0">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="iconSm"
+                        aria-label="More reviewer actions"
+                        className="h-9 w-9 rounded-full text-muted-foreground hover:text-foreground"
+                      >
+                        <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-48">
+                      <DropdownMenuItem onSelect={() => setEditOpen(true)}>
+                        <EditIcon
+                          className="h-4 w-4 text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                        Edit reviewer
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        disabled={refreshing}
+                        onSelect={() => void fetchContent(true, true)}
+                      >
+                        <RefreshCw
+                          className={cn(
+                            "h-4 w-4 text-muted-foreground",
+                            refreshing && "animate-spin"
+                          )}
+                          aria-hidden="true"
+                        />
+                        Sync latest copy
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => setDetailsSheetOpen(true)}>
+                        <Info
+                          className="h-4 w-4 text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                        Tags &amp; details
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        destructive
+                        onSelect={() => setDeleteOpen(true)}
+                      >
+                        <DeleteIcon className="h-4 w-4" aria-hidden="true" />
+                        Delete reviewer
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
               </div>
 
@@ -842,15 +902,9 @@ export default function ReviewerDetailPage() {
                         </Link>
                       </Button>
                     </div>
-
-                    {/* Right-aligned compact utility strip on mobile & tablet */}
-                    <div className="flex items-center justify-end pt-0.5 lg:hidden">
-                      {utilityActionsCluster}
-                    </div>
                   </>
                 ) : hasSingleStudyAction ? (
-                  /* Single study action shares the row with right-aligned utilities on mobile/tablet */
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
                     {hasQuizAction ? (
                       <Button
                         asChild
@@ -889,16 +943,8 @@ export default function ReviewerDetailPage() {
                         </Link>
                       </Button>
                     )}
-
-                    <div className="flex items-center shrink-0 lg:hidden">
-                      {utilityActionsCluster}
-                    </div>
                   </div>
-                ) : (
-                  <div className="flex items-center justify-end pt-0.5 lg:hidden">
-                    {utilityActionsCluster}
-                  </div>
-                )}
+                ) : null}
               </div>
 
               {/* Unified Single-Row Search & Contents Bar */}
@@ -982,10 +1028,12 @@ export default function ReviewerDetailPage() {
 
                 {showToc ? (
                   <Button
-                    ref={mobileTocButtonRef}
-                    variant={mobileTocOpen ? "soft" : "outline"}
+                    variant="outline"
                     size="sm"
-                    onClick={() => setMobileTocOpen((v) => !v)}
+                    onClick={() => {
+                      setTocQuery("");
+                      setMobileTocOpen(true);
+                    }}
                     aria-expanded={mobileTocOpen}
                     aria-label={`Table of contents (${headings.length} sections)`}
                     className="h-10 sm:h-9 shrink-0 rounded-full px-3 sm:px-3.5 gap-1.5 text-xs sm:text-[13px] xl:hidden"
@@ -1004,35 +1052,6 @@ export default function ReviewerDetailPage() {
                   </Button>
                 ) : null}
               </div>
-
-              {showToc && mobileTocPresence.mounted ? (
-                <nav
-                  ref={mobileTocRef}
-                  data-state={mobileTocPresence.state}
-                  aria-label="Table of contents"
-                  className="folio-popover rounded-[16px] border border-border bg-surface-subtle p-4 xl:hidden"
-                >
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-subtle-foreground">
-                    On this page
-                  </p>
-                  <ul className="space-y-1.5 text-sm">
-                    {headings.map((h) => (
-                      <li
-                        key={h.id}
-                        className={h.level === 3 ? "pl-4" : undefined}
-                      >
-                        <a
-                          href={`#${h.id}`}
-                          onClick={() => setMobileTocOpen(false)}
-                          className="block py-0.5 text-muted-foreground hover:text-brand-text transition-colors"
-                        >
-                          {h.text}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                </nav>
-              ) : null}
             </CardContent>
           </Card>
 
@@ -1074,6 +1093,137 @@ export default function ReviewerDetailPage() {
           </div>
         </>
       )}
+
+      {/* Searchable Table of Contents Adaptive Sheet (Mobile & Tablet) */}
+      {showToc ? (
+        <AdaptiveSheet
+          open={mobileTocOpen}
+          onOpenChange={setMobileTocOpen}
+          title="Table of contents"
+          description={`${headings.length} sections in this reviewer`}
+          size="sm"
+          headerExtra={
+            headings.length > 6 ? (
+              <div className="relative">
+                <SearchIcon
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
+                  aria-hidden="true"
+                />
+                <Input
+                  type="search"
+                  value={tocQuery}
+                  onChange={(e) => setTocQuery(e.target.value)}
+                  placeholder="Jump to section..."
+                  aria-label="Filter table of contents"
+                  className="h-10 rounded-full pl-9 pr-8 text-sm"
+                />
+                {tocQuery ? (
+                  <button
+                    type="button"
+                    onClick={() => setTocQuery("")}
+                    aria-label="Clear section filter"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-surface-subtle hover:text-foreground cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                ) : null}
+              </div>
+            ) : null
+          }
+        >
+          <nav aria-label="Table of contents">
+            {(() => {
+              const q = tocQuery.trim().toLowerCase();
+              const filteredHeadings = q
+                ? headings.filter((h) => h.text.toLowerCase().includes(q))
+                : headings;
+              if (filteredHeadings.length === 0) {
+                return (
+                  <p className="py-6 text-center text-sm text-muted-foreground">
+                    No sections matched &ldquo;{tocQuery}&rdquo;.
+                  </p>
+                );
+              }
+              return (
+                <ul className="space-y-1">
+                  {filteredHeadings.map((h) => (
+                    <li
+                      key={h.id}
+                      className={h.level === 3 ? "pl-4" : undefined}
+                    >
+                      <a
+                        href={`#${h.id}`}
+                        onClick={() => setMobileTocOpen(false)}
+                        className="flex min-h-[40px] items-center rounded-[12px] px-3 py-2 text-sm text-foreground/90 transition-colors hover:bg-surface-subtle hover:text-brand-text"
+                      >
+                        {h.text}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              );
+            })()}
+          </nav>
+        </AdaptiveSheet>
+      ) : null}
+
+      {/* On-Demand Reviewer Tags & Details Sheet */}
+      <AdaptiveSheet
+        open={detailsSheetOpen}
+        onOpenChange={setDetailsSheetOpen}
+        title="Tags & details"
+        description={reviewer.title}
+        size="sm"
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <div className="rounded-[14px] border border-border bg-surface-subtle/55 p-3">
+              <p className="text-muted-foreground">Created</p>
+              <p className="mt-1 font-medium text-foreground">
+                {formatRelativeDate(reviewer.created_at)}
+              </p>
+            </div>
+            <div className="rounded-[14px] border border-border bg-surface-subtle/55 p-3">
+              <p className="text-muted-foreground">Last updated</p>
+              <p className="mt-1 font-medium text-foreground">
+                {formatRelativeDate(reviewer.updated_at)}
+              </p>
+            </div>
+            <div className="rounded-[14px] border border-border bg-surface-subtle/55 p-3">
+              <p className="text-muted-foreground">Sections</p>
+              <p className="mt-1 font-medium tabular-nums text-foreground">
+                {headings.length}
+              </p>
+            </div>
+            <div className="rounded-[14px] border border-border bg-surface-subtle/55 p-3">
+              <p className="text-muted-foreground">Embedded images</p>
+              <p className="mt-1 font-medium tabular-nums text-foreground">
+                {reviewerImageIds.length}
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-subtle-foreground">
+              Tags ({reviewerTags.length})
+            </p>
+            {reviewerTags.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {reviewerTags.map((tag) => (
+                  <Badge key={tag} variant="default" className="gap-1 font-normal">
+                    <Hash className="h-2.5 w-2.5 opacity-60" aria-hidden="true" />
+                    {tag}
+                  </Badge>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                No tags assigned to this reviewer.
+              </p>
+            )}
+          </div>
+        </div>
+      </AdaptiveSheet>
 
       {editOpen ? (
         <ReviewerEditorDialog

@@ -20,6 +20,13 @@ interface SelectionModeOption {
   iconToneClass: string;
 }
 
+export const SELECTION_MODE_LABELS: Record<QuizSelectionMode, string> = {
+  randomized: "Randomized",
+  unseen_first: "Unseen first",
+  mistakes_first: "Mistakes first",
+  balanced_coverage: "Balanced coverage",
+};
+
 const SELECTION_MODE_OPTIONS: readonly SelectionModeOption[] = [
   {
     id: "randomized",
@@ -55,6 +62,8 @@ export interface QuestionSelectionSelectorProps {
   value: QuizSelectionMode;
   onChange: (next: QuizSelectionMode) => void;
   coverage: PoolCoverageSummary;
+  /** When mounted inside an AdaptiveSheet modal, omits the outer card border/padding. */
+  embedded?: boolean;
   className?: string;
 }
 
@@ -67,6 +76,7 @@ export function QuestionSelectionSelector({
   value,
   onChange,
   coverage,
+  embedded = false,
   className,
 }: QuestionSelectionSelectorProps) {
   const headingId = React.useId();
@@ -94,7 +104,7 @@ export function QuestionSelectionSelector({
     <section
       aria-labelledby={headingId}
       className={cn(
-        "rounded-[20px] border border-border bg-card p-5 sm:px-6 sm:py-5",
+        !embedded && "rounded-[20px] border border-border bg-card p-5 sm:px-6 sm:py-5",
         className
       )}
     >

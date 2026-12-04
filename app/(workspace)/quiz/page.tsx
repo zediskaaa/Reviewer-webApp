@@ -7,6 +7,8 @@ import { Clock, Play, SlidersHorizontal } from "lucide-react";
 import {
   DeleteIcon,
   PracticeQuizIcon,
+  QuestionsIcon,
+  RotationUnseenIcon,
   SettingsIcon,
   SubjectsIcon,
   TopicIcon,
@@ -55,13 +57,20 @@ import type {
   QuizSelectionMode,
 } from "@/types/quiz";
 import { QuestionCountSelector } from "@/components/quiz/question-count-selector";
-import { QuestionSelectionSelector } from "@/components/quiz/question-selection-selector";
+import {
+  QuestionSelectionSelector,
+  SELECTION_MODE_LABELS,
+} from "@/components/quiz/question-selection-selector";
 import { QuizPlayer } from "@/components/quiz/quiz-player";
 import { QuizResults } from "@/components/quiz/quiz-results";
 import { AdaptiveMultiSelect } from "@/components/ui/adaptive-multi-select";
+import { AdaptiveSheet } from "@/components/ui/adaptive-sheet";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
+import { ConfigRow, ConfigRowGroup } from "@/components/ui/config-row";
 import {
+  classifySelection,
   resolveSelectedIds,
+  selectAllItems,
   type MultiSelectOption,
   type MultiSelectionState,
 } from "@/lib/ui/multi-select";
@@ -121,9 +130,13 @@ function PracticeQuizContent() {
     React.useState<MultiSelectionState | null>(null);
   const [showAllRecentSessions, setShowAllRecentSessions] =
     React.useState(false);
-  const [selectedTypes, setSelectedTypes] = React.useState<QuestionType[]>([
-    ...QUESTION_TYPES,
-  ]);
+  const [questionTypeSelection, setQuestionTypeSelection] =
+    React.useState<MultiSelectionState>(() => selectAllItems());
+  const [selectionSheetOpen, setSelectionSheetOpen] = React.useState(false);
+  const [draftSelectionMode, setDraftSelectionMode] =
+    React.useState<QuizSelectionMode>("unseen_first");
+  const [countSheetOpen, setCountSheetOpen] = React.useState(false);
+  const [draftQuestionCount, setDraftQuestionCount] = React.useState<number>(20);
   const [questionCountOverride, setQuestionCountOverride] = React.useState<
     number | null
   >(null);
@@ -368,13 +381,40 @@ function PracticeQuizContent() {
     );
   }, [effectiveTopicIds, questionCountByTopic]);
 
+  const selectedTypes = React.useMemo(
+    () =>
+      resolveSelectedIds(
+        questionTypeSelection,
+        QUESTION_TYPES
+      ) as QuestionType[],
+    [questionTypeSelection]
+  );
+
   const allTypesSelected = selectedTypes.length === QUESTION_TYPES.length;
   const hasScopedIndexForCurrentScope =
     scopedIndex !== null && scopedIndex.scopeKey === effectiveScopeKey;
   const isLoadingTypeAvailability =
     !allTypesSelected &&
+    selectedTypes.length > 0 &&
     catalogTopicQuestionTotal > 0 &&
     !hasScopedIndexForCurrentScope;
+
+  const questionTypeOptions = React.useMemo<MultiSelectOption[]>(() => {
+    const typeCounts = new Map<QuestionType, number>();
+    if (hasScopedIndexForCurrentScope && scopedIndex && !scopedIndex.failed) {
+      for (const entry of scopedIndex.entries) {
+        typeCounts.set(entry.type, (typeCounts.get(entry.type) ?? 0) + 1);
+      }
+    }
+    return QUESTION_TYPES.map((qType) => ({
+      id: qType,
+      label: QUESTION_TYPE_LABELS[qType],
+      count:
+        hasScopedIndexForCurrentScope && scopedIndex && !scopedIndex.failed
+          ? (typeCounts.get(qType) ?? 0)
+          : undefined,
+    }));
+  }, [hasScopedIndexForCurrentScope, scopedIndex]);
 
   const subjectIdByTopic = React.useMemo(() => {
     const map = new Map<string, string>();
@@ -405,6 +445,7 @@ function PracticeQuizContent() {
   React.useEffect(() => {
     if (
       allTypesSelected ||
+      selectedTypes.length === 0 ||
       !catalog ||
       catalogTopicQuestionTotal === 0 ||
       effectiveTopicIds.length === 0 ||
@@ -437,6 +478,7 @@ function PracticeQuizContent() {
     };
   }, [
     allTypesSelected,
+    selectedTypes.length,
     catalog,
     catalogTopicQuestionTotal,
     effectiveScopeKey,
@@ -454,11 +496,16 @@ function PracticeQuizContent() {
   }, [hasScopedIndexForCurrentScope, scopedIndex, selectedTypes]);
 
   const availableEligibleQuestions = React.useMemo(() => {
-    if (catalogTopicQuestionTotal === 0) return 0;
+    if (catalogTopicQuestionTotal === 0 || selectedTypes.length === 0) return 0;
     if (allTypesSelected) return catalogTopicQuestionTotal;
     if (filteredScopedIndex !== null) return filteredScopedIndex.length;
     return catalogTopicQuestionTotal;
-  }, [allTypesSelected, catalogTopicQuestionTotal, filteredScopedIndex]);
+  }, [
+    allTypesSelected,
+    selectedTypes.length,
+    catalogTopicQuestionTotal,
+    filteredScopedIndex,
+  ]);
 
   const poolCoverage = React.useMemo(() => {
     if (filteredScopedIndex !== null) {
@@ -503,18 +550,83 @@ function PracticeQuizContent() {
     setTopicSelectionOverride(nextTopics);
   };
 
-  const toggleQuestionType = (qType: QuestionType) => {
-    setSelectedTypes((prev) => {
-      if (prev.includes(qType)) {
-        if (prev.length === 1) {
-          notifyError("Select at least one question type.");
-          return prev;
-        }
-        return prev.filter((t) => t !== qType);
-      }
-      return [...prev, qType];
-    });
+  const handleOpenSelectionSheet = () => {
+    setDraftSelectionMode(selectionMode);
+    setSelectionSheetOpen(true);
   };
+
+  const handleApplySelectionSheet = () => {
+    setSelectionModeOverride(draftSelectionMode);
+    setSelectionSheetOpen(false);
+  };
+
+  const handleOpenCountSheet = () => {
+    setDraftQuestionCount(effectiveQuestionCount);
+    setCountSheetOpen(true);
+  };
+
+  const handleApplyCountSheet = () => {
+    setQuestionCountOverride(
+      clampQuestionCount(draftQuestionCount, countBounds.maximumQuestions)
+    );
+    setCountSheetOpen(false);
+  };
+
+  const topicStatus = React.useMemo(
+    () => classifySelection(topicSelection, eligibleTopicIds),
+    [topicSelection, eligibleTopicIds]
+  );
+
+  const topicRowValue = React.useMemo(() => {
+    if (effectiveSubjectIds.length === 0) return "Select subject";
+    if (eligibleTopicIds.length === 0) return "No topics";
+    if (topicStatus === "all") {
+      return eligibleTopicIds.length === 1
+        ? (topicOptions.find((t) => t.id === eligibleTopicIds[0])?.label ?? "1 topic")
+        : `All ${eligibleTopicIds.length} topics`;
+    }
+    if (topicStatus === "none") return "Select topics";
+    if (effectiveTopicIds.length === 1) {
+      return (
+        topicOptions.find((t) => t.id === effectiveTopicIds[0])?.label ??
+        "1 topic"
+      );
+    }
+    return `${effectiveTopicIds.length} of ${eligibleTopicIds.length} topics`;
+  }, [
+    effectiveSubjectIds.length,
+    eligibleTopicIds,
+    topicStatus,
+    topicOptions,
+    effectiveTopicIds,
+  ]);
+
+  const typeStatus = React.useMemo(
+    () => classifySelection(questionTypeSelection, QUESTION_TYPES),
+    [questionTypeSelection]
+  );
+
+  const typeRowValue = React.useMemo(() => {
+    if (typeStatus === "all") return "All types";
+    if (typeStatus === "none") return "Select types";
+    if (selectedTypes.length === 1) {
+      return QUESTION_TYPE_LABELS[selectedTypes[0]!];
+    }
+    return `${selectedTypes.length} of ${QUESTION_TYPES.length} types`;
+  }, [typeStatus, selectedTypes]);
+
+  const selectionRowHint = React.useMemo(() => {
+    if (poolCoverage.total <= 0) return undefined;
+    if (selectionMode === "unseen_first") {
+      return `${poolCoverage.unseen} unseen of ${poolCoverage.total}`;
+    }
+    if (selectionMode === "mistakes_first") {
+      return poolCoverage.mistakesInScope > 0
+        ? `${poolCoverage.mistakesInScope} missed ${poolCoverage.mistakesInScope === 1 ? "question" : "questions"} queued`
+        : "No missed questions in scope";
+    }
+    return `${poolCoverage.reviewed} of ${poolCoverage.total} reviewed`;
+  }, [poolCoverage, selectionMode]);
 
   const handleStartQuiz = async () => {
     if (starting) return;
@@ -839,231 +951,239 @@ function PracticeQuizContent() {
       <PageHeader title="Practice Quiz" />
 
       <div className={cn("grid grid-cols-1 lg:grid-cols-12 items-start", CARD_GRID_GAP_CLASS)}>
-        <Card className="lg:col-span-8">
-          <CardHeader className="pb-4">
-            <CardTitle className="flex items-center gap-2 text-lg font-semibold">
-              <SlidersHorizontal
-                className="h-4 w-4 text-brand"
-                aria-hidden="true"
-              />
-              Quiz setup
-            </CardTitle>
-          </CardHeader>
-
-          <CardContent className="space-y-6">
-            <div className="space-y-2.5">
-              <Label className="text-sm font-medium">Mode</Label>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {(
-                  [
-                    {
-                      id: "practice",
-                      title: "Practice Mode",
-                      desc: "Instant feedback and explanations.",
-                    },
-                    {
-                      id: "exam",
-                      title: "Exam Mode",
-                      desc: "Answers hidden until submission.",
-                    },
-                  ] as const
-                ).map((item) => {
-                  const selected = mode === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setModeOverride(item.id)}
-                      aria-pressed={selected}
-                      className={cn(
-                        "rounded-[18px] border p-4 text-left transition-colors duration-150 cursor-pointer",
-                        selected
-                          ? "border-brand bg-brand-soft/60"
-                          : "border-border bg-surface-subtle/50 hover:border-border-strong"
-                      )}
-                    >
-                      <p className="text-sm font-semibold text-foreground">
-                        {item.title}
-                      </p>
-                      <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-                        {item.desc}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              <AdaptiveMultiSelect
-                label="Subjects"
-                sheetTitle="Select subjects"
-                options={subjectOptions}
-                value={subjectSelection}
-                onApply={handleApplySubjects}
-                allLabel="All subjects"
-                emptyLabel="Select subjects"
-                singularNoun="subject"
-                pluralNoun="subjects"
-                countUnitLabel="available questions"
-                icon={SubjectsIcon}
-                searchPlaceholder="Search subjects..."
-                grouped={false}
-              />
-
-              <AdaptiveMultiSelect
-                label="Topics"
-                sheetTitle="Select topics"
-                options={topicOptions}
-                value={topicSelection}
-                onApply={handleApplyTopics}
-                allLabel="All topics"
-                emptyLabel={
-                  effectiveSubjectIds.length === 0
-                    ? "Select a subject first"
-                    : "Select topics"
-                }
-                singularNoun="topic"
-                pluralNoun="topics"
-                countUnitLabel="available questions"
-                subtitle={`${availableEligibleQuestions} available ${availableEligibleQuestions === 1 ? "question" : "questions"}`}
-                icon={TopicIcon}
-                searchPlaceholder="Search topics or subjects..."
-                grouped={effectiveSubjectIds.length > 1}
-                disabled={effectiveSubjectIds.length === 0}
-              />
-            </div>
-
-            <div className="space-y-2.5">
-              <Label>Question types</Label>
-              <div className="flex flex-wrap gap-2">
-                {QUESTION_TYPES.map((qType) => {
-                  const active = selectedTypes.includes(qType);
-                  return (
-                    <button
-                      key={qType}
-                      type="button"
-                      onClick={() => toggleQuestionType(qType)}
-                      aria-pressed={active}
-                      className={cn(
-                        "rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer min-h-[36px]",
-                        active
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground"
-                      )}
-                    >
-                      {QUESTION_TYPE_LABELS[qType]}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <QuestionCountSelector
-              value={effectiveQuestionCount}
-              availableCount={availableEligibleQuestions}
-              loadingAvailability={isLoadingTypeAvailability}
-              onChange={(nextCount) => setQuestionCountOverride(nextCount)}
-            />
-
-            <QuestionSelectionSelector
-              value={selectionMode}
-              onChange={(nextMode) => setSelectionModeOverride(nextMode)}
-              coverage={poolCoverage}
-            />
-
-            <CollapsibleSection
-              title="Advanced options"
-              icon={SettingsIcon}
-              summary={[
-                timeLimitMinutes ? `${timeLimitMinutes} min limit` : "No time limit",
-                randomizeOrder ? "Randomized order" : "Fixed order",
-                shuffleChoices ? "Shuffled choices" : "Fixed choices",
-              ].join(" · ")}
+        <div className="lg:col-span-8 space-y-3.5">
+          {/* Compact Mode Segmented Switcher */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div
+              role="group"
+              aria-label="Assessment mode"
+              className="inline-flex items-center rounded-full border border-border bg-surface-subtle p-1"
             >
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="quiz-timer-select">Optional time limit</Label>
-                  <Select
-                    value={timeLimitMinutes ? String(timeLimitMinutes) : "none"}
-                    onValueChange={(v) =>
-                      setTimeLimitOverride(v === "none" ? null : Number(v))
-                    }
+              {(
+                [
+                  { id: "practice", label: "Practice" },
+                  { id: "exam", label: "Exam" },
+                ] as const
+              ).map((item) => {
+                const selected = mode === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setModeOverride(item.id)}
+                    aria-pressed={selected}
+                    className={cn(
+                      "min-h-[34px] rounded-full px-4 text-xs sm:text-[13px] font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      selected
+                        ? "bg-card text-foreground shadow-xs border border-border/80"
+                        : "text-muted-foreground hover:text-foreground border border-transparent"
+                    )}
                   >
-                    <SelectTrigger id="quiz-timer-select" className="h-11 sm:h-10">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {TIME_LIMIT_OPTIONS.map((opt) => (
-                        <SelectItem key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
 
-                <div className="space-y-3 pt-1">
-                  <div className="flex items-center justify-between gap-3">
-                    <Label htmlFor="toggle-randomize" className="cursor-pointer">
-                      Randomize question order
-                    </Label>
-                    <Switch
-                      id="toggle-randomize"
-                      checked={randomizeOrder}
-                      onCheckedChange={setRandomizeOverride}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <Label
-                      htmlFor="toggle-shuffle-choices"
-                      className="cursor-pointer"
-                    >
-                      Shuffle choices &amp; matching options
-                    </Label>
-                    <Switch
-                      id="toggle-shuffle-choices"
-                      checked={shuffleChoices}
-                      onCheckedChange={setShuffleOverride}
-                    />
-                  </div>
+            <p className="text-xs text-muted-foreground">
+              {mode === "exam"
+                ? "Answers hidden until submission"
+                : "Instant feedback & explanations"}
+            </p>
+          </div>
+
+          {/* Native Settings-Style Grouped Configuration Rows */}
+          <ConfigRowGroup>
+            <AdaptiveMultiSelect
+              variant="row"
+              label="Subjects"
+              sheetTitle="Select subjects"
+              options={subjectOptions}
+              value={subjectSelection}
+              onApply={handleApplySubjects}
+              allLabel="All subjects"
+              emptyLabel="Select subjects"
+              singularNoun="subject"
+              pluralNoun="subjects"
+              countUnitLabel="available questions"
+              icon={SubjectsIcon}
+              searchPlaceholder="Search subjects..."
+              grouped={false}
+            />
+
+            <AdaptiveMultiSelect
+              variant="row"
+              label="Topics"
+              sheetTitle="Select topics"
+              options={topicOptions}
+              value={topicSelection}
+              onApply={handleApplyTopics}
+              allLabel="All topics"
+              emptyLabel={
+                effectiveSubjectIds.length === 0
+                  ? "Select subject"
+                  : "Select topics"
+              }
+              rowValueText={topicRowValue}
+              rowHint={
+                effectiveTopicIds.length > 0
+                  ? `${availableEligibleQuestions} eligible ${availableEligibleQuestions === 1 ? "question" : "questions"}`
+                  : undefined
+              }
+              singularNoun="topic"
+              pluralNoun="topics"
+              countUnitLabel="available questions"
+              icon={TopicIcon}
+              searchPlaceholder="Search topics or subjects..."
+              grouped={effectiveSubjectIds.length > 1}
+              disabled={effectiveSubjectIds.length === 0}
+            />
+
+            <AdaptiveMultiSelect
+              variant="row"
+              label="Question types"
+              sheetTitle="Question types"
+              options={questionTypeOptions}
+              value={questionTypeSelection}
+              onApply={setQuestionTypeSelection}
+              allLabel="All types"
+              emptyLabel="Select types"
+              rowValueText={typeRowValue}
+              singularNoun="type"
+              pluralNoun="types"
+              icon={QuestionsIcon}
+              searchable={false}
+              grouped={false}
+            />
+
+            <ConfigRow
+              label="Question selection"
+              value={SELECTION_MODE_LABELS[selectionMode]}
+              hint={selectionRowHint}
+              icon={RotationUnseenIcon}
+              tone={selectionMode !== "randomized" ? "accent" : "default"}
+              onClick={handleOpenSelectionSheet}
+            />
+
+            <ConfigRow
+              label="Question count"
+              value={
+                isLoadingTypeAvailability
+                  ? "Checking..."
+                  : countBounds.hasQuestions
+                    ? `${effectiveQuestionCount} ${effectiveQuestionCount === 1 ? "question" : "questions"}`
+                    : "0 available"
+              }
+              hint={
+                countBounds.hasQuestions
+                  ? `${countBounds.totalAvailable} eligible${countBounds.isCappedAtSessionLimit ? " · max 100 per session" : ""}`
+                  : "Adjust filters above"
+              }
+              icon={SlidersHorizontal}
+              tone={countBounds.hasQuestions ? "accent" : "destructive"}
+              onClick={handleOpenCountSheet}
+              disabled={!countBounds.hasQuestions && !isLoadingTypeAvailability}
+            />
+          </ConfigRowGroup>
+
+          {/* Collapsed-by-default Advanced Options */}
+          <CollapsibleSection
+            title="Advanced options"
+            icon={SettingsIcon}
+            summary={[
+              timeLimitMinutes ? `${timeLimitMinutes} min limit` : "No time limit",
+              randomizeOrder ? "Randomized order" : "Fixed order",
+              shuffleChoices ? "Shuffled choices" : "Fixed choices",
+            ].join(" · ")}
+          >
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="quiz-timer-select">Optional time limit</Label>
+                <Select
+                  value={timeLimitMinutes ? String(timeLimitMinutes) : "none"}
+                  onValueChange={(v) =>
+                    setTimeLimitOverride(v === "none" ? null : Number(v))
+                  }
+                >
+                  <SelectTrigger id="quiz-timer-select" className="h-11 sm:h-10">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {TIME_LIMIT_OPTIONS.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-3 pt-1">
+                <div className="flex items-center justify-between gap-3">
+                  <Label htmlFor="toggle-randomize" className="cursor-pointer">
+                    Randomize question order
+                  </Label>
+                  <Switch
+                    id="toggle-randomize"
+                    checked={randomizeOrder}
+                    onCheckedChange={setRandomizeOverride}
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <Label
+                    htmlFor="toggle-shuffle-choices"
+                    className="cursor-pointer"
+                  >
+                    Shuffle choices &amp; matching options
+                  </Label>
+                  <Switch
+                    id="toggle-shuffle-choices"
+                    checked={shuffleChoices}
+                    onCheckedChange={setShuffleOverride}
+                  />
                 </div>
               </div>
-            </CollapsibleSection>
-
-            <div className="flex flex-col gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-sm text-muted-foreground tabular-nums">
-                {countBounds.hasQuestions ? (
-                  <>
-                    Session of{" "}
-                    <span className="font-medium text-foreground">
-                      {effectiveQuestionCount}
-                    </span>{" "}
-                    {effectiveQuestionCount === 1 ? "question" : "questions"} from{" "}
-                    {countBounds.totalAvailable} eligible
-                  </>
-                ) : (
-                  "No eligible questions match the selected filters"
-                )}
-              </p>
-              <Button
-                size="lg"
-                loading={starting}
-                loadingText="Preparing quiz..."
-                disabled={
-                  !countBounds.hasQuestions ||
-                  effectiveQuestionCount <= 0 ||
-                  isLoadingTypeAvailability
-                }
-                onClick={handleStartQuiz}
-                className="w-full sm:w-auto min-h-[44px] min-w-[180px]"
-              >
-                <Play className="h-4 w-4" aria-hidden="true" />
-                Start {mode === "exam" ? "Exam" : "Practice Quiz"}
-              </Button>
             </div>
-          </CardContent>
-        </Card>
+          </CollapsibleSection>
+
+          {/* Compact Session Summary & Launch Bar */}
+          <div className="flex flex-col gap-3.5 rounded-[20px] border border-brand/25 bg-brand-soft/35 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+            <div className="min-w-0">
+              <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
+                Session size
+              </p>
+              <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <p className="text-xl sm:text-2xl font-semibold tracking-tight text-brand-text tabular-nums">
+                  {countBounds.hasQuestions
+                    ? `${effectiveQuestionCount} ${effectiveQuestionCount === 1 ? "question" : "questions"}`
+                    : "0 questions"}
+                </p>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {countBounds.hasQuestions
+                    ? `of ${countBounds.totalAvailable} eligible`
+                    : "No questions match filters"}
+                </span>
+              </div>
+            </div>
+
+            <Button
+              size="lg"
+              loading={starting}
+              loadingText="Preparing..."
+              disabled={
+                !countBounds.hasQuestions ||
+                effectiveQuestionCount <= 0 ||
+                selectedTypes.length === 0 ||
+                isLoadingTypeAvailability
+              }
+              onClick={handleStartQuiz}
+              className="w-full sm:w-auto min-h-[44px] sm:min-w-[172px] shrink-0"
+            >
+              <Play className="h-4 w-4" aria-hidden="true" />
+              Start {mode === "exam" ? "Exam" : "Practice Quiz"}
+            </Button>
+          </div>
+        </div>
 
         <Card className="lg:col-span-4">
           <CardHeader className="flex-row items-center justify-between space-y-0 pb-3">
@@ -1142,6 +1262,81 @@ function PracticeQuizContent() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Question Selection Strategy Adaptive Sheet */}
+      <AdaptiveSheet
+        open={selectionSheetOpen}
+        onOpenChange={setSelectionSheetOpen}
+        title="Question selection"
+        description="Choose how Folion picks questions from your selected topics."
+        size="md"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setSelectionSheetOpen(false)}
+              className="h-10 rounded-full px-4"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleApplySelectionSheet}
+              className="h-10 rounded-full px-5"
+            >
+              Apply strategy
+            </Button>
+          </div>
+        }
+      >
+        <QuestionSelectionSelector
+          embedded
+          value={draftSelectionMode}
+          onChange={setDraftSelectionMode}
+          coverage={poolCoverage}
+        />
+      </AdaptiveSheet>
+
+      {/* Question Count Adaptive Modal (preserves exact approved layout) */}
+      <AdaptiveSheet
+        open={countSheetOpen}
+        onOpenChange={setCountSheetOpen}
+        title="Question count"
+        description="Up to 100 questions per session."
+        size="lg"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setCountSheetOpen(false)}
+              className="h-10 rounded-full px-4"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleApplyCountSheet}
+              className="h-10 rounded-full px-5"
+            >
+              Apply ({clampQuestionCount(draftQuestionCount, countBounds.maximumQuestions)})
+            </Button>
+          </div>
+        }
+      >
+        <QuestionCountSelector
+          embedded
+          value={draftQuestionCount}
+          availableCount={availableEligibleQuestions}
+          loadingAvailability={isLoadingTypeAvailability}
+          onChange={setDraftQuestionCount}
+        />
+      </AdaptiveSheet>
 
       <ConfirmDialog
         open={clearHistoryOpen}

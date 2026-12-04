@@ -16,17 +16,22 @@ import {
   Hash,
   Maximize2,
   Minimize2,
+  MoreHorizontal,
   Plus,
   RotateCcw,
   RotateCw,
   Shuffle,
+  SlidersHorizontal,
   XCircle,
 } from "lucide-react";
 import {
   DeleteIcon,
   EditIcon,
   FlashcardsIcon,
+  SettingsIcon,
+  SubjectsIcon,
   SuccessIcon,
+  TopicIcon,
 } from "@/components/icons/folion-icons";
 import {
   useCatalog,
@@ -82,7 +87,17 @@ import type { SrsRating } from "@/types/storage";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { AdaptiveMultiSelect } from "@/components/ui/adaptive-multi-select";
+import { AdaptiveSheet } from "@/components/ui/adaptive-sheet";
+import { ConfigRowGroup } from "@/components/ui/config-row";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   classifySelection,
   resolveSelectedIds,
@@ -268,6 +283,8 @@ export function FlashcardStudio() {
   const [learnUntilMastered, setLearnUntilMastered] = useState(false);
   const [reverseDirection, setReverseDirection] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
+  const [filtersSheetOpen, setFiltersSheetOpen] = useState(false);
+  const [studyOptionsSheetOpen, setStudyOptionsSheetOpen] = useState(false);
 
   useSuppressFloatingDock(focusMode);
   useBackNavigationLayer(focusMode, () => {
@@ -407,6 +424,11 @@ export function FlashcardStudio() {
   const topicEligibleIds = useMemo(
     () => topicOptions.map((o) => o.id),
     [topicOptions]
+  );
+
+  const topicStatus = useMemo(
+    () => classifySelection(topicSelection, topicEligibleIds),
+    [topicSelection, topicEligibleIds]
   );
 
   const targetTopicIds = useMemo(
@@ -1071,6 +1093,24 @@ export function FlashcardStudio() {
             ? "folio-card-reverse"
             : "";
 
+  const activeFilterCount =
+    (subjectEligibleIds.length > 0 && subjectStatus !== "all" ? 1 : 0) +
+    (topicEligibleIds.length > 0 && topicStatus !== "all" ? 1 : 0) +
+    (tagEligibleIds.length > 0 && tagStatus !== "all" ? 1 : 0);
+
+  const activeStudyOptionLabels = [
+    learnUntilMastered ? "Learn" : null,
+    reverseDirection ? "Reverse" : null,
+  ].filter(Boolean) as string[];
+
+  const resetAllFilters = () => {
+    setSubjectOverride(selectAllItems());
+    setTopicOverride(selectAllItems());
+    setTagSelection(selectAllItems());
+    setCustomSession(null);
+    resetSessionCursor();
+  };
+
   return (
     <div
       className={cn(
@@ -1092,17 +1132,61 @@ export function FlashcardStudio() {
                 ) : null
               }
               headerAction={
-                <SoundMuteToggle
-                  variant="ghost"
-                  size="iconSm"
-                  className="h-10 w-10 sm:h-9 sm:w-9 shrink-0"
-                />
+                <div className="flex items-center gap-0.5 shrink-0">
+                  <SoundMuteToggle
+                    variant="ghost"
+                    size="iconSm"
+                    className="h-10 w-10 sm:h-9 sm:w-9 shrink-0"
+                  />
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="iconSm"
+                        aria-label="More flashcard actions"
+                        className="h-10 w-10 sm:h-9 sm:w-9 rounded-full text-muted-foreground hover:text-foreground"
+                      >
+                        <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-48">
+                      {catalog && catalog.topics.length > 0 ? (
+                        <DropdownMenuItem onSelect={openCreateFlashcard}>
+                          <Plus className="h-4 w-4 text-brand-text" aria-hidden="true" />
+                          Create flashcard
+                        </DropdownMenuItem>
+                      ) : null}
+                      <DropdownMenuItem
+                        onSelect={() => setFocusMode(true)}
+                        disabled={!currentUnit}
+                      >
+                        <Maximize2 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                        Focus mode
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onSelect={() => {
+                          rebuildQueue(queueFilter, tagFilteredUnits, true);
+                          notifySuccess("Deck shuffled");
+                        }}
+                        disabled={sessionQueue.length < 2}
+                      >
+                        <Shuffle className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                        Shuffle deck
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onSelect={() => setStudyOptionsSheetOpen(true)}>
+                        <SettingsIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                        Study options &amp; stats
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
               }
               actions={
                 catalog && catalog.topics.length > 0 && allUnits.length > 0 ? (
                   <Button
                     onClick={openCreateFlashcard}
-                    className={PRIMARY_ACTION_BUTTON_CLASS}
+                    className={cn(PRIMARY_ACTION_BUTTON_CLASS, "hidden sm:inline-flex")}
                   >
                     <Plus className="h-4 w-4" aria-hidden="true" />
                     Create flashcard
@@ -1111,203 +1195,108 @@ export function FlashcardStudio() {
               }
             />
 
-            {/* Scope, Queue & Study Mode Controls */}
-            <Card>
-              <CardContent className="space-y-2.5 p-3.5 sm:px-5 sm:py-4">
-                <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:gap-2">
-                  <div
+            {/* Compact Progressive Disclosure Controls: 2-button strip + 4-pill queue */}
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setFiltersSheetOpen(true)}
+                  className={cn(
+                    "flex min-h-[46px] items-center justify-between gap-2 rounded-[16px] border px-3.5 py-2.5 text-left transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    activeFilterCount > 0
+                      ? "border-brand/55 bg-brand-soft/35 hover:border-brand/75"
+                      : "border-border bg-card hover:border-border-strong hover:bg-surface-subtle/40"
+                  )}
+                >
+                  <span className="inline-flex min-w-0 items-center gap-2">
+                    <SlidersHorizontal
+                      className="h-4 w-4 shrink-0 text-brand-text"
+                      aria-hidden="true"
+                    />
+                    <span className="truncate text-[13px] sm:text-sm font-medium text-foreground">
+                      Filters
+                    </span>
+                  </span>
+                  <span
                     className={cn(
-                      "grid grid-cols-2 gap-2 lg:flex lg:flex-1 lg:items-center",
-                      tagOptions.length > 0
-                        ? "lg:min-w-[360px]"
-                        : "lg:min-w-[260px]"
+                      "shrink-0 text-xs tabular-nums",
+                      activeFilterCount > 0
+                        ? "font-medium text-brand-text"
+                        : "text-muted-foreground"
                     )}
                   >
-                    <AdaptiveMultiSelect
-                      variant="pill"
-                      sheetTitle="Select subjects"
-                      options={subjectOptions}
-                      value={subjectSelection}
-                      onApply={(next) => {
-                        setSubjectOverride(next);
-                        setTopicOverride(selectAllItems());
-                        setTagSelection(selectAllItems());
-                        setCustomSession(null);
-                        resetSessionCursor();
-                      }}
-                      allLabel="All subjects"
-                      emptyLabel="No subjects"
-                      singularNoun="subject"
-                      pluralNoun="subjects"
-                      searchPlaceholder="Search subjects..."
-                      ariaLabel="Select subject"
-                      className="w-full min-w-0 lg:flex-1"
-                    />
+                    {activeFilterCount > 0 ? `${activeFilterCount} applied` : "All"}
+                  </span>
+                </button>
 
-                    <AdaptiveMultiSelect
-                      variant="pill"
-                      sheetTitle="Select topics"
-                      options={topicOptions}
-                      value={topicSelection}
-                      onApply={(next) => {
-                        setTopicOverride(next);
-                        setTagSelection(selectAllItems());
-                        setCustomSession(null);
-                        resetSessionCursor();
-                      }}
-                      grouped={effectiveSubjectIds.length > 1}
-                      allLabel="All topics"
-                      emptyLabel="No topics"
-                      singularNoun="topic"
-                      pluralNoun="topics"
-                      searchPlaceholder="Search topics or subjects..."
-                      ariaLabel="Select topic"
-                      className="w-full min-w-0 lg:flex-1"
-                      disabled={topicOptions.length === 0}
-                    />
-
-                    {tagOptions.length > 0 ? (
-                      <AdaptiveMultiSelect
-                        variant="pill"
-                        sheetTitle="Filter by tags"
-                        options={tagOptions}
-                        value={tagSelection}
-                        onApply={(next) => {
-                          setTagSelection(next);
-                          setCustomSession(null);
-                          resetSessionCursor();
-                        }}
-                        allLabel="All tags"
-                        emptyLabel="No tags"
-                        singularNoun="tag"
-                        pluralNoun="tags"
-                        searchPlaceholder="Search tags..."
-                        ariaLabel="Filter by tag"
-                        className="col-span-2 w-full min-w-0 lg:col-span-1 lg:flex-1"
-                      />
-                    ) : null}
-                  </div>
-
-                  {/* Balanced 4-control study mode strip (single horizontal row on all viewports) */}
-                  <div
-                    role="group"
-                    aria-label="Study mode controls"
-                    className="grid grid-cols-4 gap-1.5 lg:flex lg:flex-none lg:items-center lg:gap-1.5 shrink-0"
-                  >
-                    <Button
-                      variant={learnUntilMastered ? "soft" : "outline"}
-                      size="sm"
-                      aria-label="Learn mode"
-                      aria-pressed={learnUntilMastered}
-                      className="h-10 sm:h-9 w-full lg:w-auto gap-1 px-1.5 sm:gap-1.5 sm:px-3 text-xs justify-center"
-                      onClick={() => setLearnUntilMastered((v) => !v)}
-                      title="Re-queue cards rated Again or Hard until answered Good or Easy"
-                    >
-                      <Flame className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span className="hidden min-[340px]:inline truncate">
-                        <span className="hidden xl:inline">Learn mode</span>
-                        <span className="xl:hidden">Learn</span>
-                      </span>
-                    </Button>
-
-                    <Button
-                      variant={reverseDirection ? "soft" : "outline"}
-                      size="sm"
-                      aria-label="Reverse card sides"
-                      aria-pressed={reverseDirection}
-                      className="h-10 sm:h-9 w-full lg:w-auto gap-1 px-1.5 sm:gap-1.5 sm:px-3 text-xs justify-center"
-                      onClick={() => {
-                        cancelPendingAdvance();
-                        setReverseDirection((v) => !v);
-                        setRevealed(false);
-                        setCardTransition((prev) => ({
-                          nonce: prev.nonce + 1,
-                          direction: "reverse",
-                        }));
-                      }}
-                      title="Study cards Back to Front"
-                    >
-                      <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span className="hidden min-[340px]:inline truncate">
-                        Reverse
-                      </span>
-                    </Button>
-
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      aria-label="Shuffle deck"
-                      className="h-10 sm:h-9 w-full lg:w-auto gap-1 px-1.5 sm:gap-1.5 sm:px-3 text-xs justify-center"
-                      onClick={() => {
-                        rebuildQueue(queueFilter, tagFilteredUnits, true);
-                        notifySuccess("Deck shuffled");
-                      }}
-                      disabled={sessionQueue.length < 2}
-                    >
-                      <Shuffle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span className="hidden min-[340px]:inline truncate">
-                        Shuffle
-                      </span>
-                    </Button>
-
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      aria-label="Enter focus mode"
-                      className="h-10 sm:h-9 w-full lg:w-auto gap-1 px-1.5 sm:gap-1.5 sm:px-3 text-xs justify-center"
-                      onClick={() => setFocusMode(true)}
-                      title="Focus Mode (F)"
-                    >
-                      <Maximize2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span className="hidden min-[340px]:inline truncate">
-                        Focus
-                      </span>
-                    </Button>
-                  </div>
-                </div>
-
-                {/* Queue Pills: All cards / Due now / New / Difficult (always one horizontal row) */}
-                <div
-                  role="group"
-                  aria-label="Card queue filters"
-                  className="flex flex-nowrap items-center gap-1.5 overflow-x-auto folio-no-scrollbar border-t border-border/80 pt-2.5 sm:gap-2"
+                <button
+                  type="button"
+                  onClick={() => setStudyOptionsSheetOpen(true)}
+                  className={cn(
+                    "flex min-h-[46px] items-center justify-between gap-2 rounded-[16px] border px-3.5 py-2.5 text-left transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    activeStudyOptionLabels.length > 0
+                      ? "border-brand/55 bg-brand-soft/35 hover:border-brand/75"
+                      : "border-border bg-card hover:border-border-strong hover:bg-surface-subtle/40"
+                  )}
                 >
-                  {(
-                    [
-                      { id: "all", label: "All cards", count: queueCounts.all },
-                      { id: "due", label: "Due now", count: queueCounts.due },
-                      { id: "new", label: "New", count: queueCounts.new },
-                      {
-                        id: "difficult",
-                        label: "Difficult",
-                        count: queueCounts.difficult,
-                      },
-                    ] as const
-                  ).map((q) => (
-                    <button
-                      key={q.id}
-                      type="button"
-                      aria-pressed={queueFilter === q.id}
-                      onClick={() => {
-                        setQueueFilter(q.id);
-                        setQueueNow(Date.now());
-                        setCustomSession(null);
-                        resetSessionCursor();
-                      }}
-                      className={cn(
-                        "inline-flex min-h-[36px] flex-1 sm:flex-none shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 min-[390px]:px-2.5 sm:px-3.5 py-1.5 text-[11px] min-[390px]:text-xs font-medium transition-[color,background-color,transform] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer",
-                        queueFilter === q.id
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-surface-subtle text-muted-foreground hover:bg-muted hover:text-foreground"
-                      )}
-                    >
-                      <span>{q.label}</span>
-                      <span className="tabular-nums opacity-75">{q.count}</span>
-                    </button>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
+                  <span className="inline-flex min-w-0 items-center gap-2">
+                    <SettingsIcon
+                      className="h-4 w-4 shrink-0 text-brand-text"
+                      aria-hidden="true"
+                    />
+                    <span className="truncate text-[13px] sm:text-sm font-medium text-foreground">
+                      Study options
+                    </span>
+                  </span>
+                  {activeStudyOptionLabels.length > 0 ? (
+                    <span className="shrink-0 truncate max-w-[92px] text-xs font-medium text-brand-text">
+                      {activeStudyOptionLabels.join(" · ")}
+                    </span>
+                  ) : null}
+                </button>
+              </div>
+
+              {/* Queue Pills: All / Due / New / Difficult (always one horizontal row) */}
+              <div
+                role="group"
+                aria-label="Card queue filters"
+                className="flex flex-nowrap items-center gap-1.5 overflow-x-auto folio-no-scrollbar sm:gap-2"
+              >
+                {(
+                  [
+                    { id: "all", label: "All", count: queueCounts.all },
+                    { id: "due", label: "Due", count: queueCounts.due },
+                    { id: "new", label: "New", count: queueCounts.new },
+                    {
+                      id: "difficult",
+                      label: "Difficult",
+                      count: queueCounts.difficult,
+                    },
+                  ] as const
+                ).map((q) => (
+                  <button
+                    key={q.id}
+                    type="button"
+                    aria-pressed={queueFilter === q.id}
+                    onClick={() => {
+                      setQueueFilter(q.id);
+                      setQueueNow(Date.now());
+                      setCustomSession(null);
+                      resetSessionCursor();
+                    }}
+                    className={cn(
+                      "inline-flex min-h-[36px] flex-1 sm:flex-none shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 sm:px-4 py-1.5 text-xs font-medium transition-[color,background-color,transform] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer",
+                      queueFilter === q.id
+                        ? "bg-primary text-primary-foreground"
+                        : "border border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground"
+                    )}
+                  >
+                    <span>{q.label}</span>
+                    <span className="tabular-nums opacity-75">{q.count}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
           </>
         ) : (
           <div className="flex items-center justify-between border-b border-border pb-3">
@@ -1744,6 +1733,243 @@ export function FlashcardStudio() {
           </div>
         )}
       </div>
+
+      {/* Unified Deck Filters Adaptive Sheet */}
+      <AdaptiveSheet
+        open={filtersSheetOpen}
+        onOpenChange={setFiltersSheetOpen}
+        title="Deck filters"
+        description="Narrow your flashcard deck by subjects, topics, or tags."
+        size="sm"
+        footer={
+          <div className="flex items-center justify-between gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={activeFilterCount === 0}
+              onClick={resetAllFilters}
+              className="h-10 rounded-full px-3 text-xs text-muted-foreground hover:text-foreground"
+            >
+              Reset filters
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setFiltersSheetOpen(false)}
+              className="h-10 rounded-full px-5"
+            >
+              Done ({queueCounts.all})
+            </Button>
+          </div>
+        }
+      >
+        <ConfigRowGroup>
+          <AdaptiveMultiSelect
+            variant="row"
+            label="Subjects"
+            sheetTitle="Select subjects"
+            options={subjectOptions}
+            value={subjectSelection}
+            onApply={(next) => {
+              setSubjectOverride(next);
+              setTopicOverride(selectAllItems());
+              setTagSelection(selectAllItems());
+              setCustomSession(null);
+              resetSessionCursor();
+            }}
+            allLabel="All subjects"
+            emptyLabel="Select subjects"
+            singularNoun="subject"
+            pluralNoun="subjects"
+            icon={SubjectsIcon}
+            searchPlaceholder="Search subjects..."
+            grouped={false}
+          />
+
+          <AdaptiveMultiSelect
+            variant="row"
+            label="Topics"
+            sheetTitle="Select topics"
+            options={topicOptions}
+            value={topicSelection}
+            onApply={(next) => {
+              setTopicOverride(next);
+              setTagSelection(selectAllItems());
+              setCustomSession(null);
+              resetSessionCursor();
+            }}
+            grouped={effectiveSubjectIds.length > 1}
+            allLabel="All topics"
+            emptyLabel="Select topics"
+            singularNoun="topic"
+            pluralNoun="topics"
+            icon={TopicIcon}
+            searchPlaceholder="Search topics or subjects..."
+            disabled={topicOptions.length === 0}
+          />
+
+          {tagOptions.length > 0 ? (
+            <AdaptiveMultiSelect
+              variant="row"
+              label="Tags"
+              sheetTitle="Filter by tags"
+              options={tagOptions}
+              value={tagSelection}
+              onApply={(next) => {
+                setTagSelection(next);
+                setCustomSession(null);
+                resetSessionCursor();
+              }}
+              allLabel="All tags"
+              emptyLabel="Select tags"
+              singularNoun="tag"
+              pluralNoun="tags"
+              icon={Hash}
+              searchPlaceholder="Search tags..."
+              grouped={false}
+            />
+          ) : null}
+        </ConfigRowGroup>
+      </AdaptiveSheet>
+
+      {/* Study Options & Deck Statistics Adaptive Sheet */}
+      <AdaptiveSheet
+        open={studyOptionsSheetOpen}
+        onOpenChange={setStudyOptionsSheetOpen}
+        title="Study options"
+        description="Configure active recall preferences and inspect deck progress."
+        size="sm"
+        footer={
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setStudyOptionsSheetOpen(false)}
+              className="h-10 rounded-full px-5"
+            >
+              Done
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-5">
+          <div className="divide-y divide-border/75 rounded-[18px] border border-border bg-surface-subtle/35">
+            <label className="flex items-center justify-between gap-3 px-4 py-3.5 cursor-pointer">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <Flame
+                  className="mt-0.5 h-4 w-4 shrink-0 text-brand-text"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-foreground">
+                    Learn mode
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Re-queue cards rated Again or Hard until mastered.
+                  </p>
+                </div>
+              </div>
+              <Switch
+                checked={learnUntilMastered}
+                onCheckedChange={setLearnUntilMastered}
+              />
+            </label>
+
+            <label className="flex items-center justify-between gap-3 px-4 py-3.5 cursor-pointer">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <ArrowLeftRight
+                  className="mt-0.5 h-4 w-4 shrink-0 text-brand-text"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-foreground">
+                    Reverse card sides
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Study answers on the front and prompts on the back.
+                  </p>
+                </div>
+              </div>
+              <Switch
+                checked={reverseDirection}
+                onCheckedChange={(checked) => {
+                  cancelPendingAdvance();
+                  setReverseDirection(checked);
+                  setRevealed(false);
+                  setCardTransition((prev) => ({
+                    nonce: prev.nonce + 1,
+                    direction: "reverse",
+                  }));
+                }}
+              />
+            </label>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={sessionQueue.length < 2}
+              onClick={() => {
+                rebuildQueue(queueFilter, tagFilteredUnits, true);
+                setStudyOptionsSheetOpen(false);
+                notifySuccess("Deck shuffled");
+              }}
+              className="h-10 rounded-full text-xs"
+            >
+              <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
+              Shuffle deck
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!currentUnit}
+              onClick={() => {
+                setStudyOptionsSheetOpen(false);
+                setFocusMode(true);
+              }}
+              className="h-10 rounded-full text-xs"
+            >
+              <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+              Focus mode
+            </Button>
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-subtle-foreground">
+              Deck statistics
+            </p>
+            <div className="grid grid-cols-4 gap-2 text-center tabular-nums">
+              <div className="rounded-[14px] border border-border bg-surface-subtle/55 px-2 py-2.5">
+                <p className="text-base font-semibold text-foreground">
+                  {queueCounts.all}
+                </p>
+                <p className="text-[11px] text-muted-foreground">Total</p>
+              </div>
+              <div className="rounded-[14px] border border-border bg-surface-subtle/55 px-2 py-2.5">
+                <p className="text-base font-semibold text-success-text">
+                  {queueCounts.mastered}
+                </p>
+                <p className="text-[11px] text-muted-foreground">Mastered</p>
+              </div>
+              <div className="rounded-[14px] border border-border bg-surface-subtle/55 px-2 py-2.5">
+                <p className="text-base font-semibold text-brand-text">
+                  {queueCounts.due}
+                </p>
+                <p className="text-[11px] text-muted-foreground">Due</p>
+              </div>
+              <div className="rounded-[14px] border border-border bg-surface-subtle/55 px-2 py-2.5">
+                <p className="text-base font-semibold text-highlight-text">
+                  {queueCounts.difficult}
+                </p>
+                <p className="text-[11px] text-muted-foreground">Difficult</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </AdaptiveSheet>
 
       {/* Create / Edit Manual Flashcard Modal */}
       {editorOpen && catalog ? (

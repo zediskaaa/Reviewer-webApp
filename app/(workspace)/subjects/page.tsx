@@ -4,7 +4,7 @@ import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, X } from "lucide-react";
+import { ArrowUpDown, Check, Plus, X } from "lucide-react";
 import {
   DeleteIcon,
   DiscardIcon,
@@ -12,6 +12,7 @@ import {
   SubjectsIcon,
 } from "@/components/icons/folion-icons";
 import { useCatalog } from "@/components/providers/workspace-provider";
+import { useLocalStudy } from "@/hooks/use-local-study";
 import {
   createSubjectAction,
   deleteSubjectAction,
@@ -39,6 +40,12 @@ import {
   useIncrementalList,
 } from "@/components/ui/incremental-list";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
   SubjectCard,
   type SubjectCardItem,
 } from "@/components/subjects/subject-card";
@@ -64,6 +71,19 @@ import {
 } from "@/components/ui/dialog";
 
 type SubjectFormInput = z.input<typeof subjectInputSchema>;
+
+type SubjectSortMode = "default" | "recent" | "name" | "topics" | "questions";
+
+const SUBJECT_SORT_OPTIONS: ReadonlyArray<{
+  id: SubjectSortMode;
+  label: string;
+}> = [
+  { id: "default", label: "Default order" },
+  { id: "recent", label: "Recently active" },
+  { id: "name", label: "Name (A–Z)" },
+  { id: "topics", label: "Most topics" },
+  { id: "questions", label: "Most questions" },
+];
 
 const ACCENT_TINTS = [
   "text-brand-text",
@@ -283,25 +303,66 @@ function SubjectsContent() {
     setDeleteTarget(null);
   };
 
+  const study = useLocalStudy();
+  const [sortMode, setSortMode] = React.useState<SubjectSortMode>("default");
+
   const filteredSubjects = React.useMemo(() => {
     const subjects = catalog?.subjects ?? [];
     const q = filter.trim().toLowerCase();
-    if (!q) return subjects;
-    return subjects.filter((subject) => {
-      if (
-        subject.name.toLowerCase().includes(q) ||
-        (subject.description ?? "").toLowerCase().includes(q)
-      ) {
-        return true;
+    const matched = !q
+      ? [...subjects]
+      : subjects.filter((subject) => {
+          if (
+            subject.name.toLowerCase().includes(q) ||
+            (subject.description ?? "").toLowerCase().includes(q)
+          ) {
+            return true;
+          }
+          const topics = topicsBySubject.get(subject.id) ?? [];
+          return topics.some((t) => t.name.toLowerCase().includes(q));
+        });
+
+    if (sortMode === "name") {
+      matched.sort((a, b) => a.name.localeCompare(b.name));
+    } else if (sortMode === "topics") {
+      matched.sort(
+        (a, b) =>
+          (topicsBySubject.get(b.id)?.length ?? 0) -
+            (topicsBySubject.get(a.id)?.length ?? 0) ||
+          a.name.localeCompare(b.name)
+      );
+    } else if (sortMode === "questions") {
+      matched.sort(
+        (a, b) =>
+          (questionCountBySubject.get(b.id) ?? 0) -
+            (questionCountBySubject.get(a.id) ?? 0) ||
+          a.name.localeCompare(b.name)
+      );
+    } else if (sortMode === "recent") {
+      const recentRank = new Map<string, number>();
+      for (const entry of study.recentSubjects) {
+        recentRank.set(entry.subjectId, entry.openedAt);
       }
-      const topics = topicsBySubject.get(subject.id) ?? [];
-      return topics.some((t) => t.name.toLowerCase().includes(q));
-    });
-  }, [catalog, filter, topicsBySubject]);
+      matched.sort(
+        (a, b) =>
+          (recentRank.get(b.id) ?? 0) - (recentRank.get(a.id) ?? 0) ||
+          a.name.localeCompare(b.name)
+      );
+    }
+
+    return matched;
+  }, [
+    catalog,
+    filter,
+    sortMode,
+    topicsBySubject,
+    questionCountBySubject,
+    study.recentSubjects,
+  ]);
 
   const subjectsList = useIncrementalList(filteredSubjects, {
     pageSize: 18,
-    resetKey: filter,
+    resetKey: `${filter}|${sortMode}`,
   });
 
   const deleteTopicCount = deleteTarget
@@ -355,10 +416,48 @@ function SubjectsContent() {
             ) : null}
           </div>
 
-          <p className="shrink-0 text-xs font-medium text-muted-foreground tabular-nums">
-            {filteredSubjects.length}{" "}
-            {filteredSubjects.length === 1 ? "subject" : "subjects"}
-          </p>
+          <div className="flex items-center gap-2 shrink-0">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant={sortMode !== "default" ? "soft" : "outline"}
+                  size="sm"
+                  aria-label="Sort subjects"
+                  className="h-10 sm:h-9 rounded-full px-3 gap-1.5 text-xs"
+                >
+                  <ArrowUpDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="hidden sm:inline">
+                    {SUBJECT_SORT_OPTIONS.find((o) => o.id === sortMode)?.label ??
+                      "Sort"}
+                  </span>
+                  <span className="sm:hidden">Sort</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-44">
+                {SUBJECT_SORT_OPTIONS.map((opt) => (
+                  <DropdownMenuItem
+                    key={opt.id}
+                    onSelect={() => setSortMode(opt.id)}
+                    className="justify-between"
+                  >
+                    <span>{opt.label}</span>
+                    {sortMode === opt.id ? (
+                      <Check
+                        className="h-3.5 w-3.5 text-brand-text"
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            <p className="hidden min-[380px]:block shrink-0 text-xs font-medium text-muted-foreground tabular-nums">
+              {filteredSubjects.length}{" "}
+              {filteredSubjects.length === 1 ? "subject" : "subjects"}
+            </p>
+          </div>
         </CardContent>
       </Card>
 
@@ -395,6 +494,9 @@ function SubjectsContent() {
                 userId={userId}
                 subject={subject}
                 topicCount={topicsBySubject.get(subject.id)?.length ?? 0}
+                topicNames={(topicsBySubject.get(subject.id) ?? []).map(
+                  (t) => t.name
+                )}
                 reviewerCount={reviewerCountBySubject.get(subject.id) ?? 0}
                 questionCount={questionCountBySubject.get(subject.id) ?? 0}
                 accentTintClass={ACCENT_TINTS[idx % ACCENT_TINTS.length]!}

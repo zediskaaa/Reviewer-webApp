@@ -20,6 +20,8 @@ export interface QuestionCountSelectorProps {
   loadingAvailability?: boolean;
   /** Invoked synchronously whenever the user updates the question count via any control. */
   onChange: (nextCount: number) => void;
+  /** When mounted inside an AdaptiveSheet modal, omits the outer card border/padding. */
+  embedded?: boolean;
   className?: string;
 }
 
@@ -33,6 +35,7 @@ export function QuestionCountSelector({
   availableCount,
   loadingAvailability = false,
   onChange,
+  embedded = false,
   className,
 }: QuestionCountSelectorProps) {
   const inputId = React.useId();
@@ -106,7 +109,8 @@ export function QuestionCountSelector({
     <section
       aria-labelledby={`${inputId}-heading`}
       className={cn(
-        "folio-qc-surface rounded-[20px] border border-border bg-card p-5 sm:px-6 sm:py-5",
+        "folio-qc-surface",
+        !embedded && "rounded-[20px] border border-border bg-card p-5 sm:px-6 sm:py-5",
         className
       )}
     >

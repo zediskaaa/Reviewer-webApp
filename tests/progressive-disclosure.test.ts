@@ -212,11 +212,12 @@ describe("AdaptiveMultiSelect state & grouping helpers", () => {
     expect(groups[0]!.eligibleIds).toEqual(["t1", "t3"]);
   });
 
-  it("scales cleanly across 1, 10, 50, 100, and 550 selectable items", () => {
-    const sizes = [1, 10, 50, 100, 550];
+  it("scales cleanly across 1, 10, 50, 100, 550, and 1,500 selectable items", () => {
+    const sizes = [1, 10, 50, 100, 550, 1500];
 
     for (const size of sizes) {
-      const options = buildGroupedTopicOptions(size, Math.min(10, Math.max(1, Math.ceil(size / 5))));
+      const subjectCount = Math.min(40, Math.max(1, Math.ceil(size / 5)));
+      const options = buildGroupedTopicOptions(size, subjectCount);
       const eligibleIds = options.map((o) => o.id);
 
       const allSummary = formatSelectionSummary({
@@ -230,7 +231,7 @@ describe("AdaptiveMultiSelect state & grouping helpers", () => {
       expect(allSummary.primary).toBe("All topics");
       expect(allSummary.badge).toBe(`${size} of ${size} selected`);
 
-      // Local search remains exact even at 550 items
+      // Local search remains exact even at 1,500 items across 40 subjects
       const targetId = `Topic ${size} `;
       const matched = groupAndFilterOptions(options, targetId);
       const totalMatched = matched.reduce((acc, g) => acc + g.options.length, 0);

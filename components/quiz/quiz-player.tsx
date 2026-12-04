@@ -44,12 +44,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { IconTooltip } from "@/components/ui/tooltip";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetTitle,
-} from "@/components/ui/sheet";
+import { AdaptiveSheet } from "@/components/ui/adaptive-sheet";
 import { cn, formatDuration } from "@/lib/utils";
 import { resolveDirectionalStep } from "@/lib/ui/motion";
 
@@ -631,16 +626,16 @@ export function QuizPlayer({
         </aside>
       </div>
 
-      {/* Mobile Navigator Sheet */}
-      <Sheet open={navigatorOpen} onOpenChange={setNavigatorOpen}>
-        <SheetContent side="right" className="p-5">
-          <SheetTitle className="mb-3">Question navigator</SheetTitle>
-          <SheetDescription className="sr-only">
-            Jump directly to any question in your session.
-          </SheetDescription>
-          {renderNavigatorGrid()}
-        </SheetContent>
-      </Sheet>
+      {/* Mobile & Tablet Numbered Question Grid Sheet */}
+      <AdaptiveSheet
+        open={navigatorOpen}
+        onOpenChange={setNavigatorOpen}
+        title="Question navigator"
+        description={`${answeredCount} of ${session.questions.length} answered`}
+        size="sm"
+      >
+        {renderNavigatorGrid()}
+      </AdaptiveSheet>
 
       {/* Manual Submit Confirmation Dialog */}
       <ConfirmDialog

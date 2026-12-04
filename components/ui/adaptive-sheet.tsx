@@ -1,0 +1,135 @@
+"use client";
+
+import * as React from "react";
+import { Dialog as DialogPrimitive } from "radix-ui";
+import { X } from "lucide-react";
+import { useBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
+import { useSuppressFloatingDock } from "@/components/providers/workspace-provider";
+import { cn } from "@/lib/utils";
+
+export interface AdaptiveSheetProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  description?: string;
+  /** Optional compact content rendered in the sticky header below the title (e.g., search input). */
+  headerExtra?: React.ReactNode;
+  /** Optional sticky footer rendered at the bottom with safe-area padding (e.g., Cancel / Apply). */
+  footer?: React.ReactNode;
+  /** Desktop modal max-width preset. */
+  size?: "sm" | "md" | "lg";
+  children: React.ReactNode;
+  className?: string;
+  bodyClassName?: string;
+}
+
+const DESKTOP_SIZE_CLASS: Record<NonNullable<AdaptiveSheetProps["size"]>, string> = {
+  sm: "md:max-w-[420px]",
+  md: "md:max-w-[500px]",
+  lg: "md:max-w-[580px]",
+};
+
+/**
+ * Reusable mobile-first adaptive sheet / modal surface:
+ * - Mobile (< 768px): native bottom sheet with grab handle, dynamic `dvh`
+ *   height cap, internally scrollable body, and safe-area sticky footer.
+ * - Tablet / Desktop (>= 768px): refined centered floating panel with
+ *   controlled width and internal scroll.
+ *
+ * Automatically integrates Android/browser Back navigation dismissal and
+ * floating dock suppression so nested sheets never conflict with parent forms.
+ */
+export function AdaptiveSheet({
+  open,
+  onOpenChange,
+  title,
+  description,
+  headerExtra,
+  footer,
+  size = "md",
+  children,
+  className,
+  bodyClassName,
+}: AdaptiveSheetProps) {
+  useSuppressFloatingDock(open);
+
+  const handleBackClose = React.useCallback(() => {
+    onOpenChange(false);
+  }, [onOpenChange]);
+
+  useBackNavigationLayer(open, handleBackClose);
+
+  return (
+    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="folio-sheet-overlay fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]" />
+        <DialogPrimitive.Content
+          className={cn(
+            "folio-adaptive-sheet fixed z-50 flex flex-col overflow-hidden border border-border bg-card shadow-2xl focus:outline-none",
+            // Mobile: bottom sheet
+            "inset-x-0 bottom-0 max-h-[85dvh] rounded-t-[24px] border-b-0",
+            // Tablet / Desktop: centered floating modal
+            "md:inset-auto md:left-1/2 md:top-1/2 md:w-[calc(100%-2rem)] md:max-h-[82vh] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[22px] md:border-b",
+            DESKTOP_SIZE_CLASS[size],
+            className
+          )}
+        >
+          {/* Mobile drag affordance pill */}
+          <div
+            aria-hidden="true"
+            className="flex justify-center pt-2.5 pb-0.5 md:hidden"
+          >
+            <span className="h-1 w-10 rounded-full bg-border-strong/75" />
+          </div>
+
+          {/* Sticky header */}
+          <div className="shrink-0 space-y-2.5 border-b border-border px-4 pb-3 pt-2.5 md:px-5 md:pt-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <DialogPrimitive.Title className="text-base font-semibold tracking-tight text-foreground">
+                  {title}
+                </DialogPrimitive.Title>
+                {description ? (
+                  <DialogPrimitive.Description className="mt-0.5 text-xs text-muted-foreground">
+                    {description}
+                  </DialogPrimitive.Description>
+                ) : (
+                  <DialogPrimitive.Description className="sr-only">
+                    {title}
+                  </DialogPrimitive.Description>
+                )}
+              </div>
+
+              <DialogPrimitive.Close
+                aria-label={`Close ${title}`}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </DialogPrimitive.Close>
+            </div>
+
+            {headerExtra}
+          </div>
+
+          {/* Internally scrollable body */}
+          <div
+            className={cn(
+              "min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 md:px-5",
+              !footer && "pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-5",
+              bodyClassName
+            )}
+          >
+            {children}
+          </div>
+
+          {/* Optional sticky footer */}
+          {footer ? (
+            <div className="shrink-0 border-t border-border bg-card/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-5 md:py-3.5">
+              {footer}
+            </div>
+          ) : null}
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  );
+}

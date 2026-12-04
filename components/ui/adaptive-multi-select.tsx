@@ -46,8 +46,14 @@ export interface AdaptiveMultiSelectProps {
   subtitle?: string;
   /** Optional borderless duotone icon rendered inside the collapsed trigger. */
   icon?: React.ComponentType<{ className?: string }>;
-  /** Compact pill variant for filter toolbars (e.g., Tag filter in Reviewers). */
-  variant?: "field" | "pill";
+  /** Trigger visual style: "field" stacked box, "pill" toolbar chip, or "row" compact Settings row. */
+  variant?: "field" | "pill" | "row";
+  /** Optional custom value text shown on the right side of the "row" trigger. */
+  rowValueText?: string;
+  /** Optional subtle caption shown under the label on the "row" trigger. */
+  rowHint?: string;
+  /** Hide the local search box for very small static lists (e.g. 6 question types). */
+  searchable?: boolean;
   /** Placeholder text for the local client-side search input. */
   searchPlaceholder?: string;
   /** Whether to display subject group headers (default: auto when > 1 named group exists). */
@@ -83,6 +89,9 @@ export function AdaptiveMultiSelect({
   subtitle,
   icon: LeadingIcon,
   variant = "field",
+  rowValueText,
+  rowHint,
+  searchable = true,
   searchPlaceholder = "Search...",
   grouped,
   disabled = false,
@@ -231,7 +240,54 @@ export function AdaptiveMultiSelect({
 
       <DialogPrimitive.Root open={open} onOpenChange={handleOpenChange}>
         <DialogPrimitive.Trigger asChild>
-          {variant === "pill" ? (
+          {variant === "row" ? (
+            <button
+              id={triggerId}
+              type="button"
+              disabled={disabled || options.length === 0}
+              aria-haspopup="dialog"
+              aria-expanded={open}
+              aria-label={ariaLabel ?? label ?? sheetTitle}
+              className={cn(
+                "group flex w-full min-h-[54px] items-center justify-between gap-3 px-4 py-3 text-left transition-colors duration-150 hover:bg-surface-subtle/55 active:bg-surface-subtle/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed sm:px-5"
+              )}
+            >
+              <span className="flex min-w-0 items-center gap-3">
+                {LeadingIcon ? (
+                  <LeadingIcon className="h-[18px] w-[18px] shrink-0 text-brand-text" />
+                ) : null}
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium text-foreground">
+                    {label ?? sheetTitle}
+                  </span>
+                  {rowHint ? (
+                    <span className="mt-0.5 block truncate text-xs text-subtle-foreground tabular-nums">
+                      {rowHint}
+                    </span>
+                  ) : null}
+                </span>
+              </span>
+
+              <span className="flex max-w-[54%] shrink-0 items-center gap-1.5">
+                <span
+                  className={cn(
+                    "truncate text-[13px] tabular-nums",
+                    confirmedSummary.status === "none"
+                      ? "font-medium text-destructive-text"
+                      : confirmedSummary.status === "partial"
+                        ? "font-medium text-brand-text"
+                        : "text-muted-foreground group-hover:text-foreground transition-colors"
+                  )}
+                >
+                  {rowValueText ?? confirmedSummary.primary}
+                </span>
+                <ChevronRight
+                  className="h-4 w-4 shrink-0 text-subtle-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
+                  aria-hidden="true"
+                />
+              </span>
+            </button>
+          ) : variant === "pill" ? (
             <button
               id={triggerId}
               type="button"
@@ -329,30 +385,32 @@ export function AdaptiveMultiSelect({
               </div>
 
               {/* Client-side Search Input */}
-              <div className="relative">
-                <SearchIcon
-                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
-                  aria-hidden="true"
-                />
-                <Input
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder={searchPlaceholder}
-                  aria-label={searchPlaceholder}
-                  className="h-10 rounded-full pl-9 pr-9 text-sm"
-                />
-                {query ? (
-                  <button
-                    type="button"
-                    onClick={() => setQuery("")}
-                    aria-label="Clear search"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-surface-subtle hover:text-foreground cursor-pointer"
-                  >
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                ) : null}
-              </div>
+              {searchable ? (
+                <div className="relative">
+                  <SearchIcon
+                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder={searchPlaceholder}
+                    aria-label={searchPlaceholder}
+                    className="h-10 rounded-full pl-9 pr-9 text-sm"
+                  />
+                  {query ? (
+                    <button
+                      type="button"
+                      onClick={() => setQuery("")}
+                      aria-label="Clear search"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-surface-subtle hover:text-foreground cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
 
               {/* Explicit Bulk Actions (Select all applies to full eligible pool) */}
               <div className="flex flex-wrap items-center justify-between gap-2">
