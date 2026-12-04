@@ -59,6 +59,10 @@ export interface RichTextEditorProps {
   enableImages?: boolean;
   enableFindReplace?: boolean;
   minHeightClassName?: string;
+  /** When true (compact adaptive writing mode), fills available flex space with controlled internal scrolling */
+  fillHeight?: boolean;
+  /** Subtle status caption anchored inside the bottom of the editor surface while actively editing */
+  activeStatusLabel?: string;
   ariaLabel?: string;
   className?: string;
 }
@@ -76,12 +80,14 @@ export function RichTextEditor({
   enableImages = true,
   enableFindReplace = variant === "full",
   minHeightClassName = variant === "full" ? "min-h-[260px]" : "min-h-[112px]",
+  fillHeight = false,
+  activeStatusLabel,
   ariaLabel = "Rich text editor",
   className,
 }: RichTextEditorProps) {
   const { userId } = useWorkspaceAuth();
   const activeCtx = useOptionalActiveEditor();
-  const { isMobile } = useMobileViewport();
+  const { isCompactViewport } = useMobileViewport();
   const editorId = React.useId();
   const maxImages = IMAGE_CONTEXT_LIMITS[context];
 
@@ -115,9 +121,61 @@ export function RichTextEditor({
   const [inlineProgress, setInlineProgress] = React.useState(0);
 
   const wrapperRef = React.useRef<HTMLDivElement | null>(null);
+  const scrollContainerRef = React.useRef<HTMLDivElement | null>(null);
   const editorRef = React.useRef<Editor | null>(null);
+  const cursorScrollRafRef = React.useRef<number | null>(null);
   const lastEmittedJsonRef = React.useRef<string>("");
   const onChangeRef = React.useRef(onChange);
+
+  const ensureCursorVisible = React.useCallback((force = false) => {
+    if (typeof window === "undefined") return;
+    if (cursorScrollRafRef.current !== null) {
+      window.cancelAnimationFrame(cursorScrollRafRef.current);
+    }
+    cursorScrollRafRef.current = window.requestAnimationFrame(() => {
+      cursorScrollRafRef.current = null;
+      const ed = editorRef.current;
+      const container = scrollContainerRef.current;
+      if (!ed || ed.isDestroyed || !container) return;
+      if (container.scrollHeight <= container.clientHeight + 2 && !force) return;
+
+      try {
+        const { head } = ed.state.selection;
+        const clampedPos = Math.max(
+          0,
+          Math.min(head, ed.state.doc.content.size)
+        );
+        const caretCoords = ed.view.coordsAtPos(clampedPos);
+        const containerRect = container.getBoundingClientRect();
+        if (containerRect.height <= 0) return;
+
+        const topComfort = 24;
+        const bottomComfort = 36;
+        const relativeTop = caretCoords.top - containerRect.top;
+        const relativeBottom = caretCoords.bottom - containerRect.top;
+
+        if (relativeBottom > containerRect.height - bottomComfort) {
+          container.scrollTop +=
+            relativeBottom - (containerRect.height - bottomComfort);
+        } else if (relativeTop < topComfort) {
+          container.scrollTop = Math.max(
+            0,
+            container.scrollTop - (topComfort - relativeTop)
+          );
+        }
+      } catch {
+        // Ignore transient coordsAtPos measurement errors during mount/reconcile
+      }
+    });
+  }, []);
+
+  React.useEffect(() => {
+    return () => {
+      if (cursorScrollRafRef.current !== null) {
+        window.cancelAnimationFrame(cursorScrollRafRef.current);
+      }
+    };
+  }, []);
 
   React.useEffect(() => {
     onChangeRef.current = onChange;
@@ -300,6 +358,7 @@ export function RichTextEditor({
       openLinkBar: openLinkPrompt,
       openClozeBar: openClozePrompt,
       toggleFindBar,
+      ensureCursorVisible,
     }),
     [
       editorId,
@@ -315,6 +374,7 @@ export function RichTextEditor({
       openLinkPrompt,
       openClozePrompt,
       toggleFindBar,
+      ensureCursorVisible,
     ]
   );
 
@@ -337,15 +397,16 @@ export function RichTextEditor({
       setLocalFocused(true);
       activateEditor?.(buildRegistrationRef.current(editor));
 
-      // Keep active editor smoothly visible above mobile keyboard/shared toolbar
-      if (isMobile && wrapperRef.current) {
-        window.setTimeout(() => {
-          wrapperRef.current?.scrollIntoView({
-            behavior: "smooth",
-            block: "nearest",
-          });
-        }, 120);
+      if (isCompactViewport) {
+        // Keep the active line and cursor in view after the dialog resizes for the soft keyboard
+        ensureCursorVisible(true);
+        window.setTimeout(() => ensureCursorVisible(true), 160);
       }
+    };
+
+    const handleCursorFollow = () => {
+      if (!isCompactViewport) return;
+      ensureCursorVisible(false);
     };
 
     const handleBlur = ({ event }: { event: FocusEvent }) => {
@@ -373,14 +434,18 @@ export function RichTextEditor({
         ) {
           deactivateEditor?.(editorId);
         }
-      }, 140);
+      }, 150);
     };
 
     editor.on("focus", handleFocus);
     editor.on("blur", handleBlur);
+    editor.on("selectionUpdate", handleCursorFollow);
+    editor.on("update", handleCursorFollow);
     return () => {
       editor.off("focus", handleFocus);
       editor.off("blur", handleBlur);
+      editor.off("selectionUpdate", handleCursorFollow);
+      editor.off("update", handleCursorFollow);
     };
   }, [
     editor,
@@ -388,8 +453,27 @@ export function RichTextEditor({
     deactivateEditor,
     isChromeInteracting,
     editorId,
-    isMobile,
+    isCompactViewport,
+    ensureCursorVisible,
   ]);
+
+  // Observe internal scroll viewport resizes (virtual keyboard, More Formatting panel,
+  // orientation changes, inline bars) so the active cursor never slips beneath the fold.
+  React.useEffect(() => {
+    if (!isCompactViewport || !fillHeight) return;
+    const container = scrollContainerRef.current;
+    if (!container || typeof ResizeObserver === "undefined") return;
+
+    const observer = new ResizeObserver(() => {
+      ensureCursorVisible(true);
+    });
+    observer.observe(container);
+    ensureCursorVisible(true);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [isCompactViewport, fillHeight, ensureCursorVisible]);
 
   // Keep active registration metadata (image count, uploading state, callbacks) synced
   React.useEffect(() => {
@@ -512,9 +596,9 @@ export function RichTextEditor({
     editor?.storage as unknown as { findReplace?: FindReplaceStorage } | undefined
   )?.findReplace;
 
-  // On mobile (when inside ActiveEditorProvider), hide per-editor toolbars completely
-  // and delegate to the single shared AdaptiveEditorToolbar!
-  const useSharedMobileBar = Boolean(isMobile && activeCtx);
+  // On mobile, tablets, and iPads (when inside ActiveEditorProvider), hide per-editor toolbars
+  // and delegate to the single shared docked AdaptiveEditorToolbar.
+  const useSharedMobileBar = Boolean(isCompactViewport && activeCtx);
   const showDesktopToolbar =
     !useSharedMobileBar &&
     Boolean(editor) &&
@@ -536,6 +620,7 @@ export function RichTextEditor({
       }}
       className={cn(
         "folio-tiptap-surface relative rounded-2xl border bg-card transition-[border-color,box-shadow] duration-150",
+        fillHeight && "flex min-h-0 flex-1 flex-col overflow-hidden",
         isActive
           ? "border-brand ring-2 ring-brand/15"
           : "border-border hover:border-border-strong",
@@ -837,12 +922,12 @@ export function RichTextEditor({
         </div>
       ) : null}
 
-      {/* Floating Selection Toolbar (Desktop & Tablet only — avoids mobile native selection clutter) */}
-      {editor && !isMobile ? (
+      {/* Floating Selection Toolbar (Desktop only — avoids mobile/tablet/iPad native selection clutter) */}
+      {editor && !isCompactViewport ? (
         <FloatingSelectionToolbar
           editor={editor}
           containerRef={wrapperRef}
-          disabled={isMobile}
+          disabled={isCompactViewport}
           lastHighlightColor={lastHighlightColor}
           onHighlightColorUsed={handleHighlightColorUsed}
           enableCloze={enableCloze}
@@ -852,15 +937,28 @@ export function RichTextEditor({
         />
       ) : null}
 
-      {/* Editable Content Surface (expands naturally as content grows) */}
+      {/* Editable Content Surface (controlled internal scroll when fillHeight is active) */}
       <div
+        ref={scrollContainerRef}
         className={cn(
-          "min-w-0 overflow-x-hidden rounded-b-2xl",
-          minHeightClassName
+          "min-w-0 overflow-x-hidden",
+          fillHeight
+            ? "min-h-0 flex-1 overflow-y-auto overscroll-contain [&>div]:min-h-full [&_.ProseMirror]:min-h-full"
+            : cn("rounded-b-2xl", minHeightClassName)
         )}
       >
         <EditorContent editor={editor} />
       </div>
+
+      {/* Subtle Bottom Status Caption (shown inside the writing surface during compact active writing) */}
+      {activeStatusLabel ? (
+        <div
+          aria-live="polite"
+          className="shrink-0 select-none border-t border-border/40 bg-card/95 px-3.5 py-2 text-xs text-muted-foreground/85"
+        >
+          {activeStatusLabel}
+        </div>
+      ) : null}
 
       {/* Compact Image Upload / Library Modal */}
       {enableImages ? (

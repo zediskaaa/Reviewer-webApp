@@ -3,6 +3,7 @@
 import * as React from "react";
 import type { Editor } from "@tiptap/react";
 import { Ban } from "lucide-react";
+import type { SavedEditorSelection } from "@/components/editor/active-editor-context";
 import {
   HIGHLIGHT_PRESETS,
   TEXT_COLOR_PRESETS,
@@ -15,9 +16,11 @@ export interface EditorColorPickerProps {
   mode: "highlight" | "text";
   onApplied?: (color: string | null) => void;
   onBeforeInteract?: () => void;
-  /** Set false inside mobile sheets so picking a color doesn't re-open the virtual keyboard */
+  onAfterCommand?: () => void;
+  getSavedSelection?: () => SavedEditorSelection | null;
+  /** Set false inside mobile/tablet sheets so picking a color doesn't re-open the virtual keyboard */
   focusEditorOnCommand?: boolean;
-  size?: "sm" | "md";
+  size?: "sm" | "compact" | "md";
   className?: string;
 }
 
@@ -26,13 +29,33 @@ export function EditorColorPicker({
   mode,
   onApplied,
   onBeforeInteract,
+  onAfterCommand,
+  getSavedSelection,
   focusEditorOnCommand = true,
   size = "md",
   className,
 }: EditorColorPickerProps) {
-  const swatchSize = size === "sm" ? "h-6 w-6" : "h-8 w-8";
-  const runChain = () =>
-    focusEditorOnCommand ? editor.chain().focus() : editor.chain();
+  const swatchSize =
+    size === "sm" ? "h-6 w-6" : size === "compact" ? "h-7 w-7" : "h-8 w-8";
+
+  const runChain = () => {
+    const chain = focusEditorOnCommand
+      ? editor.chain().focus()
+      : editor.chain();
+    if (!focusEditorOnCommand && editor.state.selection.empty) {
+      const saved = getSavedSelection?.();
+      const maxPos = editor.state.doc.content.size;
+      if (
+        saved &&
+        saved.from !== saved.to &&
+        saved.from >= 0 &&
+        saved.to <= maxPos
+      ) {
+        return chain.setTextSelection(saved);
+      }
+    }
+    return chain;
+  };
 
   if (mode === "highlight") {
     const activeColor = String(
@@ -59,6 +82,7 @@ export function EditorColorPicker({
             <button
               key={id}
               type="button"
+              onPointerDown={() => onBeforeInteract?.()}
               onMouseDown={(e) => {
                 e.preventDefault();
                 onBeforeInteract?.();
@@ -69,6 +93,7 @@ export function EditorColorPicker({
                   .toggleHighlight({ color: preset.color })
                   .run();
                 onApplied?.(preset.color);
+                onAfterCommand?.();
               }}
               aria-label={`Highlight ${preset.label}`}
               aria-pressed={isActive}
@@ -85,6 +110,7 @@ export function EditorColorPicker({
 
         <button
           type="button"
+          onPointerDown={() => onBeforeInteract?.()}
           onMouseDown={(e) => {
             e.preventDefault();
             onBeforeInteract?.();
@@ -93,6 +119,7 @@ export function EditorColorPicker({
             onBeforeInteract?.();
             runChain().unsetHighlight().run();
             onApplied?.(null);
+            onAfterCommand?.();
           }}
           aria-label="Remove highlight"
           title="Remove highlight"
@@ -130,6 +157,7 @@ export function EditorColorPicker({
           <button
             key={preset.id}
             type="button"
+            onPointerDown={() => onBeforeInteract?.()}
             onMouseDown={(e) => {
               e.preventDefault();
               onBeforeInteract?.();
@@ -138,6 +166,7 @@ export function EditorColorPicker({
               onBeforeInteract?.();
               runChain().setColor(preset.color).run();
               onApplied?.(preset.color);
+              onAfterCommand?.();
             }}
             aria-label={`Text color ${preset.label}`}
             aria-pressed={isActive}
@@ -154,6 +183,7 @@ export function EditorColorPicker({
 
       <button
         type="button"
+        onPointerDown={() => onBeforeInteract?.()}
         onMouseDown={(e) => {
           e.preventDefault();
           onBeforeInteract?.();
@@ -162,6 +192,7 @@ export function EditorColorPicker({
           onBeforeInteract?.();
           runChain().unsetColor().run();
           onApplied?.(null);
+          onAfterCommand?.();
         }}
         aria-label="Reset text color"
         title="Default text color"

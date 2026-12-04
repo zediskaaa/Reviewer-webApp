@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Plus, Sparkles, Trash2 } from "lucide-react";
+import { Check, Plus, Sparkles, Trash2 } from "lucide-react";
 import { DiscardIcon } from "@/components/icons/folion-icons";
 import {
   QUESTION_TYPES,
@@ -29,7 +29,10 @@ import {
 } from "@/lib/cache/indexed-db";
 import { questionInputSchema } from "@/lib/validation/schemas";
 import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
-import { useMobileViewport } from "@/hooks/use-mobile-viewport";
+import {
+  computeAdaptiveEditorDialogStyle,
+  useMobileViewport,
+} from "@/hooks/use-mobile-viewport";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
 import { playSound } from "@/lib/audio/sound-engine";
 import { notifySuccess } from "@/lib/ui/toast";
@@ -103,7 +106,8 @@ function QuestionFormDialogInner({
   onSaved,
 }: QuestionFormDialogProps) {
   const activeEditorCtx = useOptionalActiveEditor();
-  const { isMobile } = useMobileViewport();
+  const viewport = useMobileViewport();
+  const { isCompactViewport } = viewport;
   const subjectById = React.useMemo(
     () => new Map(subjects.map((s) => [s.id, s])),
     [subjects]
@@ -456,10 +460,23 @@ function QuestionFormDialogInner({
     }
   };
 
-  const mobileBarVisible = Boolean(isMobile && activeEditorCtx?.activeEditor);
-  const mobileOverflowOpen = Boolean(
-    mobileBarVisible && activeEditorCtx?.overflowSheetOpen
+  const activeEditorLabel = activeEditorCtx?.activeEditor?.label ?? null;
+  const isCompactWriting = Boolean(
+    isCompactViewport && useRichMode && activeEditorCtx?.activeEditor
   );
+
+  const exitCompactWriting = React.useCallback(() => {
+    const activeTiptap = activeEditorCtx?.activeEditor?.editor;
+    activeEditorCtx?.setOverflowSheetOpen(false);
+    activeTiptap?.commands.blur();
+    activeEditorCtx?.deactivateEditor(undefined, true);
+  }, [activeEditorCtx]);
+
+  const isEditingQuestion =
+    isCompactWriting && activeEditorLabel === "Question";
+  const isEditingExplanation =
+    isCompactWriting && activeEditorLabel === "Explanation";
+
   const questionOptionsIndicator = React.useMemo(() => {
     const parts: string[] = [];
     const hasExp = useRichMode
@@ -483,37 +500,95 @@ function QuestionFormDialogInner({
         }}
       >
         <DialogContent
+          style={computeAdaptiveEditorDialogStyle(viewport, isCompactWriting)}
           className={cn(
-            "max-w-2xl",
-            mobileOverflowOpen
-              ? "pb-[52dvh]"
-              : mobileBarVisible && "pb-32"
+            isCompactWriting
+              ? "left-0 sm:left-1/2 top-0 flex flex-col w-full sm:w-[calc(100%-2rem)] max-w-none sm:max-w-3xl translate-x-0 sm:-translate-x-1/2 translate-y-0 gap-0 rounded-none sm:rounded-[20px] border-0 sm:border p-0 overflow-hidden"
+              : "max-w-2xl"
           )}
           onEscapeKeyDown={(event) => {
-            if (saving) event.preventDefault();
+            if (saving) {
+              event.preventDefault();
+              return;
+            }
+            if (activeEditorCtx?.overflowSheetOpen) {
+              event.preventDefault();
+              activeEditorCtx.setOverflowSheetOpen(false);
+              return;
+            }
+            if (isCompactWriting) {
+              event.preventDefault();
+              exitCompactWriting();
+            }
           }}
         >
-        <DialogHeader>
-          <DialogTitle>
-            {editingQuestion ? "Edit question" : "Add question"}
-          </DialogTitle>
+        <DialogHeader
+          data-editor-chrome={isCompactWriting ? "true" : undefined}
+          className={cn(
+            isCompactWriting &&
+              "shrink-0 border-b border-border/60 px-4 py-3.5 pr-14"
+          )}
+        >
+          <div className="flex items-center justify-between gap-2.5">
+            <DialogTitle
+              className={cn(isCompactWriting && "truncate text-base")}
+            >
+              {isCompactWriting && activeEditorLabel
+                ? `Editing ${activeEditorLabel}`
+                : editingQuestion
+                  ? "Edit question"
+                  : "Add question"}
+            </DialogTitle>
+            {isCompactWriting ? (
+              <Button
+                type="button"
+                variant="soft"
+                size="sm"
+                onPointerDown={() => activeEditorCtx?.markChromeInteraction(400)}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  activeEditorCtx?.markChromeInteraction(400);
+                }}
+                onClick={exitCompactWriting}
+                className="shrink-0 h-8 rounded-full px-3 text-xs font-semibold"
+              >
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                Done
+              </Button>
+            ) : null}
+          </div>
           <DialogDescription className="sr-only">
             {editingQuestion ? "Edit this question." : "Add a new question."}
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-3.5">
+        <form
+          onSubmit={handleSubmit}
+          className={cn(
+            isCompactWriting
+              ? "flex min-h-0 flex-1 flex-col overflow-hidden px-3 pt-2.5 pb-2"
+              : "space-y-3.5"
+          )}
+        >
           {error ? (
             <div
               ref={errorAlertRef}
               role="alert"
-              className="rounded-[12px] border border-destructive/30 bg-destructive-soft px-3.5 py-2.5 text-sm text-destructive-text"
+              className={cn(
+                "rounded-[12px] border border-destructive/30 bg-destructive-soft px-3.5 py-2.5 text-sm text-destructive-text",
+                isCompactWriting && "mb-2 shrink-0 py-2 text-xs"
+              )}
             >
               {error}
             </div>
           ) : null}
 
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+          <div
+            className={cn(
+              "grid grid-cols-1 gap-3.5 sm:grid-cols-2",
+              isCompactWriting && "hidden"
+            )}
+          >
             <div className="space-y-2">
               <Label htmlFor="q-topic">
                 Topic{" "}
@@ -566,8 +641,21 @@ function QuestionFormDialogInner({
             </div>
           </div>
 
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
+          <div
+            className={cn(
+              isCompactWriting
+                ? isEditingQuestion
+                  ? "flex min-h-0 flex-1 flex-col"
+                  : "hidden"
+                : "space-y-2"
+            )}
+          >
+            <div
+              className={cn(
+                "flex items-center justify-between gap-2",
+                isCompactWriting && "hidden"
+              )}
+            >
               <Label htmlFor="q-prompt">
                 Question text{" "}
                 <span className="text-destructive-text" aria-hidden="true">
@@ -605,8 +693,14 @@ function QuestionFormDialogInner({
                 toolbarMode="contextual"
                 enableTables={false}
                 enableFindReplace={false}
+                fillHeight={isEditingQuestion}
+                activeStatusLabel={
+                  isEditingQuestion ? "Editing Question" : undefined
+                }
                 placeholder="Write the formatted question prompt or attach up to 2 images..."
-                minHeightClassName="min-h-[116px]"
+                minHeightClassName={
+                  isEditingQuestion ? "min-h-full" : "min-h-[116px]"
+                }
                 ariaLabel="Rich question prompt editor"
               />
             ) : (
@@ -621,7 +715,12 @@ function QuestionFormDialogInner({
             )}
           </div>
 
-          <div className="rounded-[16px] border border-border bg-surface-subtle/55 p-4 space-y-3.5">
+          <div
+            className={cn(
+              "rounded-[16px] border border-border bg-surface-subtle/55 p-4 space-y-3.5",
+              isCompactWriting && "hidden"
+            )}
+          >
             {type === "multiple_choice" ? (
               <>
                 <div className="flex items-center justify-between">
@@ -995,11 +1094,32 @@ function QuestionFormDialogInner({
           <CollapsibleEditorOptions
             title="Explanation & tags"
             contentIndicator={questionOptionsIndicator}
-            defaultOpen={!isMobile}
+            defaultOpen={!isCompactViewport}
+            focusPassthrough={isEditingExplanation}
+            className={cn(
+              isCompactWriting && !isEditingExplanation && "hidden"
+            )}
           >
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="q-explanation">Explanation (optional)</Label>
+            <div
+              className={cn(
+                isEditingExplanation
+                  ? "flex min-h-0 flex-1 flex-col"
+                  : "space-y-4"
+              )}
+            >
+              <div
+                className={cn(
+                  isEditingExplanation
+                    ? "flex min-h-0 flex-1 flex-col"
+                    : "space-y-2"
+                )}
+              >
+                <Label
+                  htmlFor="q-explanation"
+                  className={cn(isEditingExplanation && "hidden")}
+                >
+                  Explanation (optional)
+                </Label>
                 {useRichMode ? (
                   <LazyRichTextEditor
                     value={explanationDoc}
@@ -1010,8 +1130,14 @@ function QuestionFormDialogInner({
                     toolbarMode="contextual"
                     enableTables={false}
                     enableFindReplace={false}
+                    fillHeight={isEditingExplanation}
+                    activeStatusLabel={
+                      isEditingExplanation ? "Editing Explanation" : undefined
+                    }
                     placeholder="Explain why the answer is correct (supports up to 2 images)..."
-                    minHeightClassName="min-h-[96px]"
+                    minHeightClassName={
+                      isEditingExplanation ? "min-h-full" : "min-h-[96px]"
+                    }
                     ariaLabel="Rich explanation editor"
                   />
                 ) : (
@@ -1025,7 +1151,12 @@ function QuestionFormDialogInner({
                 )}
               </div>
 
-              <div className="space-y-1.5">
+              <div
+                className={cn(
+                  "space-y-1.5",
+                  isEditingExplanation && "hidden"
+                )}
+              >
                 <Label htmlFor="q-tags" className="text-xs text-muted-foreground">
                   Tags (optional, up to 10)
                 </Label>
@@ -1040,7 +1171,7 @@ function QuestionFormDialogInner({
             </div>
           </CollapsibleEditorOptions>
 
-          <DialogFooter>
+          <DialogFooter className={cn(isCompactWriting && "hidden")}>
             <Button
               variant="outline"
               disabled={saving}
@@ -1058,10 +1189,10 @@ function QuestionFormDialogInner({
             </Button>
           </DialogFooter>
         </form>
+
+        {useRichMode ? <AdaptiveEditorToolbar mode="docked" /> : null}
       </DialogContent>
     </Dialog>
-
-      <AdaptiveEditorToolbar />
 
       <ConfirmDialog
         open={discardOpen}

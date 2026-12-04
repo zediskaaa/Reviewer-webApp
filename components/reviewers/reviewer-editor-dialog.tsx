@@ -26,7 +26,10 @@ import {
   sanitizeRichTextDoc,
 } from "@/lib/rich-text/schema";
 import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
-import { useMobileViewport } from "@/hooks/use-mobile-viewport";
+import {
+  computeAdaptiveEditorDialogStyle,
+  useMobileViewport,
+} from "@/hooks/use-mobile-viewport";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
 import { playSound } from "@/lib/audio/sound-engine";
 import { notifySuccess } from "@/lib/ui/toast";
@@ -144,7 +147,8 @@ function ReviewerEditorDialogInner({
   onSaved,
 }: ReviewerEditorDialogProps) {
   const activeEditorCtx = useOptionalActiveEditor();
-  const { isMobile } = useMobileViewport();
+  const viewport = useMobileViewport();
+  const { isMobile, isCompactViewport } = viewport;
   const subjectById = React.useMemo(
     () => new Map(subjects.map((s) => [s.id, s])),
     [subjects]
@@ -182,6 +186,7 @@ function ReviewerEditorDialogInner({
     React.useState<ReviewerDraftPayload | null>(() => readStoredDraft(draftKey));
   const [savedDraftHash, setSavedDraftHash] = React.useState<string | null>(null);
   const [focusMode, setFocusMode] = React.useState(false);
+  const [activeTab, setActiveTab] = React.useState<"write" | "preview">("write");
 
   const needsRemoteFetch = Boolean(
     editingReviewer &&
@@ -376,10 +381,20 @@ function ReviewerEditorDialogInner({
     }
   };
 
-  const mobileBarVisible = Boolean(isMobile && activeEditorCtx?.activeEditor);
-  const mobileOverflowOpen = Boolean(
-    mobileBarVisible && activeEditorCtx?.overflowSheetOpen
+  const isCompactWriting = Boolean(
+    isCompactViewport &&
+      activeEditorCtx?.activeEditor &&
+      activeTab === "write" &&
+      !loadingRemote
   );
+
+  const exitCompactWriting = React.useCallback(() => {
+    const activeTiptap = activeEditorCtx?.activeEditor?.editor;
+    activeEditorCtx?.setOverflowSheetOpen(false);
+    activeTiptap?.commands.blur();
+    activeEditorCtx?.deactivateEditor(undefined, true);
+  }, [activeEditorCtx]);
+
   const tagIndicator =
     tags.length > 0
       ? `${tags.length} ${tags.length === 1 ? "tag" : "tags"}`
@@ -398,42 +413,87 @@ function ReviewerEditorDialogInner({
         }}
       >
         <DialogContent
+          style={computeAdaptiveEditorDialogStyle(viewport, isCompactWriting)}
           className={cn(
-            "transition-all duration-200 max-h-[92dvh] overflow-y-auto overflow-x-hidden",
-            focusMode ? "max-w-[96vw] sm:max-w-[1180px]" : "max-w-4xl",
-            mobileOverflowOpen
-              ? "pb-[52dvh]"
-              : mobileBarVisible && "pb-32"
+            isCompactWriting
+              ? "left-0 sm:left-1/2 top-0 flex flex-col w-full sm:w-[calc(100%-2rem)] max-w-none sm:max-w-3xl translate-x-0 sm:-translate-x-1/2 translate-y-0 gap-0 rounded-none sm:rounded-[20px] border-0 sm:border p-0 overflow-hidden"
+              : cn(
+                  "transition-[max-width] duration-200 max-h-[92dvh] overflow-y-auto overflow-x-hidden",
+                  focusMode ? "max-w-[96vw] sm:max-w-[1180px]" : "max-w-4xl"
+                )
           )}
           onEscapeKeyDown={(event) => {
-            if (saving) event.preventDefault();
+            if (saving) {
+              event.preventDefault();
+              return;
+            }
+            if (activeEditorCtx?.overflowSheetOpen) {
+              event.preventDefault();
+              activeEditorCtx.setOverflowSheetOpen(false);
+              return;
+            }
+            if (isCompactWriting) {
+              event.preventDefault();
+              exitCompactWriting();
+            }
           }}
         >
-          <DialogHeader>
-            <div className="flex items-center justify-between gap-3 pr-8">
-              <DialogTitle>
+          <DialogHeader
+            data-editor-chrome={isCompactWriting ? "true" : undefined}
+            className={cn(
+              isCompactWriting &&
+                "shrink-0 border-b border-border/60 px-4 py-3.5 pr-14"
+            )}
+          >
+            <div
+              className={cn(
+                "flex items-center justify-between gap-2.5",
+                !isCompactWriting && "pr-8"
+              )}
+            >
+              <DialogTitle
+                className={cn(isCompactWriting && "truncate text-base")}
+              >
                 {editingReviewer ? "Edit reviewer notes" : "New reviewer"}
               </DialogTitle>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setFocusMode((prev) => !prev)}
-                className="shrink-0 h-8 text-xs"
-                aria-pressed={focusMode}
-              >
-                {focusMode ? (
-                  <>
-                    <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    Compact
-                  </>
-                ) : (
-                  <>
-                    <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    Focus
-                  </>
-                )}
-              </Button>
+              {isCompactWriting ? (
+                <Button
+                  type="button"
+                  variant="soft"
+                  size="sm"
+                  onPointerDown={() => activeEditorCtx?.markChromeInteraction(400)}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    activeEditorCtx?.markChromeInteraction(400);
+                  }}
+                  onClick={exitCompactWriting}
+                  className="shrink-0 h-8 rounded-full px-3 text-xs font-semibold"
+                >
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  Done
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setFocusMode((prev) => !prev)}
+                  className="hidden lg:inline-flex shrink-0 h-8 text-xs"
+                  aria-pressed={focusMode}
+                >
+                  {focusMode ? (
+                    <>
+                      <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      Compact
+                    </>
+                  ) : (
+                    <>
+                      <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      Focus
+                    </>
+                  )}
+                </Button>
+              )}
             </div>
             <DialogDescription className="sr-only">
               {editingReviewer ? "Edit your reviewer note." : "Create a new reviewer note."}
@@ -454,9 +514,22 @@ function ReviewerEditorDialogInner({
               <Skeleton className="h-72 w-full rounded-[16px]" />
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
+            <form
+              onSubmit={handleSubmit}
+              className={cn(
+                isCompactWriting
+                  ? "flex min-h-0 flex-1 flex-col overflow-hidden"
+                  : "space-y-3.5"
+              )}
+              noValidate
+            >
               {recoverableDraft ? (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand/30 bg-brand-soft/40 px-3.5 py-2.5 text-xs">
+                <div
+                  className={cn(
+                    "flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand/30 bg-brand-soft/40 px-3.5 py-2.5 text-xs",
+                    isCompactWriting && "hidden"
+                  )}
+                >
                   <span className="inline-flex items-center gap-2 text-foreground">
                     <History
                       className="h-4 w-4 text-brand-text shrink-0"
@@ -495,13 +568,21 @@ function ReviewerEditorDialogInner({
                 <div
                   ref={errorAlertRef}
                   role="alert"
-                  className="rounded-[12px] border border-destructive/30 bg-destructive-soft px-3.5 py-2.5 text-sm text-destructive-text"
+                  className={cn(
+                    "rounded-[12px] border border-destructive/30 bg-destructive-soft px-3.5 py-2.5 text-sm text-destructive-text",
+                    isCompactWriting && "mx-3 mt-2 shrink-0 py-2 text-xs"
+                  )}
                 >
                   {error}
                 </div>
               ) : null}
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div
+                className={cn(
+                  "grid grid-cols-1 gap-4 sm:grid-cols-2",
+                  isCompactWriting && "hidden"
+                )}
+              >
                 <div className="space-y-2">
                   <Label htmlFor="rev-topic">
                     Topic{" "}
@@ -549,37 +630,47 @@ function ReviewerEditorDialogInner({
                 </div>
               </div>
 
-              <CollapsibleEditorOptions
-                title="Tags & metadata"
-                contentIndicator={tagIndicator}
-                defaultOpen={!isMobile}
-              >
-                <div className="space-y-1.5">
-                  <Label
-                    htmlFor="rev-tags"
-                    className="text-xs text-muted-foreground"
-                  >
-                    Tags (optional, up to 10)
-                  </Label>
-                  <TagInput
-                    id="rev-tags"
-                    value={tags}
-                    onChange={setTags}
-                    disabled={saving}
-                    placeholder="e.g., midterm, high-yield, formulas"
-                  />
-                </div>
-              </CollapsibleEditorOptions>
+              <div className={cn(isCompactWriting && "hidden")}>
+                <CollapsibleEditorOptions
+                  title="Tags & metadata"
+                  contentIndicator={tagIndicator}
+                  defaultOpen={!isCompactViewport}
+                >
+                  <div className="space-y-1.5">
+                    <Label
+                      htmlFor="rev-tags"
+                      className="text-xs text-muted-foreground"
+                    >
+                      Tags (optional, up to 10)
+                    </Label>
+                    <TagInput
+                      id="rev-tags"
+                      value={tags}
+                      onChange={setTags}
+                      disabled={saving}
+                      placeholder="e.g., midterm, high-yield, formulas"
+                    />
+                  </div>
+                </CollapsibleEditorOptions>
+              </div>
 
               <Tabs
-                defaultValue="write"
+                value={activeTab}
                 onValueChange={(v) => {
-                  if (v === "preview") {
+                  const next = v as "write" | "preview";
+                  setActiveTab(next);
+                  if (next === "preview") {
                     activeEditorCtx?.deactivateEditor(undefined, true);
                   }
                 }}
+                className={cn(isCompactWriting && "flex min-h-0 flex-1 flex-col")}
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div
+                  className={cn(
+                    "flex flex-wrap items-center justify-between gap-2",
+                    isCompactWriting && "hidden"
+                  )}
+                >
                   <TabsList>
                     <TabsTrigger value="write">Editor</TabsTrigger>
                     <TabsTrigger value="preview">
@@ -600,7 +691,14 @@ function ReviewerEditorDialogInner({
                   </div>
                 </div>
 
-                <TabsContent value="write" className="mt-2">
+                <TabsContent
+                  value="write"
+                  className={cn(
+                    isCompactWriting
+                      ? "mt-0 flex min-h-0 flex-1 flex-col px-3 pt-2.5 pb-2"
+                      : "mt-2"
+                  )}
+                >
                   <LazyRichTextEditor
                     value={doc}
                     onChange={setDoc}
@@ -608,13 +706,21 @@ function ReviewerEditorDialogInner({
                     variant="full"
                     editorLabel="Reviewer notes"
                     toolbarMode="always"
+                    fillHeight={isCompactWriting}
+                    activeStatusLabel={
+                      isCompactWriting ? "Editing reviewer notes" : undefined
+                    }
                     placeholder={
                       isMobile
                         ? "Start writing your study notes..."
                         : "Start writing structured study notes, paste screenshots, or press Ctrl+F to find and replace..."
                     }
                     minHeightClassName={
-                      focusMode ? "min-h-[440px]" : "min-h-[220px] sm:min-h-[300px]"
+                      isCompactWriting
+                        ? "min-h-full"
+                        : focusMode
+                          ? "min-h-[440px]"
+                          : "min-h-[220px] sm:min-h-[300px]"
                     }
                     ariaLabel="Reviewer rich-text editor"
                   />
@@ -627,7 +733,7 @@ function ReviewerEditorDialogInner({
                 </TabsContent>
               </Tabs>
 
-              <DialogFooter>
+              <DialogFooter className={cn(isCompactWriting && "hidden")}>
                 <Button
                   type="button"
                   variant="outline"
@@ -647,10 +753,12 @@ function ReviewerEditorDialogInner({
               </DialogFooter>
             </form>
           )}
+
+          {activeTab === "write" && !loadingRemote ? (
+            <AdaptiveEditorToolbar mode="docked" />
+          ) : null}
         </DialogContent>
       </Dialog>
-
-      <AdaptiveEditorToolbar />
 
       <ConfirmDialog
         open={discardOpen}

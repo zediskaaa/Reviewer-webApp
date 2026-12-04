@@ -31,6 +31,7 @@ import {
   Undo2,
   X,
 } from "lucide-react";
+import type { SavedEditorSelection } from "@/components/editor/active-editor-context";
 import { EditorColorPicker } from "@/components/editor/editor-color-picker";
 import { CALLOUT_TONES, FONT_SIZE_PRESETS } from "@/lib/rich-text/schema";
 import { cn } from "@/lib/utils";
@@ -50,9 +51,12 @@ export interface FormattingOverflowMenuProps {
   enableCloze?: boolean;
   enableTables?: boolean;
   enableFindReplace?: boolean;
-  /** When true (e.g. very narrow <360px phones), includes Undo in the overflow grid */
+  /** When true (e.g. very narrow <360px phones), includes Undo in the overflow strip */
   includeUndo?: boolean;
   presentation: "sheet" | "popover";
+  /** Dynamic max-height cap in pixels for compact sheet presentation */
+  maxHeightPx?: number;
+  getSavedSelection?: () => SavedEditorSelection | null;
   onClose: () => void;
   onHighlightColorPicked?: (color: string) => void;
   onTextColorPicked?: (color: string | null) => void;
@@ -60,6 +64,7 @@ export interface FormattingOverflowMenuProps {
   onOpenClozeBar?: () => void;
   onToggleFindBar?: () => void;
   onBeforeInteract?: () => void;
+  onAfterCommand?: () => void;
   className?: string;
 }
 
@@ -67,6 +72,7 @@ function OverflowTile({
   label,
   active = false,
   disabled = false,
+  compact = false,
   onClick,
   onBeforeInteract,
   children,
@@ -74,6 +80,7 @@ function OverflowTile({
   label: string;
   active?: boolean;
   disabled?: boolean;
+  compact?: boolean;
   onClick: () => void;
   onBeforeInteract?: () => void;
   children: React.ReactNode;
@@ -82,6 +89,7 @@ function OverflowTile({
     <button
       type="button"
       disabled={disabled}
+      onPointerDown={() => onBeforeInteract?.()}
       onMouseDown={(e) => {
         e.preventDefault();
         onBeforeInteract?.();
@@ -92,14 +100,17 @@ function OverflowTile({
       }}
       aria-pressed={active}
       className={cn(
-        "flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2 text-[11px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 disabled:pointer-events-none cursor-pointer",
+        "flex flex-col items-center justify-center gap-1 rounded-xl px-1.5 text-[11px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-35 disabled:pointer-events-none cursor-pointer",
+        compact ? "min-h-[44px] py-1.5" : "min-h-[50px] py-2",
         active
-          ? "border-brand bg-brand-soft text-brand-text"
-          : "border-border bg-surface-subtle/80 text-foreground hover:bg-muted"
+          ? "bg-brand-soft text-brand-text"
+          : "text-foreground/90 hover:bg-surface-subtle active:bg-muted"
       )}
     >
       {children}
-      <span className="truncate max-w-full leading-none">{label}</span>
+      <span className="truncate max-w-full leading-none text-[10.5px]">
+        {label}
+      </span>
     </button>
   );
 }
@@ -111,6 +122,8 @@ export function FormattingOverflowMenu({
   enableFindReplace = false,
   includeUndo = false,
   presentation,
+  maxHeightPx,
+  getSavedSelection,
   onClose,
   onHighlightColorPicked,
   onTextColorPicked,
@@ -118,17 +131,40 @@ export function FormattingOverflowMenu({
   onOpenClozeBar,
   onToggleFindBar,
   onBeforeInteract,
+  onAfterCommand,
   className,
 }: FormattingOverflowMenuProps) {
   const [subPanel, setSubPanel] = React.useState<SubPanel>(null);
-  // On mobile bottom sheet ("sheet"), apply formatting without focusing contenteditable
-  // so Android/iOS keeps the virtual keyboard dismissed while the user picks styles.
-  const focusOnCommand = presentation !== "sheet";
-  const runChain = () =>
-    focusOnCommand ? editor.chain().focus() : editor.chain();
+  const isSheet = presentation === "sheet";
+  // On mobile/tablet sheet, apply formatting without calling `.focus()` on contenteditable
+  // so Android/iOS/iPadOS keeps the virtual keyboard dismissed while the user picks styles.
+  const focusOnCommand = !isSheet;
+
+  const runChain = () => {
+    const chain = focusOnCommand ? editor.chain().focus() : editor.chain();
+    if (!focusOnCommand && editor.state.selection.empty) {
+      const saved = getSavedSelection?.();
+      const maxPos = editor.state.doc.content.size;
+      if (
+        saved &&
+        saved.from !== saved.to &&
+        saved.from >= 0 &&
+        saved.to <= maxPos
+      ) {
+        return chain.setTextSelection(saved);
+      }
+    }
+    return chain;
+  };
+
+  const runCommand = (apply: (chain: ReturnType<typeof runChain>) => void) => {
+    apply(runChain());
+    onAfterCommand?.();
+  };
 
   const toggleSub = (target: Exclude<SubPanel, null>) => {
     setSubPanel((prev) => (prev === target ? null : target));
+    onAfterCommand?.();
   };
 
   const activeFontSize = String(
@@ -138,23 +174,29 @@ export function FormattingOverflowMenu({
   return (
     <div
       data-editor-chrome="true"
-      role="dialog"
+      role="region"
       aria-label="More formatting options"
+      style={
+        isSheet
+          ? { maxHeight: maxHeightPx ? `${maxHeightPx}px` : "42dvh" }
+          : undefined
+      }
       className={cn(
-        "border border-border-strong bg-popover text-popover-foreground shadow-lg",
-        presentation === "sheet"
-          ? "w-full rounded-t-[20px] border-b-0 px-3.5 pb-3.5 pt-3 max-h-[46dvh] overflow-y-auto"
-          : "w-[min(360px,calc(100vw-2rem))] rounded-[18px] p-3.5 max-h-[68vh] overflow-y-auto",
+        "border border-border-strong/90 bg-popover text-popover-foreground",
+        isSheet
+          ? "folio-editor-panel w-full overflow-y-auto overscroll-contain rounded-[18px] px-3 py-2.5 shadow-sm"
+          : "w-[min(360px,calc(100vw-2rem))] rounded-[18px] p-3.5 max-h-[68vh] overflow-y-auto shadow-lg",
         className
       )}
     >
-      {/* Header */}
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-foreground">
+      {/* Compact Header */}
+      <div className={cn("flex items-center justify-between gap-2", isSheet ? "mb-1.5" : "mb-2.5")}>
+        <span className="text-xs font-semibold tracking-tight text-foreground">
           More formatting
         </span>
         <button
           type="button"
+          onPointerDown={() => onBeforeInteract?.()}
           onMouseDown={(e) => {
             e.preventDefault();
             onBeforeInteract?.();
@@ -170,9 +212,9 @@ export function FormattingOverflowMenu({
         </button>
       </div>
 
-      {/* Expandable Inline Sub-Panels (keeps editor focused & selection preserved) */}
+      {/* Expandable Inline Sub-Panels */}
       {subPanel === "heading" ? (
-        <div className="mb-3 grid grid-cols-4 gap-1.5 rounded-xl border border-border bg-surface-subtle p-1.5">
+        <div className="mb-2 grid grid-cols-4 gap-1 rounded-xl border border-border bg-surface-subtle p-1">
           {[
             { label: "Text", level: 0 as const },
             { label: "H1", level: 1 as const },
@@ -187,20 +229,20 @@ export function FormattingOverflowMenu({
               <button
                 key={item.label}
                 type="button"
+                onPointerDown={() => onBeforeInteract?.()}
                 onMouseDown={(e) => {
                   e.preventDefault();
                   onBeforeInteract?.();
                 }}
                 onClick={() => {
                   onBeforeInteract?.();
-                  if (item.level === 0) {
-                    runChain().setParagraph().run();
-                  } else {
-                    runChain().toggleHeading({ level: item.level }).run();
-                  }
+                  runCommand((c) => {
+                    if (item.level === 0) c.setParagraph().run();
+                    else c.toggleHeading({ level: item.level }).run();
+                  });
                 }}
                 className={cn(
-                  "h-9 rounded-lg text-xs font-semibold transition-colors cursor-pointer",
+                  "h-8 rounded-lg text-xs font-semibold transition-colors cursor-pointer",
                   active
                     ? "bg-brand text-brand-foreground"
                     : "text-foreground hover:bg-muted"
@@ -214,8 +256,8 @@ export function FormattingOverflowMenu({
       ) : null}
 
       {subPanel === "textColor" ? (
-        <div className="mb-3 rounded-xl border border-border bg-surface-subtle p-2.5">
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <div className="mb-2 rounded-xl border border-border bg-surface-subtle px-2.5 py-2">
+          <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
             Text color
           </p>
           <EditorColorPicker
@@ -223,14 +265,16 @@ export function FormattingOverflowMenu({
             mode="text"
             size="sm"
             focusEditorOnCommand={focusOnCommand}
+            getSavedSelection={getSavedSelection}
             onBeforeInteract={onBeforeInteract}
+            onAfterCommand={onAfterCommand}
             onApplied={(c) => onTextColorPicked?.(c)}
           />
         </div>
       ) : null}
 
       {subPanel === "alignment" ? (
-        <div className="mb-3 grid grid-cols-4 gap-1.5 rounded-xl border border-border bg-surface-subtle p-1.5">
+        <div className="mb-2 grid grid-cols-4 gap-1 rounded-xl border border-border bg-surface-subtle p-1">
           {(
             [
               { align: "left", label: "Left", Icon: AlignLeft },
@@ -244,17 +288,18 @@ export function FormattingOverflowMenu({
               <button
                 key={align}
                 type="button"
+                onPointerDown={() => onBeforeInteract?.()}
                 onMouseDown={(e) => {
                   e.preventDefault();
                   onBeforeInteract?.();
                 }}
                 onClick={() => {
                   onBeforeInteract?.();
-                  runChain().setTextAlign(align).run();
+                  runCommand((c) => c.setTextAlign(align).run());
                 }}
                 aria-label={`Align ${label}`}
                 className={cn(
-                  "flex h-9 items-center justify-center gap-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer",
+                  "flex h-8 items-center justify-center gap-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer",
                   active
                     ? "bg-brand text-brand-foreground"
                     : "text-foreground hover:bg-muted"
@@ -268,27 +313,27 @@ export function FormattingOverflowMenu({
       ) : null}
 
       {subPanel === "fontSize" ? (
-        <div className="mb-3 flex flex-wrap gap-1.5 rounded-xl border border-border bg-surface-subtle p-1.5">
+        <div className="mb-2 flex flex-wrap gap-1 rounded-xl border border-border bg-surface-subtle p-1">
           {FONT_SIZE_PRESETS.map((preset) => {
             const active = activeFontSize === preset.value;
             return (
               <button
                 key={preset.id}
                 type="button"
+                onPointerDown={() => onBeforeInteract?.()}
                 onMouseDown={(e) => {
                   e.preventDefault();
                   onBeforeInteract?.();
                 }}
                 onClick={() => {
                   onBeforeInteract?.();
-                  if (preset.value === "1rem") {
-                    runChain().unsetFontSize().run();
-                  } else {
-                    runChain().setFontSize(preset.value).run();
-                  }
+                  runCommand((c) => {
+                    if (preset.value === "1rem") c.unsetFontSize().run();
+                    else c.setFontSize(preset.value).run();
+                  });
                 }}
                 className={cn(
-                  "flex-1 min-w-[54px] h-8 rounded-lg px-2 text-xs font-medium transition-colors cursor-pointer",
+                  "flex-1 min-w-[50px] h-8 rounded-lg px-2 text-xs font-medium transition-colors cursor-pointer",
                   active
                     ? "bg-brand text-brand-foreground"
                     : "text-foreground hover:bg-muted"
@@ -302,24 +347,24 @@ export function FormattingOverflowMenu({
       ) : null}
 
       {subPanel === "callout" ? (
-        <div className="mb-3 grid grid-cols-2 gap-1.5 rounded-xl border border-border bg-surface-subtle p-1.5">
+        <div className="mb-2 grid grid-cols-2 gap-1 rounded-xl border border-border bg-surface-subtle p-1">
           {(Object.keys(CALLOUT_TONES) as CalloutTone[]).map((tone) => (
             <button
               key={tone}
               type="button"
+              onPointerDown={() => onBeforeInteract?.()}
               onMouseDown={(e) => {
                 e.preventDefault();
                 onBeforeInteract?.();
               }}
               onClick={() => {
                 onBeforeInteract?.();
-                if (editor.isActive("callout")) {
-                  runChain().setCalloutTone(tone).run();
-                } else {
-                  runChain().toggleCallout({ tone }).run();
-                }
+                runCommand((c) => {
+                  if (editor.isActive("callout")) c.setCalloutTone(tone).run();
+                  else c.toggleCallout({ tone }).run();
+                });
               }}
-              className="rounded-lg px-2.5 py-2 text-left text-xs font-medium text-foreground hover:bg-muted transition-colors cursor-pointer"
+              className="rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-foreground hover:bg-muted transition-colors cursor-pointer"
             >
               {CALLOUT_TONES[tone].label} callout
             </button>
@@ -327,13 +372,14 @@ export function FormattingOverflowMenu({
           {editor.isActive("callout") ? (
             <button
               type="button"
+              onPointerDown={() => onBeforeInteract?.()}
               onMouseDown={(e) => {
                 e.preventDefault();
                 onBeforeInteract?.();
               }}
               onClick={() => {
                 onBeforeInteract?.();
-                runChain().toggleCallout().run();
+                runCommand((c) => c.toggleCallout().run());
               }}
               className="col-span-2 rounded-lg px-2.5 py-1.5 text-center text-xs text-destructive-text hover:bg-destructive-soft transition-colors cursor-pointer"
             >
@@ -344,116 +390,112 @@ export function FormattingOverflowMenu({
       ) : null}
 
       {subPanel === "table" && enableTables ? (
-        <div className="mb-3 grid grid-cols-3 gap-1.5 rounded-xl border border-border bg-surface-subtle p-1.5">
+        <div className="mb-2 grid grid-cols-3 gap-1 rounded-xl border border-border bg-surface-subtle p-1">
           <button
             type="button"
+            onPointerDown={() => onBeforeInteract?.()}
             onMouseDown={(e) => {
               e.preventDefault();
               onBeforeInteract?.();
             }}
             onClick={() => {
               onBeforeInteract?.();
-              runChain()
-                .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
-                .run();
+              runCommand((c) =>
+                c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
+              );
             }}
-            className="rounded-lg px-2 py-2 text-[11px] font-medium text-foreground hover:bg-muted cursor-pointer"
+            className="rounded-lg px-2 py-1.5 text-[11px] font-medium text-foreground hover:bg-muted cursor-pointer"
           >
             Insert 3×3
           </button>
           <button
             type="button"
             disabled={!editor.isActive("table")}
+            onPointerDown={() => onBeforeInteract?.()}
             onMouseDown={(e) => {
               e.preventDefault();
               onBeforeInteract?.();
             }}
             onClick={() => {
               onBeforeInteract?.();
-              runChain().addRowAfter().run();
+              runCommand((c) => c.addRowAfter().run());
             }}
-            className="rounded-lg px-2 py-2 text-[11px] font-medium text-foreground hover:bg-muted disabled:opacity-40 cursor-pointer"
+            className="rounded-lg px-2 py-1.5 text-[11px] font-medium text-foreground hover:bg-muted disabled:opacity-40 cursor-pointer"
           >
             + Row
           </button>
           <button
             type="button"
             disabled={!editor.isActive("table")}
+            onPointerDown={() => onBeforeInteract?.()}
             onMouseDown={(e) => {
               e.preventDefault();
               onBeforeInteract?.();
             }}
             onClick={() => {
               onBeforeInteract?.();
-              runChain().addColumnAfter().run();
+              runCommand((c) => c.addColumnAfter().run());
             }}
-            className="rounded-lg px-2 py-2 text-[11px] font-medium text-foreground hover:bg-muted disabled:opacity-40 cursor-pointer"
+            className="rounded-lg px-2 py-1.5 text-[11px] font-medium text-foreground hover:bg-muted disabled:opacity-40 cursor-pointer"
           >
             + Column
           </button>
           <button
             type="button"
             disabled={!editor.isActive("table")}
+            onPointerDown={() => onBeforeInteract?.()}
             onMouseDown={(e) => {
               e.preventDefault();
               onBeforeInteract?.();
             }}
             onClick={() => {
               onBeforeInteract?.();
-              runChain().deleteRow().run();
+              runCommand((c) => c.deleteRow().run());
             }}
-            className="rounded-lg px-2 py-2 text-[11px] font-medium text-foreground hover:bg-muted disabled:opacity-40 cursor-pointer"
+            className="rounded-lg px-2 py-1.5 text-[11px] font-medium text-foreground hover:bg-muted disabled:opacity-40 cursor-pointer"
           >
             − Row
           </button>
           <button
             type="button"
             disabled={!editor.isActive("table")}
+            onPointerDown={() => onBeforeInteract?.()}
             onMouseDown={(e) => {
               e.preventDefault();
               onBeforeInteract?.();
             }}
             onClick={() => {
               onBeforeInteract?.();
-              runChain().deleteColumn().run();
+              runCommand((c) => c.deleteColumn().run());
             }}
-            className="rounded-lg px-2 py-2 text-[11px] font-medium text-foreground hover:bg-muted disabled:opacity-40 cursor-pointer"
+            className="rounded-lg px-2 py-1.5 text-[11px] font-medium text-foreground hover:bg-muted disabled:opacity-40 cursor-pointer"
           >
             − Column
           </button>
           <button
             type="button"
             disabled={!editor.isActive("table")}
+            onPointerDown={() => onBeforeInteract?.()}
             onMouseDown={(e) => {
               e.preventDefault();
               onBeforeInteract?.();
             }}
             onClick={() => {
               onBeforeInteract?.();
-              runChain().deleteTable().run();
+              runCommand((c) => c.deleteTable().run());
             }}
-            className="rounded-lg px-2 py-2 text-[11px] font-medium text-destructive-text hover:bg-destructive-soft disabled:opacity-40 cursor-pointer"
+            className="rounded-lg px-2 py-1.5 text-[11px] font-medium text-destructive-text hover:bg-destructive-soft disabled:opacity-40 cursor-pointer"
           >
             Delete
           </button>
         </div>
       ) : null}
 
-      {/* Primary Overflow Tile Grid (Matches Reference Image 2) */}
-      <div className="grid grid-cols-3 min-[380px]:grid-cols-4 gap-2">
-        {includeUndo ? (
-          <OverflowTile
-            label="Undo"
-            disabled={!editor.can().undo()}
-            onBeforeInteract={onBeforeInteract}
-            onClick={() => runChain().undo().run()}
-          >
-            <Undo2 className="h-4 w-4" aria-hidden="true" />
-          </OverflowTile>
-        ) : null}
-
+      {/* Compact 4-Column Primary Tool Grid (borderless, balanced, scannable) */}
+      <div className="grid grid-cols-4 gap-1">
         <OverflowTile
           label="Heading"
+          compact={isSheet}
           active={editor.isActive("heading") || subPanel === "heading"}
           onBeforeInteract={onBeforeInteract}
           onClick={() => toggleSub("heading")}
@@ -462,7 +504,8 @@ export function FormattingOverflowMenu({
         </OverflowTile>
 
         <OverflowTile
-          label="Text color"
+          label="Color"
+          compact={isSheet}
           active={
             Boolean(editor.getAttributes("textStyle")?.color) ||
             subPanel === "textColor"
@@ -475,60 +518,67 @@ export function FormattingOverflowMenu({
 
         <OverflowTile
           label="Strike"
+          compact={isSheet}
           active={editor.isActive("strike")}
           onBeforeInteract={onBeforeInteract}
-          onClick={() => runChain().toggleStrike().run()}
+          onClick={() => runCommand((c) => c.toggleStrike().run())}
         >
           <Strikethrough className="h-4 w-4" aria-hidden="true" />
         </OverflowTile>
 
         <OverflowTile
           label="Subscript"
+          compact={isSheet}
           active={editor.isActive("subscript")}
           onBeforeInteract={onBeforeInteract}
-          onClick={() => runChain().toggleSubscript().run()}
+          onClick={() => runCommand((c) => c.toggleSubscript().run())}
         >
           <SubscriptIcon className="h-4 w-4" aria-hidden="true" />
         </OverflowTile>
 
         <OverflowTile
           label="Superscript"
+          compact={isSheet}
           active={editor.isActive("superscript")}
           onBeforeInteract={onBeforeInteract}
-          onClick={() => runChain().toggleSuperscript().run()}
+          onClick={() => runCommand((c) => c.toggleSuperscript().run())}
         >
           <SuperscriptIcon className="h-4 w-4" aria-hidden="true" />
         </OverflowTile>
 
         <OverflowTile
-          label="Bullet list"
+          label="Bullet"
+          compact={isSheet}
           active={editor.isActive("bulletList")}
           onBeforeInteract={onBeforeInteract}
-          onClick={() => runChain().toggleBulletList().run()}
+          onClick={() => runCommand((c) => c.toggleBulletList().run())}
         >
           <List className="h-4 w-4" aria-hidden="true" />
         </OverflowTile>
 
         <OverflowTile
           label="Numbered"
+          compact={isSheet}
           active={editor.isActive("orderedList")}
           onBeforeInteract={onBeforeInteract}
-          onClick={() => runChain().toggleOrderedList().run()}
+          onClick={() => runCommand((c) => c.toggleOrderedList().run())}
         >
           <ListOrdered className="h-4 w-4" aria-hidden="true" />
         </OverflowTile>
 
         <OverflowTile
           label="Checklist"
+          compact={isSheet}
           active={editor.isActive("taskList")}
           onBeforeInteract={onBeforeInteract}
-          onClick={() => runChain().toggleTaskList().run()}
+          onClick={() => runCommand((c) => c.toggleTaskList().run())}
         >
           <ListChecks className="h-4 w-4" aria-hidden="true" />
         </OverflowTile>
 
         <OverflowTile
-          label="Alignment"
+          label="Align"
+          compact={isSheet}
           active={subPanel === "alignment"}
           onBeforeInteract={onBeforeInteract}
           onClick={() => toggleSub("alignment")}
@@ -538,6 +588,7 @@ export function FormattingOverflowMenu({
 
         <OverflowTile
           label="Link"
+          compact={isSheet}
           active={editor.isActive("link")}
           onBeforeInteract={onBeforeInteract}
           onClick={() => {
@@ -548,38 +599,99 @@ export function FormattingOverflowMenu({
           <Link2 className="h-4 w-4" aria-hidden="true" />
         </OverflowTile>
 
-        <OverflowTile
-          label="Redo"
-          disabled={!editor.can().redo()}
-          onBeforeInteract={onBeforeInteract}
-          onClick={() => runChain().redo().run()}
-        >
-          <Redo2 className="h-4 w-4" aria-hidden="true" />
-        </OverflowTile>
+        {enableTables ? (
+          <OverflowTile
+            label="Table"
+            compact={isSheet}
+            active={editor.isActive("table") || subPanel === "table"}
+            onBeforeInteract={onBeforeInteract}
+            onClick={() => toggleSub("table")}
+          >
+            <Table2 className="h-4 w-4" aria-hidden="true" />
+          </OverflowTile>
+        ) : (
+          <OverflowTile
+            label="Redo"
+            compact={isSheet}
+            disabled={!editor.can().redo()}
+            onBeforeInteract={onBeforeInteract}
+            onClick={() => runCommand((c) => c.redo().run())}
+          >
+            <Redo2 className="h-4 w-4" aria-hidden="true" />
+          </OverflowTile>
+        )}
 
         <OverflowTile
           label="Clear"
+          compact={isSheet}
           onBeforeInteract={onBeforeInteract}
-          onClick={() => runChain().clearNodes().unsetAllMarks().run()}
+          onClick={() =>
+            runCommand((c) => c.clearNodes().unsetAllMarks().run())
+          }
         >
           <RemoveFormatting className="h-4 w-4" aria-hidden="true" />
         </OverflowTile>
       </div>
 
-      {/* Compact Secondary Document & Structure Controls */}
-      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-border pt-2.5">
+      {/* Compact Single-Row Secondary Controls (keeps every tool accessible without vertical bloat) */}
+      <div
+        className={cn(
+          "mt-2 flex items-center gap-1 border-t border-border/75 pt-2",
+          isSheet
+            ? "overflow-x-auto folio-no-scrollbar"
+            : "flex-wrap"
+        )}
+      >
+        {includeUndo ? (
+          <button
+            type="button"
+            disabled={!editor.can().undo()}
+            onPointerDown={() => onBeforeInteract?.()}
+            onMouseDown={(e) => {
+              e.preventDefault();
+              onBeforeInteract?.();
+            }}
+            onClick={() => runCommand((c) => c.undo().run())}
+            aria-label="Undo"
+            title="Undo"
+            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-[11px] font-medium text-muted-foreground hover:bg-surface-subtle hover:text-foreground disabled:opacity-35 transition-colors cursor-pointer"
+          >
+            <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+            Undo
+          </button>
+        ) : null}
+
+        {enableTables ? (
+          <button
+            type="button"
+            disabled={!editor.can().redo()}
+            onPointerDown={() => onBeforeInteract?.()}
+            onMouseDown={(e) => {
+              e.preventDefault();
+              onBeforeInteract?.();
+            }}
+            onClick={() => runCommand((c) => c.redo().run())}
+            aria-label="Redo"
+            title="Redo"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-surface-subtle hover:text-foreground disabled:opacity-35 transition-colors cursor-pointer"
+          >
+            <Redo2 className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        ) : null}
+
         <button
           type="button"
+          onPointerDown={() => onBeforeInteract?.()}
           onMouseDown={(e) => {
             e.preventDefault();
             onBeforeInteract?.();
           }}
           onClick={() => toggleSub("fontSize")}
           className={cn(
-            "inline-flex h-8 items-center gap-1 rounded-lg border border-border px-2.5 text-[11px] font-medium transition-colors cursor-pointer",
+            "inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-[11px] font-medium transition-colors cursor-pointer",
             subPanel === "fontSize"
-              ? "border-brand bg-brand-soft text-brand-text"
-              : "bg-surface-subtle/70 text-muted-foreground hover:text-foreground"
+              ? "bg-brand-soft text-brand-text"
+              : "text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
           )}
         >
           <Type className="h-3.5 w-3.5" aria-hidden="true" />
@@ -588,46 +700,49 @@ export function FormattingOverflowMenu({
 
         <button
           type="button"
+          onPointerDown={() => onBeforeInteract?.()}
           onMouseDown={(e) => {
             e.preventDefault();
             onBeforeInteract?.();
           }}
-          onClick={() => runChain().outdent().run()}
+          onClick={() => runCommand((c) => c.outdent().run())}
           aria-label="Decrease indent"
           title="Decrease indent"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface-subtle/70 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-surface-subtle hover:text-foreground transition-colors cursor-pointer"
         >
           <IndentDecrease className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
 
         <button
           type="button"
+          onPointerDown={() => onBeforeInteract?.()}
           onMouseDown={(e) => {
             e.preventDefault();
             onBeforeInteract?.();
           }}
-          onClick={() => runChain().indent().run()}
+          onClick={() => runCommand((c) => c.indent().run())}
           aria-label="Increase indent"
           title="Increase indent"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface-subtle/70 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-surface-subtle hover:text-foreground transition-colors cursor-pointer"
         >
           <IndentIncrease className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
 
         <button
           type="button"
+          onPointerDown={() => onBeforeInteract?.()}
           onMouseDown={(e) => {
             e.preventDefault();
             onBeforeInteract?.();
           }}
-          onClick={() => runChain().toggleCode().run()}
+          onClick={() => runCommand((c) => c.toggleCode().run())}
           aria-label="Inline code"
           title="Inline code"
           className={cn(
-            "inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border transition-colors cursor-pointer",
+            "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors cursor-pointer",
             editor.isActive("code")
-              ? "border-brand bg-brand-soft text-brand-text"
-              : "bg-surface-subtle/70 text-muted-foreground hover:text-foreground"
+              ? "bg-brand-soft text-brand-text"
+              : "text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
           )}
         >
           <Code className="h-3.5 w-3.5" aria-hidden="true" />
@@ -635,18 +750,19 @@ export function FormattingOverflowMenu({
 
         <button
           type="button"
+          onPointerDown={() => onBeforeInteract?.()}
           onMouseDown={(e) => {
             e.preventDefault();
             onBeforeInteract?.();
           }}
-          onClick={() => runChain().toggleBlockquote().run()}
+          onClick={() => runCommand((c) => c.toggleBlockquote().run())}
           aria-label="Blockquote"
           title="Blockquote"
           className={cn(
-            "inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border transition-colors cursor-pointer",
+            "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors cursor-pointer",
             editor.isActive("blockquote")
-              ? "border-brand bg-brand-soft text-brand-text"
-              : "bg-surface-subtle/70 text-muted-foreground hover:text-foreground"
+              ? "bg-brand-soft text-brand-text"
+              : "text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
           )}
         >
           <Quote className="h-3.5 w-3.5" aria-hidden="true" />
@@ -654,6 +770,7 @@ export function FormattingOverflowMenu({
 
         <button
           type="button"
+          onPointerDown={() => onBeforeInteract?.()}
           onMouseDown={(e) => {
             e.preventDefault();
             onBeforeInteract?.();
@@ -662,10 +779,10 @@ export function FormattingOverflowMenu({
           aria-label="Callout block"
           title="Callout block"
           className={cn(
-            "inline-flex h-8 items-center gap-1 rounded-lg border border-border px-2.5 text-[11px] font-medium transition-colors cursor-pointer",
+            "inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-[11px] font-medium transition-colors cursor-pointer",
             editor.isActive("callout") || subPanel === "callout"
-              ? "border-brand bg-brand-soft text-brand-text"
-              : "bg-surface-subtle/70 text-muted-foreground hover:text-foreground"
+              ? "bg-brand-soft text-brand-text"
+              : "text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
           )}
         >
           <MessageSquareQuote className="h-3.5 w-3.5" aria-hidden="true" />
@@ -674,41 +791,23 @@ export function FormattingOverflowMenu({
 
         <button
           type="button"
+          onPointerDown={() => onBeforeInteract?.()}
           onMouseDown={(e) => {
             e.preventDefault();
             onBeforeInteract?.();
           }}
-          onClick={() => runChain().setHorizontalRule().run()}
+          onClick={() => runCommand((c) => c.setHorizontalRule().run())}
           aria-label="Horizontal divider"
           title="Horizontal divider"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface-subtle/70 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-surface-subtle hover:text-foreground transition-colors cursor-pointer"
         >
           <Minus className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
 
-        {enableTables ? (
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              onBeforeInteract?.();
-            }}
-            onClick={() => toggleSub("table")}
-            className={cn(
-              "inline-flex h-8 items-center gap-1 rounded-lg border border-border px-2.5 text-[11px] font-medium transition-colors cursor-pointer",
-              editor.isActive("table") || subPanel === "table"
-                ? "border-brand bg-brand-soft text-brand-text"
-                : "bg-surface-subtle/70 text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
-            Table
-          </button>
-        ) : null}
-
         {enableFindReplace ? (
           <button
             type="button"
+            onPointerDown={() => onBeforeInteract?.()}
             onMouseDown={(e) => {
               e.preventDefault();
               onBeforeInteract?.();
@@ -717,7 +816,7 @@ export function FormattingOverflowMenu({
               onToggleFindBar?.();
               onClose();
             }}
-            className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-surface-subtle/70 px-2.5 text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-[11px] font-medium text-muted-foreground hover:bg-surface-subtle hover:text-foreground transition-colors cursor-pointer"
           >
             <Search className="h-3.5 w-3.5" aria-hidden="true" />
             Find
@@ -727,6 +826,7 @@ export function FormattingOverflowMenu({
         {enableCloze ? (
           <button
             type="button"
+            onPointerDown={() => onBeforeInteract?.()}
             onMouseDown={(e) => {
               e.preventDefault();
               onBeforeInteract?.();
@@ -735,7 +835,7 @@ export function FormattingOverflowMenu({
               onOpenClozeBar?.();
               onClose();
             }}
-            className="inline-flex h-8 items-center gap-1 rounded-lg border border-brand/40 bg-brand-soft px-2.5 text-[11px] font-semibold text-brand-text transition-colors cursor-pointer"
+            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-brand-soft px-2.5 text-[11px] font-semibold text-brand-text transition-colors cursor-pointer"
           >
             <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
             Cloze
@@ -743,17 +843,26 @@ export function FormattingOverflowMenu({
         ) : null}
       </div>
 
-      {/* Dedicated Highlight Colors Row (Matches Reference Image 2) */}
-      <div className="mt-3 border-t border-border pt-3">
-        <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-          Highlight colors
-        </p>
+      {/* Compact Highlight Swatches Row */}
+      <div
+        className={cn(
+          "border-t border-border/75",
+          isSheet ? "mt-2 pt-2" : "mt-2.5 pt-2.5"
+        )}
+      >
+        {!isSheet ? (
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+            Highlight colors
+          </p>
+        ) : null}
         <EditorColorPicker
           editor={editor}
           mode="highlight"
-          size="md"
+          size={isSheet ? "compact" : "md"}
           focusEditorOnCommand={focusOnCommand}
+          getSavedSelection={getSavedSelection}
           onBeforeInteract={onBeforeInteract}
+          onAfterCommand={onAfterCommand}
           onApplied={(color) => {
             if (color) onHighlightColorPicked?.(color);
           }}

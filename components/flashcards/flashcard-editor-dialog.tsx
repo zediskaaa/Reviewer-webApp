@@ -3,6 +3,7 @@
 import * as React from "react";
 import {
   ArrowLeftRight,
+  Check,
   Eye,
   EyeOff,
   Image as ImageIcon,
@@ -32,7 +33,10 @@ import {
   sanitizeRichTextDoc,
 } from "@/lib/rich-text/schema";
 import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
-import { useMobileViewport } from "@/hooks/use-mobile-viewport";
+import {
+  computeAdaptiveEditorDialogStyle,
+  useMobileViewport,
+} from "@/hooks/use-mobile-viewport";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
 import { playSound } from "@/lib/audio/sound-engine";
 import { notifySuccess } from "@/lib/ui/toast";
@@ -121,7 +125,8 @@ function FlashcardEditorDialogInner({
   onSaved,
 }: FlashcardEditorDialogProps) {
   const activeEditorCtx = useOptionalActiveEditor();
-  const { isMobile } = useMobileViewport();
+  const viewport = useMobileViewport();
+  const { isCompactViewport } = viewport;
 
   const subjectById = React.useMemo(
     () => new Map(subjects.map((s) => [s.id, s])),
@@ -451,10 +456,26 @@ function FlashcardEditorDialogInner({
     }
   };
 
-  const mobileBarVisible = Boolean(isMobile && activeEditorCtx?.activeEditor);
-  const mobileOverflowOpen = Boolean(
-    mobileBarVisible && activeEditorCtx?.overflowSheetOpen
+  const activeEditorLabel = activeEditorCtx?.activeEditor?.label ?? null;
+  const isCompactWriting = Boolean(
+    isCompactViewport &&
+      activeEditorCtx?.activeEditor &&
+      activeTab === "edit" &&
+      cardType !== "flashcard_occlusion"
   );
+
+  const exitCompactWriting = React.useCallback(() => {
+    const activeTiptap = activeEditorCtx?.activeEditor?.editor;
+    activeEditorCtx?.setOverflowSheetOpen(false);
+    activeTiptap?.commands.blur();
+    activeEditorCtx?.deactivateEditor(undefined, true);
+  }, [activeEditorCtx]);
+
+  const isEditingFront = isCompactWriting && activeEditorLabel === "Front";
+  const isEditingBack = isCompactWriting && activeEditorLabel === "Back";
+  const isEditingCloze = isCompactWriting && activeEditorLabel === "Cloze text";
+  const isEditingExtraNotes =
+    isCompactWriting && activeEditorLabel === "Extra study notes";
 
   return (
     <>
@@ -466,32 +487,94 @@ function FlashcardEditorDialogInner({
         }}
       >
         <DialogContent
+          style={computeAdaptiveEditorDialogStyle(viewport, isCompactWriting)}
           className={cn(
-            "max-w-5xl max-h-[92dvh] overflow-y-auto overflow-x-hidden",
-            mobileOverflowOpen
-              ? "pb-[52dvh]"
-              : mobileBarVisible && "pb-32"
+            isCompactWriting
+              ? "left-0 sm:left-1/2 top-0 flex flex-col w-full sm:w-[calc(100%-2rem)] max-w-none sm:max-w-3xl translate-x-0 sm:-translate-x-1/2 translate-y-0 gap-0 rounded-none sm:rounded-[20px] border-0 sm:border p-0 overflow-hidden"
+              : "max-w-5xl max-h-[92dvh] overflow-y-auto overflow-x-hidden"
           )}
           onEscapeKeyDown={(event) => {
-            if (saving) event.preventDefault();
+            if (saving) {
+              event.preventDefault();
+              return;
+            }
+            if (activeEditorCtx?.overflowSheetOpen) {
+              event.preventDefault();
+              activeEditorCtx.setOverflowSheetOpen(false);
+              return;
+            }
+            if (isCompactWriting) {
+              event.preventDefault();
+              exitCompactWriting();
+            }
           }}
         >
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <FlashcardsIcon className="h-5 w-5 text-brand-text" aria-hidden="true" />
-              {editingCard ? "Edit flashcard" : "Create flashcard"}
-            </DialogTitle>
+          <DialogHeader
+            data-editor-chrome={isCompactWriting ? "true" : undefined}
+            className={cn(
+              isCompactWriting &&
+                "shrink-0 border-b border-border/60 px-4 py-3.5 pr-14"
+            )}
+          >
+            <div className="flex items-center justify-between gap-2.5">
+              <DialogTitle
+                className={cn(
+                  "flex items-center gap-2",
+                  isCompactWriting && "truncate text-base"
+                )}
+              >
+                <FlashcardsIcon
+                  className="h-5 w-5 shrink-0 text-brand-text"
+                  aria-hidden="true"
+                />
+                <span className="truncate">
+                  {isCompactWriting && activeEditorLabel
+                    ? `Editing ${activeEditorLabel}`
+                    : editingCard
+                      ? "Edit flashcard"
+                      : "Create flashcard"}
+                </span>
+              </DialogTitle>
+              {isCompactWriting ? (
+                <Button
+                  type="button"
+                  variant="soft"
+                  size="sm"
+                  onPointerDown={() => activeEditorCtx?.markChromeInteraction(400)}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    activeEditorCtx?.markChromeInteraction(400);
+                  }}
+                  onClick={exitCompactWriting}
+                  className="shrink-0 h-8 rounded-full px-3 text-xs font-semibold"
+                >
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  Done
+                </Button>
+              ) : null}
+            </div>
             <DialogDescription className="sr-only">
               {editingCard ? "Edit your flashcard." : "Create a new flashcard."}
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
+          <form
+            onSubmit={handleSubmit}
+            className={cn(
+              isCompactWriting
+                ? "flex min-h-0 flex-1 flex-col overflow-hidden"
+                : "space-y-3.5"
+            )}
+            noValidate
+          >
             {error ? (
               <div
                 ref={errorAlertRef}
                 role="alert"
-                className="rounded-xl border border-destructive/30 bg-destructive-soft px-3.5 py-2.5 text-sm text-destructive-text"
+                className={cn(
+                  "rounded-xl border border-destructive/30 bg-destructive-soft px-3.5 py-2.5 text-sm text-destructive-text",
+                  isCompactWriting && "mx-3 mt-2 shrink-0 py-2 text-xs"
+                )}
               >
                 {error}
               </div>
@@ -510,8 +593,14 @@ function FlashcardEditorDialogInner({
                 if (clozeGroups[0]) setPreviewClozeGroup(clozeGroups[0].group);
                 setActiveTab(nextTab);
               }}
+              className={cn(isCompactWriting && "flex min-h-0 flex-1 flex-col")}
             >
-              <TabsList className="grid w-full grid-cols-2 sm:inline-flex sm:w-auto">
+              <TabsList
+                className={cn(
+                  "grid w-full grid-cols-2 sm:inline-flex sm:w-auto",
+                  isCompactWriting && "hidden"
+                )}
+              >
                 <TabsTrigger value="edit">Edit card</TabsTrigger>
                 <TabsTrigger value="preview" className="gap-1.5">
                   <Eye className="h-3.5 w-3.5" aria-hidden="true" />
@@ -519,9 +608,21 @@ function FlashcardEditorDialogInner({
                 </TabsTrigger>
               </TabsList>
 
-              <TabsContent value="edit" className="mt-4 space-y-4">
+              <TabsContent
+                value="edit"
+                className={cn(
+                  isCompactWriting
+                    ? "mt-0 flex min-h-0 flex-1 flex-col px-3 pt-2.5 pb-2"
+                    : "mt-4 space-y-4"
+                )}
+              >
                 {/* Topic + Card Format Row */}
-                <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+                <div
+                  className={cn(
+                    "grid grid-cols-1 gap-3.5 md:grid-cols-2",
+                    isCompactWriting && "hidden"
+                  )}
+                >
                   <div className="space-y-1.5">
                     <Label htmlFor="fc-topic">
                       Topic <span className="text-destructive-text">*</span>
@@ -617,9 +718,30 @@ function FlashcardEditorDialogInner({
                 {/* BASIC / REVERSED (Side-by-side on desktop, vertically stacked on mobile) */}
                 {cardType === "flashcard_basic" ? (
                   <>
-                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
+                    <div
+                      className={cn(
+                        isCompactWriting
+                          ? isEditingExtraNotes
+                            ? "hidden"
+                            : "flex min-h-0 flex-1 flex-col"
+                          : "grid grid-cols-1 gap-4 lg:grid-cols-2"
+                      )}
+                    >
+                      <div
+                        className={cn(
+                          isCompactWriting
+                            ? isEditingFront
+                              ? "flex min-h-0 flex-1 flex-col"
+                              : "hidden"
+                            : "space-y-1.5"
+                        )}
+                      >
+                        <div
+                          className={cn(
+                            "flex items-center justify-between gap-2",
+                            isCompactWriting && "hidden"
+                          )}
+                        >
                           <Label>Front (Prompt)</Label>
                           {initialDraft?.suggestedImageIds?.length ? (
                             <Button
@@ -647,14 +769,35 @@ function FlashcardEditorDialogInner({
                           toolbarMode="contextual"
                           enableTables={false}
                           enableFindReplace={false}
+                          fillHeight={isEditingFront}
+                          activeStatusLabel={
+                            isEditingFront ? "Editing Front (Prompt)" : undefined
+                          }
                           placeholder="Term, question, or diagram..."
-                          minHeightClassName="min-h-[116px] sm:min-h-[150px]"
+                          minHeightClassName={
+                            isEditingFront
+                              ? "min-h-full"
+                              : "min-h-[116px] sm:min-h-[150px]"
+                          }
                           ariaLabel="Flashcard front editor"
                         />
                       </div>
 
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
+                      <div
+                        className={cn(
+                          isCompactWriting
+                            ? isEditingBack
+                              ? "flex min-h-0 flex-1 flex-col"
+                              : "hidden"
+                            : "space-y-1.5"
+                        )}
+                      >
+                        <div
+                          className={cn(
+                            "flex items-center justify-between gap-2",
+                            isCompactWriting && "hidden"
+                          )}
+                        >
                           <Label>Back (Answer)</Label>
                           {initialDraft?.suggestedImageIds?.length ? (
                             <Button
@@ -682,14 +825,27 @@ function FlashcardEditorDialogInner({
                           toolbarMode="contextual"
                           enableTables={false}
                           enableFindReplace={false}
+                          fillHeight={isEditingBack}
+                          activeStatusLabel={
+                            isEditingBack ? "Editing Back (Answer)" : undefined
+                          }
                           placeholder="Definition or explanation..."
-                          minHeightClassName="min-h-[116px] sm:min-h-[150px]"
+                          minHeightClassName={
+                            isEditingBack
+                              ? "min-h-full"
+                              : "min-h-[116px] sm:min-h-[150px]"
+                          }
                           ariaLabel="Flashcard back editor"
                         />
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface-subtle px-3.5 py-2.5">
+                    <div
+                      className={cn(
+                        "flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface-subtle px-3.5 py-2.5",
+                        isCompactWriting && "hidden"
+                      )}
+                    >
                       <div className="min-w-0">
                         <p className="text-sm font-medium text-foreground">
                           Reversible card
@@ -710,8 +866,21 @@ function FlashcardEditorDialogInner({
 
                 {/* CLOZE DELETION */}
                 {cardType === "flashcard_cloze" ? (
-                  <div className="space-y-3">
-                    <div className="rounded-xl border border-brand/25 bg-brand-soft/30 px-3 py-2 text-xs text-foreground">
+                  <div
+                    className={cn(
+                      isCompactWriting
+                        ? isEditingCloze
+                          ? "flex min-h-0 flex-1 flex-col"
+                          : "hidden"
+                        : "space-y-3"
+                    )}
+                  >
+                    <div
+                      className={cn(
+                        "rounded-xl border border-brand/25 bg-brand-soft/30 px-3 py-2 text-xs text-foreground",
+                        isCompactWriting && "hidden"
+                      )}
+                    >
                       Select text and tap{" "}
                       <strong className="font-semibold text-brand-text">
                         Cloze
@@ -729,12 +898,23 @@ function FlashcardEditorDialogInner({
                       enableCloze={true}
                       enableTables={false}
                       enableFindReplace={false}
+                      fillHeight={isEditingCloze}
+                      activeStatusLabel={
+                        isEditingCloze ? "Editing Cloze text" : undefined
+                      }
                       placeholder="e.g., The mitochondria generates ATP through oxidative phosphorylation."
-                      minHeightClassName="min-h-[150px]"
+                      minHeightClassName={
+                        isEditingCloze ? "min-h-full" : "min-h-[150px]"
+                      }
                       ariaLabel="Cloze flashcard editor"
                     />
 
-                    <div className="rounded-2xl border border-border bg-surface-subtle p-3 space-y-2">
+                    <div
+                      className={cn(
+                        "rounded-2xl border border-border bg-surface-subtle p-3 space-y-2",
+                        isCompactWriting && "hidden"
+                      )}
+                    >
                       <p className="text-xs font-medium text-muted-foreground">
                         Detected cloze groups ({clozeGroups.length})
                       </p>
@@ -790,15 +970,36 @@ function FlashcardEditorDialogInner({
                   </div>
                 ) : null}
 
-                {/* Progressive Disclosure: Additional Options (Collapsed by default on mobile; expandable on desktop!) */}
+                {/* Progressive Disclosure: Additional Options */}
                 <CollapsibleEditorOptions
                   title="Additional options"
                   contentIndicator={optionalIndicator}
                   defaultOpen={false}
+                  focusPassthrough={isEditingExtraNotes}
+                  className={cn(
+                    isCompactWriting && !isEditingExtraNotes && "hidden"
+                  )}
                 >
-                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                    <div className="space-y-1.5">
-                      <Label className="text-xs text-muted-foreground">
+                  <div
+                    className={cn(
+                      isEditingExtraNotes
+                        ? "flex min-h-0 flex-1 flex-col"
+                        : "grid grid-cols-1 gap-4 lg:grid-cols-2"
+                    )}
+                  >
+                    <div
+                      className={cn(
+                        isEditingExtraNotes
+                          ? "flex min-h-0 flex-1 flex-col"
+                          : "space-y-1.5"
+                      )}
+                    >
+                      <Label
+                        className={cn(
+                          "text-xs text-muted-foreground",
+                          isEditingExtraNotes && "hidden"
+                        )}
+                      >
                         Extra study notes / mnemonic
                       </Label>
                       <LazyRichTextEditor
@@ -810,13 +1011,26 @@ function FlashcardEditorDialogInner({
                         toolbarMode="contextual"
                         enableTables={false}
                         enableFindReplace={false}
+                        fillHeight={isEditingExtraNotes}
+                        activeStatusLabel={
+                          isEditingExtraNotes
+                            ? "Editing Extra study notes"
+                            : undefined
+                        }
                         placeholder="Shown after revealing the answer..."
-                        minHeightClassName="min-h-[96px]"
+                        minHeightClassName={
+                          isEditingExtraNotes ? "min-h-full" : "min-h-[96px]"
+                        }
                         ariaLabel="Flashcard extra notes editor"
                       />
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div
+                      className={cn(
+                        "space-y-1.5",
+                        isEditingExtraNotes && "hidden"
+                      )}
+                    >
                       <Label
                         htmlFor="fc-tags"
                         className="text-xs text-muted-foreground"
@@ -973,7 +1187,7 @@ function FlashcardEditorDialogInner({
               </TabsContent>
             </Tabs>
 
-            <DialogFooter className="pt-1">
+            <DialogFooter className={cn("pt-1", isCompactWriting && "hidden")}>
               <Button
                 type="button"
                 variant="outline"
@@ -993,11 +1207,13 @@ function FlashcardEditorDialogInner({
               </Button>
             </DialogFooter>
           </form>
+
+          {/* Single Shared Docked Mobile / Tablet / iPad Toolbar */}
+          {activeTab === "edit" && cardType !== "flashcard_occlusion" ? (
+            <AdaptiveEditorToolbar mode="docked" />
+          ) : null}
         </DialogContent>
       </Dialog>
-
-      {/* Single Shared Adaptive Mobile Toolbar (renders only on mobile when an editor is active) */}
-      <AdaptiveEditorToolbar />
 
       <ConfirmDialog
         open={discardOpen}

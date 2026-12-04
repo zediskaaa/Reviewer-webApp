@@ -21,6 +21,7 @@ import { useOptionalActiveEditor } from "@/components/editor/active-editor-conte
 import { EditorColorPicker } from "@/components/editor/editor-color-picker";
 import { FormattingOverflowMenu } from "@/components/editor/formatting-overflow-menu";
 import {
+  computeAdaptivePanelMaxHeight,
   computeMobileToolbarBottomOffset,
   shouldFocusEditorOnToolbarAction,
   shouldShowUndoInPrimaryToolbar,
@@ -77,14 +78,32 @@ function dismissMobileKeyboard(
   }
 }
 
+export interface AdaptiveEditorToolbarProps {
+  /**
+   * "docked" (default): renders inline as a coordinated `shrink-0` bottom flex child
+   * inside a Visual-Viewport-locked editor modal so the writing area above resizes cleanly
+   * with zero overlap when the keyboard or More Formatting panel opens.
+   * "portal": legacy fixed portal fallback if rendered outside a flex editor modal.
+   */
+  mode?: "docked" | "portal";
+}
+
 /**
- * Single shared mobile adaptive toolbar (matches Reference Images 1 & 2).
+ * Single shared mobile, tablet, and iPad adaptive formatting toolbar.
  * Mount ONE inside any dialog/view wrapped in `ActiveEditorProvider`.
- * On desktop (>= 768px) or when no editor is active, renders nothing.
+ * On desktop (>= 1024px without virtual keyboard) or when no editor is active, renders nothing.
  */
-export function AdaptiveEditorToolbar() {
+export function AdaptiveEditorToolbar({
+  mode = "docked",
+}: AdaptiveEditorToolbarProps) {
   const ctx = useOptionalActiveEditor();
-  const { isMobile, viewportWidth, keyboardInset } = useMobileViewport();
+  const {
+    isCompactViewport,
+    viewportWidth,
+    viewportHeight,
+    keyboardInset,
+    isKeyboardOpen,
+  } = useMobileViewport();
   const [moreOpenForEditorId, setMoreOpenForEditorId] = React.useState<
     string | null
   >(null);
@@ -93,34 +112,49 @@ export function AdaptiveEditorToolbar() {
   const activeEditor = ctx?.activeEditor ?? null;
   const activeId = activeEditor?.id ?? null;
   const activeTiptap = activeEditor?.editor ?? null;
+  const ensureCursorVisible = activeEditor?.ensureCursorVisible;
 
-  // Close overflow drawer automatically whenever the active editor changes or deactivates
+  // Close overflow drawer automatically whenever the active editor changes, deactivates, or context closes it
   const effectiveMoreOpen = Boolean(
-    activeId && moreOpenForEditorId === activeId
+    activeId && ctx?.overflowSheetOpen && moreOpenForEditorId === activeId
+  );
+
+  const syncCursorAfterLayout = React.useCallback(
+    (force = true) => {
+      if (!ensureCursorVisible) return;
+      ensureCursorVisible(force);
+      if (typeof window !== "undefined") {
+        window.setTimeout(() => ensureCursorVisible(force), 180);
+      }
+    },
+    [ensureCursorVisible]
   );
 
   const openMoreSheet = React.useCallback(() => {
     if (!ctx || !activeId || !activeTiptap) return;
-    // Lock chrome BEFORE blur so RichTextEditor's blur handler keeps this editor active
+    // Snapshot selection & lock chrome BEFORE blur so formatting applies cleanly without keyboard pop-up
+    ctx.captureSelection(activeTiptap);
     ctx.setOverflowSheetOpen(true);
-    ctx.markChromeInteraction(800);
+    ctx.markChromeInteraction(900);
     dismissMobileKeyboard(activeTiptap, toolbarContainerRef.current);
     setMoreOpenForEditorId(activeId);
-  }, [ctx, activeId, activeTiptap]);
+    syncCursorAfterLayout(true);
+  }, [ctx, activeId, activeTiptap, syncCursorAfterLayout]);
 
   const closeMoreSheet = React.useCallback(() => {
     setMoreOpenForEditorId(null);
     ctx?.setOverflowSheetOpen(false);
-    ctx?.markChromeInteraction(400);
-  }, [ctx]);
+    ctx?.markChromeInteraction(450);
+    syncCursorAfterLayout(true);
+  }, [ctx, syncCursorAfterLayout]);
 
-  // Safety net: ensure keyboard stays dismissed while More Formatting sheet is open
+  // Safety net: ensure keyboard stays dismissed while More Formatting panel is open
   React.useEffect(() => {
-    if (!isMobile || !effectiveMoreOpen || !activeTiptap) return;
+    if (!isCompactViewport || !effectiveMoreOpen || !activeTiptap) return;
     if (activeTiptap.isFocused) {
       dismissMobileKeyboard(activeTiptap, toolbarContainerRef.current);
     }
-  }, [isMobile, effectiveMoreOpen, activeTiptap]);
+  }, [isCompactViewport, effectiveMoreOpen, activeTiptap]);
 
   // Auto-close More Formatting the instant the user taps back into the editor to type
   React.useEffect(() => {
@@ -169,27 +203,301 @@ export function AdaptiveEditorToolbar() {
     };
   }, [ctx]);
 
-  if (typeof document === "undefined" || !isMobile || !ctx || !activeEditor) {
+  if (!isCompactViewport || !ctx || !activeEditor) {
     return null;
   }
 
   const { editor } = activeEditor;
   const showUndoInPrimary = shouldShowUndoInPrimaryToolbar(viewportWidth);
   const focusOnPrimaryAction = shouldFocusEditorOnToolbarAction(
-    isMobile,
+    isCompactViewport,
     effectiveMoreOpen
   );
-  const runPrimaryChain = () =>
-    focusOnPrimaryAction ? editor.chain().focus() : editor.chain();
-  const bottomOffset = computeMobileToolbarBottomOffset(
-    keyboardInset,
-    effectiveMoreOpen
-  );
+
+  const handleInteract = () => ctx.markChromeInteraction(500);
+
+  const runPrimaryChain = () => {
+    const chain = focusOnPrimaryAction
+      ? editor.chain().focus()
+      : editor.chain();
+    if (!focusOnPrimaryAction && editor.state.selection.empty) {
+      const saved = ctx.getSavedSelection();
+      const maxPos = editor.state.doc.content.size;
+      if (
+        saved &&
+        saved.from !== saved.to &&
+        saved.from >= 0 &&
+        saved.to <= maxPos
+      ) {
+        return chain.setTextSelection(saved);
+      }
+    }
+    return chain;
+  };
+
+  const runPrimaryAction = (
+    apply: (chain: ReturnType<typeof runPrimaryChain>) => void
+  ) => {
+    handleInteract();
+    apply(runPrimaryChain());
+    activeEditor.ensureCursorVisible?.(false);
+  };
+
+  const panelMaxHeight = computeAdaptivePanelMaxHeight(viewportHeight);
   const activeHighlight = String(editor.getAttributes("highlight")?.color ?? "");
   const highlightIndicatorColor = activeHighlight || ctx.lastHighlightColor;
   const isImageLimitReached = activeEditor.imageCount >= activeEditor.maxImages;
 
-  const handleInteract = () => ctx.markChromeInteraction(450);
+  const primaryRow = (
+    <div
+      role="toolbar"
+      aria-label="Primary formatting controls"
+      className="flex items-center justify-between gap-0.5 px-1.5 py-1"
+    >
+      {showUndoInPrimary ? (
+        <button
+          type="button"
+          disabled={!editor.can().undo()}
+          onPointerDown={handleInteract}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            handleInteract();
+          }}
+          onClick={() => runPrimaryAction((c) => c.undo().run())}
+          aria-label="Undo"
+          className="inline-flex h-11 min-w-[40px] flex-1 items-center justify-center rounded-xl text-muted-foreground hover:bg-surface-subtle hover:text-foreground disabled:opacity-35 transition-colors cursor-pointer"
+        >
+          <Undo2 className="h-[18px] w-[18px]" aria-hidden="true" />
+        </button>
+      ) : null}
+
+      <button
+        type="button"
+        onPointerDown={handleInteract}
+        onMouseDown={(e) => {
+          e.preventDefault();
+          handleInteract();
+        }}
+        onClick={() => runPrimaryAction((c) => c.toggleBold().run())}
+        aria-label="Bold"
+        aria-pressed={editor.isActive("bold")}
+        className={cn(
+          "inline-flex h-11 min-w-[40px] flex-1 items-center justify-center rounded-xl transition-colors cursor-pointer",
+          editor.isActive("bold")
+            ? "bg-brand-soft text-brand-text"
+            : "text-foreground/90 hover:bg-surface-subtle"
+        )}
+      >
+        <Bold className="h-[18px] w-[18px]" aria-hidden="true" />
+      </button>
+
+      <button
+        type="button"
+        onPointerDown={handleInteract}
+        onMouseDown={(e) => {
+          e.preventDefault();
+          handleInteract();
+        }}
+        onClick={() => runPrimaryAction((c) => c.toggleItalic().run())}
+        aria-label="Italic"
+        aria-pressed={editor.isActive("italic")}
+        className={cn(
+          "inline-flex h-11 min-w-[40px] flex-1 items-center justify-center rounded-xl transition-colors cursor-pointer",
+          editor.isActive("italic")
+            ? "bg-brand-soft text-brand-text"
+            : "text-foreground/90 hover:bg-surface-subtle"
+        )}
+      >
+        <Italic className="h-[18px] w-[18px]" aria-hidden="true" />
+      </button>
+
+      <button
+        type="button"
+        onPointerDown={handleInteract}
+        onMouseDown={(e) => {
+          e.preventDefault();
+          handleInteract();
+        }}
+        onClick={() => runPrimaryAction((c) => c.toggleUnderline().run())}
+        aria-label="Underline"
+        aria-pressed={editor.isActive("underline")}
+        className={cn(
+          "inline-flex h-11 min-w-[40px] flex-1 items-center justify-center rounded-xl transition-colors cursor-pointer",
+          editor.isActive("underline")
+            ? "bg-brand-soft text-brand-text"
+            : "text-foreground/90 hover:bg-surface-subtle"
+        )}
+      >
+        <UnderlineIcon className="h-[18px] w-[18px]" aria-hidden="true" />
+      </button>
+
+      <button
+        type="button"
+        onPointerDown={handleInteract}
+        onMouseDown={(e) => {
+          e.preventDefault();
+          handleInteract();
+        }}
+        onClick={() =>
+          runPrimaryAction((c) =>
+            c.toggleHighlight({ color: ctx.lastHighlightColor }).run()
+          )
+        }
+        aria-label="Toggle highlight"
+        aria-pressed={editor.isActive("highlight")}
+        className={cn(
+          "relative inline-flex h-11 min-w-[40px] flex-1 items-center justify-center rounded-xl transition-colors cursor-pointer",
+          editor.isActive("highlight")
+            ? "bg-brand-soft text-brand-text"
+            : "text-foreground/90 hover:bg-surface-subtle"
+        )}
+      >
+        <Highlighter className="h-[18px] w-[18px]" aria-hidden="true" />
+        <span
+          aria-hidden="true"
+          className="absolute bottom-1.5 h-1 w-4 rounded-full border border-black/15"
+          style={{ backgroundColor: highlightIndicatorColor }}
+        />
+      </button>
+
+      {activeEditor.enableImages ? (
+        <button
+          type="button"
+          disabled={isImageLimitReached || activeEditor.uploadingInline}
+          onPointerDown={handleInteract}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            handleInteract();
+          }}
+          onClick={() => {
+            handleInteract();
+            closeMoreSheet();
+            activeEditor.openImagePicker();
+          }}
+          aria-label={`Insert image (${activeEditor.imageCount} of ${activeEditor.maxImages})`}
+          className="relative inline-flex h-11 min-w-[40px] flex-1 items-center justify-center rounded-xl text-foreground/90 hover:bg-surface-subtle disabled:opacity-40 transition-colors cursor-pointer"
+        >
+          {activeEditor.uploadingInline ? (
+            <Loader2
+              className="h-[18px] w-[18px] animate-spin text-brand-text"
+              aria-hidden="true"
+            />
+          ) : (
+            <ImagePlus className="h-[18px] w-[18px]" aria-hidden="true" />
+          )}
+          {activeEditor.imageCount > 0 ? (
+            <span className="absolute right-1.5 top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[9px] font-bold text-brand-foreground">
+              {activeEditor.imageCount}
+            </span>
+          ) : null}
+        </button>
+      ) : null}
+
+      {activeEditor.enableCloze ? (
+        <button
+          type="button"
+          onPointerDown={handleInteract}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            handleInteract();
+          }}
+          onClick={() => {
+            handleInteract();
+            closeMoreSheet();
+            activeEditor.openClozeBar();
+          }}
+          aria-label="Mark selected text as Cloze"
+          aria-pressed={editor.isActive("cloze")}
+          className={cn(
+            "inline-flex h-11 min-w-[40px] flex-1 items-center justify-center rounded-xl transition-colors cursor-pointer",
+            editor.isActive("cloze")
+              ? "bg-brand text-brand-foreground"
+              : "text-brand-text hover:bg-brand-soft"
+          )}
+        >
+          <EyeOff className="h-[18px] w-[18px]" aria-hidden="true" />
+        </button>
+      ) : null}
+
+      <button
+        type="button"
+        onPointerDown={handleInteract}
+        onMouseDown={(e) => {
+          e.preventDefault();
+          handleInteract();
+        }}
+        onClick={() => {
+          if (effectiveMoreOpen) {
+            closeMoreSheet();
+          } else {
+            openMoreSheet();
+          }
+        }}
+        aria-label="More formatting options"
+        aria-expanded={effectiveMoreOpen}
+        className={cn(
+          "inline-flex h-11 min-w-[42px] flex-1 items-center justify-center rounded-xl transition-colors cursor-pointer",
+          effectiveMoreOpen
+            ? "bg-brand-soft text-brand-text"
+            : "text-foreground/90 hover:bg-surface-subtle"
+        )}
+      >
+        <MoreHorizontal className="h-[18px] w-[18px]" aria-hidden="true" />
+      </button>
+    </div>
+  );
+
+  const overflowPanel = effectiveMoreOpen ? (
+    <FormattingOverflowMenu
+      editor={editor}
+      enableCloze={activeEditor.enableCloze}
+      enableTables={activeEditor.enableTables}
+      enableFindReplace={activeEditor.enableFindReplace}
+      includeUndo={!showUndoInPrimary}
+      presentation="sheet"
+      maxHeightPx={panelMaxHeight}
+      getSavedSelection={ctx.getSavedSelection}
+      onClose={closeMoreSheet}
+      onBeforeInteract={handleInteract}
+      onAfterCommand={() => activeEditor.ensureCursorVisible?.(false)}
+      onHighlightColorPicked={(color) => ctx.setLastHighlightColor(color)}
+      onTextColorPicked={(color) => ctx.setLastTextColor(color)}
+      onOpenLinkBar={activeEditor.openLinkBar}
+      onOpenClozeBar={activeEditor.openClozeBar}
+      onToggleFindBar={activeEditor.toggleFindBar}
+    />
+  ) : null;
+
+  if (mode === "docked") {
+    return (
+      <div
+        key={activeId ?? "none"}
+        ref={toolbarContainerRef}
+        tabIndex={-1}
+        data-editor-chrome="true"
+        role="region"
+        aria-label={`Formatting toolbar for ${activeEditor.label}`}
+        style={{
+          paddingBottom: !isKeyboardOpen
+            ? "max(0.25rem, env(safe-area-inset-bottom, 0px))"
+            : "0.25rem",
+        }}
+        className="shrink-0 border-t border-border/80 bg-card/98 px-2.5 pt-1.5 outline-none backdrop-blur-md"
+      >
+        {overflowPanel ? <div className="mb-1.5">{overflowPanel}</div> : null}
+        {primaryRow}
+      </div>
+    );
+  }
+
+  if (typeof document === "undefined") {
+    return null;
+  }
+
+  const bottomOffset = computeMobileToolbarBottomOffset(
+    keyboardInset,
+    effectiveMoreOpen
+  );
 
   return createPortal(
     <div
@@ -206,258 +514,9 @@ export function AdaptiveEditorToolbar() {
       }}
       className="pointer-events-auto fixed inset-x-0 z-[70] mx-auto max-w-lg px-2 outline-none transition-[bottom] duration-150 ease-out"
     >
-      {/* Docked More Formatting Bottom Panel (replaces virtual keyboard on mobile) */}
-      {effectiveMoreOpen ? (
-        <FormattingOverflowMenu
-          editor={editor}
-          enableCloze={activeEditor.enableCloze}
-          enableTables={activeEditor.enableTables}
-          enableFindReplace={activeEditor.enableFindReplace}
-          includeUndo={!showUndoInPrimary}
-          presentation="sheet"
-          onClose={closeMoreSheet}
-          onBeforeInteract={handleInteract}
-          onHighlightColorPicked={(color) => ctx.setLastHighlightColor(color)}
-          onTextColorPicked={(color) => ctx.setLastTextColor(color)}
-          onOpenLinkBar={activeEditor.openLinkBar}
-          onOpenClozeBar={activeEditor.openClozeBar}
-          onToggleFindBar={activeEditor.toggleFindBar}
-        />
-      ) : null}
-
-      {/* Main Shared Adaptive Bar */}
-      <div
-        className={cn(
-          "border border-border-strong bg-popover/98 shadow-xl backdrop-blur-md",
-          effectiveMoreOpen ? "rounded-b-[18px] border-t-border" : "rounded-[18px] mb-1.5"
-        )}
-      >
-        {/* Active Editor Context Header (Matches Image 1: "Editing: Front" + collapse chevron) */}
-        <div className="flex items-center justify-between gap-2 border-b border-border/80 px-3.5 py-2">
-          <span className="truncate text-xs font-medium text-brand-text">
-            Editing: {activeEditor.label}
-          </span>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            {activeEditor.enableCloze ? (
-              <button
-                type="button"
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  handleInteract();
-                }}
-                onClick={() => {
-                  handleInteract();
-                  closeMoreSheet();
-                  activeEditor.openClozeBar();
-                }}
-                className={cn(
-                  "inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold transition-colors cursor-pointer",
-                  editor.isActive("cloze")
-                    ? "bg-brand text-brand-foreground"
-                    : "bg-brand-soft text-brand-text"
-                )}
-              >
-                <EyeOff className="h-3 w-3" aria-hidden="true" />
-                Cloze
-              </button>
-            ) : null}
-
-            <button
-              type="button"
-              onMouseDown={(e) => {
-                e.preventDefault();
-              }}
-              onClick={() => {
-                closeMoreSheet();
-                editor.commands.blur();
-                ctx.deactivateEditor(activeEditor.id, true);
-              }}
-              aria-label="Hide formatting toolbar"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
-            >
-              <ChevronDown className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-
-        {/* Single-Row Primary Controls (44px accessible touch targets) */}
-        <div
-          role="toolbar"
-          aria-label="Primary formatting controls"
-          className="flex items-center justify-between gap-0.5 px-2 py-1.5"
-        >
-          {showUndoInPrimary ? (
-            <button
-              type="button"
-              disabled={!editor.can().undo()}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                handleInteract();
-              }}
-              onClick={() => {
-                handleInteract();
-                runPrimaryChain().undo().run();
-              }}
-              aria-label="Undo"
-              className="inline-flex h-11 min-w-[40px] flex-1 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-35 transition-colors cursor-pointer"
-            >
-              <Undo2 className="h-[18px] w-[18px]" aria-hidden="true" />
-            </button>
-          ) : null}
-
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              handleInteract();
-            }}
-            onClick={() => {
-              handleInteract();
-              runPrimaryChain().toggleBold().run();
-            }}
-            aria-label="Bold"
-            aria-pressed={editor.isActive("bold")}
-            className={cn(
-              "inline-flex h-11 min-w-[40px] flex-1 items-center justify-center rounded-xl transition-colors cursor-pointer",
-              editor.isActive("bold")
-                ? "bg-brand-soft text-brand-text"
-                : "text-foreground hover:bg-muted"
-            )}
-          >
-            <Bold className="h-[18px] w-[18px]" aria-hidden="true" />
-          </button>
-
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              handleInteract();
-            }}
-            onClick={() => {
-              handleInteract();
-              runPrimaryChain().toggleItalic().run();
-            }}
-            aria-label="Italic"
-            aria-pressed={editor.isActive("italic")}
-            className={cn(
-              "inline-flex h-11 min-w-[40px] flex-1 items-center justify-center rounded-xl transition-colors cursor-pointer",
-              editor.isActive("italic")
-                ? "bg-brand-soft text-brand-text"
-                : "text-foreground hover:bg-muted"
-            )}
-          >
-            <Italic className="h-[18px] w-[18px]" aria-hidden="true" />
-          </button>
-
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              handleInteract();
-            }}
-            onClick={() => {
-              handleInteract();
-              runPrimaryChain().toggleUnderline().run();
-            }}
-            aria-label="Underline"
-            aria-pressed={editor.isActive("underline")}
-            className={cn(
-              "inline-flex h-11 min-w-[40px] flex-1 items-center justify-center rounded-xl transition-colors cursor-pointer",
-              editor.isActive("underline")
-                ? "bg-brand-soft text-brand-text"
-                : "text-foreground hover:bg-muted"
-            )}
-          >
-            <UnderlineIcon className="h-[18px] w-[18px]" aria-hidden="true" />
-          </button>
-
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              handleInteract();
-            }}
-            onClick={() => {
-              handleInteract();
-              runPrimaryChain()
-                .toggleHighlight({ color: ctx.lastHighlightColor })
-                .run();
-            }}
-            aria-label="Toggle highlight"
-            aria-pressed={editor.isActive("highlight")}
-            className={cn(
-              "relative inline-flex h-11 min-w-[40px] flex-1 items-center justify-center rounded-xl transition-colors cursor-pointer",
-              editor.isActive("highlight")
-                ? "bg-brand-soft text-brand-text"
-                : "text-foreground hover:bg-muted"
-            )}
-          >
-            <Highlighter className="h-[18px] w-[18px]" aria-hidden="true" />
-            <span
-              aria-hidden="true"
-              className="absolute bottom-1.5 h-1 w-4 rounded-full border border-black/15"
-              style={{ backgroundColor: highlightIndicatorColor }}
-            />
-          </button>
-
-          {activeEditor.enableImages ? (
-            <button
-              type="button"
-              disabled={isImageLimitReached || activeEditor.uploadingInline}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                handleInteract();
-              }}
-              onClick={() => {
-                handleInteract();
-                closeMoreSheet();
-                activeEditor.openImagePicker();
-              }}
-              aria-label={`Insert image (${activeEditor.imageCount} of ${activeEditor.maxImages})`}
-              className="relative inline-flex h-11 min-w-[40px] flex-1 items-center justify-center rounded-xl text-foreground hover:bg-muted disabled:opacity-40 transition-colors cursor-pointer"
-            >
-              {activeEditor.uploadingInline ? (
-                <Loader2
-                  className="h-[18px] w-[18px] animate-spin text-brand-text"
-                  aria-hidden="true"
-                />
-              ) : (
-                <ImagePlus className="h-[18px] w-[18px]" aria-hidden="true" />
-              )}
-              {activeEditor.imageCount > 0 ? (
-                <span className="absolute right-1.5 top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[9px] font-bold text-brand-foreground">
-                  {activeEditor.imageCount}
-                </span>
-              ) : null}
-            </button>
-          ) : null}
-
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              handleInteract();
-            }}
-            onClick={() => {
-              if (effectiveMoreOpen) {
-                closeMoreSheet();
-              } else {
-                openMoreSheet();
-              }
-            }}
-            aria-label="More formatting options"
-            aria-expanded={effectiveMoreOpen}
-            className={cn(
-              "inline-flex h-11 min-w-[42px] flex-1 items-center justify-center rounded-xl transition-colors cursor-pointer",
-              effectiveMoreOpen
-                ? "bg-brand text-brand-foreground"
-                : "bg-surface-subtle text-foreground hover:bg-muted"
-            )}
-          >
-            <MoreHorizontal className="h-[18px] w-[18px]" aria-hidden="true" />
-          </button>
-        </div>
+      {overflowPanel ? <div className="mb-1.5">{overflowPanel}</div> : null}
+      <div className="mb-1.5 rounded-[18px] border border-border-strong bg-popover/98 shadow-xl backdrop-blur-md">
+        {primaryRow}
       </div>
     </div>,
     document.body

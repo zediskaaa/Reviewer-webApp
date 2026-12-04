@@ -5,6 +5,11 @@ import type { Editor } from "@tiptap/react";
 import { HIGHLIGHT_PRESETS } from "@/lib/rich-text/schema";
 import type { ImageContextKind } from "@/lib/images/config";
 
+export interface SavedEditorSelection {
+  from: number;
+  to: number;
+}
+
 export interface ActiveEditorRegistration {
   id: string;
   label: string;
@@ -21,6 +26,7 @@ export interface ActiveEditorRegistration {
   openLinkBar: () => void;
   openClozeBar: () => void;
   toggleFindBar: () => void;
+  ensureCursorVisible?: (force?: boolean) => void;
 }
 
 export interface ActiveEditorContextValue {
@@ -39,9 +45,12 @@ export interface ActiveEditorContextValue {
   /** Marks that a toolbar/popover/modal interaction is underway so blur won't deactivate the editor */
   markChromeInteraction: (durationMs?: number) => void;
   setChromeModalOpen: (open: boolean) => void;
-  /** True while the mobile More Formatting bottom sheet is open (keeps active editor alive while keyboard is dismissed) */
+  /** True while the compact More Formatting panel is open (keeps active editor alive while keyboard is dismissed) */
   overflowSheetOpen: boolean;
   setOverflowSheetOpen: (open: boolean) => void;
+  /** Snapshot & restore ProseMirror selection safely across keyboard dismissal and formatting commands */
+  captureSelection: (editor?: Editor | null) => SavedEditorSelection | null;
+  getSavedSelection: () => SavedEditorSelection | null;
   isChromeInteracting: () => boolean;
 }
 
@@ -78,6 +87,7 @@ export function ActiveEditorProvider({
   const chromeLockUntilRef = React.useRef<number>(0);
   const chromeModalOpenRef = React.useRef<boolean>(false);
   const overflowSheetOpenRef = React.useRef<boolean>(false);
+  const savedSelectionRef = React.useRef<SavedEditorSelection | null>(null);
 
   const markChromeInteraction = React.useCallback((durationMs = 350) => {
     chromeLockUntilRef.current = Date.now() + durationMs;
@@ -97,6 +107,23 @@ export function ActiveEditorProvider({
       chromeLockUntilRef.current = Date.now() + 250;
     }
   }, []);
+
+  const captureSelection = React.useCallback(
+    (editor?: Editor | null): SavedEditorSelection | null => {
+      const target = editor ?? activeEditor?.editor ?? null;
+      if (!target || target.isDestroyed) return savedSelectionRef.current;
+      const { from, to } = target.state.selection;
+      const snapshot = { from, to };
+      savedSelectionRef.current = snapshot;
+      return snapshot;
+    },
+    [activeEditor]
+  );
+
+  const getSavedSelection = React.useCallback(
+    () => savedSelectionRef.current,
+    []
+  );
 
   const isChromeInteracting = React.useCallback(() => {
     return (
@@ -124,6 +151,10 @@ export function ActiveEditorProvider({
         }
         return registration;
       });
+      if (!registration.editor.isDestroyed) {
+        const { from, to } = registration.editor.state.selection;
+        savedSelectionRef.current = { from, to };
+      }
       setTransactionTick((t) => t + 1);
     },
     []
@@ -144,6 +175,7 @@ export function ActiveEditorProvider({
       if (prev && prev.id === id) {
         overflowSheetOpenRef.current = false;
         setOverflowSheetOpenState(false);
+        savedSelectionRef.current = null;
         return null;
       }
       return prev;
@@ -158,17 +190,24 @@ export function ActiveEditorProvider({
         if (id && prev.id !== id) return prev;
         overflowSheetOpenRef.current = false;
         setOverflowSheetOpenState(false);
+        savedSelectionRef.current = null;
         return null;
       });
     },
     [isChromeInteracting]
   );
 
-  // Subscribe to Tiptap transactions on whichever editor is currently active
+  // Subscribe to Tiptap transactions & keep selection snapshot up-to-date
   const currentEditorInstance = activeEditor?.editor ?? null;
   React.useEffect(() => {
     if (!currentEditorInstance) return;
-    const bump = () => setTransactionTick((t) => t + 1);
+    const bump = () => {
+      if (!currentEditorInstance.isDestroyed) {
+        const { from, to } = currentEditorInstance.state.selection;
+        savedSelectionRef.current = { from, to };
+      }
+      setTransactionTick((t) => t + 1);
+    };
     currentEditorInstance.on("transaction", bump);
     currentEditorInstance.on("selectionUpdate", bump);
     return () => {
@@ -194,6 +233,8 @@ export function ActiveEditorProvider({
       setChromeModalOpen,
       overflowSheetOpen,
       setOverflowSheetOpen,
+      captureSelection,
+      getSavedSelection,
       isChromeInteracting,
     }),
     [
@@ -210,6 +251,8 @@ export function ActiveEditorProvider({
       setChromeModalOpen,
       overflowSheetOpen,
       setOverflowSheetOpen,
+      captureSelection,
+      getSavedSelection,
       isChromeInteracting,
     ]
   );

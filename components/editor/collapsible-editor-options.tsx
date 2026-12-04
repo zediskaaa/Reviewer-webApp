@@ -9,6 +9,8 @@ interface CollapsibleEditorOptionsProps {
   /** Optional summary badge displayed when collapsed and optional fields already contain content */
   contentIndicator?: string | null;
   defaultOpen?: boolean;
+  /** When true (active compact writing inside a child editor), removes chrome and lets the child fill vertical space */
+  focusPassthrough?: boolean;
   children: React.ReactNode;
   className?: string;
 }
@@ -21,6 +23,7 @@ export function CollapsibleEditorOptions({
   title = "Additional options",
   contentIndicator = null,
   defaultOpen = false,
+  focusPassthrough = false,
   children,
   className,
 }: CollapsibleEditorOptionsProps) {
@@ -30,7 +33,9 @@ export function CollapsibleEditorOptions({
   return (
     <div
       className={cn(
-        "rounded-2xl border border-border bg-surface-subtle/50 transition-colors",
+        focusPassthrough
+          ? "flex min-h-0 flex-1 flex-col"
+          : "rounded-2xl border border-border bg-surface-subtle/50 transition-colors",
         className
       )}
     >
@@ -39,7 +44,10 @@ export function CollapsibleEditorOptions({
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
         aria-controls={contentId}
-        className="flex min-h-[46px] w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-surface-subtle rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+        className={cn(
+          "flex min-h-[46px] w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-surface-subtle rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer",
+          focusPassthrough && "hidden"
+        )}
       >
         <div className="flex min-w-0 items-center gap-2">
           <Plus
@@ -72,8 +80,10 @@ export function CollapsibleEditorOptions({
       <div
         id={contentId}
         className={cn(
-          "border-t border-border px-4 pb-4 pt-3.5",
-          !open && "hidden"
+          focusPassthrough
+            ? "flex min-h-0 flex-1 flex-col"
+            : "border-t border-border px-4 pb-4 pt-3.5",
+          !open && !focusPassthrough && "hidden"
         )}
       >
         {children}
