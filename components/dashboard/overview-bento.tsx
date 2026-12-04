@@ -20,6 +20,12 @@ import {
 } from "@/components/icons/folion-icons";
 import { useCatalog } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
+import {
+  OVERVIEW_MAX_RECENT_REVIEWERS,
+  OVERVIEW_MAX_SUBJECTS,
+  selectRecentReviewersPreview,
+  selectSubjectOverviewPreview,
+} from "@/lib/study/dashboard-overview";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -49,6 +55,31 @@ export function OverviewBento() {
     topicById,
   } = useCatalog();
   const study = useLocalStudy();
+
+  const existingReviewerIds = React.useMemo(
+    () => new Set((catalog?.reviewers ?? []).map((r) => r.id)),
+    [catalog?.reviewers]
+  );
+
+  const recentReviewersPreview = React.useMemo(
+    () =>
+      selectRecentReviewersPreview(
+        study.recentReviewers,
+        existingReviewerIds,
+        OVERVIEW_MAX_RECENT_REVIEWERS
+      ),
+    [study.recentReviewers, existingReviewerIds]
+  );
+
+  const subjectOverviewPreview = React.useMemo(
+    () =>
+      selectSubjectOverviewPreview(catalog?.subjects ?? [], {
+        recentSubjects: study.recentSubjects,
+        recentReviewers: study.recentReviewers,
+        limit: OVERVIEW_MAX_SUBJECTS,
+      }),
+    [catalog?.subjects, study.recentSubjects, study.recentReviewers]
+  );
 
   const handleRefresh = async () => {
     try {
@@ -88,13 +119,7 @@ export function OverviewBento() {
     questions: 0,
   };
 
-  const validRecentReviewers = study.recentReviewers
-    .filter((entry) =>
-      catalog?.reviewers.some((r) => r.id === entry.reviewerId)
-    )
-    .slice(0, 5);
-
-  const lastReviewer = validRecentReviewers[0] ?? null;
+  const lastReviewer = recentReviewersPreview.items[0] ?? null;
   const totalBookmarks =
     study.bookmarkedReviewers.length + study.bookmarkedQuestions.length;
   const activeQuizAnswered = study.activeQuiz
@@ -344,20 +369,30 @@ export function OverviewBento() {
         </div>
       </section>
 
-      {/* Row 3: Subject Overview + Recently Opened */}
+      {/* Row 3: Subject Overview (max 3, recency-prioritized) + Recently Opened (max 3) */}
       <section aria-label="Subjects and recent notes" className={cn("grid grid-cols-1 lg:grid-cols-12", CARD_GRID_GAP_CLASS)}>
-        <Card className="lg:col-span-7">
-          <CardHeader className="flex-row items-center justify-between space-y-0 pb-4">
-            <CardTitle className="text-lg font-semibold">Subject overview</CardTitle>
-            <Button asChild variant="ghost" size="sm">
+        <Card className="lg:col-span-7 flex flex-col">
+          <CardHeader className="flex-row items-center justify-between gap-2 space-y-0 pb-3.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <CardTitle className="truncate text-lg font-semibold">
+                Subject overview
+              </CardTitle>
+              {subjectOverviewPreview.remainingCount > 0 ? (
+                <span className="shrink-0 rounded-full bg-surface-subtle px-2 py-0.5 text-[11px] font-medium text-subtle-foreground tabular-nums">
+                  {subjectOverviewPreview.items.length} of{" "}
+                  {subjectOverviewPreview.totalCount}
+                </span>
+              ) : null}
+            </div>
+            <Button asChild variant="ghost" size="sm" className="shrink-0">
               <Link href="/subjects" prefetch={false}>
                 Manage subjects
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </Button>
           </CardHeader>
-          <CardContent>
-            {!catalog || catalog.subjects.length === 0 ? (
+          <CardContent className="flex flex-1 flex-col justify-between">
+            {subjectOverviewPreview.items.length === 0 ? (
               <div className="flex flex-col items-center justify-center rounded-[16px] border border-dashed border-border px-5 py-10 text-center">
                 <SubjectsIcon className={cn("mb-3 h-8 w-8", FOLION_ICON_TONES.subjects)} aria-hidden="true" />
                 <p className="text-sm font-medium text-foreground">No subjects yet</p>
@@ -372,53 +407,91 @@ export function OverviewBento() {
                 </Button>
               </div>
             ) : (
-              <div className="space-y-2.5">
-                {catalog.subjects.slice(0, 5).map((subject) => {
-                  const topicCount = topicsBySubject.get(subject.id)?.length ?? 0;
-                  const reviewerCount = reviewerCountBySubject.get(subject.id) ?? 0;
-                  const questionCount = questionCountBySubject.get(subject.id) ?? 0;
-                  return (
-                    <Link
-                      key={subject.id}
-                      href={`/subjects/${subject.id}`}
-                      prefetch={false}
-                      className="group flex flex-col gap-2 rounded-[16px] border border-border bg-surface-subtle/60 p-4 transition-colors duration-150 hover:border-border-strong hover:bg-surface-subtle sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-[15px] font-medium text-foreground group-hover:text-brand-text transition-colors">
-                          {subject.name}
-                        </p>
-                        {subject.description ? (
-                          <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
-                            {subject.description}
+              <>
+                <div className="space-y-2.5">
+                  {subjectOverviewPreview.items.map((subject) => {
+                    const topicCount = topicsBySubject.get(subject.id)?.length ?? 0;
+                    const reviewerCount = reviewerCountBySubject.get(subject.id) ?? 0;
+                    const questionCount = questionCountBySubject.get(subject.id) ?? 0;
+                    return (
+                      <Link
+                        key={subject.id}
+                        href={`/subjects/${subject.id}`}
+                        prefetch={false}
+                        className="group flex flex-col gap-2 rounded-[16px] border border-border bg-surface-subtle/60 p-3.5 sm:p-4 transition-colors duration-150 hover:border-border-strong hover:bg-surface-subtle sm:flex-row sm:items-center sm:justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-[15px] font-medium text-foreground group-hover:text-brand-text transition-colors">
+                            {subject.name}
                           </p>
-                        ) : null}
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground tabular-nums">
-                        <Badge variant="default">{topicCount} topics</Badge>
-                        <Badge variant="default">{reviewerCount} notes</Badge>
-                        <Badge variant="brand">{questionCount} Qs</Badge>
-                      </div>
+                          {subject.description ? (
+                            <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
+                              {subject.description}
+                            </p>
+                          ) : null}
+                        </div>
+                        <div className="flex shrink-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+                          <Badge variant="default">
+                            {topicCount} {topicCount === 1 ? "topic" : "topics"}
+                          </Badge>
+                          <Badge variant="default">
+                            {reviewerCount} {reviewerCount === 1 ? "note" : "notes"}
+                          </Badge>
+                          <Badge variant="brand">
+                            {questionCount} {questionCount === 1 ? "Q" : "Qs"}
+                          </Badge>
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+
+                {subjectOverviewPreview.remainingCount > 0 ? (
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/65 pt-2.5 text-xs text-subtle-foreground">
+                    <span className="tabular-nums">
+                      +{subjectOverviewPreview.remainingCount} more{" "}
+                      {subjectOverviewPreview.remainingCount === 1
+                        ? "subject"
+                        : "subjects"}{" "}
+                      in library
+                    </span>
+                    <Link
+                      href="/subjects"
+                      prefetch={false}
+                      className="inline-flex items-center gap-1 font-medium text-muted-foreground transition-colors hover:text-brand-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+                    >
+                      View all subjects
+                      <ArrowRight className="h-3 w-3" aria-hidden="true" />
                     </Link>
-                  );
-                })}
-              </div>
+                  </div>
+                ) : null}
+              </>
             )}
           </CardContent>
         </Card>
 
-        <Card className="lg:col-span-5">
-          <CardHeader className="flex-row items-center justify-between space-y-0 pb-4">
-            <CardTitle className="text-lg font-semibold">Recently opened</CardTitle>
-            <Button asChild variant="ghost" size="sm">
+        <Card className="lg:col-span-5 flex flex-col">
+          <CardHeader className="flex-row items-center justify-between gap-2 space-y-0 pb-3.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <CardTitle className="truncate text-lg font-semibold">
+                Recently opened
+              </CardTitle>
+              {recentReviewersPreview.remainingCount > 0 ? (
+                <span className="shrink-0 rounded-full bg-surface-subtle px-2 py-0.5 text-[11px] font-medium text-subtle-foreground tabular-nums">
+                  {recentReviewersPreview.items.length} of{" "}
+                  {recentReviewersPreview.totalCount}
+                </span>
+              ) : null}
+            </div>
+            <Button asChild variant="ghost" size="sm" className="shrink-0">
               <Link href="/reviewers" prefetch={false}>
                 All notes
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </Button>
           </CardHeader>
-          <CardContent>
-            {validRecentReviewers.length === 0 ? (
+          <CardContent className="flex flex-1 flex-col justify-between">
+            {recentReviewersPreview.items.length === 0 ? (
               <div className="flex flex-col items-center justify-center rounded-[16px] border border-dashed border-border px-5 py-10 text-center">
                 <ReviewersIcon className={cn("mb-3 h-8 w-8", FOLION_ICON_TONES.reviewers)} aria-hidden="true" />
                 <p className="text-sm font-medium text-foreground">No recent reviewers yet</p>
@@ -427,34 +500,55 @@ export function OverviewBento() {
                 </p>
               </div>
             ) : (
-              <ul className="space-y-2">
-                {validRecentReviewers.map((entry) => (
-                  <li key={entry.reviewerId}>
+              <>
+                <ul className="space-y-2.5">
+                  {recentReviewersPreview.items.map((entry) => (
+                    <li key={entry.reviewerId}>
+                      <Link
+                        href={`/reviewers/${entry.reviewerId}`}
+                        prefetch={false}
+                        className="group flex items-start justify-between gap-3 rounded-[16px] border border-border p-3.5 transition-colors duration-150 hover:border-border-strong hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <div className="min-w-0">
+                          <p className="line-clamp-1 text-sm font-medium text-foreground group-hover:text-brand-text transition-colors">
+                            {entry.title}
+                          </p>
+                          <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                            {[
+                              subjectById.get(entry.subjectId)?.name,
+                              topicById.get(entry.topicId)?.name,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </p>
+                        </div>
+                        <span className="shrink-0 text-[11px] text-subtle-foreground">
+                          {formatRelativeDate(new Date(entry.openedAt).toISOString())}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+
+                {recentReviewersPreview.remainingCount > 0 ? (
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/65 pt-2.5 text-xs text-subtle-foreground">
+                    <span className="tabular-nums">
+                      +{recentReviewersPreview.remainingCount} more recent{" "}
+                      {recentReviewersPreview.remainingCount === 1
+                        ? "note"
+                        : "notes"}
+                    </span>
                     <Link
-                      href={`/reviewers/${entry.reviewerId}`}
+                      href="/reviewers"
                       prefetch={false}
-                      className="group flex items-start justify-between gap-3 rounded-[16px] border border-border p-3.5 transition-colors duration-150 hover:border-border-strong hover:bg-surface-subtle"
+                      className="inline-flex items-center gap-1 font-medium text-muted-foreground transition-colors hover:text-brand-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
                     >
-                      <div className="min-w-0">
-                        <p className="line-clamp-1 text-sm font-medium text-foreground group-hover:text-brand-text transition-colors">
-                          {entry.title}
-                        </p>
-                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                          {[
-                            subjectById.get(entry.subjectId)?.name,
-                            topicById.get(entry.topicId)?.name,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </p>
-                      </div>
-                      <span className="shrink-0 text-[11px] text-subtle-foreground">
-                        {formatRelativeDate(new Date(entry.openedAt).toISOString())}
-                      </span>
+                      View all notes
+                      <ArrowRight className="h-3 w-3" aria-hidden="true" />
                     </Link>
-                  </li>
-                ))}
-              </ul>
+                  </div>
+                ) : null}
+              </>
             )}
           </CardContent>
         </Card>

@@ -12,6 +12,7 @@ import {
   getQuizHistory,
   getQuizPreferences,
   getRecentReviewers,
+  getRecentSubjects,
   getSoundPreferences,
   getSrsProgress,
   STUDY_STORE_EVENT,
@@ -25,6 +26,7 @@ import type {
   MistakeEntry,
   QuizPreferences,
   RecentReviewerEntry,
+  RecentSubjectEntry,
   SoundPreferences,
   SrsCardState,
 } from "@/types/storage";
@@ -40,6 +42,7 @@ export interface LocalStudySnapshot {
   flashcardProgress: Record<string, FlashcardProgressEntry>;
   srsProgress: Record<string, SrsCardState>;
   recentReviewers: RecentReviewerEntry[];
+  recentSubjects: RecentSubjectEntry[];
   quizHistory: QuizResultSummary[];
   activeQuiz: ActiveQuizSession | null;
 }
@@ -55,6 +58,7 @@ const SERVER_SNAPSHOT: LocalStudySnapshot = {
   flashcardProgress: {},
   srsProgress: {},
   recentReviewers: [],
+  recentSubjects: [],
   quizHistory: [],
   activeQuiz: null,
 };
@@ -73,6 +77,7 @@ function buildClientSnapshot(userId: string): LocalStudySnapshot {
     flashcardProgress: getFlashcardProgress(userId),
     srsProgress: getSrsProgress(userId),
     recentReviewers: getRecentReviewers(userId),
+    recentSubjects: getRecentSubjects(userId),
     quizHistory: getQuizHistory(userId),
     activeQuiz: getActiveQuizSession(userId),
   };

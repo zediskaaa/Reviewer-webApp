@@ -8,6 +8,7 @@ import type {
   MistakeEntry,
   QuizPreferences,
   RecentReviewerEntry,
+  RecentSubjectEntry,
   SoundPreferences,
   SrsCardState,
   SrsRating,
@@ -34,6 +35,7 @@ export function getUserStorageKeys(userId: string) {
     flashcardProgress: `${p}flashcard_progress`,
     srsProgress: `${p}srs_progress`,
     recentReviewers: `${p}recent_reviewers`,
+    recentSubjects: `${p}recent_subjects`,
     quizHistory: `${p}quiz_history`,
     activeQuiz: `${p}active_quiz`,
   } as const;
@@ -41,6 +43,7 @@ export function getUserStorageKeys(userId: string) {
 
 export const MAX_QUIZ_HISTORY = 30;
 export const MAX_RECENT_REVIEWERS = 12;
+export const MAX_RECENT_SUBJECTS = 20;
 
 export const DEFAULT_QUIZ_PREFERENCES: QuizPreferences = {
   defaultMode: "practice",
@@ -432,14 +435,43 @@ export function recordRecentReviewer(
   userId: string,
   entry: Omit<RecentReviewerEntry, "openedAt">
 ): void {
+  const now = Date.now();
   const current = getRecentReviewers(userId).filter(
     (item) => item.reviewerId !== entry.reviewerId
   );
   const next: RecentReviewerEntry[] = [
-    { ...entry, openedAt: Date.now() },
+    { ...entry, openedAt: now },
     ...current,
   ].slice(0, MAX_RECENT_REVIEWERS);
   writeStorageJson(getUserStorageKeys(userId).recentReviewers, next);
+  if (entry.subjectId) {
+    recordRecentSubject(userId, entry.subjectId, now);
+  }
+}
+
+// Recently accessed subjects (client-side local prioritization, zero network egress)
+export function getRecentSubjects(userId: string): RecentSubjectEntry[] {
+  const list = readStorageJson<unknown>(
+    getUserStorageKeys(userId).recentSubjects,
+    []
+  );
+  return Array.isArray(list) ? (list as RecentSubjectEntry[]) : [];
+}
+
+export function recordRecentSubject(
+  userId: string,
+  subjectId: string,
+  openedAt: number = Date.now()
+): void {
+  if (!subjectId) return;
+  const current = getRecentSubjects(userId).filter(
+    (item) => item.subjectId !== subjectId
+  );
+  const next: RecentSubjectEntry[] = [
+    { subjectId, openedAt },
+    ...current,
+  ].slice(0, MAX_RECENT_SUBJECTS);
+  writeStorageJson(getUserStorageKeys(userId).recentSubjects, next);
 }
 
 // Bounded quiz history
@@ -510,6 +542,7 @@ export function exportLocalStudyData(userId: string): LocalStudyExportPayload {
     flashcardProgress: getFlashcardProgress(userId),
     srsProgress: getSrsProgress(userId),
     recentReviewers: getRecentReviewers(userId),
+    recentSubjects: getRecentSubjects(userId),
     quizHistory: getQuizHistory(userId),
     activeQuiz: null,
   };
@@ -560,6 +593,12 @@ export function applyImportedLocalStudyData(
     keys.recentReviewers,
     data.recentReviewers.slice(0, MAX_RECENT_REVIEWERS)
   );
+  if (Array.isArray(data.recentSubjects)) {
+    writeStorageJson(
+      keys.recentSubjects,
+      data.recentSubjects.slice(0, MAX_RECENT_SUBJECTS)
+    );
+  }
   writeStorageJson(
     keys.quizHistory,
     data.quizHistory.slice(0, MAX_QUIZ_HISTORY)
@@ -584,6 +623,7 @@ export function resetLocalStudyProgress(userId: string): void {
   removeStorageKey(keys.flashcardProgress);
   removeStorageKey(keys.srsProgress);
   removeStorageKey(keys.recentReviewers);
+  removeStorageKey(keys.recentSubjects);
   removeStorageKey(keys.quizHistory);
   removeStorageKey(keys.activeQuiz);
 }

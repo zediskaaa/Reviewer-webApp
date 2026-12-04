@@ -687,6 +687,14 @@ export const localStudyExportSchema = z.object({
       openedAt: z.number(),
     })
   ),
+  recentSubjects: z
+    .array(
+      z.object({
+        subjectId: uuidSchema,
+        openedAt: z.number(),
+      })
+    )
+    .optional(),
   quizHistory: z.array(
     z.object({
       id: z.string().min(1),

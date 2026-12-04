@@ -59,6 +59,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatRelativeDate, cn } from "@/lib/utils";
+import { recordRecentSubject } from "@/lib/storage/local-store";
 import { useResolvedStudyImage } from "@/hooks/use-resolved-study-image";
 import { SUBJECT_COVER_GRADIENT } from "@/components/subjects/subject-cover-field";
 import { PAGE_STACK_CLASS } from "@/components/layout/page-header";
@@ -119,6 +120,12 @@ function SubjectDetailContent() {
   useBeforeUnloadWarning(topicDialogOpen && topicForm.formState.isDirty);
 
   const subject = subjectById.get(params.subjectId);
+  const subjectIdForRecency = subject?.id ?? null;
+
+  React.useEffect(() => {
+    if (!userId || !subjectIdForRecency) return;
+    recordRecentSubject(userId, subjectIdForRecency);
+  }, [userId, subjectIdForRecency]);
   const resolvedCover = useResolvedStudyImage(userId, subject?.cover_image_id);
   const [loadedCoverUrl, setLoadedCoverUrl] = React.useState<string | null>(
     null

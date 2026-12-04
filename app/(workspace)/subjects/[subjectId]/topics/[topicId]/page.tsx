@@ -33,6 +33,7 @@ import {
   invalidateCatalogCache,
 } from "@/lib/cache/indexed-db";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
+import { recordRecentSubject } from "@/lib/storage/local-store";
 import { notifyError, notifySuccess } from "@/lib/ui/toast";
 import {
   QUESTION_TYPES,
@@ -92,6 +93,12 @@ export default function TopicQuestionBankPage() {
 
   const subject = subjectById.get(params.subjectId);
   const topic = topicById.get(params.topicId);
+  const subjectIdForRecency = subject?.id ?? null;
+
+  React.useEffect(() => {
+    if (!userId || !subjectIdForRecency) return;
+    recordRecentSubject(userId, subjectIdForRecency);
+  }, [userId, subjectIdForRecency]);
 
   const [questions, setQuestions] = React.useState<QuestionRecord[]>([]);
   const [loadingQuestions, setLoadingQuestions] = React.useState(true);

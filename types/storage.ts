@@ -51,6 +51,11 @@ export interface RecentReviewerEntry {
   openedAt: number;
 }
 
+export interface RecentSubjectEntry {
+  subjectId: string;
+  openedAt: number;
+}
+
 export type FlashcardStatus = "learning" | "known";
 
 export interface FlashcardProgressEntry {
@@ -83,6 +88,7 @@ export interface LocalStudyExportPayload {
   flashcardProgress: Record<string, FlashcardProgressEntry>;
   srsProgress?: Record<string, SrsCardState>;
   recentReviewers: RecentReviewerEntry[];
+  recentSubjects?: RecentSubjectEntry[];
   quizHistory: QuizResultSummary[];
   activeQuiz: ActiveQuizSession | null;
 }
