@@ -8,6 +8,7 @@ import {
   createFieldEditSession,
   hasFieldSessionChanges,
   readLocalDraft,
+  resolveLocalDraftStatus,
   writeLocalDraft,
 } from "@/lib/editor/draft-manager";
 import {
@@ -414,5 +415,58 @@ describe("BackNavigationStack layered LIFO navigation without loops or duplicate
     } finally {
       fetchSpy.mockRestore();
     }
+  });
+});
+
+describe("resolveLocalDraftStatus truthful state machine", () => {
+  it("reports idle when clean and never reports saved unless latest hash actually succeeded", () => {
+    expect(
+      resolveLocalDraftStatus({
+        isDirty: false,
+        currentHash: "hash-1",
+        savedHash: "hash-1",
+        failedHash: null,
+      })
+    ).toBe("idle");
+
+    // Dirty before debounced localStorage write finishes -> saving
+    expect(
+      resolveLocalDraftStatus({
+        isDirty: true,
+        currentHash: "hash-1",
+        savedHash: null,
+        failedHash: null,
+      })
+    ).toBe("saving");
+
+    // Local write succeeded -> saved
+    expect(
+      resolveLocalDraftStatus({
+        isDirty: true,
+        currentHash: "hash-1",
+        savedHash: "hash-1",
+        failedHash: null,
+      })
+    ).toBe("saved");
+
+    // User types new edits -> immediately transitions back to saving
+    expect(
+      resolveLocalDraftStatus({
+        isDirty: true,
+        currentHash: "hash-2",
+        savedHash: "hash-1",
+        failedHash: null,
+      })
+    ).toBe("saving");
+
+    // Storage write failed (e.g. quota exceeded) -> error (never falsely saved)
+    expect(
+      resolveLocalDraftStatus({
+        isDirty: true,
+        currentHash: "hash-2",
+        savedHash: "hash-1",
+        failedHash: "hash-2",
+      })
+    ).toBe("error");
   });
 });

@@ -22,10 +22,10 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { EditorActionBar } from "@/components/editor/editor-action-bar";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -212,21 +212,59 @@ export function BulkImportDialog({
         </DialogHeader>
 
         <div className="space-y-3.5">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <Tabs
-              value={format}
-              onValueChange={(v) => {
-                setFormat(v as "json" | "csv");
-                setPreviewRows([]);
-                setParseError(null);
-              }}
-            >
-              <TabsList>
-                <TabsTrigger value="json">JSON</TabsTrigger>
-                <TabsTrigger value="csv">CSV</TabsTrigger>
-              </TabsList>
-            </Tabs>
+          <EditorActionBar
+            left={
+              <Tabs
+                value={format}
+                onValueChange={(v) => {
+                  setFormat(v as "json" | "csv");
+                  setPreviewRows([]);
+                  setParseError(null);
+                }}
+              >
+                <TabsList className="grid w-full grid-cols-2 sm:inline-flex sm:w-auto p-1">
+                  <TabsTrigger
+                    value="json"
+                    className="h-8 px-3.5 py-0 text-xs sm:text-sm"
+                  >
+                    JSON
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="csv"
+                    className="h-8 px-3.5 py-0 text-xs sm:text-sm"
+                  >
+                    CSV
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
+            }
+            center={
+              previewRows.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                  <Badge variant="success">{validItems.length} valid</Badge>
+                  {invalidCount > 0 ? (
+                    <Badge variant="destructive">{invalidCount} invalid</Badge>
+                  ) : null}
+                </div>
+              ) : null
+            }
+            onCancel={requestClose}
+            cancelDisabled={importing}
+            submitType="button"
+            onSubmitClick={handleImport}
+            submitting={importing}
+            submitLoadingText="Importing..."
+            submitDisabled={validItems.length === 0 || invalidCount > 0}
+            submitLabel={
+              validItems.length > 0
+                ? `Import ${validItems.length} ${
+                    validItems.length === 1 ? "question" : "questions"
+                  }`
+                : "Import questions"
+            }
+          />
 
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="outline"
@@ -256,6 +294,9 @@ export function BulkImportDialog({
                 aria-label="Upload JSON or CSV question file"
               />
             </div>
+            <Button variant="brand" size="sm" onClick={handleValidate}>
+              Validate &amp; preview
+            </Button>
           </div>
 
           <div className="space-y-2">
@@ -287,20 +328,6 @@ export function BulkImportDialog({
               {parseError}
             </div>
           ) : null}
-
-          <div className="flex items-center justify-between gap-2">
-            <Button variant="brand" size="sm" onClick={handleValidate}>
-              Validate &amp; preview
-            </Button>
-            {previewRows.length > 0 ? (
-              <div className="flex items-center gap-2 text-xs">
-                <Badge variant="success">{validItems.length} valid</Badge>
-                {invalidCount > 0 ? (
-                  <Badge variant="destructive">{invalidCount} invalid</Badge>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
 
           {previewRows.length > 0 ? (
             <div className="max-h-60 overflow-y-auto rounded-[16px] border border-border divide-y divide-border">
@@ -339,23 +366,6 @@ export function BulkImportDialog({
             </div>
           ) : null}
         </div>
-
-        <DialogFooter>
-          <Button variant="outline" disabled={importing} onClick={requestClose}>
-            Cancel
-          </Button>
-          <Button
-            loading={importing}
-            loadingText="Importing..."
-            disabled={validItems.length === 0 || invalidCount > 0}
-            onClick={handleImport}
-            className="min-w-[168px]"
-          >
-            {`Import ${validItems.length} valid ${
-              validItems.length === 1 ? "question" : "questions"
-            }`}
-          </Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
 

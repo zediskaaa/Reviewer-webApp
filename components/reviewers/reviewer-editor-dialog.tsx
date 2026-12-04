@@ -40,6 +40,7 @@ import {
   createFieldEditSession,
   hasFieldSessionChanges,
   readLocalDraft,
+  resolveLocalDraftStatus,
   writeLocalDraft,
   type FieldEditSession,
 } from "@/lib/editor/draft-manager";
@@ -52,6 +53,10 @@ import {
 } from "@/components/editor/active-editor-context";
 import { AdaptiveEditorToolbar } from "@/components/editor/adaptive-editor-toolbar";
 import { CollapsibleEditorOptions } from "@/components/editor/collapsible-editor-options";
+import {
+  DraftStatusIndicator,
+  EditorActionBar,
+} from "@/components/editor/editor-action-bar";
 import { LazyRichTextEditor } from "@/components/editor/lazy-rich-text-editor";
 import { RichTextViewer } from "@/components/editor/rich-text-viewer";
 import { TagInput } from "@/components/ui/tag-input";
@@ -61,7 +66,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -183,6 +187,7 @@ function ReviewerEditorDialogInner({
       readLocalDraft(draftKey, parseReviewerDraft)
     );
   const [savedDraftHash, setSavedDraftHash] = React.useState<string | null>(null);
+  const [failedDraftHash, setFailedDraftHash] = React.useState<string | null>(null);
   const [focusMode, setFocusMode] = React.useState(false);
   const [activeTab, setActiveTab] = React.useState<"write" | "preview">("write");
 
@@ -285,13 +290,21 @@ function ReviewerEditorDialogInner({
       };
       if (writeLocalDraft(draftKey, payload)) {
         setSavedDraftHash(hashToSave);
+        setFailedDraftHash(null);
+      } else {
+        setFailedDraftHash(hashToSave);
       }
     }, 800);
 
     return () => window.clearTimeout(timer);
   }, [open, isDirty, loadingRemote, draftKey, topicId, title, doc, tags, currentHash]);
 
-  const draftSavedLocally = isDirty && savedDraftHash === currentHash;
+  const draftStatus = resolveLocalDraftStatus({
+    isDirty,
+    currentHash,
+    savedHash: savedDraftHash,
+    failedHash: failedDraftHash,
+  });
 
   const applyDraft = () => {
     if (!recoverableDraft) return;
@@ -656,7 +669,7 @@ function ReviewerEditorDialogInner({
                   ref={errorAlertRef}
                   role="alert"
                   className={cn(
-                    "rounded-[12px] border border-destructive/30 bg-destructive-soft px-3.5 py-2.5 text-sm text-destructive-text",
+                    "scroll-mt-20 rounded-[12px] border border-destructive/30 bg-destructive-soft px-3.5 py-2.5 text-sm text-destructive-text",
                     isCompactWriting && "mx-3 mt-2 shrink-0 py-2 text-xs"
                   )}
                 >
@@ -752,31 +765,35 @@ function ReviewerEditorDialogInner({
                 }}
                 className={cn(isCompactWriting && "flex min-h-0 flex-1 flex-col")}
               >
-                <div
-                  className={cn(
-                    "flex flex-wrap items-center justify-between gap-2",
-                    isCompactWriting && "hidden"
-                  )}
-                >
-                  <TabsList>
-                    <TabsTrigger value="write">Editor</TabsTrigger>
-                    <TabsTrigger value="preview">
-                      <Eye className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                      Preview
-                    </TabsTrigger>
-                  </TabsList>
-
-                  <div className="flex items-center gap-2 text-xs text-subtle-foreground">
-                    {draftSavedLocally ? (
-                      <span className="inline-flex items-center gap-1 text-success-text">
-                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                        Draft saved locally
-                      </span>
-                    ) : isDirty ? (
-                      <span>Saving local draft...</span>
-                    ) : null}
-                  </div>
-                </div>
+                <EditorActionBar
+                  hidden={isCompactWriting}
+                  left={
+                    <TabsList className="grid w-full grid-cols-2 sm:inline-flex sm:w-auto p-1">
+                      <TabsTrigger
+                        value="write"
+                        className="h-8 px-3.5 py-0 text-xs sm:text-sm"
+                      >
+                        Editor
+                      </TabsTrigger>
+                      <TabsTrigger
+                        value="preview"
+                        className="h-8 px-3.5 py-0 text-xs sm:text-sm"
+                      >
+                        <Eye className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                        Preview
+                      </TabsTrigger>
+                    </TabsList>
+                  }
+                  center={<DraftStatusIndicator status={draftStatus} />}
+                  onCancel={requestClose}
+                  submitLabel={
+                    editingReviewer ? "Save changes" : "Create reviewer"
+                  }
+                  submitLoadingText={
+                    editingReviewer ? "Saving..." : "Creating..."
+                  }
+                  submitting={saving}
+                />
 
                 <TabsContent
                   value="write"
@@ -821,25 +838,6 @@ function ReviewerEditorDialogInner({
                   </div>
                 </TabsContent>
               </Tabs>
-
-              <DialogFooter className={cn(isCompactWriting && "hidden")}>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={saving}
-                  onClick={requestClose}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  loading={saving}
-                  loadingText={editingReviewer ? "Saving..." : "Creating..."}
-                  className="min-w-[140px]"
-                >
-                  {editingReviewer ? "Save changes" : "Create reviewer"}
-                </Button>
-              </DialogFooter>
             </form>
           )}
 

@@ -49,6 +49,7 @@ import {
   createFieldEditSession,
   hasFieldSessionChanges,
   readLocalDraft,
+  resolveLocalDraftStatus,
   writeLocalDraft,
   type FieldEditSession,
 } from "@/lib/editor/draft-manager";
@@ -61,6 +62,10 @@ import {
 } from "@/components/editor/active-editor-context";
 import { AdaptiveEditorToolbar } from "@/components/editor/adaptive-editor-toolbar";
 import { CollapsibleEditorOptions } from "@/components/editor/collapsible-editor-options";
+import {
+  DraftStatusIndicator,
+  EditorActionBar,
+} from "@/components/editor/editor-action-bar";
 import { LazyRichTextEditor } from "@/components/editor/lazy-rich-text-editor";
 import { RichTextViewer } from "@/components/editor/rich-text-viewer";
 import { ImageOcclusionEditor } from "@/components/flashcards/image-occlusion-editor";
@@ -71,7 +76,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -378,11 +382,19 @@ function FlashcardEditorDialogInner({
   const isDirty = currentSnapshot !== baselineSnapshot;
   useBeforeUnloadWarning(open && isDirty);
 
+  const [savedDraftSnapshot, setSavedDraftSnapshot] = React.useState<
+    string | null
+  >(null);
+  const [failedDraftSnapshot, setFailedDraftSnapshot] = React.useState<
+    string | null
+  >(null);
+
   // Debounced client-side localStorage draft autosave (zero backend writes)
   React.useEffect(() => {
     if (!open || !isDirty) return;
+    const hashToSave = currentSnapshot;
     const timer = window.setTimeout(() => {
-      writeLocalDraft<FlashcardLocalDraftPayload>(draftKey, {
+      const ok = writeLocalDraft<FlashcardLocalDraftPayload>(draftKey, {
         topicId,
         cardType,
         frontDoc,
@@ -396,12 +408,19 @@ function FlashcardEditorDialogInner({
         tags,
         savedAt: Date.now(),
       });
+      if (ok) {
+        setSavedDraftSnapshot(hashToSave);
+        setFailedDraftSnapshot(null);
+      } else {
+        setFailedDraftSnapshot(hashToSave);
+      }
     }, 800);
     return () => window.clearTimeout(timer);
   }, [
     open,
     isDirty,
     draftKey,
+    currentSnapshot,
     topicId,
     cardType,
     frontDoc,
@@ -414,6 +433,13 @@ function FlashcardEditorDialogInner({
     occlusionMode,
     tags,
   ]);
+
+  const draftStatus = resolveLocalDraftStatus({
+    isDirty,
+    currentHash: currentSnapshot,
+    savedHash: savedDraftSnapshot,
+    failedHash: failedDraftSnapshot,
+  });
 
   const applyRecoveredDraft = () => {
     if (!recoverableDraft) return;
@@ -880,7 +906,7 @@ function FlashcardEditorDialogInner({
                 ref={errorAlertRef}
                 role="alert"
                 className={cn(
-                  "rounded-xl border border-destructive/30 bg-destructive-soft px-3.5 py-2.5 text-sm text-destructive-text",
+                  "scroll-mt-20 rounded-xl border border-destructive/30 bg-destructive-soft px-3.5 py-2.5 text-sm text-destructive-text",
                   isCompactWriting && "mx-3 mt-2 shrink-0 py-2 text-xs"
                 )}
               >
@@ -904,18 +930,31 @@ function FlashcardEditorDialogInner({
               }}
               className={cn(isCompactWriting && "flex min-h-0 flex-1 flex-col")}
             >
-              <TabsList
-                className={cn(
-                  "grid w-full grid-cols-2 sm:inline-flex sm:w-auto",
-                  isCompactWriting && "hidden"
-                )}
-              >
-                <TabsTrigger value="edit">Edit card</TabsTrigger>
-                <TabsTrigger value="preview" className="gap-1.5">
-                  <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                  Preview
-                </TabsTrigger>
-              </TabsList>
+              <EditorActionBar
+                hidden={isCompactWriting}
+                left={
+                  <TabsList className="grid w-full grid-cols-2 sm:inline-flex sm:w-auto p-1">
+                    <TabsTrigger
+                      value="edit"
+                      className="h-8 px-3.5 py-0 text-xs sm:text-sm"
+                    >
+                      Edit card
+                    </TabsTrigger>
+                    <TabsTrigger
+                      value="preview"
+                      className="h-8 gap-1.5 px-3.5 py-0 text-xs sm:text-sm"
+                    >
+                      <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                      Preview
+                    </TabsTrigger>
+                  </TabsList>
+                }
+                center={<DraftStatusIndicator status={draftStatus} />}
+                onCancel={requestClose}
+                submitLabel={editingCard ? "Save flashcard" : "Create flashcard"}
+                submitLoadingText={editingCard ? "Saving..." : "Creating..."}
+                submitting={saving}
+              />
 
               <TabsContent
                 value="edit"
@@ -1560,26 +1599,6 @@ function FlashcardEditorDialogInner({
                 </div>
               </TabsContent>
             </Tabs>
-
-            <DialogFooter className={cn("pt-1", isCompactWriting && "hidden")}>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={saving}
-                onClick={requestClose}
-                className="w-full sm:w-auto min-h-[44px]"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                loading={saving}
-                loadingText={editingCard ? "Saving..." : "Creating..."}
-                className="w-full sm:w-auto sm:min-w-[160px] min-h-[46px]"
-              >
-                {editingCard ? "Save flashcard" : "Create flashcard"}
-              </Button>
-            </DialogFooter>
           </form>
 
           {/* Single Shared Docked Mobile / Tablet / iPad Toolbar */}

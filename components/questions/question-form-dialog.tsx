@@ -42,6 +42,7 @@ import {
   createFieldEditSession,
   hasFieldSessionChanges,
   readLocalDraft,
+  resolveLocalDraftStatus,
   writeLocalDraft,
   type FieldEditSession,
 } from "@/lib/editor/draft-manager";
@@ -54,6 +55,10 @@ import {
 } from "@/components/editor/active-editor-context";
 import { AdaptiveEditorToolbar } from "@/components/editor/adaptive-editor-toolbar";
 import { CollapsibleEditorOptions } from "@/components/editor/collapsible-editor-options";
+import {
+  DraftStatusIndicator,
+  EditorActionBar,
+} from "@/components/editor/editor-action-bar";
 import { cn } from "@/lib/utils";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { IconTooltip } from "@/components/ui/tooltip";
@@ -61,7 +66,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -411,11 +415,19 @@ function QuestionFormDialogInner({
   const isDirty = currentSnapshot !== initialSnapshot;
   useBeforeUnloadWarning(open && isDirty);
 
+  const [savedDraftSnapshot, setSavedDraftSnapshot] = React.useState<
+    string | null
+  >(null);
+  const [failedDraftSnapshot, setFailedDraftSnapshot] = React.useState<
+    string | null
+  >(null);
+
   // Debounced client-side localStorage draft autosave (zero backend writes)
   React.useEffect(() => {
     if (!open || !isDirty) return;
+    const hashToSave = currentSnapshot;
     const timer = window.setTimeout(() => {
-      writeLocalDraft<QuestionLocalDraftPayload>(draftKey, {
+      const ok = writeLocalDraft<QuestionLocalDraftPayload>(draftKey, {
         topicId,
         type,
         useRichMode,
@@ -441,12 +453,19 @@ function QuestionFormDialogInner({
         matchPairs,
         savedAt: Date.now(),
       });
+      if (ok) {
+        setSavedDraftSnapshot(hashToSave);
+        setFailedDraftSnapshot(null);
+      } else {
+        setFailedDraftSnapshot(hashToSave);
+      }
     }, 800);
     return () => window.clearTimeout(timer);
   }, [
     open,
     isDirty,
     draftKey,
+    currentSnapshot,
     topicId,
     type,
     useRichMode,
@@ -471,6 +490,27 @@ function QuestionFormDialogInner({
     matchOptions,
     matchPairs,
   ]);
+
+  const draftStatus = resolveLocalDraftStatus({
+    isDirty,
+    currentHash: currentSnapshot,
+    savedHash: savedDraftSnapshot,
+    failedHash: failedDraftSnapshot,
+  });
+
+  const handleSetRichMode = (nextRich: boolean) => {
+    if (nextRich === useRichMode) return;
+    fieldSessionRef.current = null;
+    activeEditorCtx?.deactivateEditor(undefined, true);
+    if (nextRich) {
+      setQuestionDoc(plainTextToRichTextDoc(questionText));
+      setExplanationDoc(plainTextToRichTextDoc(explanation));
+    } else {
+      setQuestionText(extractPlainTextFromDoc(questionDoc));
+      setExplanation(extractPlainTextFromDoc(explanationDoc));
+    }
+    setUseRichMode(nextRich);
+  };
 
   const applyRecoveredDraft = () => {
     if (!recoverableDraft) return;
@@ -873,6 +913,51 @@ function QuestionFormDialogInner({
               : "space-y-3.5"
           )}
         >
+          <EditorActionBar
+            hidden={isCompactWriting}
+            left={
+              <div
+                role="group"
+                aria-label="Question editor formatting mode"
+                className="grid w-full grid-cols-2 sm:inline-flex sm:w-auto items-center gap-1 rounded-full border border-border bg-surface-subtle p-1"
+              >
+                <button
+                  type="button"
+                  disabled={saving}
+                  aria-pressed={useRichMode}
+                  onClick={() => handleSetRichMode(true)}
+                  className={cn(
+                    "inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs sm:text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer",
+                    useRichMode
+                      ? "bg-card text-foreground border border-border"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  Rich text
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  aria-pressed={!useRichMode}
+                  onClick={() => handleSetRichMode(false)}
+                  className={cn(
+                    "inline-flex h-8 items-center justify-center whitespace-nowrap rounded-full px-3.5 text-xs sm:text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer",
+                    !useRichMode
+                      ? "bg-card text-foreground border border-border"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  Plain text
+                </button>
+              </div>
+            }
+            center={<DraftStatusIndicator status={draftStatus} />}
+            onCancel={requestClose}
+            submitLabel={editingQuestion ? "Save changes" : "Add question"}
+            submitLoadingText={editingQuestion ? "Saving..." : "Adding..."}
+            submitting={saving}
+          />
           {recoverableDraft ? (
             <div
               className={cn(
@@ -918,7 +1003,7 @@ function QuestionFormDialogInner({
               ref={errorAlertRef}
               role="alert"
               className={cn(
-                "rounded-[12px] border border-destructive/30 bg-destructive-soft px-3.5 py-2.5 text-sm text-destructive-text",
+                "scroll-mt-20 rounded-[12px] border border-destructive/30 bg-destructive-soft px-3.5 py-2.5 text-sm text-destructive-text",
                 isCompactWriting && "mb-2 shrink-0 py-2 text-xs"
               )}
             >
@@ -1006,25 +1091,6 @@ function QuestionFormDialogInner({
                 </span>
                 <span className="sr-only"> (required)</span>
               </Label>
-              <Button
-                type="button"
-                variant={useRichMode ? "soft" : "outline"}
-                size="sm"
-                className="h-7 text-xs"
-                onClick={() => {
-                  if (!useRichMode) {
-                    setQuestionDoc(plainTextToRichTextDoc(questionText));
-                    setExplanationDoc(plainTextToRichTextDoc(explanation));
-                  } else {
-                    setQuestionText(extractPlainTextFromDoc(questionDoc));
-                    setExplanation(extractPlainTextFromDoc(explanationDoc));
-                  }
-                  setUseRichMode((v) => !v);
-                }}
-              >
-                <Sparkles className="h-3 w-3" aria-hidden="true" />
-                {useRichMode ? "Rich formatting on" : "Add formatting / images"}
-              </Button>
             </div>
             {useRichMode ? (
               <LazyRichTextEditor
@@ -1531,24 +1597,6 @@ function QuestionFormDialogInner({
               </div>
             </div>
           </CollapsibleEditorOptions>
-
-          <DialogFooter className={cn(isCompactWriting && "hidden")}>
-            <Button
-              variant="outline"
-              disabled={saving}
-              onClick={requestClose}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              loading={saving}
-              loadingText={editingQuestion ? "Saving..." : "Adding..."}
-              className="min-w-[132px]"
-            >
-              {editingQuestion ? "Save changes" : "Add question"}
-            </Button>
-          </DialogFooter>
         </form>
 
         {useRichMode ? <AdaptiveEditorToolbar mode="docked" /> : null}

@@ -7,6 +7,24 @@ import type { RichTextDoc } from "@/types/database";
 
 export type LocalDraftKind = "reviewer" | "flashcard" | "question";
 
+export type LocalDraftStatus = "idle" | "saving" | "saved" | "error";
+
+/**
+ * Resolves the truthful UI status for debounced localStorage draft persistence.
+ * Never reports `"saved"` unless the latest content hash was actually written.
+ */
+export function resolveLocalDraftStatus(params: {
+  isDirty: boolean;
+  currentHash: string;
+  savedHash: string | null;
+  failedHash: string | null;
+}): LocalDraftStatus {
+  if (!params.isDirty) return "idle";
+  if (params.failedHash === params.currentHash) return "error";
+  if (params.savedHash === params.currentHash) return "saved";
+  return "saving";
+}
+
 export interface FieldEditSession<TField extends string = string> {
   field: TField;
   label: string;
