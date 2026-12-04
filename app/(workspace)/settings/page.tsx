@@ -211,7 +211,6 @@ export default function SettingsPage() {
     const res = await cleanupOrphanedImagesAction(5);
     if (!res.ok) {
       playSound("error");
-      notifyError("Cleanup failed", res.error ?? "Could not clean up images.");
       return res;
     }
     await loadStats();

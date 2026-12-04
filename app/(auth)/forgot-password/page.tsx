@@ -9,7 +9,6 @@ import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { requestPasswordResetAction } from "@/features/auth/actions";
 import { forgotPasswordSchema } from "@/lib/validation/schemas";
 import { useResendCooldown } from "@/hooks/use-resend-cooldown";
-import { notifySuccess } from "@/lib/ui/toast";
 import type { z } from "zod";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
@@ -60,7 +59,6 @@ function ForgotPasswordContent() {
       result.message ??
         "If an account exists for that email address, a password reset link has been sent."
     );
-    notifySuccess("Reset link requested");
     startCooldown(60);
   };
 
@@ -80,7 +78,7 @@ function ForgotPasswordContent() {
         </>
       }
     >
-      {isExpired ? (
+      {isExpired && !rateError && !sentNotice ? (
         <div
           role="alert"
           className="flex items-start gap-2.5 rounded-[14px] border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive-text"

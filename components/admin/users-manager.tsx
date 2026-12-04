@@ -22,7 +22,7 @@ import {
   reactivateUserAction,
   suspendUserAction,
 } from "@/features/admin/user-actions";
-import { notifyError, notifySuccess } from "@/lib/ui/toast";
+import { notifySuccess } from "@/lib/ui/toast";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -111,7 +111,6 @@ export function UsersManager({
           : await deleteUserAction(dialog.user.id);
 
     if (!result.ok) {
-      notifyError("Action could not be completed", result.error);
       return result;
     }
 

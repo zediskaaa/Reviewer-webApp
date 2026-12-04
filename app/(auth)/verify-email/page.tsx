@@ -7,7 +7,6 @@ import { AlertCircle, CheckCircle2, Mail } from "lucide-react";
 import { resendVerificationAction } from "@/features/auth/actions";
 import { forgotPasswordSchema } from "@/lib/validation/schemas";
 import { useResendCooldown } from "@/hooks/use-resend-cooldown";
-import { notifySuccess } from "@/lib/ui/toast";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -62,7 +61,6 @@ function VerifyEmailContent() {
         result.message ??
           "If an unverified account exists for this email, a fresh verification link has been sent."
       );
-      notifySuccess("Verification email requested");
       startCooldown(60);
     } finally {
       setSending(false);
@@ -85,16 +83,18 @@ function VerifyEmailContent() {
       }
     >
       {isLinkInvalid ? (
-        <div
-          role="alert"
-          className="flex items-start gap-2.5 rounded-[14px] border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive-text"
-        >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>
-            That verification link is invalid or has expired. Request a new link
-            below.
-          </span>
-        </div>
+        !errorMessage && !statusMessage ? (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-[14px] border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive-text"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              That verification link is invalid or has expired. Request a new link
+              below.
+            </span>
+          </div>
+        ) : null
       ) : (
         <div className="flex items-start gap-3 rounded-[16px] border border-border bg-surface-subtle p-4">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-text">

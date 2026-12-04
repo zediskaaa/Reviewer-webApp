@@ -29,7 +29,7 @@ import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
 import { useMobileViewport } from "@/hooks/use-mobile-viewport";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
 import { playSound } from "@/lib/audio/sound-engine";
-import { notifyError, notifySuccess } from "@/lib/ui/toast";
+import { notifySuccess } from "@/lib/ui/toast";
 import {
   ActiveEditorProvider,
   useOptionalActiveEditor,
@@ -192,7 +192,14 @@ function ReviewerEditorDialogInner({
   const [loadingRemote, setLoadingRemote] = React.useState(needsRemoteFetch);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const errorAlertRef = React.useRef<HTMLDivElement>(null);
   const [discardOpen, setDiscardOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    if (error) {
+      errorAlertRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [error]);
 
   const currentHash = React.useMemo(
     () => JSON.stringify({ topicId, title, doc, tags }),
@@ -341,7 +348,6 @@ function ReviewerEditorDialogInner({
       if (!res.ok) {
         setError(res.error);
         playSound("error");
-        notifyError("Unable to save reviewer", res.error);
         return;
       }
 
@@ -365,7 +371,6 @@ function ReviewerEditorDialogInner({
       );
       setError(msg);
       playSound("error");
-      notifyError("Unable to save", msg);
     } finally {
       setSaving(false);
     }
@@ -488,6 +493,7 @@ function ReviewerEditorDialogInner({
 
               {error ? (
                 <div
+                  ref={errorAlertRef}
                   role="alert"
                   className="rounded-[12px] border border-destructive/30 bg-destructive-soft px-3.5 py-2.5 text-sm text-destructive-text"
                 >

@@ -89,7 +89,6 @@ function SubjectsContent() {
     React.useState<SubjectCardItem | null>(null);
   const [deleteTarget, setDeleteTarget] =
     React.useState<SubjectCardItem | null>(null);
-  const [submitError, setSubmitError] = React.useState<string | null>(null);
   const [coverDraft, setCoverDraft] = React.useState<SubjectCoverDraft>(() =>
     createInitialCoverDraft(null)
   );
@@ -152,7 +151,6 @@ function SubjectsContent() {
 
   const openCreate = React.useCallback(() => {
     setEditingSubject(null);
-    setSubmitError(null);
     form.reset({ name: "", description: "" });
     resetCoverDraft(null);
     setDialogOpen(true);
@@ -162,7 +160,6 @@ function SubjectsContent() {
 
   const openEdit = (subject: SubjectCardItem) => {
     setEditingSubject(subject);
-    setSubmitError(null);
     form.reset({
       name: subject.name,
       description: subject.description ?? "",
@@ -182,7 +179,6 @@ function SubjectsContent() {
   };
 
   const onSubmit = async (values: SubjectFormInput) => {
-    setSubmitError(null);
     if (
       hasDuplicateByKey(
         values.name,
@@ -193,7 +189,6 @@ function SubjectsContent() {
     ) {
       const msg = `A subject named "${values.name.trim()}" already exists.`;
       form.setError("name", { type: "manual", message: msg });
-      setSubmitError(msg);
       return;
     }
     try {
@@ -237,11 +232,14 @@ function SubjectsContent() {
         : await createSubjectAction(payload);
 
       if (!res.ok) {
-        setSubmitError(res.error);
-        notifyError(
-          editingSubject ? "Unable to update subject" : "Unable to create subject",
-          res.error
-        );
+        if (res.error.toLowerCase().includes("already exists")) {
+          form.setError("name", { type: "manual", message: res.error });
+        } else {
+          notifyError(
+            editingSubject ? "Unable to update subject" : "Unable to create subject",
+            res.error
+          );
+        }
         return;
       }
 
@@ -257,11 +255,6 @@ function SubjectsContent() {
       setDialogOpen(false);
     } catch (err) {
       if (isUploadAbortError(err)) return;
-      const message =
-        err instanceof Error && err.message
-          ? err.message
-          : "Connection interrupted. Check your network and try again.";
-      setSubmitError(message);
       notifyError("Unable to save subject", err);
     }
   };
@@ -270,7 +263,6 @@ function SubjectsContent() {
     if (!deleteTarget) return;
     const res = await deleteSubjectAction(deleteTarget.id);
     if (!res.ok) {
-      notifyError("Unable to delete subject", res.error);
       return res;
     }
     await invalidateCatalogCache(userId);
@@ -430,15 +422,6 @@ function SubjectsContent() {
             className="space-y-3.5"
             noValidate
           >
-            {submitError ? (
-              <div
-                role="alert"
-                className="rounded-[12px] border border-destructive/30 bg-destructive-soft px-3.5 py-2.5 text-sm text-destructive-text"
-              >
-                {submitError}
-              </div>
-            ) : null}
-
             <div className="space-y-2">
               <Label htmlFor="subj-name">
                 Subject name{" "}
@@ -528,7 +511,6 @@ function SubjectsContent() {
         onConfirm={() => {
           form.reset();
           resetCoverDraft(null);
-          setSubmitError(null);
           setDialogOpen(false);
         }}
       />

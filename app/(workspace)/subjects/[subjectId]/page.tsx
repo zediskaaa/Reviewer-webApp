@@ -113,7 +113,6 @@ function SubjectDetailContent() {
   const [deleteTarget, setDeleteTarget] = React.useState<TopicSummary | null>(
     null
   );
-  const [submitError, setSubmitError] = React.useState<string | null>(null);
   const [reviewerDialogTopicId, setReviewerDialogTopicId] = React.useState<
     string | null
   >(null);
@@ -137,7 +136,6 @@ function SubjectDetailContent() {
 
   const openCreateTopic = React.useCallback(() => {
     setEditingTopic(null);
-    setSubmitError(null);
     topicForm.reset({
       subject_id: params.subjectId,
       name: "",
@@ -150,7 +148,6 @@ function SubjectDetailContent() {
 
   const openEditTopic = (topic: TopicSummary) => {
     setEditingTopic(topic);
-    setSubmitError(null);
     topicForm.reset({
       subject_id: topic.subject_id,
       name: topic.name,
@@ -169,7 +166,6 @@ function SubjectDetailContent() {
   };
 
   const onSaveTopic = async (values: TopicFormInput) => {
-    setSubmitError(null);
     if (
       hasDuplicateByKey(
         values.name,
@@ -180,7 +176,6 @@ function SubjectDetailContent() {
     ) {
       const msg = `A topic named "${values.name.trim()}" already exists in this subject.`;
       topicForm.setError("name", { type: "manual", message: msg });
-      setSubmitError(msg);
       return;
     }
     try {
@@ -190,11 +185,14 @@ function SubjectDetailContent() {
         : await createTopicAction(payload);
 
       if (!res.ok) {
-        setSubmitError(res.error);
-        notifyError(
-          editingTopic ? "Unable to update topic" : "Unable to create topic",
-          res.error
-        );
+        if (res.error.toLowerCase().includes("already exists")) {
+          topicForm.setError("name", { type: "manual", message: res.error });
+        } else {
+          notifyError(
+            editingTopic ? "Unable to update topic" : "Unable to create topic",
+            res.error
+          );
+        }
         return;
       }
 
@@ -208,7 +206,6 @@ function SubjectDetailContent() {
       topicForm.reset(payload);
       setTopicDialogOpen(false);
     } catch (err) {
-      setSubmitError("Connection interrupted. Check your network and try again.");
       notifyError("Unable to save topic", err);
     }
   };
@@ -217,7 +214,6 @@ function SubjectDetailContent() {
     if (!deleteTarget) return;
     const res = await deleteTopicAction(deleteTarget.id);
     if (!res.ok) {
-      notifyError("Unable to delete topic", res.error);
       return res;
     }
     await invalidateCatalogCache(userId);
@@ -684,15 +680,6 @@ function SubjectDetailContent() {
           >
             <input type="hidden" {...topicForm.register("subject_id")} />
 
-            {submitError ? (
-              <div
-                role="alert"
-                className="rounded-[12px] border border-destructive/30 bg-destructive-soft px-3.5 py-2.5 text-sm text-destructive-text"
-              >
-                {submitError}
-              </div>
-            ) : null}
-
             <div className="space-y-2">
               <Label htmlFor="topic-name">
                 Topic name{" "}
@@ -765,7 +752,6 @@ function SubjectDetailContent() {
         confirmLabel="Discard changes"
         onConfirm={() => {
           topicForm.reset();
-          setSubmitError(null);
           setTopicDialogOpen(false);
         }}
       />

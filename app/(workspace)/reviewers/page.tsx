@@ -25,7 +25,7 @@ import {
   invalidateCachedReviewer,
   invalidateCatalogCache,
 } from "@/lib/cache/indexed-db";
-import { notifyError, notifySuccess, notifyWarning } from "@/lib/ui/toast";
+import { notifySuccess, notifyWarning } from "@/lib/ui/toast";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -151,7 +151,6 @@ export default function ReviewersPage() {
     if (!deleteTarget) return;
     const res = await deleteReviewerAction(deleteTarget.id);
     if (!res.ok) {
-      notifyError("Unable to delete reviewer", res.error);
       return res;
     }
     await invalidateCatalogCache(userId);

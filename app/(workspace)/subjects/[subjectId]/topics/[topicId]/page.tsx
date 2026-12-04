@@ -144,12 +144,14 @@ export default function TopicQuestionBankPage() {
           "Unable to load questions for this topic."
         );
         setLoadError(msg);
-        notifyError("Unable to load questions", msg);
+        if (questions.length > 0) {
+          notifyError("Unable to load questions", msg);
+        }
       } finally {
         setLoadingQuestions(false);
       }
     },
-    [userId, params.topicId, catalog]
+    [userId, params.topicId, catalog, questions.length]
   );
 
   React.useEffect(() => {
@@ -246,7 +248,6 @@ export default function TopicQuestionBankPage() {
     if (!deleteTarget) return;
     const res = await deleteQuestionAction(deleteTarget.id);
     if (!res.ok) {
-      notifyError("Unable to delete question", res.error);
       return res;
     }
     await invalidateCatalogCache(userId);
@@ -266,7 +267,6 @@ export default function TopicQuestionBankPage() {
     const count = validSelectedIds.length;
     const res = await bulkDeleteQuestionsAction(validSelectedIds);
     if (!res.ok) {
-      notifyError("Unable to delete selected questions", res.error);
       return res;
     }
     await invalidateCatalogCache(userId);

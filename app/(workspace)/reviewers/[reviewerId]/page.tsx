@@ -174,7 +174,7 @@ export default function ReviewerDetailPage() {
           "Unable to refresh reviewer content."
         );
         setError(friendly);
-        if (showFeedback) {
+        if (showFeedback && reviewer) {
           notifyError("Unable to sync reviewer", friendly);
         }
       } finally {
@@ -182,7 +182,7 @@ export default function ReviewerDetailPage() {
         setRefreshing(false);
       }
     },
-    [userId, params.reviewerId, expectedUpdatedAt]
+    [userId, params.reviewerId, expectedUpdatedAt, reviewer]
   );
 
   React.useEffect(() => {
@@ -339,7 +339,6 @@ export default function ReviewerDetailPage() {
     if (!reviewer) return;
     const res = await deleteReviewerAction(reviewer.id);
     if (!res.ok) {
-      notifyError("Unable to delete reviewer", res.error);
       return res;
     }
     await invalidateCatalogCache(userId);

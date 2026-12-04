@@ -635,7 +635,6 @@ export function FlashcardStudio() {
     if (!deletingCard) return;
     const res = await deleteQuestionAction(deletingCard.id);
     if (!res.ok) {
-      notifyError("Unable to delete flashcard", res.error);
       return res;
     }
     await invalidateCatalogCache(userId);

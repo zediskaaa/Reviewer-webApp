@@ -47,7 +47,7 @@ import {
   getUserImageQuotaBytes,
 } from "@/lib/images/config";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
-import { notifyError, notifyInfo, notifySuccess } from "@/lib/ui/toast";
+import { notifyInfo, notifySuccess } from "@/lib/ui/toast";
 import { cn } from "@/lib/utils";
 
 export interface ImageSelection {
@@ -595,11 +595,7 @@ export function ImagePickerDialog({
     const target = pendingDelete;
     const res = await deleteStudyImageAction(target.id);
     if (!res.ok) {
-      notifyError(
-        "Cannot delete image",
-        res.error ?? "This image could not be deleted."
-      );
-      return;
+      return res;
     }
 
     await evictLocalStudyImage(userId, target.id);

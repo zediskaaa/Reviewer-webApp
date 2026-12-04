@@ -118,7 +118,7 @@ function LoginFormContent() {
         </>
       }
     >
-      {resetSuccess ? (
+      {resetSuccess && !formError ? (
         <div
           role="status"
           className="flex items-start gap-2.5 rounded-[14px] border border-success/30 bg-success-soft px-4 py-3 text-sm text-success-text"
