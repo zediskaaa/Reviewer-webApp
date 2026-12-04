@@ -1377,63 +1377,120 @@
 .folio-hero-aura {
   background:
     radial-gradient(
-      circle at 50% 46%,
-      rgba(198, 172, 238, 0.48) 0%,
-      rgba(139, 100, 199, 0.2) 40%,
-      rgba(198, 172, 238, 0.04) 68%,
-      transparent 80%
+      circle at 52% 48%,
+      rgba(155, 118, 238, 0.34) 0%,
+      rgba(198, 172, 238, 0.24) 36%,
+      rgba(139, 100, 199, 0.05) 64%,
+      transparent 78%
     );
-  filter: blur(34px);
+  filter: blur(42px);
 }
 
 .dark .folio-hero-aura {
   background:
     radial-gradient(
-      circle at 50% 46%,
-      rgba(155, 118, 232, 0.36) 0%,
-      rgba(106, 68, 171, 0.18) 42%,
-      rgba(91, 63, 214, 0.04) 68%,
-      transparent 82%
+      circle at 52% 48%,
+      rgba(139, 98, 240, 0.44) 0%,
+      rgba(104, 64, 212, 0.22) 38%,
+      rgba(76, 44, 172, 0.06) 66%,
+      transparent 80%
     );
-  filter: blur(38px);
+  filter: blur(48px);
 }
 
-/* Sculpted tilted archival lavender backplate behind the official logo plinth */
-.folio-hero-backplate {
-  transform: translate3d(14px, -16px, -26px) rotateZ(9deg);
-  background: linear-gradient(
-    148deg,
-    rgba(210, 188, 245, 0.92) 0%,
-    rgba(179, 148, 232, 0.86) 58%,
-    rgba(148, 114, 214, 0.84) 100%
-  );
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  box-shadow:
-    0 24px 48px -18px rgba(72, 46, 132, 0.26),
-    0 1px 0 0 rgba(255, 255, 255, 0.6) inset;
+/* Borderless 3-Layer Floating Official Emblem Tokens (Light & Dark calibrated) */
+.folio-landing-surface {
+  --folio-mark-p1-top: #9d7af0;
+  --folio-mark-p1-mid: #7d56df;
+  --folio-mark-p1-bot: #5c36c4;
+  --folio-mark-p1-edge: rgba(255, 255, 255, 0.32);
+
+  --folio-mark-p2-top: #c2a5fb;
+  --folio-mark-p2-mid: #9a76ef;
+  --folio-mark-p2-bot: #734cd8;
+  --folio-mark-p2-edge: rgba(255, 255, 255, 0.48);
+
+  --folio-mark-p3-top: #ffffff;
+  --folio-mark-p3-mid: #f5effe;
+  --folio-mark-p3-bot: #e6d8fc;
+  --folio-mark-p3-edge: rgba(114, 78, 210, 0.24);
+
+  --folio-mark-lobe-top: #d9c1fc;
+  --folio-mark-lobe-bot: #bc9bf6;
+}
+
+.dark .folio-landing-surface {
+  --folio-mark-p1-top: rgba(154, 120, 242, 0.72);
+  --folio-mark-p1-mid: rgba(116, 80, 214, 0.62);
+  --folio-mark-p1-bot: rgba(84, 52, 182, 0.56);
+  --folio-mark-p1-edge: rgba(214, 194, 255, 0.22);
+
+  --folio-mark-p2-top: rgba(196, 168, 254, 0.88);
+  --folio-mark-p2-mid: rgba(148, 114, 240, 0.84);
+  --folio-mark-p2-bot: rgba(108, 74, 214, 0.82);
+  --folio-mark-p2-edge: rgba(232, 218, 255, 0.34);
+
+  --folio-mark-p3-top: #ffffff;
+  --folio-mark-p3-mid: #f3ecfe;
+  --folio-mark-p3-bot: #e2d4fc;
+  --folio-mark-p3-edge: rgba(255, 255, 255, 0.55);
+
+  --folio-mark-lobe-top: #dbc4fd;
+  --folio-mark-lobe-bot: #bfa0f8;
+}
+
+.folio-hero-float-entrance {
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  animation: folio-hero-float-enter 940ms cubic-bezier(0.16, 1, 0.3, 1) 110ms both;
+}
+
+.folio-mark-layer {
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
+  will-change: transform;
 }
 
-.dark .folio-hero-backplate {
-  background: linear-gradient(
-    148deg,
-    rgba(162, 128, 232, 0.36) 0%,
-    rgba(116, 82, 194, 0.32) 55%,
-    rgba(72, 49, 134, 0.36) 100%
-  );
-  border: 1px solid rgba(198, 172, 238, 0.24);
-  box-shadow:
-    0 28px 56px -18px rgba(0, 0, 0, 0.7),
-    0 1px 0 0 rgba(198, 172, 238, 0.22) inset;
+.folio-mark-layer-back {
+  transform: translate3d(-4px, 0, -24px);
+  filter: drop-shadow(-8px 16px 26px rgba(66, 38, 152, 0.24));
 }
 
-.folio-hero-ring {
-  animation: folio-hero-ring-in 960ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+.dark .folio-mark-layer-back {
+  filter: drop-shadow(-8px 18px 34px rgba(10, 6, 26, 0.72));
 }
 
-.folio-hero-ring-inner {
-  animation: folio-hero-ring-in 1020ms cubic-bezier(0.22, 1, 0.36, 1) 140ms both;
+.folio-mark-layer-mid {
+  transform: translate3d(0, 0, 0);
+  filter: drop-shadow(-10px 14px 22px rgba(56, 32, 134, 0.28));
+}
+
+.dark .folio-mark-layer-mid {
+  filter: drop-shadow(-12px 16px 28px rgba(10, 6, 28, 0.68));
+}
+
+.folio-mark-layer-front {
+  transform: translate3d(4px, 0, 26px);
+  filter:
+    drop-shadow(-12px 18px 26px rgba(52, 30, 128, 0.28))
+    drop-shadow(0 4px 12px rgba(114, 78, 210, 0.16));
+}
+
+.dark .folio-mark-layer-front {
+  filter:
+    drop-shadow(-14px 20px 32px rgba(8, 5, 24, 0.72))
+    drop-shadow(0 0 22px rgba(182, 152, 252, 0.2));
+}
+
+@keyframes folio-hero-float-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 22px, -28px) scale(0.92) rotateX(7deg) rotateY(-8deg);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotateX(0deg) rotateY(0deg);
+  }
 }
 
 .folio-hero-shadow-enter {
@@ -1460,204 +1517,15 @@
   filter: blur(18px);
 }
 
-.folio-hero-entrance {
-  transform-style: preserve-3d;
-  -webkit-transform-style: preserve-3d;
-  animation: folio-hero-logo-enter 920ms cubic-bezier(0.16, 1, 0.3, 1) 110ms both;
-}
-
 .folio-hero-rig {
   transform-style: preserve-3d;
   -webkit-transform-style: preserve-3d;
-}
-
-/* Sculpted physical extrusion layers behind the optical glass plinth */
-.folio-hero-extrusion {
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  border: 1px solid rgba(106, 68, 171, 0.16);
-  background: linear-gradient(
-    145deg,
-    rgba(220, 206, 244, 0.96) 0%,
-    rgba(186, 166, 226, 0.95) 55%,
-    rgba(148, 122, 204, 0.94) 100%
-  );
-}
-
-.dark .folio-hero-extrusion {
-  border-color: rgba(198, 172, 238, 0.16);
-  background: linear-gradient(
-    145deg,
-    rgba(46, 40, 64, 0.96) 0%,
-    rgba(28, 24, 42, 0.98) 55%,
-    rgba(18, 16, 28, 0.98) 100%
-  );
-}
-
-.folio-hero-extrusion-1 {
-  transform: translateZ(-3px);
-}
-
-.folio-hero-extrusion-2 {
-  transform: translateZ(-6px);
-}
-
-.folio-hero-extrusion-3 {
-  transform: translateZ(-9px);
-}
-
-.folio-hero-extrusion-4 {
-  transform: translateZ(-12px);
-  box-shadow:
-    0 32px 60px -18px rgba(37, 28, 50, 0.28),
-    0 14px 28px -10px rgba(139, 100, 199, 0.22);
-}
-
-.dark .folio-hero-extrusion-4 {
-  box-shadow:
-    0 36px 72px -18px rgba(0, 0, 0, 0.82),
-    0 16px 34px -12px rgba(139, 100, 199, 0.34);
-}
-
-.folio-hero-plinth {
-  transform-style: preserve-3d;
-  -webkit-transform-style: preserve-3d;
-  background: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.96) 0%,
-    rgba(248, 244, 253, 0.94) 52%,
-    rgba(234, 224, 249, 0.94) 100%
-  );
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  box-shadow:
-    0 1px 0 0 rgba(255, 255, 255, 0.96) inset,
-    0 -1px 0 0 rgba(106, 68, 171, 0.16) inset,
-    0 0 0 1px rgba(37, 28, 50, 0.06);
-}
-
-.dark .folio-hero-plinth {
-  background: linear-gradient(
-    145deg,
-    rgba(44, 39, 60, 0.95) 0%,
-    rgba(26, 23, 38, 0.97) 54%,
-    rgba(18, 16, 28, 0.98) 100%
-  );
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow:
-    0 1px 0 0 rgba(255, 255, 255, 0.15) inset,
-    0 -1px 0 0 rgba(0, 0, 0, 0.68) inset,
-    0 0 0 1px rgba(166, 133, 232, 0.18);
-}
-
-.folio-hero-rim {
-  background: linear-gradient(
-    var(--hero-rim-angle, 135deg),
-    rgba(255, 255, 255, 0.84) 0%,
-    rgba(198, 172, 238, 0.36) 32%,
-    transparent 56%,
-    rgba(139, 100, 199, 0.2) 100%
-  );
-  opacity: var(--hero-rim-opacity, 0.65);
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  padding: 1.25px;
-}
-
-.dark .folio-hero-rim {
-  background: linear-gradient(
-    var(--hero-rim-angle, 135deg),
-    rgba(255, 255, 255, 0.34) 0%,
-    rgba(198, 172, 238, 0.44) 30%,
-    transparent 55%,
-    rgba(139, 100, 199, 0.26) 100%
-  );
-}
-
-.folio-hero-grain {
-  opacity: 0.032;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
-}
-
-.dark .folio-hero-grain {
-  opacity: 0.045;
-}
-
-.folio-hero-aperture {
-  transform: translateZ(12px);
-  box-shadow:
-    0 14px 28px -12px rgba(68, 42, 146, 0.44),
-    0 2px 6px -1px rgba(37, 28, 50, 0.14);
-}
-
-.dark .folio-hero-aperture {
-  box-shadow:
-    0 18px 34px -12px rgba(0, 0, 0, 0.75),
-    0 0 28px -6px rgba(166, 133, 232, 0.28);
-}
-
-.folio-hero-sheen {
-  background: radial-gradient(
-    circle at var(--hero-light-x, 34%) var(--hero-light-y, 26%),
-    rgba(255, 255, 255, 0.34) 0%,
-    rgba(255, 255, 255, 0.1) 28%,
-    transparent 62%
-  );
-  opacity: var(--hero-sheen-opacity, 0.34);
-  mix-blend-mode: soft-light;
-}
-
-.dark .folio-hero-sheen {
-  background: radial-gradient(
-    circle at var(--hero-light-x, 34%) var(--hero-light-y, 26%),
-    rgba(255, 255, 255, 0.28) 0%,
-    rgba(198, 172, 238, 0.14) 30%,
-    transparent 64%
-  );
-  mix-blend-mode: screen;
-}
-
-.folio-hero-light-sweep {
-  background: linear-gradient(
-    118deg,
-    transparent 24%,
-    rgba(255, 255, 255, 0.34) 47%,
-    rgba(255, 255, 255, 0.08) 54%,
-    transparent 74%
-  );
-  background-size: 260% 260%;
-  mix-blend-mode: soft-light;
-  animation: folio-hero-sweep 1180ms cubic-bezier(0.22, 1, 0.36, 1) 460ms both;
-}
-
-@keyframes folio-hero-logo-enter {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 22px, -28px) scale(0.93) rotateX(8deg) rotateY(-5deg) rotateZ(-4deg);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1) rotateX(0deg) rotateY(0deg) rotateZ(-6deg);
-  }
 }
 
 @keyframes folio-hero-aura-in {
   from {
     opacity: 0;
     transform: scale(0.86);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-@keyframes folio-hero-ring-in {
-  from {
-    opacity: 0;
-    transform: scale(0.92);
   }
   to {
     opacity: 1;
@@ -1673,23 +1541,6 @@
   to {
     opacity: 0.94;
     transform: scaleX(1);
-  }
-}
-
-@keyframes folio-hero-sweep {
-  0% {
-    opacity: 0;
-    background-position: 135% 135%;
-  }
-  22% {
-    opacity: 0.9;
-  }
-  78% {
-    opacity: 0.6;
-  }
-  100% {
-    opacity: 0;
-    background-position: -45% -45%;
   }
 }
 
@@ -1792,17 +1643,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .folio-hero-entrance {
-    animation: none !important;
-    opacity: 1 !important;
-    transform: rotateZ(-6deg) !important;
-  }
-
+  .folio-hero-float-entrance,
   .folio-hero-aura-enter,
-  .folio-hero-ring,
-  .folio-hero-ring-inner,
   .folio-hero-shadow-enter,
-  .folio-hero-light-sweep,
   .folio-mask-line-1,
   .folio-mask-line-2,
   .folio-mask-line-3,
@@ -1822,9 +1665,5 @@
     opacity: 1 !important;
     transform: none !important;
     clip-path: none !important;
-  }
-
-  .folio-hero-light-sweep {
-    opacity: 0 !important;
   }
 }

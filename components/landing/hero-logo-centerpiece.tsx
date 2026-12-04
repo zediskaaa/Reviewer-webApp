@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Image from "next/image";
 import {
   HERO_LOGO_SPRING,
   RESTING_HERO_POSE,
@@ -20,22 +19,40 @@ export interface HeroLogoCenterpieceProps {
 }
 
 /**
- * Dimensional, editorial centerpiece framing the exact official folionz brand
- * emblem (`public/folion-logo.png`).
+ * Exact sub-pixel traced vector paths extracted directly from the official
+ * `public/folion-logo.png` (256x256 coordinate space).
  *
- * Strictly preserves the original logo symbol, proportions, and colors while
- * presenting it as a sculpted layered product object: a canted lavender archival
- * folio backplate in Z-depth, machined extrusion edges, an optical beveled
- * plinth, critically-damped cursor-reactive perspective, directional studio
- * lighting, and off-screen rAF pausing.
+ * Preserves every curved shoulder, diagonal isometric spine, top-right corner
+ * radius, concave F-notch, and pearl-lavender lower lobe of the official mark,
+ * separated into three true Z-axis 3D folio planes floating freely in open
+ * space with zero square border box.
+ */
+const PAGE_1_BACK_PATH =
+  "M 33 96 C 33 69 44 55 68 47.5 L 149 19 C 158 15.8 164 19.5 164 28.5 L 164 176 L 56 204 L 38 192.5 C 34.4 190 33 187.2 33 182.5 Z";
+
+const PAGE_2_MID_PATH =
+  "M 53 108 C 53 84 64 72 89 65.5 L 189 40.5 C 197.8 38.3 202 42.2 202 51 L 202 184 L 86 224 L 58 205.5 C 54.4 203.1 53 200.2 53 195.5 Z";
+
+const PAGE_3_FRONT_F_PATH =
+  "M 84 136 C 84 108 96 95 124 89 L 211 69.5 C 218.5 67.8 222 71.2 222 79 L 222 108 C 222 119 214.5 125 202 127.4 L 166 133.5 C 144 137 133 144 133 164 L 133 206 L 97 231 C 89.2 236 84 231.5 84 222 Z";
+
+const PAGE_3_LOWER_LOBE_PATH =
+  "M 132.5 161 C 136.5 156 143 153.5 151 152 L 188 145.5 C 194.2 144.4 197 147.8 197 154 L 197 168 C 197 183 186 192 164 195.5 L 143 199.5 C 138.2 200.5 135 202.5 132.5 206 Z";
+
+/**
+ * Borderless, sculpted 3-layer dimensional presentation of the exact official
+ * folionz emblem floating freely in open space with soft lavender ambient
+ * lighting, true Z-depth parallax separation across all three folded folio
+ * planes, critically-damped cursor perspective, and viewport-aware rAF pausing.
  */
 export function HeroLogoCenterpiece({ className }: HeroLogoCenterpieceProps) {
+  const uid = React.useId().replace(/:/g, "");
   const stageRef = React.useRef<HTMLDivElement | null>(null);
   const rigRef = React.useRef<HTMLDivElement | null>(null);
   const auraRef = React.useRef<HTMLDivElement | null>(null);
   const shadowRef = React.useRef<HTMLDivElement | null>(null);
-  const sheenRef = React.useRef<HTMLDivElement | null>(null);
-  const rimRef = React.useRef<HTMLDivElement | null>(null);
+  const specularGradRef = React.useRef<SVGRadialGradientElement | null>(null);
+  const specularPathRef = React.useRef<SVGPathElement | null>(null);
 
   const pointerRef = React.useRef<HeroPointerVector>({
     nx: 0,
@@ -52,47 +69,39 @@ export function HeroLogoCenterpiece({ className }: HeroLogoCenterpieceProps) {
   const applyPoseToDom = React.useCallback((pose: HeroLogoPose) => {
     const rig = rigRef.current;
     if (rig) {
-      rig.style.transform = `perspective(1150px) translate3d(${pose.translateX.toFixed(2)}px, ${pose.translateY.toFixed(2)}px, ${pose.translateZ.toFixed(2)}px) rotateX(${pose.rotateX.toFixed(3)}deg) rotateY(${pose.rotateY.toFixed(3)}deg)`;
+      rig.style.transform = `perspective(1200px) translate3d(${pose.translateX.toFixed(2)}px, ${pose.translateY.toFixed(2)}px, ${pose.translateZ.toFixed(2)}px) rotateX(${pose.rotateX.toFixed(3)}deg) rotateY(${pose.rotateY.toFixed(3)}deg)`;
     }
 
     const aura = auraRef.current;
     if (aura) {
-      const auraX = (-pose.rotateY * 2.1).toFixed(2);
-      const auraY = (pose.rotateX * 2.1 + pose.translateY * 0.45).toFixed(2);
-      const auraScale = (1 + pose.translateZ * 0.0045).toFixed(4);
+      const auraX = (-pose.rotateY * 2.4).toFixed(2);
+      const auraY = (pose.rotateX * 2.4 + pose.translateY * 0.5).toFixed(2);
+      const auraScale = (1 + pose.translateZ * 0.005).toFixed(4);
       aura.style.transform = `translate3d(${auraX}px, ${auraY}px, 0) scale(${auraScale})`;
     }
 
     const shadow = shadowRef.current;
     if (shadow) {
-      const shadowX = (-pose.rotateY * 1.6).toFixed(2);
+      const shadowX = (-pose.rotateY * 1.8).toFixed(2);
       const liftRatio = Math.max(
         0,
         Math.min(1, (pose.translateZ - pose.translateY + 4) / 16)
       );
-      const shadowScale = (1 - liftRatio * 0.06).toFixed(4);
-      const shadowOpacity = (0.94 - liftRatio * 0.16).toFixed(3);
+      const shadowScale = (1 - liftRatio * 0.07).toFixed(4);
+      const shadowOpacity = (0.92 - liftRatio * 0.18).toFixed(3);
       shadow.style.transform = `translate3d(${shadowX}px, 0, 0) scaleX(${shadowScale})`;
       shadow.style.opacity = shadowOpacity;
     }
 
-    const sheen = sheenRef.current;
-    if (sheen) {
-      sheen.style.setProperty("--hero-light-x", `${pose.lightX.toFixed(1)}%`);
-      sheen.style.setProperty("--hero-light-y", `${pose.lightY.toFixed(1)}%`);
-      sheen.style.setProperty(
-        "--hero-sheen-opacity",
-        pose.sheenIntensity.toFixed(3)
-      );
+    const grad = specularGradRef.current;
+    if (grad) {
+      grad.setAttribute("cx", `${pose.lightX.toFixed(1)}%`);
+      grad.setAttribute("cy", `${pose.lightY.toFixed(1)}%`);
     }
 
-    const rim = rimRef.current;
-    if (rim) {
-      rim.style.setProperty("--hero-rim-angle", `${pose.rimAngle.toFixed(1)}deg`);
-      rim.style.setProperty(
-        "--hero-rim-opacity",
-        (0.45 + pose.sheenIntensity * 0.55).toFixed(3)
-      );
+    const specPath = specularPathRef.current;
+    if (specPath) {
+      specPath.style.opacity = (0.24 + pose.sheenIntensity * 0.44).toFixed(3);
     }
   }, []);
 
@@ -228,16 +237,17 @@ export function HeroLogoCenterpiece({ className }: HeroLogoCenterpieceProps) {
       ref={stageRef}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      aria-label="folionz official brand emblem showcase"
+      role="img"
+      aria-label="folionz official three-page folded emblem"
       className={cn(
-        "folio-hero-stage relative mx-auto flex h-[320px] w-[320px] select-none items-center justify-center sm:h-[390px] sm:w-[390px] lg:h-[440px] lg:w-[440px]",
+        "folio-hero-stage relative mx-auto flex h-[320px] w-[320px] select-none items-center justify-center sm:h-[400px] sm:w-[400px] lg:h-[460px] lg:w-[460px]",
         className
       )}
     >
-      {/* Layer 0: Soft Calibrated Lavender Ambient Atmosphere */}
+      {/* Layer 0: Borderless Soft Lavender-Violet Ambient Glow */}
       <div
         aria-hidden="true"
-        className="folio-hero-aura-enter pointer-events-none absolute inset-2"
+        className="folio-hero-aura-enter pointer-events-none absolute -inset-4"
       >
         <div
           ref={auraRef}
@@ -245,101 +255,162 @@ export function HeroLogoCenterpiece({ className }: HeroLogoCenterpieceProps) {
         />
       </div>
 
-      {/* Layer 1: Quiet Editorial Registration Hairline */}
+      {/* Layer 1: Subtle Grounded Ambient Shadow beneath floating sculpture */}
       <div
         aria-hidden="true"
-        className="folio-hero-ring pointer-events-none absolute inset-6 rounded-full border border-[var(--landing-border)]"
-      />
-
-      {/* Layer 2: Grounded Natural Contact & Ambient Shadow */}
-      <div
-        aria-hidden="true"
-        className="folio-hero-shadow-enter pointer-events-none absolute bottom-5 sm:bottom-8 flex w-[186px] sm:w-[232px] justify-center"
+        className="folio-hero-shadow-enter pointer-events-none absolute bottom-4 sm:bottom-6 flex w-[180px] sm:w-[230px] justify-center"
       >
         <div
           ref={shadowRef}
-          className="folio-hero-contact-shadow h-10 w-full rounded-full will-change-[transform,opacity]"
+          className="folio-hero-contact-shadow h-9 w-full rounded-full will-change-[transform,opacity]"
         />
       </div>
 
-      {/* Entrance Wrapper: choreographed depth & gentle editorial cant */}
-      <div className="folio-hero-entrance relative flex items-center justify-center">
-        {/* Interactive 3D Perspective Rig (GPU-accelerated spring-interpolated tilt + ambient breath) */}
+      {/* Entrance Wrapper: choreographed rise & depth settle */}
+      <div className="folio-hero-float-entrance relative flex items-center justify-center">
+        {/* Interactive 3D Perspective Rig (True Z-separated official 3-page planes) */}
         <div
           ref={rigRef}
-          className="folio-hero-rig relative h-[214px] w-[214px] sm:h-[252px] sm:w-[252px] will-change-transform"
+          className="folio-hero-rig relative h-[270px] w-[270px] sm:h-[340px] sm:w-[340px] lg:h-[388px] lg:w-[388px] will-change-transform"
         >
-          {/* Layer 2.5: Sculpted Lavender Archival Backplate (layered folio depth in Z-space) */}
-          <span
+          {/* Plane 1: Back Folded Folio Page (deepest Z-plane) */}
+          <svg
             aria-hidden="true"
-            className="folio-hero-backplate pointer-events-none absolute inset-0 rounded-[46px] sm:rounded-[52px]"
-          />
-
-          {/* Layer 3: Precision Extrusion Chassis (physical edge thickness in 3D space) */}
-          <span
-            aria-hidden="true"
-            className="folio-hero-extrusion folio-hero-extrusion-4 pointer-events-none absolute inset-0 rounded-[46px] sm:rounded-[52px]"
-          />
-          <span
-            aria-hidden="true"
-            className="folio-hero-extrusion folio-hero-extrusion-3 pointer-events-none absolute inset-0 rounded-[46px] sm:rounded-[52px]"
-          />
-          <span
-            aria-hidden="true"
-            className="folio-hero-extrusion folio-hero-extrusion-2 pointer-events-none absolute inset-0 rounded-[46px] sm:rounded-[52px]"
-          />
-          <span
-            aria-hidden="true"
-            className="folio-hero-extrusion folio-hero-extrusion-1 pointer-events-none absolute inset-0 rounded-[46px] sm:rounded-[52px]"
-          />
-
-          {/* Layer 4: Optical Gallery Plinth housing the exact unmodified official folion-logo.png */}
-          <div className="folio-hero-plinth relative flex h-full w-full items-center justify-center rounded-[46px] sm:rounded-[52px] p-[14px] sm:p-[16px]">
-            {/* Directional Fresnel Rim Highlight */}
-            <div
-              ref={rimRef}
-              aria-hidden="true"
-              className="folio-hero-rim pointer-events-none absolute inset-0 rounded-[46px] sm:rounded-[52px]"
+            viewBox="0 0 256 256"
+            className="folio-mark-layer folio-mark-layer-back pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+          >
+            <defs>
+              <linearGradient
+                id={`${uid}-p1`}
+                x1="15%"
+                y1="10%"
+                x2="78%"
+                y2="92%"
+              >
+                <stop offset="0%" stopColor="var(--folio-mark-p1-top)" />
+                <stop offset="52%" stopColor="var(--folio-mark-p1-mid)" />
+                <stop offset="100%" stopColor="var(--folio-mark-p1-bot)" />
+              </linearGradient>
+            </defs>
+            <path
+              d={PAGE_1_BACK_PATH}
+              fill={`url(#${uid}-p1)`}
+              stroke="var(--folio-mark-p1-edge)"
+              strokeWidth="1"
             />
+          </svg>
 
-            {/* Architectural Material Micro-Grain */}
-            <div
-              aria-hidden="true"
-              className="folio-hero-grain pointer-events-none absolute inset-[1px] rounded-[45px] sm:rounded-[51px]"
+          {/* Plane 2: Middle Folded Folio Page (mid Z-plane with cast depth) */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 256 256"
+            className="folio-mark-layer folio-mark-layer-mid pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+          >
+            <defs>
+              <linearGradient
+                id={`${uid}-p2`}
+                x1="18%"
+                y1="14%"
+                x2="82%"
+                y2="90%"
+              >
+                <stop offset="0%" stopColor="var(--folio-mark-p2-top)" />
+                <stop offset="54%" stopColor="var(--folio-mark-p2-mid)" />
+                <stop offset="100%" stopColor="var(--folio-mark-p2-bot)" />
+              </linearGradient>
+            </defs>
+            <path
+              d={PAGE_2_MID_PATH}
+              fill={`url(#${uid}-p2)`}
+              stroke="var(--folio-mark-p2-edge)"
+              strokeWidth="1"
             />
+          </svg>
 
-            {/* Elevated Inner Aperture framing the official folion-logo.png faithfully */}
-            <div className="folio-hero-aperture relative h-full w-full overflow-hidden rounded-[34px] sm:rounded-[38px]">
-              <Image
-                src="/folion-logo.png"
-                alt="folionz official logo"
-                width={256}
-                height={256}
-                priority
-                draggable={false}
-                sizes="(max-width: 640px) 186px, 220px"
-                className="h-full w-full object-cover select-none"
+          {/* Plane 3: Front Sculptural "F" Folio Page + Pearl-Lavender Lobe (foreground Z-plane) */}
+          <div className="folio-mark-layer folio-mark-layer-front pointer-events-none absolute inset-0 h-full w-full">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 256 256"
+              className="h-full w-full overflow-visible"
+            >
+              <defs>
+                <linearGradient
+                  id={`${uid}-p3-main`}
+                  x1="20%"
+                  y1="16%"
+                  x2="78%"
+                  y2="94%"
+                >
+                  <stop offset="0%" stopColor="var(--folio-mark-p3-top)" />
+                  <stop offset="58%" stopColor="var(--folio-mark-p3-mid)" />
+                  <stop offset="100%" stopColor="var(--folio-mark-p3-bot)" />
+                </linearGradient>
+                <linearGradient
+                  id={`${uid}-p3-lobe`}
+                  x1="12%"
+                  y1="14%"
+                  x2="88%"
+                  y2="88%"
+                >
+                  <stop offset="0%" stopColor="var(--folio-mark-lobe-top)" />
+                  <stop offset="100%" stopColor="var(--folio-mark-lobe-bot)" />
+                </linearGradient>
+                <linearGradient
+                  id={`${uid}-p3-sheen`}
+                  x1="0%"
+                  y1="0%"
+                  x2="100%"
+                  y2="100%"
+                >
+                  <stop offset="0%" stopColor="#ffffff" stopOpacity="0.65" />
+                  <stop offset="45%" stopColor="#ffffff" stopOpacity="0.08" />
+                  <stop offset="100%" stopColor="#c6acee" stopOpacity="0" />
+                </linearGradient>
+                <radialGradient
+                  ref={specularGradRef}
+                  id={`${uid}-p3-specular`}
+                  cx="34%"
+                  cy="26%"
+                  r="56%"
+                >
+                  <stop offset="0%" stopColor="#ffffff" stopOpacity="0.82" />
+                  <stop offset="35%" stopColor="#ffffff" stopOpacity="0.22" />
+                  <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+                </radialGradient>
+              </defs>
+
+              {/* Lower tucked crossbar lobe */}
+              <path
+                d={PAGE_3_LOWER_LOBE_PATH}
+                fill={`url(#${uid}-p3-lobe)`}
+                stroke="var(--folio-mark-p3-edge)"
+                strokeWidth="0.9"
               />
 
-              {/* Subtle Directional Specular Sheen */}
-              <div
-                ref={sheenRef}
-                aria-hidden="true"
-                className="folio-hero-sheen pointer-events-none absolute inset-0 rounded-[34px] sm:rounded-[38px]"
+              {/* Primary sweeping "F" front page */}
+              <path
+                d={PAGE_3_FRONT_F_PATH}
+                fill={`url(#${uid}-p3-main)`}
+                stroke="var(--folio-mark-p3-edge)"
+                strokeWidth="1"
               />
 
-              {/* Single Choreographed Studio Light Sweep on entry */}
-              <div
-                aria-hidden="true"
-                className="folio-hero-light-sweep pointer-events-none absolute inset-0 rounded-[34px] sm:rounded-[38px]"
+              {/* Soft optical top-left bevel sheen across the front page */}
+              <path
+                d={PAGE_3_FRONT_F_PATH}
+                fill={`url(#${uid}-p3-sheen)`}
+                opacity="0.5"
               />
 
-              {/* Precision Inner Optical Bezel */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 rounded-[34px] sm:rounded-[38px] ring-1 ring-inset ring-white/28 dark:ring-white/20"
+              {/* Cursor-reactive soft directional specular highlight (100% vector-scaled) */}
+              <path
+                ref={specularPathRef}
+                d={PAGE_3_FRONT_F_PATH}
+                fill={`url(#${uid}-p3-specular)`}
+                style={{ opacity: 0.38 }}
               />
-            </div>
+            </svg>
           </div>
         </div>
       </div>

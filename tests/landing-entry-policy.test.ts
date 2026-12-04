@@ -11,6 +11,11 @@ import {
   DEMO_QUIZ_QUESTIONS,
   DEMO_SUBJECT_PRESETS,
 } from "@/lib/landing/demo-data";
+import {
+  computeSectionScrollTarget,
+  computeSmoothScrollDuration,
+  easeEditorialScroll,
+} from "@/lib/ui/smooth-scroll";
 
 describe("Landing vs Login unauthenticated entry routing policy", () => {
   it("routes future native mobile app-shell header signals directly to /login regardless of UA", () => {
@@ -142,5 +147,31 @@ describe("Local landing demonstration dataset (zero remote egress)", () => {
       DEMO_QUIZ_QUESTIONS,
     });
     expect(serialized).not.toMatch(/https?:\/\//i);
+  });
+});
+
+describe("Landing smooth-scroll navigation math", () => {
+  it("eases monotonically from 0 to 1 and clamps out-of-range inputs", () => {
+    expect(easeEditorialScroll(-0.5)).toBe(0);
+    expect(easeEditorialScroll(0)).toBe(0);
+    expect(easeEditorialScroll(0.5)).toBeCloseTo(0.5, 4);
+    expect(easeEditorialScroll(1)).toBe(1);
+    expect(easeEditorialScroll(1.5)).toBe(1);
+    expect(easeEditorialScroll(0.25)).toBeLessThan(easeEditorialScroll(0.5));
+    expect(easeEditorialScroll(0.5)).toBeLessThan(easeEditorialScroll(0.75));
+  });
+
+  it("scales scroll duration naturally within [420ms, 780ms] and skips trivial hops", () => {
+    expect(computeSmoothScrollDuration(0)).toBe(0);
+    expect(computeSmoothScrollDuration(2)).toBe(0);
+    expect(computeSmoothScrollDuration(100)).toBe(420);
+    expect(computeSmoothScrollDuration(900)).toBeGreaterThan(420);
+    expect(computeSmoothScrollDuration(900)).toBeLessThan(780);
+    expect(computeSmoothScrollDuration(5000)).toBe(780);
+  });
+
+  it("computes header-offset section scroll targets clamped at >= 0", () => {
+    expect(computeSectionScrollTarget(640, 200, 76)).toBe(764);
+    expect(computeSectionScrollTarget(40, 0, 76)).toBe(0);
   });
 });

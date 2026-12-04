@@ -160,7 +160,7 @@ export function InteractiveLandingDemos() {
     <section
       id="experience"
       aria-labelledby="experience-heading"
-      className="border-t border-[var(--landing-border)]"
+      className="scroll-mt-20 border-t border-[var(--landing-border)]"
     >
       <div className="mx-auto max-w-[1180px] px-6 py-24 sm:px-10 sm:py-32">
         <ScrollReveal variant="mask">

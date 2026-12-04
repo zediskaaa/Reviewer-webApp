@@ -4,7 +4,7 @@ import * as React from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowUpRight } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { BrandMark } from "@/components/ui/brand-mark";
 import { ThemeToggleButton } from "@/components/ui/theme-toggle-button";
 import { MailIcon } from "@/components/icons/folion-icons";
@@ -12,6 +12,10 @@ import { HeroLogoCenterpiece } from "@/components/landing/hero-logo-centerpiece"
 import { ScrollReveal } from "@/components/landing/scroll-reveal";
 import { EditorialFeatureShowcases } from "@/components/landing/feature-showcases";
 import { isInstalledAppShellClient } from "@/lib/routing/entry-policy";
+import {
+  smoothScrollToSection,
+  smoothScrollToTop,
+} from "@/lib/ui/smooth-scroll";
 
 const InteractiveLandingDemos = dynamic(
   () =>
@@ -23,7 +27,7 @@ const InteractiveLandingDemos = dynamic(
       <section
         id="experience"
         aria-label="Loading interactive preview"
-        className="border-t border-[var(--landing-border)]"
+        className="scroll-mt-20 border-t border-[var(--landing-border)]"
       >
         <div className="mx-auto max-w-[1180px] px-6 py-24 sm:px-10 sm:py-32">
           <div className="h-[440px] rounded-[28px] border border-[var(--landing-border)] bg-[var(--landing-surface)]" />
@@ -32,13 +36,6 @@ const InteractiveLandingDemos = dynamic(
     ),
   }
 );
-
-const HERO_CHAPTER_INDEX = [
-  { number: "01", label: "Organize", href: "#showcase-organize" },
-  { number: "02", label: "Review", href: "#showcase-review" },
-  { number: "03", label: "Remember", href: "#showcase-remember" },
-  { number: "04", label: "Practice", href: "#showcase-practice" },
-] as const;
 
 const ABOUT_PRINCIPLES = [
   {
@@ -66,8 +63,24 @@ export function EditorialLandingPage() {
     }
   }, [router]);
 
+  const handleScrollTopClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault();
+    smoothScrollToTop();
+  };
+
+  const handleSectionLinkClick = (
+    event: React.MouseEvent<HTMLAnchorElement>,
+    sectionId: string
+  ) => {
+    event.preventDefault();
+    smoothScrollToSection(sectionId);
+  };
+
   return (
-    <div className="folio-landing-surface relative min-h-screen selection:bg-[var(--landing-accent-soft)] selection:text-[var(--landing-accent-text)]">
+    <div
+      id="top"
+      className="folio-landing-surface relative min-h-screen selection:bg-[var(--landing-accent-soft)] selection:text-[var(--landing-accent-text)]"
+    >
       {/* Skip Navigation Link for Keyboard Users */}
       <a
         href="#landing-main"
@@ -84,19 +97,21 @@ export function EditorialLandingPage() {
       />
 
       {/* =====================================================================
-          NAVIGATION — Compact Minimal Editorial Header
+          NAVIGATION — Compact Minimal Editorial Header with Smooth Scroll
           ===================================================================== */}
       <header className="sticky top-0 z-30 border-b border-[var(--landing-border)] bg-[var(--landing-canvas)]/84 backdrop-blur-md">
         <div className="mx-auto flex h-[68px] max-w-[1180px] items-center justify-between gap-4 px-6 sm:px-10">
-          <Link
-            href="/"
+          <a
+            href="#top"
+            onClick={handleScrollTopClick}
+            aria-label="folionz — Scroll to top"
             className="group inline-flex items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--landing-canvas)]"
           >
             <BrandMark size="sm" />
-            <span className="font-landing-display text-[19px] font-extrabold leading-none tracking-[-0.04em] text-[var(--landing-ink)]">
+            <span className="font-landing-display text-[19px] font-extrabold leading-none tracking-[-0.04em] text-[var(--landing-ink)] transition-opacity duration-200 group-hover:opacity-85">
               folion<span className="text-[var(--landing-accent)]">z</span>
             </span>
-          </Link>
+          </a>
 
           <nav
             aria-label="Primary landing navigation"
@@ -104,18 +119,21 @@ export function EditorialLandingPage() {
           >
             <a
               href="#features"
+              onClick={(event) => handleSectionLinkClick(event, "features")}
               className="text-[13.5px] font-medium text-[var(--landing-muted)] transition-colors duration-200 hover:text-[var(--landing-ink)] focus-visible:rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Features
             </a>
             <a
               href="#experience"
+              onClick={(event) => handleSectionLinkClick(event, "experience")}
               className="text-[13.5px] font-medium text-[var(--landing-muted)] transition-colors duration-200 hover:text-[var(--landing-ink)] focus-visible:rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Experience
             </a>
             <a
               href="#about"
+              onClick={(event) => handleSectionLinkClick(event, "about")}
               className="text-[13.5px] font-medium text-[var(--landing-muted)] transition-colors duration-200 hover:text-[var(--landing-ink)] focus-visible:rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               About
@@ -148,22 +166,18 @@ export function EditorialLandingPage() {
 
       <main id="landing-main">
         {/* ===================================================================
-            HERO SECTION — Minimal Editorial Luxury Split Composition
+            HERO SECTION — Pure Minimal Editorial Split Composition
             =================================================================== */}
         <section
           aria-labelledby="hero-heading"
-          className="relative mx-auto max-w-[1180px] px-6 pt-12 pb-12 sm:px-10 sm:pt-18 sm:pb-16 lg:pt-22 lg:pb-18"
+          className="relative mx-auto flex min-h-[calc(100svh-68px)] max-w-[1180px] items-center px-6 py-16 sm:px-10 sm:py-20 lg:py-24"
         >
-          <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-8">
-            {/* Left Side: Expressive Editorial Typography */}
+          <div className="grid w-full grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-8">
+            {/* Left Side: Pure Expressive Editorial Typography */}
             <div className="order-2 text-center lg:order-1 lg:col-span-6 lg:text-left">
-              <p className="folio-editorial-reveal-1 text-[11px] font-semibold uppercase tracking-[0.24em] text-[var(--landing-subtle)]">
-                Your Personal Study Workspace
-              </p>
-
               <h1
                 id="hero-heading"
-                className="mt-6 text-[3.1rem] leading-[0.98] tracking-[-0.045em] text-[var(--landing-ink)] sm:text-[4.2rem] lg:text-[4.85rem]"
+                className="text-[3.25rem] leading-[0.98] tracking-[-0.045em] text-[var(--landing-ink)] sm:text-[4.35rem] lg:text-[5.1rem]"
               >
                 <span className="folio-line-mask">
                   <span className="folio-mask-line-1 font-landing-display font-extrabold">
@@ -182,64 +196,17 @@ export function EditorialLandingPage() {
                 </span>
               </h1>
 
-              <p className="folio-editorial-reveal-3 mx-auto mt-7 max-w-[40ch] text-[16px] leading-[1.72] text-[var(--landing-muted)] sm:text-[17.5px] lg:mx-0">
+              <p className="folio-editorial-reveal-3 mx-auto mt-7 max-w-[40ch] text-[16px] leading-[1.74] text-[var(--landing-muted)] sm:text-[18px] lg:mx-0">
                 Your notes, flashcards, and practice quizzes. One thoughtfully
                 organized space for learning.
               </p>
-
-              <div className="folio-editorial-reveal-4 mt-9 flex flex-col items-center justify-center gap-4 sm:flex-row sm:gap-6 lg:justify-start">
-                <Link
-                  href="/register"
-                  className="group inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full bg-[var(--landing-cta-bg)] px-7 text-[15px] font-semibold text-[var(--landing-cta-fg)] shadow-[0_14px_30px_-14px_rgba(37,28,50,0.45)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--landing-cta-hover)] active:translate-y-0 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--landing-canvas)] sm:w-auto"
-                >
-                  <span>Open your workspace</span>
-                  <ArrowUpRight
-                    className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none"
-                    aria-hidden="true"
-                  />
-                </Link>
-
-                <a
-                  href="#features"
-                  className="group inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-2 text-[14.5px] font-medium text-[var(--landing-muted)] transition-colors duration-200 hover:text-[var(--landing-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <span>Explore features</span>
-                  <ArrowDown
-                    className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-y-0.5 motion-reduce:transform-none"
-                    aria-hidden="true"
-                  />
-                </a>
-              </div>
             </div>
 
-            {/* Right Side: Sculptural Dimensional Official Logo Centerpiece */}
+            {/* Right Side: Borderless 3-Layer Floating Official Logo Sculpture */}
             <div className="order-1 flex items-center justify-center lg:order-2 lg:col-span-6">
               <HeroLogoCenterpiece />
             </div>
           </div>
-
-          {/* Editorial Chapter Index Strip (01 — Organize ... 04 — Practice) */}
-          <nav
-            aria-label="Study workflow overview"
-            className="folio-editorial-reveal-5 mt-14 grid grid-cols-2 gap-4 border-t border-[var(--landing-border)] pt-6 sm:mt-18 sm:grid-cols-4"
-          >
-            {HERO_CHAPTER_INDEX.map((chapter) => (
-              <a
-                key={chapter.number}
-                href={chapter.href}
-                className="group flex items-center gap-2.5 py-1 text-[13px] font-medium text-[var(--landing-muted)] transition-colors duration-200 hover:text-[var(--landing-ink)] focus-visible:rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <span className="font-mono text-[11.5px] text-[var(--landing-subtle)] transition-colors group-hover:text-[var(--landing-accent-text)] tabular-nums">
-                  {chapter.number}
-                </span>
-                <span
-                  aria-hidden="true"
-                  className="h-px w-3.5 bg-[var(--landing-border-strong)] transition-all duration-200 group-hover:w-5 group-hover:bg-[var(--landing-accent)]"
-                />
-                <span>{chapter.label}</span>
-              </a>
-            ))}
-          </nav>
         </section>
 
         {/* ===================================================================
@@ -248,7 +215,7 @@ export function EditorialLandingPage() {
         <section
           id="about"
           aria-labelledby="about-heading"
-          className="border-t border-[var(--landing-border)]"
+          className="scroll-mt-20 border-t border-[var(--landing-border)]"
         >
           <div className="mx-auto max-w-[1180px] px-6 py-24 sm:px-10 sm:py-32">
             <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
@@ -365,7 +332,12 @@ export function EditorialLandingPage() {
           ===================================================================== */}
       <footer className="border-t border-[var(--landing-border)]">
         <div className="mx-auto flex max-w-[1180px] flex-col items-start justify-between gap-6 px-6 py-10 text-xs text-[var(--landing-subtle)] sm:px-10 md:flex-row md:items-center">
-          <div className="flex flex-wrap items-center gap-2.5">
+          <a
+            href="#top"
+            onClick={handleScrollTopClick}
+            aria-label="folionz — Scroll back to top"
+            className="group inline-flex flex-wrap items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
             <BrandMark size="sm" />
             <span className="font-landing-display text-[15px] font-extrabold tracking-[-0.03em] text-[var(--landing-ink)]">
               folion<span className="text-[var(--landing-accent)]">z</span>
@@ -374,7 +346,7 @@ export function EditorialLandingPage() {
               ·
             </span>
             <span>Your knowledge, organized.</span>
-          </div>
+          </a>
 
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5">
             <a
