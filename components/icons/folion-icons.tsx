@@ -842,3 +842,51 @@ export function PrivacyDocIcon({ className, ...props }: FolionIconProps) {
     </svg>
   );
 }
+
+/**
+ * More — Precision three-dot horizontal constellation with subtle duotone aura halos.
+ */
+export function MoreIcon({ className, ...props }: FolionIconProps) {
+  return (
+    <svg
+      {...SHARED_SVG_ATTRS}
+      className={cn(BASE_SVG_CLASS, className)}
+      {...props}
+    >
+      {/* Subtle duotone halo behind center node */}
+      <circle
+        cx="12"
+        cy="12"
+        r="3.2"
+        fill="currentColor"
+        fillOpacity="0.16"
+        stroke="none"
+      />
+      <circle
+        cx="5.75"
+        cy="12"
+        r="1.45"
+        fill="currentColor"
+        fillOpacity="0.75"
+        stroke="none"
+        className="transition-transform duration-200 ease-out group-hover:-translate-x-[0.5px] motion-reduce:transform-none"
+      />
+      <circle
+        cx="12"
+        cy="12"
+        r="1.55"
+        fill="currentColor"
+        stroke="none"
+      />
+      <circle
+        cx="18.25"
+        cy="12"
+        r="1.45"
+        fill="currentColor"
+        fillOpacity="0.75"
+        stroke="none"
+        className="transition-transform duration-200 ease-out group-hover:translate-x-[0.5px] motion-reduce:transform-none"
+      />
+    </svg>
+  );
+}

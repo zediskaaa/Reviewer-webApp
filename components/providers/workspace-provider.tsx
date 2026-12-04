@@ -50,11 +50,18 @@ interface HeaderActionContextValue {
   setAction: (next: HeaderActionConfig | null) => void;
 }
 
+interface FloatingDockContextValue {
+  suppressed: boolean;
+  setSourceSuppressed: (id: string, active: boolean) => void;
+}
+
 const WorkspaceAuthContext =
   React.createContext<WorkspaceAuthContextValue | null>(null);
 const CatalogContext = React.createContext<CatalogContextValue | null>(null);
 const HeaderActionContext =
   React.createContext<HeaderActionContextValue | null>(null);
+const FloatingDockContext =
+  React.createContext<FloatingDockContextValue | null>(null);
 
 export function WorkspaceProvider({
   userId,
@@ -76,6 +83,21 @@ export function WorkspaceProvider({
   const [error, setError] = React.useState<string | null>(null);
   const [headerAction, setHeaderAction] =
     React.useState<HeaderActionConfig | null>(null);
+  const [suppressedSources, setSuppressedSources] = React.useState<string[]>(
+    []
+  );
+
+  const setSourceSuppressed = React.useCallback(
+    (id: string, active: boolean) => {
+      setSuppressedSources((prev) => {
+        const exists = prev.includes(id);
+        if (active && !exists) return [...prev, id];
+        if (!active && exists) return prev.filter((item) => item !== id);
+        return prev;
+      });
+    },
+    []
+  );
 
   React.useEffect(() => {
     let cancelled = false;
@@ -260,11 +282,21 @@ export function WorkspaceProvider({
     [headerAction]
   );
 
+  const dockValue = React.useMemo<FloatingDockContextValue>(
+    () => ({
+      suppressed: suppressedSources.length > 0,
+      setSourceSuppressed,
+    }),
+    [suppressedSources.length, setSourceSuppressed]
+  );
+
   return (
     <WorkspaceAuthContext.Provider value={authValue}>
       <CatalogContext.Provider value={catalogValue}>
         <HeaderActionContext.Provider value={headerValue}>
-          {children}
+          <FloatingDockContext.Provider value={dockValue}>
+            {children}
+          </FloatingDockContext.Provider>
         </HeaderActionContext.Provider>
       </CatalogContext.Provider>
     </WorkspaceAuthContext.Provider>
@@ -320,4 +352,27 @@ export function useContextualHeaderAction(
     });
     return () => setAction(null);
   }, [label, setAction]);
+}
+
+export function useFloatingDockState(): { suppressed: boolean } {
+  const ctx = React.useContext(FloatingDockContext);
+  return { suppressed: ctx?.suppressed ?? false };
+}
+
+/**
+ * Hides the mobile/tablet floating navigation dock while an immersive view
+ * (such as Flashcard Focus mode, an active Practice/Exam quiz, or Reviewer Focus mode)
+ * is mounted and active. Automatically restores navigation when disabled or unmounted.
+ */
+export function useSuppressFloatingDock(suppressed: boolean) {
+  const ctx = React.useContext(FloatingDockContext);
+  const id = React.useId();
+
+  React.useEffect(() => {
+    if (!ctx) return;
+    ctx.setSourceSuppressed(id, suppressed);
+    return () => {
+      ctx.setSourceSuppressed(id, false);
+    };
+  }, [ctx, id, suppressed]);
 }

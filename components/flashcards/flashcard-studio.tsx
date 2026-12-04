@@ -28,6 +28,7 @@ import {
 import {
   useCatalog,
   useContextualHeaderAction,
+  useSuppressFloatingDock,
 } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
 import { loadStudyItemsForTopics } from "@/lib/cache/repository";
@@ -252,6 +253,8 @@ export function FlashcardStudio() {
   const [learnUntilMastered, setLearnUntilMastered] = useState(false);
   const [reverseDirection, setReverseDirection] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
+
+  useSuppressFloatingDock(focusMode);
 
   const [fetchedScope, setFetchedScope] = useState<{
     key: string;

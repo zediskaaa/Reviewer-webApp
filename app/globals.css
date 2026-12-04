@@ -796,3 +796,45 @@
   border-radius: 9999px;
   background: transparent;
 }
+
+/* ============================================================================
+   Folion Adaptive Floating Navigation Dock (Mobile / Tablet / iPad)
+   ============================================================================ */
+.folio-dock-surface {
+  background-color: color-mix(in srgb, var(--card) 96%, transparent);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .folio-dock-surface {
+    background-color: color-mix(in srgb, var(--card) 82%, transparent);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
+    backdrop-filter: blur(20px) saturate(150%);
+  }
+
+  .dark .folio-dock-surface {
+    background-color: rgba(21, 21, 28, 0.8);
+  }
+}
+
+.folio-dock-menu {
+  background-color: color-mix(in srgb, var(--popover) 97%, transparent);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .folio-dock-menu {
+    background-color: color-mix(in srgb, var(--popover) 88%, transparent);
+    -webkit-backdrop-filter: blur(22px) saturate(155%);
+    backdrop-filter: blur(22px) saturate(155%);
+  }
+
+  .dark .folio-dock-menu {
+    background-color: rgba(24, 24, 32, 0.88);
+  }
+}
+
+/* Elevate Sonner bottom toasts cleanly above the floating dock on mobile & tablet */
+@media (max-width: 1023px) {
+  [data-sonner-toaster][data-y-position="bottom"] {
+    bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}

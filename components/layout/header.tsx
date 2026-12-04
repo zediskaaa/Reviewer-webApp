@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, Moon, Plus, Sun } from "lucide-react";
+import { Moon, Plus, Sun } from "lucide-react";
 import { useTheme } from "@/components/providers/theme-provider";
 import { useHeaderActionState } from "@/components/providers/workspace-provider";
 import { GlobalSearch } from "@/components/layout/global-search";
@@ -25,13 +25,9 @@ const ROUTE_TITLES: Array<{ match: (path: string) => boolean; title: string }> =
   { match: (p) => p.startsWith("/settings"), title: "Settings" },
 ];
 
-interface AppHeaderProps {
-  onOpenMobileNav: () => void;
-}
-
 const noopSubscribe = () => () => {};
 
-export function AppHeader({ onOpenMobileNav }: AppHeaderProps) {
+export function AppHeader() {
   const pathname = usePathname();
   const { resolvedTheme, toggleTheme } = useTheme();
   const { action: contextualAction } = useHeaderActionState();
@@ -51,18 +47,9 @@ export function AppHeader({ onOpenMobileNav }: AppHeaderProps) {
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-background/92 backdrop-blur-sm transition-colors duration-200">
-      <div className="flex h-16 flex-nowrap items-center gap-1.5 px-2.5 min-[360px]:gap-2 min-[360px]:px-3 sm:gap-2.5 sm:px-6 lg:gap-3 lg:px-8">
-        {/* Left brand / route cluster */}
-        <div className="flex shrink-0 items-center gap-1.5 min-[360px]:gap-2 sm:gap-2.5">
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={onOpenMobileNav}
-            aria-label="Open navigation menu"
-            className="lg:hidden h-10 w-10 min-[360px]:h-11 min-[360px]:w-11 shrink-0"
-          >
-            <Menu className="h-5 w-5" aria-hidden="true" />
-          </Button>
+      <div className="flex h-16 flex-nowrap items-center gap-2 px-3 sm:gap-2.5 sm:px-6 lg:gap-3 lg:px-8">
+        {/* Left brand (mobile/tablet) or route title (desktop) */}
+        <div className="flex shrink-0 items-center gap-2">
           <Link
             href="/"
             prefetch={false}
@@ -70,7 +57,7 @@ export function AppHeader({ onOpenMobileNav }: AppHeaderProps) {
             className="inline-flex min-h-10 min-[360px]:min-h-11 items-center gap-2 lg:hidden shrink-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <BrandMark size="sm" />
-            <span className="hidden md:inline text-[17px] font-bold tracking-[-0.03em] text-foreground">
+            <span className="hidden sm:inline text-[17px] font-bold tracking-[-0.03em] text-foreground">
               folion<span className="text-brand">.</span>
             </span>
           </Link>
@@ -79,12 +66,12 @@ export function AppHeader({ onOpenMobileNav }: AppHeaderProps) {
           </span>
         </div>
 
-        {/* Single-row dynamic search bar: always stays inline alongside left/right controls */}
+        {/* Single-row dynamic search bar */}
         <div className="flex-1 min-w-0 lg:ml-auto lg:max-w-xl">
           <GlobalSearch />
         </div>
 
-        {/* Right contextual action + theme controls */}
+        {/* Right contextual action + theme toggle */}
         <div className="flex shrink-0 items-center gap-1.5 min-[360px]:gap-2 sm:gap-2.5">
           {contextualAction ? (
             <Button

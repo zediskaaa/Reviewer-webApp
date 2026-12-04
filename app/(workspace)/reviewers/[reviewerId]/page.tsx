@@ -18,7 +18,10 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { useCatalog } from "@/components/providers/workspace-provider";
+import {
+  useCatalog,
+  useSuppressFloatingDock,
+} from "@/components/providers/workspace-provider";
 import {
   DeleteIcon,
   EditIcon,
@@ -109,6 +112,8 @@ export default function ReviewerDetailPage() {
   const [activeMatch, setActiveMatch] = React.useState(0);
   const [mobileTocOpen, setMobileTocOpen] = React.useState(false);
   const [focusMode, setFocusMode] = React.useState(false);
+
+  useSuppressFloatingDock(focusMode);
 
   const [editOpen, setEditOpen] = React.useState(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);

@@ -2,14 +2,10 @@
 
 import * as React from "react";
 import { SidebarNavigation } from "@/components/layout/sidebar";
+import { FloatingNavigationDock } from "@/components/layout/floating-navigation-dock";
 import { AppHeader } from "@/components/layout/header";
 import { NetworkStatusBanner } from "@/components/ui/network-status-banner";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetTitle,
-} from "@/components/ui/sheet";
+import { useFloatingDockState } from "@/components/providers/workspace-provider";
 import {
   getSidebarCollapsed,
   setSidebarCollapsed,
@@ -32,7 +28,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     getSidebarCollapsed,
     () => false
   );
-  const [mobileOpen, setMobileOpen] = React.useState(false);
+  const { suppressed: dockSuppressed } = useFloatingDockState();
 
   const handleToggleCollapse = React.useCallback(() => {
     setSidebarCollapsed(!getSidebarCollapsed());
@@ -40,7 +36,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen overflow-x-clip bg-background text-foreground">
-      {/* Desktop sidebar */}
+      {/* Desktop collapsible sidebar (desktop only; mobile & tablet use Adaptive Floating Dock) */}
       <aside
         className={cn(
           "fixed inset-y-0 left-0 z-40 hidden lg:block p-3 transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
@@ -56,20 +52,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      {/* Mobile navigation drawer */}
-      <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent side="left" className="p-0">
-          <SheetTitle className="sr-only">Workspace Navigation</SheetTitle>
-          <SheetDescription className="sr-only">
-            Navigate between study workspace sections.
-          </SheetDescription>
-          <SidebarNavigation
-            collapsed={false}
-            onNavigate={() => setMobileOpen(false)}
-          />
-        </SheetContent>
-      </Sheet>
-
       {/* Main content region */}
       <div
         className={cn(
@@ -77,12 +59,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           collapsed ? "lg:pl-[88px]" : "lg:pl-[264px]"
         )}
       >
-        <AppHeader onOpenMobileNav={() => setMobileOpen(true)} />
+        <AppHeader />
         <NetworkStatusBanner />
-        <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-4 md:px-6 md:py-5 lg:px-8 lg:py-6">
+        <main
+          className={cn(
+            "mx-auto w-full max-w-[1320px] flex-1 px-4 pt-4 md:px-6 md:pt-5 lg:px-8 lg:py-6",
+            dockSuppressed
+              ? "pb-[max(20px,env(safe-area-inset-bottom))]"
+              : "pb-[calc(96px+env(safe-area-inset-bottom,0px))] lg:pb-6"
+          )}
+        >
           {children}
         </main>
       </div>
+
+      {/* Mobile, Tablet & iPad Adaptive Floating Navigation Dock */}
+      <FloatingNavigationDock />
     </div>
   );
 }

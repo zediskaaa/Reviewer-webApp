@@ -5,7 +5,10 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Clock, Play, SlidersHorizontal } from "lucide-react";
 import { DeleteIcon, PracticeQuizIcon } from "@/components/icons/folion-icons";
-import { useCatalog } from "@/components/providers/workspace-provider";
+import {
+  useCatalog,
+  useSuppressFloatingDock,
+} from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
 import {
   loadQuestionsByIds,
@@ -149,6 +152,8 @@ function PracticeQuizContent() {
     (!sessionDismissed && !sourceParam && !completedReport
       ? study.activeQuiz
       : null);
+
+  useSuppressFloatingDock(Boolean(activeSession));
 
   React.useEffect(() => {
     if (
