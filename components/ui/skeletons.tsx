@@ -9,11 +9,6 @@ export function OverviewBentoSkeleton() {
       role="status"
       aria-label="Loading workspace overview"
     >
-      <div className="flex items-center justify-between gap-3">
-        <Skeleton className="h-7 sm:h-9 w-28 sm:w-36" />
-        <Skeleton className="h-10 w-10 sm:w-28 rounded-full" />
-      </div>
-
       {/* Row 1: Unified compact 3-column statistics strip */}
       <Card className="overflow-hidden">
         <div className="grid grid-cols-3">

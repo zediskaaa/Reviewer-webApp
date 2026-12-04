@@ -3,12 +3,14 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronLeft, Plus } from "lucide-react";
+import { BarChart3, ChevronLeft, Plus, RefreshCw } from "lucide-react";
 import { useHeaderActionState } from "@/components/providers/workspace-provider";
 import { GlobalSearch } from "@/components/layout/global-search";
 import { BrandMark } from "@/components/ui/brand-mark";
 import { Button } from "@/components/ui/button";
 import { ThemeToggleButton } from "@/components/ui/theme-toggle-button";
+import { IconTooltip } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 
 const ROUTE_TITLES: Array<{ match: (path: string) => boolean; title: string }> = [
   { match: (p) => p === "/", title: "Overview" },
@@ -57,7 +59,7 @@ function getStandaloneModeSnapshot(): boolean {
 export function AppHeader() {
   const pathname = usePathname();
   const router = useRouter();
-  const { action: contextualAction } = useHeaderActionState();
+  const { action: contextualAction, utilityActions } = useHeaderActionState();
   const isStandalonePwa = React.useSyncExternalStore(
     subscribeStandaloneMode,
     getStandaloneModeSnapshot,
@@ -84,7 +86,7 @@ export function AppHeader() {
       data-folion-app-header="true"
       className="folio-app-header folio-safe-x sticky top-0 z-30 border-b border-border bg-background/92 backdrop-blur-sm transition-colors duration-200"
     >
-      <div className="flex h-16 flex-nowrap items-center gap-2 px-3.5 sm:gap-2.5 sm:px-6 lg:gap-3 lg:px-8">
+      <div className="relative flex h-16 flex-nowrap items-center gap-2 px-3.5 sm:gap-2.5 sm:px-6 lg:gap-3 lg:px-8">
         {/* Left brand (mobile/tablet), standalone PWA detail back fallback, or route title (desktop) */}
         <div className="flex shrink-0 items-center gap-2">
           {pwaParentHref ? (
@@ -121,8 +123,8 @@ export function AppHeader() {
           <GlobalSearch />
         </div>
 
-        {/* Right contextual action + theme toggle */}
-        <div className="flex shrink-0 items-center gap-1.5 min-[360px]:gap-2 sm:gap-2.5">
+        {/* Right contextual action + utility buttons + theme toggle */}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {contextualAction ? (
             <Button
               size="sm"
@@ -135,6 +137,32 @@ export function AppHeader() {
               <span className="sr-only sm:hidden">{contextualAction.label}</span>
             </Button>
           ) : null}
+
+          {utilityActions.map((item) => {
+            const Icon = item.icon === "insights" ? BarChart3 : RefreshCw;
+            return (
+              <IconTooltip key={item.id} label={item.tooltip} side="bottom">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  onClick={item.onClick}
+                  disabled={item.disabled}
+                  aria-label={item.ariaLabel}
+                  className="h-10 w-10 min-[360px]:h-11 min-[360px]:w-11 lg:h-10 lg:w-10 shrink-0"
+                >
+                  <Icon
+                    className={cn(
+                      "h-4 w-4",
+                      item.accent === "brand" && "text-brand-text",
+                      item.spinning && "animate-spin"
+                    )}
+                    aria-hidden="true"
+                  />
+                </Button>
+              </IconTooltip>
+            );
+          })}
 
           <ThemeToggleButton
             withTooltip

@@ -182,7 +182,7 @@ export function GlobalSearch({ className }: { className?: string }) {
   const placeholder = isWideViewport ? "Search your workspace..." : "Search...";
 
   return (
-    <div ref={containerRef} className={cn("relative w-full min-w-0", className)}>
+    <div ref={containerRef} className={cn("w-full min-w-0 lg:relative", className)}>
       <div className="relative flex w-full min-w-0 items-center">
         <SearchIcon
           className="pointer-events-none absolute left-3 sm:left-3.5 h-4 w-4 shrink-0 text-subtle-foreground"
@@ -205,7 +205,7 @@ export function GlobalSearch({ className }: { className?: string }) {
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
           className={cn(
-            "h-10 min-[360px]:h-11 lg:h-10 w-full min-w-0 rounded-full border border-border bg-card pl-9 sm:pl-10 text-sm text-foreground placeholder:text-subtle-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-brand",
+            "h-10 min-[360px]:h-11 lg:h-10 w-full min-w-0 rounded-full border border-border bg-card pl-9 sm:pl-10 text-sm text-foreground placeholder:text-subtle-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-brand [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none [&::-webkit-search-results-button]:appearance-none [&::-webkit-search-results-decoration]:appearance-none",
             query ? "pr-9 sm:pr-10" : "pr-3 sm:pr-3.5 md:pr-16"
           )}
         />
@@ -218,7 +218,7 @@ export function GlobalSearch({ className }: { className?: string }) {
               inputRef.current?.focus();
             }}
             aria-label="Clear search"
-            className="absolute right-2 inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-surface-subtle hover:text-foreground cursor-pointer"
+            className="absolute right-1.5 sm:right-2 inline-flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-surface-subtle hover:text-foreground cursor-pointer"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -237,7 +237,7 @@ export function GlobalSearch({ className }: { className?: string }) {
           id="global-search-results"
           role="listbox"
           data-state={popoverPresence.state}
-          className="folio-popover absolute left-0 right-0 top-[calc(100%+8px)] z-50 overflow-hidden rounded-[20px] border border-border bg-popover p-2 shadow-lg"
+          className="folio-popover absolute inset-x-3 top-[calc(100%+4px)] z-50 overflow-hidden rounded-[20px] border border-border bg-popover p-2 shadow-xl ring-1 ring-black/5 dark:ring-white/5 sm:inset-x-6 sm:mx-auto sm:max-w-[640px] lg:inset-x-auto lg:right-0 lg:mx-0 lg:top-[calc(100%+8px)] lg:w-[max(100%,34rem)]"
         >
           {searching ? (
             <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
@@ -249,7 +249,7 @@ export function GlobalSearch({ className }: { className?: string }) {
               No matches for &ldquo;{query.trim()}&rdquo;.
             </div>
           ) : (
-            <ul className="max-h-80 space-y-0.5 overflow-y-auto">
+            <ul className="max-h-[min(65dvh,28rem)] space-y-1 overflow-y-auto overscroll-contain">
               {visibleResults.map((item, idx) => {
                 const meta = ENTITY_META[item.entity_type];
                 const Icon = meta.icon;
@@ -263,7 +263,7 @@ export function GlobalSearch({ className }: { className?: string }) {
                       onMouseEnter={() => setActiveIndex(idx)}
                       onClick={() => navigateToResult(item)}
                       className={cn(
-                        "flex w-full items-start gap-3 rounded-[14px] px-3 py-2.5 text-left transition-colors cursor-pointer",
+                        "flex min-h-[48px] w-full items-start gap-3 rounded-[14px] px-3 py-2.5 text-left transition-colors cursor-pointer",
                         active ? "bg-surface-subtle" : "hover:bg-surface-subtle"
                       )}
                     >
@@ -272,16 +272,16 @@ export function GlobalSearch({ className }: { className?: string }) {
                         aria-hidden="true"
                       />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium text-foreground">
+                        <span className="line-clamp-2 break-words text-sm font-medium leading-snug text-foreground">
                           {item.title}
                         </span>
                         {item.subtitle ? (
-                          <span className="block truncate text-xs text-muted-foreground">
+                          <span className="mt-0.5 block truncate text-xs text-muted-foreground">
                             {item.subtitle}
                           </span>
                         ) : null}
                       </span>
-                      <span className="shrink-0 rounded-full bg-surface-subtle border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                      <span className="mt-0.5 shrink-0 rounded-full bg-surface-subtle border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
                         {meta.label}
                       </span>
                     </button>

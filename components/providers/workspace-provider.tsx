@@ -16,6 +16,17 @@ export interface HeaderActionConfig {
   onClick: () => void;
 }
 
+export interface HeaderUtilityAction {
+  id: string;
+  ariaLabel: string;
+  tooltip: string;
+  icon: "insights" | "refresh";
+  onClick: () => void;
+  disabled?: boolean;
+  spinning?: boolean;
+  accent?: "brand" | "default";
+}
+
 interface WorkspaceAuthContextValue {
   userId: string;
   legalConsent: LegalConsentRecord | null;
@@ -48,6 +59,8 @@ interface CatalogContextValue extends CatalogDerived {
 interface HeaderActionContextValue {
   action: HeaderActionConfig | null;
   setAction: (next: HeaderActionConfig | null) => void;
+  utilityActions: HeaderUtilityAction[];
+  setUtilityActions: (next: HeaderUtilityAction[]) => void;
 }
 
 interface FloatingDockContextValue {
@@ -81,6 +94,9 @@ export function WorkspaceProvider({
   const [error, setError] = React.useState<string | null>(null);
   const [headerAction, setHeaderAction] =
     React.useState<HeaderActionConfig | null>(null);
+  const [headerUtilityActions, setHeaderUtilityActions] = React.useState<
+    HeaderUtilityAction[]
+  >([]);
   const [suppressedSources, setSuppressedSources] = React.useState<string[]>(
     []
   );
@@ -279,8 +295,13 @@ export function WorkspaceProvider({
   );
 
   const headerValue = React.useMemo<HeaderActionContextValue>(
-    () => ({ action: headerAction, setAction: setHeaderAction }),
-    [headerAction]
+    () => ({
+      action: headerAction,
+      setAction: setHeaderAction,
+      utilityActions: headerUtilityActions,
+      setUtilityActions: setHeaderUtilityActions,
+    }),
+    [headerAction, headerUtilityActions]
   );
 
   const dockValue = React.useMemo<FloatingDockContextValue>(
@@ -357,6 +378,24 @@ export function useContextualHeaderAction(
     });
     return () => setAction(null);
   }, [label, setAction]);
+}
+
+/**
+ * Registers contextual utility icon actions (e.g., Study Insights, Refresh workspace)
+ * beside the header theme toggle while the owning view is mounted.
+ */
+export function useHeaderUtilityActions(actions: HeaderUtilityAction[]) {
+  const { setUtilityActions } = useHeaderActionState();
+
+  React.useEffect(() => {
+    setUtilityActions(actions);
+  }, [actions, setUtilityActions]);
+
+  React.useEffect(() => {
+    return () => {
+      setUtilityActions([]);
+    };
+  }, [setUtilityActions]);
 }
 
 export function useFloatingDockState(): { suppressed: boolean } {

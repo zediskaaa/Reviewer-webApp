@@ -4,7 +4,6 @@ import * as React from "react";
 import Link from "next/link";
 import {
   ArrowRight,
-  BarChart3,
   Play,
   Plus,
   RefreshCw,
@@ -20,7 +19,11 @@ import {
   ReviewersIcon,
   SubjectsIcon,
 } from "@/components/icons/folion-icons";
-import { useCatalog } from "@/components/providers/workspace-provider";
+import {
+  useCatalog,
+  useHeaderUtilityActions,
+  type HeaderUtilityAction,
+} from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
 import {
   OVERVIEW_MAX_RECENT_REVIEWERS,
@@ -33,7 +36,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { OverviewBentoSkeleton } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
-import { IconTooltip } from "@/components/ui/tooltip";
 import { AdaptiveSheet } from "@/components/ui/adaptive-sheet";
 import { WorkspaceStatsBar } from "@/components/dashboard/workspace-stats-bar";
 import {
@@ -127,7 +129,7 @@ export function OverviewBento() {
     [catalog?.subjects, study.recentSubjects, study.recentReviewers]
   );
 
-  const handleRefresh = async () => {
+  const handleRefresh = React.useCallback(async () => {
     try {
       await refreshCatalog();
       notifySuccess("Workspace synced", {
@@ -136,7 +138,41 @@ export function OverviewBento() {
     } catch (err) {
       notifyError("Unable to sync workspace", err);
     }
-  };
+  }, [refreshCatalog]);
+
+  const handleOpenInsights = React.useCallback(() => {
+    setInsightsOpen(true);
+  }, []);
+
+  const isCatalogReady = Boolean(catalog);
+
+  const headerUtilityActions = React.useMemo<HeaderUtilityAction[]>(
+    () => [
+      {
+        id: "overview-insights",
+        ariaLabel: "Open study insights",
+        tooltip: "Detailed study insights",
+        icon: "insights",
+        onClick: handleOpenInsights,
+        disabled: !isCatalogReady,
+        accent: "brand",
+      },
+      {
+        id: "overview-refresh",
+        ariaLabel: refreshing ? "Syncing workspace" : "Refresh workspace",
+        tooltip: refreshing ? "Syncing workspace..." : "Refresh workspace",
+        icon: "refresh",
+        onClick: () => {
+          void handleRefresh();
+        },
+        disabled: refreshing || (loading && !isCatalogReady),
+        spinning: refreshing,
+      },
+    ],
+    [handleOpenInsights, handleRefresh, isCatalogReady, loading, refreshing]
+  );
+
+  useHeaderUtilityActions(headerUtilityActions);
 
   if (loading && !catalog) {
     return <OverviewBentoSkeleton />;
@@ -176,57 +212,16 @@ export function OverviewBento() {
 
   return (
     <div className={PAGE_STACK_CLASS}>
-      {/* Compact native-app header */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h1 className="text-[22px] sm:text-[28px] font-semibold leading-tight tracking-[-0.025em] text-foreground">
-            Overview
-          </h1>
-          {source === "offline-cache" ? (
-            <Badge variant="highlight" className="gap-1.5 py-0.5 px-2.5 text-[11px]">
-              <OfflineIcon className="h-3.5 w-3.5" aria-hidden="true" />
-              Offline
-            </Badge>
-          ) : null}
-        </div>
+      <h1 className="sr-only">Overview</h1>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          <IconTooltip label="Detailed study insights" side="bottom">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setInsightsOpen(true)}
-              aria-label="Open study insights"
-              className="h-11 w-11 shrink-0 rounded-full p-0 text-muted-foreground hover:text-foreground sm:h-10 sm:w-auto sm:border sm:border-border sm:bg-card sm:px-3.5 sm:text-foreground sm:hover:bg-surface-subtle"
-            >
-              <BarChart3
-                className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-brand-text"
-                aria-hidden="true"
-              />
-              <span className="hidden sm:inline">Insights</span>
-            </Button>
-          </IconTooltip>
-
-          <IconTooltip label="Refresh workspace" side="bottom">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleRefresh}
-              disabled={refreshing}
-              aria-label={refreshing ? "Syncing workspace" : "Refresh workspace"}
-              className="h-11 w-11 shrink-0 rounded-full p-0 text-muted-foreground hover:text-foreground sm:h-10 sm:w-auto sm:border sm:border-border sm:bg-card sm:px-4 sm:text-foreground sm:hover:bg-surface-subtle"
-            >
-              <RefreshCw
-                className={cn("h-4 w-4 sm:h-3.5 sm:w-3.5", refreshing && "animate-spin")}
-                aria-hidden="true"
-              />
-              <span className="hidden sm:inline">
-                {refreshing ? "Syncing..." : "Refresh"}
-              </span>
-            </Button>
-          </IconTooltip>
+      {source === "offline-cache" ? (
+        <div className="-mt-1 -mb-1.5 flex items-center">
+          <Badge variant="highlight" className="gap-1.5 py-0.5 px-2.5 text-[11px]">
+            <OfflineIcon className="h-3.5 w-3.5" aria-hidden="true" />
+            Offline
+          </Badge>
         </div>
-      </div>
+      ) : null}
 
       {/* Row 1: Unified Compact Statistics Strip */}
       <WorkspaceStatsBar
