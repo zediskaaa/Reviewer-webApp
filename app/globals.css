@@ -1667,3 +1667,292 @@
     clip-path: none !important;
   }
 }
+
+/* ============================================================================
+   Folionz Desktop-Exclusive Split-Screen Editorial Authentication Experience
+   (Preserves existing mobile, tablet, iPad, and installed app card layout)
+   ============================================================================ */
+.folio-auth-grid {
+  --auth-canvas: var(--background);
+  --auth-ink: var(--foreground);
+  --auth-input-bg: var(--card);
+  --auth-input-border: var(--input);
+  --auth-focus-ring: rgba(112, 84, 232, 0.22);
+  display: flex;
+  min-height: 100svh;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--auth-canvas);
+  color: var(--auth-ink);
+}
+
+.folio-auth-brand-panel,
+.folio-auth-desktop-topbar,
+.folio-auth-heading-desktop {
+  display: none;
+}
+
+.folio-auth-form-panel {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5rem 1rem;
+}
+
+.folio-auth-form-stage {
+  width: 100%;
+  max-width: 440px;
+}
+
+.folio-auth-shell-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.folio-auth-mobile-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 0.25rem;
+}
+
+.folio-auth-card-frame {
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border);
+  background-color: var(--card);
+  color: var(--card-foreground);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.folio-auth-card-header {
+  padding: 1.5rem 1.5rem 0.75rem;
+}
+
+.folio-auth-card-body {
+  padding: 0 1.5rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.folio-auth-footer {
+  margin-top: 1.25rem;
+}
+
+@keyframes folio-auth-panel-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.folio-auth-panel-switch {
+  animation: folio-auth-panel-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Desktop & Laptop Browsers ONLY (excludes phones, touch tablets/iPads, & installed app shells) */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .folio-auth-grid[data-app-shell="false"] {
+    --auth-canvas: #f8f6f9;
+    --auth-ink: #251c32;
+    --auth-input-bg: #ffffff;
+    --auth-input-border: rgba(37, 28, 50, 0.14);
+    --auth-focus-ring: rgba(139, 100, 199, 0.22);
+    display: grid;
+    grid-template-columns: minmax(420px, 49%) minmax(460px, 51%);
+    align-items: stretch;
+    justify-content: stretch;
+  }
+
+  .dark .folio-auth-grid[data-app-shell="false"] {
+    --auth-canvas: #111017;
+    --auth-ink: #f5f2fa;
+    --auth-input-bg: #181622;
+    --auth-input-border: rgba(245, 242, 250, 0.12);
+    --auth-focus-ring: rgba(166, 133, 232, 0.26);
+  }
+
+  .folio-auth-grid[data-app-shell="false"] .folio-auth-brand-panel {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1rem;
+    overflow: hidden;
+    padding: clamp(2rem, 4.2vw, 4rem);
+    background-color: #0d0c12;
+    color: #f5f2fa;
+    border-right: 1px solid rgba(245, 242, 250, 0.08);
+    /* Force calibrated dark-obsidian floating emblem tokens regardless of form theme */
+    --folio-mark-p1-top: rgba(154, 120, 242, 0.76);
+    --folio-mark-p1-mid: rgba(116, 80, 214, 0.66);
+    --folio-mark-p1-bot: rgba(84, 52, 182, 0.58);
+    --folio-mark-p1-edge: rgba(214, 194, 255, 0.24);
+    --folio-mark-p2-top: rgba(196, 168, 254, 0.9);
+    --folio-mark-p2-mid: rgba(148, 114, 240, 0.85);
+    --folio-mark-p2-bot: rgba(108, 74, 214, 0.84);
+    --folio-mark-p2-edge: rgba(232, 218, 255, 0.36);
+    --folio-mark-p3-top: #ffffff;
+    --folio-mark-p3-mid: #f3ecfe;
+    --folio-mark-p3-bot: #e2d4fc;
+    --folio-mark-p3-edge: rgba(255, 255, 255, 0.55);
+    --folio-mark-lobe-top: #dbc4fd;
+    --folio-mark-lobe-bot: #bfa0f8;
+  }
+
+  .folio-auth-grid[data-app-shell="false"] .folio-auth-brand-panel .folio-hero-aura {
+    background: radial-gradient(
+      circle at 52% 48%,
+      rgba(139, 98, 240, 0.46) 0%,
+      rgba(104, 64, 212, 0.22) 38%,
+      rgba(76, 44, 172, 0.06) 66%,
+      transparent 80%
+    );
+    filter: blur(46px);
+  }
+
+  .folio-auth-grid[data-app-shell="false"] .folio-auth-brand-panel .folio-hero-contact-shadow {
+    background: radial-gradient(
+      ellipse at center,
+      rgba(0, 0, 0, 0.8) 0%,
+      rgba(139, 100, 199, 0.26) 48%,
+      transparent 76%
+    );
+    filter: blur(18px);
+  }
+
+  .folio-auth-grid[data-app-shell="false"] .folio-auth-brand-ambient {
+    background:
+      radial-gradient(
+        ellipse 72% 54% at 48% 45%,
+        rgba(139, 100, 199, 0.18) 0%,
+        rgba(91, 63, 214, 0.06) 46%,
+        transparent 74%
+      ),
+      radial-gradient(
+        ellipse 60% 42% at 15% 100%,
+        rgba(166, 133, 232, 0.1) 0%,
+        transparent 68%
+      );
+  }
+
+  .folio-auth-grid[data-app-shell="false"] .folio-auth-form-panel {
+    position: relative;
+    min-height: 100svh;
+    padding: clamp(2.5rem, 5vh, 4rem) clamp(2.5rem, 5vw, 4.5rem);
+    background-color: var(--auth-canvas);
+  }
+
+  .folio-auth-grid[data-app-shell="false"] .folio-auth-desktop-topbar {
+    position: absolute;
+    top: clamp(1.25rem, 2.5vh, 2rem);
+    right: clamp(1.5rem, 3vw, 2.5rem);
+    display: flex;
+    align-items: center;
+  }
+
+  .folio-auth-grid[data-app-shell="false"] .folio-auth-form-stage {
+    max-width: 400px;
+  }
+
+  .folio-auth-grid[data-app-shell="false"] .folio-auth-mobile-header,
+  .folio-auth-grid[data-app-shell="false"] .folio-auth-heading-mobile {
+    display: none;
+  }
+
+  .folio-auth-grid[data-app-shell="false"] .folio-auth-heading-desktop {
+    display: block;
+  }
+
+  /* Cardless refined editorial form surface on desktop */
+  .folio-auth-grid[data-app-shell="false"] .folio-auth-card-frame {
+    border: none;
+    background-color: transparent;
+    box-shadow: none;
+    border-radius: 0;
+  }
+
+  .folio-auth-grid[data-app-shell="false"] .folio-auth-card-header {
+    padding: 0 0 1.75rem;
+  }
+
+  .folio-auth-grid[data-app-shell="false"] .folio-auth-card-body {
+    padding: 0;
+    gap: 1.25rem;
+  }
+
+  .folio-auth-grid[data-app-shell="false"] .folio-auth-card-body input[type="email"],
+  .folio-auth-grid[data-app-shell="false"] .folio-auth-card-body input[type="password"],
+  .folio-auth-grid[data-app-shell="false"] .folio-auth-card-body input[type="text"] {
+    height: 46px;
+    border-radius: 13px;
+    background-color: var(--auth-input-bg);
+    border-color: var(--auth-input-border);
+    transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+  }
+
+  .folio-auth-grid[data-app-shell="false"] .folio-auth-card-body input:focus-visible {
+    outline: none;
+    border-color: var(--ring);
+    box-shadow: 0 0 0 3px var(--auth-focus-ring);
+  }
+
+  .folio-auth-grid[data-app-shell="false"] .folio-auth-card-body button[type="submit"] {
+    min-height: 48px;
+    border-radius: 9999px;
+    font-size: 0.9375rem;
+  }
+
+  .folio-auth-grid[data-app-shell="false"] .folio-auth-footer {
+    margin-top: 1.75rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid rgba(37, 28, 50, 0.09);
+  }
+
+  .dark .folio-auth-grid[data-app-shell="false"] .folio-auth-footer {
+    border-top-color: rgba(245, 242, 250, 0.09);
+  }
+}
+
+@media (min-width: 1360px) and (hover: hover) and (pointer: fine) {
+  .folio-auth-grid[data-app-shell="false"] {
+    grid-template-columns: minmax(520px, 52%) minmax(500px, 48%);
+  }
+}
+
+/* Short desktop / laptop display safeguard (e.g., 1280x720, 1366x768, 125%–150% zoom) */
+@media (min-width: 1024px) and (max-height: 700px) and (hover: hover) and (pointer: fine) {
+  .folio-auth-grid[data-app-shell="false"] .folio-auth-brand-panel {
+    padding-block: 1.5rem;
+    gap: 0.5rem;
+  }
+
+  .folio-auth-grid[data-app-shell="false"] .folio-auth-brand-panel .folio-hero-stage {
+    height: clamp(144px, 25vh, 210px);
+    width: clamp(144px, 25vh, 210px);
+  }
+
+  .folio-auth-grid[data-app-shell="false"] .folio-auth-brand-panel .folio-hero-rig {
+    height: clamp(124px, 21vh, 178px);
+    width: clamp(124px, 21vh, 178px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .folio-auth-panel-switch {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

@@ -12,6 +12,7 @@ import type { LegalDocId } from "@/lib/legal/policies";
 import type { z } from "zod";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { PasswordInput } from "@/components/auth/password-input";
+import { ErrorIcon } from "@/components/icons/folion-icons";
 import { LegalCenterDialog } from "@/components/legal/legal-center-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -67,12 +68,13 @@ export default function RegisterPage() {
   return (
     <AuthShell
       title="Create account"
+      desktopTitle="Create an account."
       footer={
         <>
           Already have an account?{" "}
           <Link
             href="/login"
-            className="font-medium text-brand-text hover:underline"
+            className="font-medium text-brand-text hover:underline underline-offset-4"
           >
             Sign in
           </Link>
@@ -82,9 +84,10 @@ export default function RegisterPage() {
       {formError ? (
         <div
           role="alert"
-          className="rounded-[14px] border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive-text"
+          className="flex items-start gap-2.5 rounded-[14px] border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive-text"
         >
-          {formError}
+          <ErrorIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{formError}</span>
         </div>
       ) : null}
 

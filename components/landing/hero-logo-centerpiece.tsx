@@ -16,6 +16,8 @@ import { cn } from "@/lib/utils";
 
 export interface HeroLogoCenterpieceProps {
   className?: string;
+  /** "hero" scales generously for landing pages; "auth" uses viewport-height-safe sizing for split-screen desktop login. */
+  variant?: "hero" | "auth";
 }
 
 /**
@@ -45,7 +47,10 @@ const PAGE_3_LOWER_LOBE_PATH =
  * lighting, true Z-depth parallax separation across all three folded folio
  * planes, critically-damped cursor perspective, and viewport-aware rAF pausing.
  */
-export function HeroLogoCenterpiece({ className }: HeroLogoCenterpieceProps) {
+export function HeroLogoCenterpiece({
+  className,
+  variant = "hero",
+}: HeroLogoCenterpieceProps) {
   const uid = React.useId().replace(/:/g, "");
   const stageRef = React.useRef<HTMLDivElement | null>(null);
   const rigRef = React.useRef<HTMLDivElement | null>(null);
@@ -240,7 +245,10 @@ export function HeroLogoCenterpiece({ className }: HeroLogoCenterpieceProps) {
       role="img"
       aria-label="folionz official three-page folded emblem"
       className={cn(
-        "folio-hero-stage relative mx-auto flex h-[320px] w-[320px] select-none items-center justify-center sm:h-[400px] sm:w-[400px] lg:h-[460px] lg:w-[460px]",
+        "folio-hero-stage relative mx-auto flex select-none items-center justify-center",
+        variant === "auth"
+          ? "h-[clamp(192px,31vh,316px)] w-[clamp(192px,31vh,316px)]"
+          : "h-[320px] w-[320px] sm:h-[400px] sm:w-[400px] lg:h-[460px] lg:w-[460px]",
         className
       )}
     >
@@ -258,7 +266,12 @@ export function HeroLogoCenterpiece({ className }: HeroLogoCenterpieceProps) {
       {/* Layer 1: Subtle Grounded Ambient Shadow beneath floating sculpture */}
       <div
         aria-hidden="true"
-        className="folio-hero-shadow-enter pointer-events-none absolute bottom-4 sm:bottom-6 flex w-[180px] sm:w-[230px] justify-center"
+        className={cn(
+          "folio-hero-shadow-enter pointer-events-none absolute flex justify-center",
+          variant === "auth"
+            ? "bottom-2 w-[clamp(132px,21vh,196px)]"
+            : "bottom-4 sm:bottom-6 w-[180px] sm:w-[230px]"
+        )}
       >
         <div
           ref={shadowRef}
@@ -271,7 +284,12 @@ export function HeroLogoCenterpiece({ className }: HeroLogoCenterpieceProps) {
         {/* Interactive 3D Perspective Rig (True Z-separated official 3-page planes) */}
         <div
           ref={rigRef}
-          className="folio-hero-rig relative h-[270px] w-[270px] sm:h-[340px] sm:w-[340px] lg:h-[388px] lg:w-[388px] will-change-transform"
+          className={cn(
+            "folio-hero-rig relative will-change-transform",
+            variant === "auth"
+              ? "h-[clamp(160px,26vh,268px)] w-[clamp(160px,26vh,268px)]"
+              : "h-[270px] w-[270px] sm:h-[340px] sm:w-[340px] lg:h-[388px] lg:w-[388px]"
+          )}
         >
           {/* Plane 1: Back Folded Folio Page (deepest Z-plane) */}
           <svg

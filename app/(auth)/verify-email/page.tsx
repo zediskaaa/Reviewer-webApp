@@ -3,8 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AlertCircle, CheckCircle2 } from "lucide-react";
-import { MailIcon } from "@/components/icons/folion-icons";
+import { ErrorIcon, MailIcon, SuccessIcon } from "@/components/icons/folion-icons";
 import { resendVerificationAction } from "@/features/auth/actions";
 import { forgotPasswordSchema } from "@/lib/validation/schemas";
 import { useResendCooldown } from "@/hooks/use-resend-cooldown";
@@ -71,12 +70,13 @@ function VerifyEmailContent() {
   return (
     <AuthShell
       title="Verify your email"
+      desktopTitle="Verify your email."
       footer={
         <>
           Already verified?{" "}
           <Link
             href="/login"
-            className="font-medium text-brand-text hover:underline"
+            className="font-medium text-brand-text hover:underline underline-offset-4"
           >
             Sign in
           </Link>
@@ -89,7 +89,7 @@ function VerifyEmailContent() {
             role="alert"
             className="flex items-start gap-2.5 rounded-[14px] border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive-text"
           >
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <ErrorIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
               That verification link is invalid or has expired. Request a new link
               below.
@@ -117,7 +117,7 @@ function VerifyEmailContent() {
           role="status"
           className="flex items-start gap-2.5 rounded-[14px] border border-success/30 bg-success-soft px-4 py-3 text-sm text-success-text"
         >
-          <CheckCircle2
+          <SuccessIcon
             className="mt-0.5 h-4 w-4 shrink-0"
             aria-hidden="true"
           />
@@ -128,9 +128,10 @@ function VerifyEmailContent() {
       {errorMessage ? (
         <div
           role="alert"
-          className="rounded-[14px] border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive-text"
+          className="flex items-start gap-2.5 rounded-[14px] border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive-text"
         >
-          {errorMessage}
+          <ErrorIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{errorMessage}</span>
         </div>
       ) : null}
 
@@ -176,9 +177,7 @@ export default function VerifyEmailPage() {
   return (
     <React.Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-background p-4">
-          <Skeleton className="h-[380px] w-full max-w-[440px] rounded-[24px]" />
-        </div>
+        <Skeleton className="h-[340px] w-full rounded-[22px]" />
       }
     >
       <VerifyEmailContent />

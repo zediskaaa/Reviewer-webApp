@@ -12,6 +12,7 @@ import { notifySuccess } from "@/lib/ui/toast";
 import type { z } from "zod";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { PasswordInput } from "@/components/auth/password-input";
+import { ErrorIcon } from "@/components/icons/folion-icons";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 
@@ -58,12 +59,13 @@ export default function ResetPasswordPage() {
   return (
     <AuthShell
       title="Reset password"
+      desktopTitle="Choose a new password."
       footer={
         <>
           Need a fresh link?{" "}
           <Link
             href="/forgot-password"
-            className="font-medium text-brand-text hover:underline"
+            className="font-medium text-brand-text hover:underline underline-offset-4"
           >
             Request password reset
           </Link>
@@ -73,9 +75,10 @@ export default function ResetPasswordPage() {
       {formError ? (
         <div
           role="alert"
-          className="rounded-[14px] border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive-text"
+          className="flex items-start gap-2.5 rounded-[14px] border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive-text"
         >
-          {formError}
+          <ErrorIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{formError}</span>
         </div>
       ) : null}
 

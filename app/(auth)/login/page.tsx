@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CheckCircle2 } from "lucide-react";
+import { ErrorIcon, SuccessIcon } from "@/components/icons/folion-icons";
 import { createClient } from "@/lib/supabase/client";
 import {
   isAdminUser,
@@ -115,12 +115,13 @@ function LoginFormContent() {
   return (
     <AuthShell
       title="Sign in"
+      desktopTitle="Welcome back."
       footer={
         <>
           Don&apos;t have an account?{" "}
           <Link
             href="/register"
-            className="font-medium text-brand-text hover:underline"
+            className="font-medium text-brand-text hover:underline underline-offset-4"
           >
             Create an account
           </Link>
@@ -132,7 +133,7 @@ function LoginFormContent() {
           role="status"
           className="flex items-start gap-2.5 rounded-[14px] border border-success/30 bg-success-soft px-4 py-3 text-sm text-success-text"
         >
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <SuccessIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>Your password has been updated. Sign in with your new password.</span>
         </div>
       ) : null}
@@ -140,9 +141,10 @@ function LoginFormContent() {
       {formError ? (
         <div
           role="alert"
-          className="rounded-[14px] border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive-text"
+          className="flex items-start gap-2.5 rounded-[14px] border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive-text"
         >
-          {formError}
+          <ErrorIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{formError}</span>
         </div>
       ) : null}
 
@@ -254,9 +256,7 @@ export default function LoginPage() {
   return (
     <React.Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-background p-4">
-          <Skeleton className="h-[420px] w-full max-w-[440px] rounded-[24px]" />
-        </div>
+        <Skeleton className="h-[380px] w-full rounded-[22px]" />
       }
     >
       <LoginFormContent />
