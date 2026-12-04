@@ -175,12 +175,13 @@ export function GlobalSearch({ className }: { className?: string }) {
     <div ref={containerRef} className={cn("relative w-full min-w-0", className)}>
       <div className="relative flex w-full min-w-0 items-center">
         <Search
-          className="pointer-events-none absolute left-3.5 h-4 w-4 shrink-0 text-subtle-foreground"
+          className="pointer-events-none absolute left-3 sm:left-3.5 h-4 w-4 shrink-0 text-subtle-foreground"
           aria-hidden="true"
         />
         <input
           ref={inputRef}
           type="search"
+          size={1}
           role="combobox"
           aria-expanded={showPopover}
           aria-controls="global-search-results"
@@ -194,8 +195,8 @@ export function GlobalSearch({ className }: { className?: string }) {
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
           className={cn(
-            "h-11 lg:h-10 w-full min-w-0 rounded-full border border-border bg-card pl-10 text-sm text-foreground placeholder:text-subtle-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-brand",
-            query ? "pr-10" : "pr-3.5 md:pr-16"
+            "h-10 min-[360px]:h-11 lg:h-10 w-full min-w-0 rounded-full border border-border bg-card pl-9 sm:pl-10 text-sm text-foreground placeholder:text-subtle-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-brand",
+            query ? "pr-9 sm:pr-10" : "pr-3 sm:pr-3.5 md:pr-16"
           )}
         />
         {query ? (

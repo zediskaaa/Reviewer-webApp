@@ -51,15 +51,15 @@ export function AppHeader({ onOpenMobileNav }: AppHeaderProps) {
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-background/92 backdrop-blur-sm transition-colors duration-200">
-      <div className="flex min-h-16 flex-wrap items-center gap-x-2 gap-y-2.5 px-3 py-2.5 sm:gap-x-2.5 sm:px-6 lg:h-16 lg:flex-nowrap lg:gap-x-3 lg:px-8 lg:py-0">
+      <div className="flex h-16 flex-nowrap items-center gap-1.5 px-2.5 min-[360px]:gap-2 min-[360px]:px-3 sm:gap-2.5 sm:px-6 lg:gap-3 lg:px-8">
         {/* Left brand / route cluster */}
-        <div className="flex shrink-0 items-center gap-2 sm:gap-2.5 min-w-0">
+        <div className="flex shrink-0 items-center gap-1.5 min-[360px]:gap-2 sm:gap-2.5">
           <Button
             variant="outline"
             size="icon"
             onClick={onOpenMobileNav}
             aria-label="Open navigation menu"
-            className="lg:hidden h-11 w-11 shrink-0"
+            className="lg:hidden h-10 w-10 min-[360px]:h-11 min-[360px]:w-11 shrink-0"
           >
             <Menu className="h-5 w-5" aria-hidden="true" />
           </Button>
@@ -67,7 +67,7 @@ export function AppHeader({ onOpenMobileNav }: AppHeaderProps) {
             href="/"
             prefetch={false}
             aria-label="Folion home"
-            className="inline-flex min-h-11 items-center gap-2 lg:hidden shrink-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-h-10 min-[360px]:min-h-11 items-center gap-2 lg:hidden shrink-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <BrandMark size="sm" />
             <span className="hidden md:inline text-[17px] font-bold tracking-[-0.03em] text-foreground">
@@ -79,19 +79,19 @@ export function AppHeader({ onOpenMobileNav }: AppHeaderProps) {
           </span>
         </div>
 
-        {/* Dynamic responsive search bar: full-width second row below 360px, flex-1 on >= 360px */}
-        <div className="order-last basis-full min-[360px]:order-none min-[360px]:basis-auto min-[360px]:flex-1 min-w-0 lg:ml-auto lg:max-w-xl">
+        {/* Single-row dynamic search bar: always stays inline alongside left/right controls */}
+        <div className="flex-1 min-w-0 lg:ml-auto lg:max-w-xl">
           <GlobalSearch />
         </div>
 
         {/* Right contextual action + theme controls */}
-        <div className="flex shrink-0 items-center gap-2 sm:gap-2.5 max-[359px]:ml-auto">
+        <div className="flex shrink-0 items-center gap-1.5 min-[360px]:gap-2 sm:gap-2.5">
           {contextualAction ? (
             <Button
               size="sm"
               onClick={contextualAction.onClick}
               aria-label={contextualAction.label}
-              className="h-11 w-11 p-0 sm:w-auto sm:px-4 lg:h-10 shrink-0"
+              className="h-10 w-10 min-[360px]:h-11 min-[360px]:w-11 p-0 sm:w-auto sm:px-4 lg:h-10 shrink-0"
             >
               <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">{contextualAction.label}</span>
@@ -105,7 +105,7 @@ export function AppHeader({ onOpenMobileNav }: AppHeaderProps) {
               size="icon"
               onClick={toggleTheme}
               aria-label={themeToggleLabel}
-              className="h-11 w-11 lg:h-10 lg:w-10 shrink-0"
+              className="h-10 w-10 min-[360px]:h-11 min-[360px]:w-11 lg:h-10 lg:w-10 shrink-0"
             >
               {mounted && resolvedTheme === "dark" ? (
                 <Sun className="h-4 w-4" aria-hidden="true" />
