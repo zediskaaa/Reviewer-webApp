@@ -26,14 +26,20 @@ import { notifyError, notifyInfo, notifySuccess } from "@/lib/ui/toast";
 import {
   QUESTION_TYPES,
   QUESTION_TYPE_LABELS,
+  type QuestionRecord,
   type QuestionType,
 } from "@/types/database";
+import {
+  clampQuestionCount,
+  computeQuestionCountBounds,
+} from "@/lib/quiz/question-count";
 import type {
   ActiveQuizSession,
   CompletedQuizReport,
   QuizConfig,
   QuizMode,
 } from "@/types/quiz";
+import { QuestionCountSelector } from "@/components/quiz/question-count-selector";
 import { QuizPlayer } from "@/components/quiz/quiz-player";
 import { QuizResults } from "@/components/quiz/quiz-results";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -58,7 +64,6 @@ import {
 } from "@/components/layout/page-header";
 import { cn, formatDuration, formatRelativeDate } from "@/lib/utils";
 
-const QUESTION_COUNT_OPTIONS = [5, 10, 15, 20, 30, 50];
 const TIME_LIMIT_OPTIONS: Array<{ label: string; value: string }> = [
   { label: "No time limit", value: "none" },
   { label: "5 minutes", value: "5" },
@@ -116,6 +121,11 @@ function PracticeQuizContent() {
   const [sessionDismissed, setSessionDismissed] = React.useState(false);
   const [completedReport, setCompletedReport] =
     React.useState<CompletedQuizReport | null>(null);
+  const [scopedTypeBank, setScopedTypeBank] = React.useState<{
+    scopeKey: string;
+    questions: QuestionRecord[];
+    failed: boolean;
+  } | null>(null);
   const autoLaunchDoneRef = React.useRef(false);
 
   const initialTopicObj =
@@ -252,12 +262,97 @@ function PracticeQuizContent() {
     return availableTopics.map((t) => t.id);
   }, [selectedTopicIds, availableTopics]);
 
-  const estimatedAvailableQuestions = React.useMemo(() => {
+  const effectiveScopeKey = React.useMemo(
+    () => [...effectiveTopicIds].sort().join(","),
+    [effectiveTopicIds]
+  );
+
+  const catalogTopicQuestionTotal = React.useMemo(() => {
     return effectiveTopicIds.reduce(
       (sum, tid) => sum + (questionCountByTopic.get(tid) ?? 0),
       0
     );
   }, [effectiveTopicIds, questionCountByTopic]);
+
+  const allTypesSelected = selectedTypes.length === QUESTION_TYPES.length;
+  const hasScopedBankForCurrentScope =
+    scopedTypeBank !== null && scopedTypeBank.scopeKey === effectiveScopeKey;
+  const isLoadingTypeAvailability =
+    !allTypesSelected &&
+    catalogTopicQuestionTotal > 0 &&
+    !hasScopedBankForCurrentScope;
+
+  // Hydrate cached/scoped topic questions only when question-type filtering narrows the scope
+  // (reuses IndexedDB cache with zero refetches while dragging slider or changing question count)
+  React.useEffect(() => {
+    if (
+      allTypesSelected ||
+      !catalog ||
+      catalogTopicQuestionTotal === 0 ||
+      effectiveTopicIds.length === 0 ||
+      hasScopedBankForCurrentScope
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+    void loadQuestionsForTopics(userId, effectiveTopicIds, catalog)
+      .then(({ questions }) => {
+        if (cancelled) return;
+        setScopedTypeBank({
+          scopeKey: effectiveScopeKey,
+          questions,
+          failed: false,
+        });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setScopedTypeBank({
+          scopeKey: effectiveScopeKey,
+          questions: [],
+          failed: true,
+        });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    allTypesSelected,
+    catalog,
+    catalogTopicQuestionTotal,
+    effectiveScopeKey,
+    effectiveTopicIds,
+    hasScopedBankForCurrentScope,
+    userId,
+  ]);
+
+  const availableEligibleQuestions = React.useMemo(() => {
+    if (catalogTopicQuestionTotal === 0) return 0;
+    if (allTypesSelected) return catalogTopicQuestionTotal;
+    if (hasScopedBankForCurrentScope && scopedTypeBank && !scopedTypeBank.failed) {
+      return scopedTypeBank.questions.filter((q) =>
+        selectedTypes.includes(q.type)
+      ).length;
+    }
+    return catalogTopicQuestionTotal;
+  }, [
+    allTypesSelected,
+    catalogTopicQuestionTotal,
+    hasScopedBankForCurrentScope,
+    scopedTypeBank,
+    selectedTypes,
+  ]);
+
+  const countBounds = React.useMemo(
+    () => computeQuestionCountBounds(availableEligibleQuestions),
+    [availableEligibleQuestions]
+  );
+
+  const effectiveQuestionCount = clampQuestionCount(
+    questionCount,
+    countBounds.maximumQuestions
+  );
 
   const handleSubjectChange = (nextSubject: string) => {
     setSubjectOverride(nextSubject);
@@ -289,6 +384,13 @@ function PracticeQuizContent() {
     if (starting) return;
     if (effectiveTopicIds.length === 0) {
       notifyError("No topics available for the selected subject.");
+      return;
+    }
+    if (!countBounds.hasQuestions || effectiveQuestionCount <= 0) {
+      notifyError(
+        "No eligible questions",
+        "Adjust your subject, topics, or question types to include at least one question."
+      );
       return;
     }
 
@@ -331,7 +433,7 @@ function PracticeQuizContent() {
         subjectId,
         topicIds: effectiveTopicIds,
         questionTypes: selectedTypes,
-        questionCount: Math.min(questionCount, matching.length),
+        questionCount: Math.min(effectiveQuestionCount, matching.length),
         randomizeOrder,
         shuffleChoices,
         timeLimitMinutes,
@@ -571,42 +673,21 @@ function PracticeQuizContent() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="quiz-subject-select">Subject</Label>
-                <Select value={subjectId} onValueChange={handleSubjectChange}>
-                  <SelectTrigger id="quiz-subject-select" className="h-11 sm:h-10">
-                    <SelectValue placeholder="Choose subject" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All subjects</SelectItem>
-                    {catalog.subjects.map((subject) => (
-                      <SelectItem key={subject.id} value={subject.id}>
-                        {subject.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="quiz-count-select">Number of questions</Label>
-                <Select
-                  value={String(questionCount)}
-                  onValueChange={(v) => setQuestionCountOverride(Number(v))}
-                >
-                  <SelectTrigger id="quiz-count-select" className="h-11 sm:h-10">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {QUESTION_COUNT_OPTIONS.map((count) => (
-                      <SelectItem key={count} value={String(count)}>
-                        Up to {count} questions
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+            <div className="space-y-2">
+              <Label htmlFor="quiz-subject-select">Subject</Label>
+              <Select value={subjectId} onValueChange={handleSubjectChange}>
+                <SelectTrigger id="quiz-subject-select" className="h-11 sm:h-10">
+                  <SelectValue placeholder="Choose subject" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All subjects</SelectItem>
+                  {catalog.subjects.map((subject) => (
+                    <SelectItem key={subject.id} value={subject.id}>
+                      {subject.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             {availableTopics.length > 0 ? (
@@ -686,6 +767,13 @@ function PracticeQuizContent() {
               </div>
             </div>
 
+            <QuestionCountSelector
+              value={effectiveQuestionCount}
+              availableCount={availableEligibleQuestions}
+              loadingAvailability={isLoadingTypeAvailability}
+              onChange={(nextCount) => setQuestionCountOverride(nextCount)}
+            />
+
             <div className="grid grid-cols-1 gap-4 border-t border-border pt-5 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="quiz-timer-select">Optional time limit</Label>
@@ -737,15 +825,28 @@ function PracticeQuizContent() {
 
             <div className="flex flex-col gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-sm text-muted-foreground tabular-nums">
-                {estimatedAvailableQuestions}{" "}
-                {estimatedAvailableQuestions === 1 ? "question" : "questions"} in
-                selected scope
+                {countBounds.hasQuestions ? (
+                  <>
+                    Session of{" "}
+                    <span className="font-medium text-foreground">
+                      {effectiveQuestionCount}
+                    </span>{" "}
+                    {effectiveQuestionCount === 1 ? "question" : "questions"} from{" "}
+                    {countBounds.totalAvailable} eligible
+                  </>
+                ) : (
+                  "No eligible questions match the selected filters"
+                )}
               </p>
               <Button
                 size="lg"
                 loading={starting}
                 loadingText="Preparing quiz..."
-                disabled={estimatedAvailableQuestions === 0}
+                disabled={
+                  !countBounds.hasQuestions ||
+                  effectiveQuestionCount <= 0 ||
+                  isLoadingTypeAvailability
+                }
                 onClick={handleStartQuiz}
                 className="w-full sm:w-auto min-h-[44px] min-w-[180px]"
               >
