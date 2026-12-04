@@ -1,6 +1,9 @@
 import { prefersReducedMotion } from "@/lib/ui/motion";
 
 const DEFAULT_HEADER_OFFSET_PX = 76;
+const WHEEL_LINE_HEIGHT_PX = 36;
+const WHEEL_DAMPING = 8.5;
+const WHEEL_SETTLE_EPSILON_PX = 0.35;
 
 const SCROLL_INTERRUPT_KEYS = new Set([
   "ArrowUp",
@@ -20,22 +23,24 @@ export interface SmoothScrollCallbacks {
 let activeScrollRafId: number | null = null;
 let cleanupActiveScroll: (() => void) | null = null;
 let activeInterruptCallback: (() => void) | null = null;
+let cancelManualWheelMomentum: (() => void) | null = null;
 
 /**
- * Refined cubic ease-in-out curve for calm, natural editorial scrolling.
+ * Refined quartic ease-in-out curve for calm, velvety editorial scrolling
+ * with gentle acceleration and feather-soft landing deceleration.
  */
 export function easeEditorialScroll(t: number): number {
   const clamped = Math.max(0, Math.min(1, t));
   return clamped < 0.5
-    ? 4 * clamped * clamped * clamped
-    : 1 - Math.pow(-2 * clamped + 2, 3) / 2;
+    ? 8 * clamped * clamped * clamped * clamped
+    : 1 - Math.pow(-2 * clamped + 2, 4) / 2;
 }
 
 /**
- * Computes a visibly smooth scroll duration scaled to travel distance:
- * - Standard motion: 520ms–920ms for fluid acceleration and deceleration.
- * - Reduced motion (e.g. Windows animation toggle off): brisk, comfortable
- *   240ms–340ms glide on explicit click rather than an abrupt 0ms teleport.
+ * Computes a calm, visibly smooth editorial scroll duration scaled to travel distance:
+ * - Standard motion: 820ms–1360ms for unhurried, Apple-like section gliding.
+ * - Reduced motion (e.g. Windows OS animation toggle off): 580ms–880ms smooth glide
+ *   on explicit nav-link clicks so scrolling still feels calm rather than rushed.
  */
 export function computeSmoothScrollDuration(
   distancePx: number,
@@ -44,9 +49,49 @@ export function computeSmoothScrollDuration(
   const abs = Math.abs(distancePx);
   if (abs < 4) return 0;
   if (reducedMotion) {
-    return Math.round(Math.max(240, Math.min(340, 220 + abs * 0.05)));
+    return Math.round(Math.max(580, Math.min(880, 520 + abs * 0.16)));
   }
-  return Math.round(Math.max(520, Math.min(920, 440 + abs * 0.24)));
+  return Math.round(Math.max(820, Math.min(1360, 740 + abs * 0.28)));
+}
+
+/**
+ * Normalizes `WheelEvent.deltaY` across pixel, line (Firefox/Windows mouse),
+ * and page modes into consistent CSS pixels.
+ */
+export function normalizeWheelDeltaY(
+  deltaY: number,
+  deltaMode: number,
+  viewportHeight: number
+): number {
+  if (deltaMode === 1) {
+    return deltaY * WHEEL_LINE_HEIGHT_PX;
+  }
+  if (deltaMode === 2) {
+    return deltaY * Math.max(320, viewportHeight * 0.85);
+  }
+  return deltaY;
+}
+
+/**
+ * Framerate-independent exponential damping step for silky manual wheel scrolling.
+ */
+export function stepSmoothWheelScroll(
+  currentY: number,
+  targetY: number,
+  dtSec: number,
+  damping: number = WHEEL_DAMPING
+): { nextY: number; settled: boolean } {
+  const diff = targetY - currentY;
+  if (Math.abs(diff) <= WHEEL_SETTLE_EPSILON_PX) {
+    return { nextY: targetY, settled: true };
+  }
+  const safeDt = Math.max(0.001, Math.min(0.05, dtSec));
+  const alpha = 1 - Math.exp(-damping * safeDt);
+  const nextY = currentY + diff * alpha;
+  if (Math.abs(targetY - nextY) <= WHEEL_SETTLE_EPSILON_PX) {
+    return { nextY: targetY, settled: true };
+  }
+  return { nextY, settled: false };
 }
 
 /**
@@ -79,6 +124,33 @@ function setImmediateWindowScrollY(y: number): void {
   }
 }
 
+function hasScrollableVerticalAncestor(
+  target: EventTarget | null,
+  deltaY: number
+): boolean {
+  if (typeof Element === "undefined" || !(target instanceof Element)) {
+    return false;
+  }
+  let el: Element | null = target;
+  while (el && el !== document.body && el !== document.documentElement) {
+    const style = window.getComputedStyle(el);
+    const overflowY = style.overflowY;
+    if (
+      (overflowY === "auto" || overflowY === "scroll" || overflowY === "overlay") &&
+      el.scrollHeight > el.clientHeight + 2
+    ) {
+      const canScrollDown =
+        deltaY > 0 && el.scrollTop + el.clientHeight < el.scrollHeight - 1;
+      const canScrollUp = deltaY < 0 && el.scrollTop > 1;
+      if (canScrollDown || canScrollUp) {
+        return true;
+      }
+    }
+    el = el.parentElement;
+  }
+  return false;
+}
+
 export function cancelActiveSmoothScroll(notifyInterrupt = false): void {
   if (typeof window !== "undefined" && activeScrollRafId !== null) {
     window.cancelAnimationFrame(activeScrollRafId);
@@ -96,6 +168,154 @@ export function cancelActiveSmoothScroll(notifyInterrupt = false): void {
 }
 
 /**
+ * Attaches a lightweight, zero-dependency, framerate-independent smooth wheel
+ * scroller strictly for the public landing page.
+ *
+ * - Converts stepped desktop mouse-wheel ticks into silky damped inertia.
+ * - Preserves pinch-zoom (`ctrlKey`/`metaKey`), horizontal trackpad gestures,
+ *   inner scrollable elements, native scrollbar dragging, touch swipes, and
+ *   keyboard scrolling without hijacking.
+ * - Hands off seamlessly whenever programmatic navbar scrolling starts or is
+ *   interrupted by the user's wheel.
+ */
+export function attachEditorialWheelScroll(): () => void {
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return () => {};
+  }
+
+  let rafId: number | null = null;
+  let currentY = window.scrollY || window.pageYOffset || 0;
+  let targetY = currentY;
+  let lastTimestamp: number | null = null;
+  let previousInlineScrollBehavior: string | null = null;
+
+  const stopWheelLoop = () => {
+    if (rafId !== null) {
+      window.cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    lastTimestamp = null;
+    if (previousInlineScrollBehavior !== null) {
+      document.documentElement.style.scrollBehavior =
+        previousInlineScrollBehavior;
+      previousInlineScrollBehavior = null;
+    }
+  };
+
+  cancelManualWheelMomentum = stopWheelLoop;
+
+  const tick = (now: number) => {
+    const dtSec = lastTimestamp === null ? 1 / 60 : (now - lastTimestamp) / 1000;
+    lastTimestamp = now;
+
+    const maxScroll = Math.max(
+      0,
+      document.documentElement.scrollHeight - window.innerHeight
+    );
+    targetY = Math.max(0, Math.min(maxScroll, targetY));
+
+    const { nextY, settled } = stepSmoothWheelScroll(
+      currentY,
+      targetY,
+      dtSec,
+      WHEEL_DAMPING
+    );
+    currentY = nextY;
+    setImmediateWindowScrollY(currentY);
+
+    if (settled) {
+      stopWheelLoop();
+    } else {
+      rafId = window.requestAnimationFrame(tick);
+    }
+  };
+
+  const handleWheel = (event: WheelEvent) => {
+    // Allow browser zoom and horizontal-dominant gestures natively
+    if (event.ctrlKey || event.metaKey || event.defaultPrevented) return;
+    if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+
+    const deltaPx = normalizeWheelDeltaY(
+      event.deltaY,
+      event.deltaMode,
+      window.innerHeight
+    );
+    if (Math.abs(deltaPx) < 0.01) return;
+
+    // Never hijack nested scrollable panels
+    if (hasScrollableVerticalAncestor(event.target, deltaPx)) return;
+
+    const maxScroll = Math.max(
+      0,
+      document.documentElement.scrollHeight - window.innerHeight
+    );
+    if (maxScroll <= 0) return;
+
+    // Yield immediately from any active programmatic nav scroll without a jump
+    if (activeScrollRafId !== null) {
+      cancelActiveSmoothScroll(true);
+    }
+
+    event.preventDefault();
+
+    const liveY = window.scrollY || window.pageYOffset || 0;
+    if (rafId === null) {
+      currentY = liveY;
+      targetY = liveY;
+      previousInlineScrollBehavior =
+        document.documentElement.style.scrollBehavior;
+      document.documentElement.style.scrollBehavior = "auto";
+    }
+
+    targetY = Math.max(0, Math.min(maxScroll, targetY + deltaPx));
+
+    if (rafId === null) {
+      lastTimestamp = null;
+      rafId = window.requestAnimationFrame(tick);
+    }
+  };
+
+  const handleKeyDown = (event: KeyboardEvent) => {
+    if (SCROLL_INTERRUPT_KEYS.has(event.key)) {
+      stopWheelLoop();
+    }
+  };
+
+  const handlePointerDown = (event: PointerEvent) => {
+    // Stop wheel momentum immediately if user grabs the native vertical scrollbar
+    if (event.clientX >= document.documentElement.clientWidth) {
+      stopWheelLoop();
+    }
+  };
+
+  const handleTouchStart = () => {
+    stopWheelLoop();
+  };
+
+  const handleWindowBlur = () => {
+    stopWheelLoop();
+  };
+
+  window.addEventListener("wheel", handleWheel, { passive: false });
+  window.addEventListener("keydown", handleKeyDown, { passive: true });
+  window.addEventListener("pointerdown", handlePointerDown, { passive: true });
+  window.addEventListener("touchstart", handleTouchStart, { passive: true });
+  window.addEventListener("blur", handleWindowBlur);
+
+  return () => {
+    stopWheelLoop();
+    if (cancelManualWheelMomentum === stopWheelLoop) {
+      cancelManualWheelMomentum = null;
+    }
+    window.removeEventListener("wheel", handleWheel);
+    window.removeEventListener("keydown", handleKeyDown);
+    window.removeEventListener("pointerdown", handlePointerDown);
+    window.removeEventListener("touchstart", handleTouchStart);
+    window.removeEventListener("blur", handleWindowBlur);
+  };
+}
+
+/**
  * Animates vertical window scroll smoothly to `targetY` (or a live target resolver)
  * using `requestAnimationFrame` while temporarily disabling CSS `scroll-behavior`
  * on `<html>` so frames glide cleanly without double-smoothing or snapping.
@@ -108,6 +328,7 @@ export function smoothScrollToY(
 ): void {
   if (typeof window === "undefined" || typeof document === "undefined") return;
 
+  cancelManualWheelMomentum?.();
   cancelActiveSmoothScroll(false);
 
   const resolveDestination = (): number => {

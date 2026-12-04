@@ -24,11 +24,14 @@ import {
 import { checkQuestionAnswer } from "@/lib/quiz/checker";
 import { HIGHLIGHT_PRESETS } from "@/lib/rich-text/schema";
 import {
+  attachEditorialWheelScroll,
   cancelActiveSmoothScroll,
   computeSectionScrollTarget,
   computeSmoothScrollDuration,
   easeEditorialScroll,
+  normalizeWheelDeltaY,
   smoothScrollToY,
+  stepSmoothWheelScroll,
 } from "@/lib/ui/smooth-scroll";
 
 describe("Landing vs Login unauthenticated entry routing policy", () => {
@@ -175,16 +178,31 @@ describe("Landing smooth-scroll navigation math", () => {
     expect(easeEditorialScroll(0.5)).toBeLessThan(easeEditorialScroll(0.75));
   });
 
-  it("scales scroll duration naturally within [520ms, 920ms] (and brisk reduced-motion glide) while skipping trivial hops", () => {
+  it("scales scroll duration calmly within [820ms, 1360ms] (and 580–880ms under reduced motion) while skipping trivial hops", () => {
     expect(computeSmoothScrollDuration(0)).toBe(0);
     expect(computeSmoothScrollDuration(2)).toBe(0);
-    expect(computeSmoothScrollDuration(100)).toBe(520);
-    expect(computeSmoothScrollDuration(900)).toBeGreaterThan(520);
-    expect(computeSmoothScrollDuration(900)).toBeLessThan(920);
-    expect(computeSmoothScrollDuration(5000)).toBe(920);
-    // Reduced motion still provides a brisk, non-teleporting glide for explicit clicks
-    expect(computeSmoothScrollDuration(1200, true)).toBeGreaterThanOrEqual(240);
-    expect(computeSmoothScrollDuration(1200, true)).toBeLessThanOrEqual(340);
+    expect(computeSmoothScrollDuration(100)).toBe(820);
+    expect(computeSmoothScrollDuration(900)).toBeGreaterThan(820);
+    expect(computeSmoothScrollDuration(900)).toBeLessThan(1360);
+    expect(computeSmoothScrollDuration(5000)).toBe(1360);
+    // Reduced motion still provides a calm, non-rushed glide for explicit clicks
+    expect(computeSmoothScrollDuration(1200, true)).toBeGreaterThanOrEqual(580);
+    expect(computeSmoothScrollDuration(1200, true)).toBeLessThanOrEqual(880);
+  });
+
+  it("normalizes wheel deltas and steps manual wheel damping smoothly without overshoot", () => {
+    expect(normalizeWheelDeltaY(120, 0, 900)).toBe(120);
+    expect(normalizeWheelDeltaY(3, 1, 900)).toBe(108);
+    expect(normalizeWheelDeltaY(1, 2, 1000)).toBe(850);
+
+    const step1 = stepSmoothWheelScroll(0, 300, 1 / 60);
+    expect(step1.settled).toBe(false);
+    expect(step1.nextY).toBeGreaterThan(20);
+    expect(step1.nextY).toBeLessThan(100);
+
+    const stepNear = stepSmoothWheelScroll(299.8, 300, 1 / 60);
+    expect(stepNear.settled).toBe(true);
+    expect(stepNear.nextY).toBe(300);
   });
 
   it("computes header-offset section scroll targets clamped at >= 0", () => {
@@ -206,6 +224,7 @@ describe("Landing smooth-scroll navigation math", () => {
 
       const rootEl = {
         scrollHeight: 4000,
+        clientWidth: 1440,
         style: { scrollBehavior: "" },
       };
 
@@ -265,37 +284,84 @@ describe("Landing smooth-scroll navigation math", () => {
         }
       };
 
-      // 1. Standard motion: smooth multi-frame glide to y = 1200 using behavior: "instant"
+      // 1. Standard motion: calm multi-frame glide to y = 1200 using behavior: "instant"
       let completed = false;
       smoothScrollToY(1200, { onComplete: () => { completed = true; } });
       expect(rootEl.style.scrollBehavior).toBe("auto");
 
       flushFrame(1000); // t = 0
-      flushFrame(1180); // t = 180ms
-      flushFrame(1360); // t = 360ms (mid-glide)
+      flushFrame(1300); // t = 300ms
+      flushFrame(1540); // t = 540ms (mid-glide)
       expect(currentY).toBeGreaterThan(100);
       expect(currentY).toBeLessThan(1100);
       expect(completed).toBe(false);
 
-      flushFrame(1900); // complete
+      flushFrame(2400); // complete
       expect(currentY).toBe(1200);
       expect(completed).toBe(true);
       expect(rootEl.style.scrollBehavior).toBe("");
       expect(scrollCalls.every((c) => c.behavior === "instant")).toBe(true);
 
-      // 2. Reduced motion (e.g. Windows animation toggle off): still glides smoothly over multiple frames instead of 0ms teleport
+      // 2. Reduced motion (e.g. Windows animation toggle off): still glides calmly over multiple frames
       reducedMotionMatches = true;
       scrollCalls.length = 0;
       smoothScrollToY(0);
-      flushFrame(2000);
-      flushFrame(2140); // mid-glide (~halfway through ~280ms duration)
+      flushFrame(3000);
+      flushFrame(3360); // mid-glide (~halfway through ~712ms duration)
       expect(currentY).toBeGreaterThan(100);
       expect(currentY).toBeLessThan(1100);
+      flushFrame(4000);
+      expect(currentY).toBe(0);
 
-      // 3. Manual wheel interrupt immediately stops animation and restores scrollBehavior
+      // 3. Manual damped wheel scroll glides smoothly across multiple frames & preserves ctrl+wheel zoom
+      const detachWheel = attachEditorialWheelScroll();
+      let prevented = false;
+      for (const fn of listeners.get("wheel") ?? []) {
+        fn({
+          deltaY: 200,
+          deltaX: 0,
+          deltaMode: 0,
+          ctrlKey: false,
+          metaKey: false,
+          defaultPrevented: false,
+          target: null,
+          preventDefault: () => {
+            prevented = true;
+          },
+        } as unknown as Event);
+      }
+      expect(prevented).toBe(true);
+      flushFrame(5000);
+      const wheelMidY = currentY;
+      expect(wheelMidY).toBeGreaterThan(10);
+      expect(wheelMidY).toBeLessThan(190);
+      flushFrame(5050);
+      expect(currentY).toBeGreaterThan(wheelMidY);
+
+      // Ctrl+wheel (pinch zoom) must NOT be prevented
+      let zoomPrevented = false;
+      for (const fn of listeners.get("wheel") ?? []) {
+        fn({
+          deltaY: -100,
+          deltaX: 0,
+          deltaMode: 0,
+          ctrlKey: true,
+          metaKey: false,
+          defaultPrevented: false,
+          target: null,
+          preventDefault: () => {
+            zoomPrevented = true;
+          },
+        } as unknown as Event);
+      }
+      expect(zoomPrevented).toBe(false);
+      detachWheel();
+      expect(rootEl.style.scrollBehavior).toBe("");
+
+      // 4. Manual wheel interrupt during programmatic nav scroll yields cleanly
       let interrupted = false;
       smoothScrollToY(2000, { onInterrupt: () => { interrupted = true; } });
-      flushFrame(3000);
+      flushFrame(6000);
       for (const fn of listeners.get("wheel") ?? []) {
         fn({} as Event);
       }

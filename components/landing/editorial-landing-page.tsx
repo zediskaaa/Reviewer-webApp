@@ -19,6 +19,7 @@ import {
   type SectionPositionMetric,
 } from "@/lib/ui/landing-scroll-spy";
 import {
+  attachEditorialWheelScroll,
   cancelActiveSmoothScroll,
   smoothScrollToSection,
   smoothScrollToTop,
@@ -87,6 +88,11 @@ export function EditorialLandingPage() {
       router.replace("/login");
     }
   }, [router]);
+
+  // Attach silky framerate-independent manual wheel scrolling exclusively on the landing page
+  React.useEffect(() => {
+    return attachEditorialWheelScroll();
+  }, []);
 
   // Update sliding underline directly on the DOM node (zero extra React re-renders)
   const syncIndicatorGeometry = React.useCallback(
