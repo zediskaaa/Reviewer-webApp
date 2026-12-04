@@ -200,6 +200,7 @@
   --color-ring: var(--ring);
 
   --font-sans: var(--font-dm-sans), "DM Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-editorial: var(--font-instrument-serif), "Instrument Serif", Georgia, "Times New Roman", serif;
   --radius-shell: var(--radius-shell);
   --radius-card: var(--radius-card);
   --radius-control: var(--radius-control);
@@ -1295,5 +1296,364 @@
   .folio-stage-enter,
   .folio-focus-enter {
     animation: folio-fade-in 150ms ease both !important;
+  }
+}
+
+/* ============================================================================
+   Folionz Minimal Editorial Luxury Landing Page & Dimensional Hero Centerpiece
+   ============================================================================ */
+.font-editorial {
+  font-family: var(--font-editorial), "Instrument Serif", Georgia, serif;
+}
+
+.folio-hero-stage {
+  perspective: 1200px;
+  -webkit-perspective: 1200px;
+}
+
+.folio-hero-aura-enter {
+  animation: folio-hero-aura-in 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.folio-hero-aura {
+  background:
+    radial-gradient(
+      circle at 46% 42%,
+      rgba(112, 84, 232, 0.22) 0%,
+      rgba(182, 165, 247, 0.14) 38%,
+      rgba(182, 165, 247, 0.03) 64%,
+      transparent 78%
+    );
+  filter: blur(26px);
+}
+
+.dark .folio-hero-aura {
+  background:
+    radial-gradient(
+      circle at 46% 42%,
+      rgba(139, 114, 245, 0.32) 0%,
+      rgba(112, 84, 232, 0.16) 40%,
+      rgba(91, 63, 214, 0.04) 66%,
+      transparent 80%
+    );
+  filter: blur(32px);
+}
+
+.folio-hero-ring {
+  animation: folio-hero-ring-in 960ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+}
+
+.folio-hero-ring-inner {
+  animation: folio-hero-ring-in 1020ms cubic-bezier(0.22, 1, 0.36, 1) 140ms both;
+}
+
+.folio-hero-shadow-enter {
+  animation: folio-hero-shadow-in 820ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+}
+
+.folio-hero-contact-shadow {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(28, 22, 52, 0.22) 0%,
+    rgba(91, 63, 214, 0.1) 42%,
+    transparent 74%
+  );
+  filter: blur(14px);
+}
+
+.dark .folio-hero-contact-shadow {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(0, 0, 0, 0.72) 0%,
+    rgba(112, 84, 232, 0.22) 48%,
+    transparent 76%
+  );
+  filter: blur(18px);
+}
+
+.folio-hero-entrance {
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  animation: folio-hero-logo-enter 880ms cubic-bezier(0.16, 1, 0.3, 1) 110ms both;
+}
+
+.folio-hero-rig {
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+}
+
+/* Sculpted physical extrusion layers behind the optical glass plinth */
+.folio-hero-extrusion {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border: 1px solid rgba(91, 63, 214, 0.12);
+  background: linear-gradient(
+    145deg,
+    rgba(232, 228, 246, 0.94) 0%,
+    rgba(205, 198, 228, 0.94) 55%,
+    rgba(182, 174, 212, 0.92) 100%
+  );
+}
+
+.dark .folio-hero-extrusion {
+  border-color: rgba(182, 165, 247, 0.14);
+  background: linear-gradient(
+    145deg,
+    rgba(42, 40, 56, 0.96) 0%,
+    rgba(27, 26, 38, 0.98) 55%,
+    rgba(18, 17, 26, 0.98) 100%
+  );
+}
+
+.folio-hero-extrusion-1 {
+  transform: translateZ(-3px);
+}
+
+.folio-hero-extrusion-2 {
+  transform: translateZ(-6px);
+}
+
+.folio-hero-extrusion-3 {
+  transform: translateZ(-9px);
+}
+
+.folio-hero-extrusion-4 {
+  transform: translateZ(-12px);
+  box-shadow:
+    0 28px 54px -18px rgba(24, 19, 48, 0.26),
+    0 12px 24px -10px rgba(91, 63, 214, 0.16);
+}
+
+.dark .folio-hero-extrusion-4 {
+  box-shadow:
+    0 34px 68px -18px rgba(0, 0, 0, 0.78),
+    0 14px 32px -12px rgba(112, 84, 232, 0.3);
+}
+
+.folio-hero-plinth {
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(247, 245, 253, 0.9) 52%,
+    rgba(235, 230, 249, 0.92) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    0 1px 0 0 rgba(255, 255, 255, 0.95) inset,
+    0 -1px 0 0 rgba(91, 63, 214, 0.12) inset,
+    0 0 0 1px rgba(20, 20, 20, 0.06);
+}
+
+.dark .folio-hero-plinth {
+  background: linear-gradient(
+    145deg,
+    rgba(39, 38, 52, 0.94) 0%,
+    rgba(24, 24, 34, 0.96) 54%,
+    rgba(19, 18, 28, 0.98) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow:
+    0 1px 0 0 rgba(255, 255, 255, 0.14) inset,
+    0 -1px 0 0 rgba(0, 0, 0, 0.65) inset,
+    0 0 0 1px rgba(139, 114, 245, 0.16);
+}
+
+.folio-hero-rim {
+  background: linear-gradient(
+    var(--hero-rim-angle, 135deg),
+    rgba(255, 255, 255, 0.8) 0%,
+    rgba(182, 165, 247, 0.32) 32%,
+    transparent 56%,
+    rgba(112, 84, 232, 0.18) 100%
+  );
+  opacity: var(--hero-rim-opacity, 0.65);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  padding: 1.25px;
+}
+
+.dark .folio-hero-rim {
+  background: linear-gradient(
+    var(--hero-rim-angle, 135deg),
+    rgba(255, 255, 255, 0.34) 0%,
+    rgba(182, 165, 247, 0.42) 30%,
+    transparent 55%,
+    rgba(139, 114, 245, 0.24) 100%
+  );
+}
+
+.folio-hero-grain {
+  opacity: 0.032;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+}
+
+.dark .folio-hero-grain {
+  opacity: 0.045;
+}
+
+.folio-hero-aperture {
+  transform: translateZ(12px);
+  box-shadow:
+    0 14px 28px -12px rgba(56, 36, 138, 0.42),
+    0 2px 6px -1px rgba(20, 20, 20, 0.14);
+}
+
+.dark .folio-hero-aperture {
+  box-shadow:
+    0 18px 34px -12px rgba(0, 0, 0, 0.72),
+    0 0 24px -6px rgba(139, 114, 245, 0.24);
+}
+
+.folio-hero-sheen {
+  background: radial-gradient(
+    circle at var(--hero-light-x, 34%) var(--hero-light-y, 26%),
+    rgba(255, 255, 255, 0.34) 0%,
+    rgba(255, 255, 255, 0.1) 28%,
+    transparent 62%
+  );
+  opacity: var(--hero-sheen-opacity, 0.34);
+  mix-blend-mode: soft-light;
+}
+
+.dark .folio-hero-sheen {
+  background: radial-gradient(
+    circle at var(--hero-light-x, 34%) var(--hero-light-y, 26%),
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(196, 181, 253, 0.12) 30%,
+    transparent 64%
+  );
+  mix-blend-mode: screen;
+}
+
+.folio-hero-light-sweep {
+  background: linear-gradient(
+    118deg,
+    transparent 24%,
+    rgba(255, 255, 255, 0.34) 47%,
+    rgba(255, 255, 255, 0.08) 54%,
+    transparent 74%
+  );
+  background-size: 260% 260%;
+  mix-blend-mode: soft-light;
+  animation: folio-hero-sweep 1180ms cubic-bezier(0.22, 1, 0.36, 1) 460ms both;
+}
+
+@keyframes folio-hero-logo-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 20px, -28px) scale(0.935) rotateX(8deg) rotateY(-5deg);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotateX(0deg) rotateY(0deg);
+  }
+}
+
+@keyframes folio-hero-aura-in {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes folio-hero-ring-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes folio-hero-shadow-in {
+  from {
+    opacity: 0;
+    transform: scaleX(0.76);
+  }
+  to {
+    opacity: 0.94;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes folio-hero-sweep {
+  0% {
+    opacity: 0;
+    background-position: 135% 135%;
+  }
+  22% {
+    opacity: 0.9;
+  }
+  78% {
+    opacity: 0.6;
+  }
+  100% {
+    opacity: 0;
+    background-position: -45% -45%;
+  }
+}
+
+/* Synchronized Editorial Hero Copy Reveal */
+@keyframes folio-editorial-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.folio-editorial-reveal-1 {
+  animation: folio-editorial-rise 680ms cubic-bezier(0.16, 1, 0.3, 1) 40ms both;
+}
+
+.folio-editorial-reveal-2 {
+  animation: folio-editorial-rise 760ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+}
+
+.folio-editorial-reveal-3 {
+  animation: folio-editorial-rise 760ms cubic-bezier(0.16, 1, 0.3, 1) 220ms both;
+}
+
+.folio-editorial-reveal-4 {
+  animation: folio-editorial-rise 760ms cubic-bezier(0.16, 1, 0.3, 1) 310ms both;
+}
+
+.folio-editorial-reveal-5 {
+  animation: folio-editorial-rise 760ms cubic-bezier(0.16, 1, 0.3, 1) 400ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .folio-hero-entrance,
+  .folio-hero-aura-enter,
+  .folio-hero-ring,
+  .folio-hero-ring-inner,
+  .folio-hero-shadow-enter,
+  .folio-hero-light-sweep,
+  .folio-editorial-reveal-1,
+  .folio-editorial-reveal-2,
+  .folio-editorial-reveal-3,
+  .folio-editorial-reveal-4,
+  .folio-editorial-reveal-5 {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .folio-hero-light-sweep {
+    opacity: 0 !important;
   }
 }

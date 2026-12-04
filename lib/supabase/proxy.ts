@@ -93,7 +93,7 @@ export async function updateAppSession(request: NextRequest) {
 
   // 2. Unauthenticated visitor
   if (!user) {
-    if (isAuthPage) return supabaseResponse;
+    if (pathname === "/" || isAuthPage) return supabaseResponse;
 
     const target = request.nextUrl.clone();
     target.pathname = "/login";
