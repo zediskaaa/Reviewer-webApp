@@ -91,6 +91,18 @@
   --duration-base: 200ms;
   --duration-slow: 250ms;
 
+  /* Centralized folionz motion scale */
+  --motion-tap: 130ms;
+  --motion-menu: 210ms;
+  --motion-feedback: 320ms;
+  --motion-nav: 300ms;
+  --motion-flip: 440ms;
+  --motion-theme: 440ms;
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.32, 0.64, 1);
+  --ease-flip: cubic-bezier(0.22, 0.9, 0.28, 1);
+  --ease-theme: cubic-bezier(0.22, 1, 0.36, 1);
+
   /* 4px-based semantic spacing scale */
   --folion-space-xs: 4px;
   --folion-space-sm: 8px;
@@ -493,27 +505,27 @@
 }
 
 .folio-overlay[data-state="open"] {
-  animation: folio-fade-in 160ms ease-out forwards;
+  animation: folio-fade-in 180ms var(--ease-standard) forwards;
 }
 
 .folio-overlay[data-state="closed"] {
-  animation: folio-fade-out 130ms ease-in forwards;
+  animation: folio-fade-out 140ms ease-in forwards;
 }
 
 .folio-dialog[data-state="open"] {
-  animation: folio-dialog-in 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: folio-dialog-in var(--motion-menu) var(--ease-standard) forwards;
 }
 
 .folio-dialog[data-state="closed"] {
-  animation: folio-dialog-out 130ms ease-in forwards;
+  animation: folio-dialog-out 140ms ease-in forwards;
 }
 
 .folio-popover[data-state="open"] {
-  animation: folio-popover-in 150ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: folio-popover-in var(--motion-menu) var(--ease-standard) forwards;
 }
 
 .folio-popover[data-state="closed"] {
-  animation: folio-fade-out 110ms ease-in forwards;
+  animation: folio-fade-out 120ms ease-in forwards;
 }
 
 .folio-sheet-overlay[data-state="open"] {
@@ -931,5 +943,280 @@
   .folio-selection-enter-above,
   .folio-selection-enter-below {
     animation: none !important;
+  }
+}
+
+/* ============================================================================
+   Folionz Synchronized Theme Transitions (View Transitions + CSS Fallback)
+   ============================================================================ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+.folio-theme-vt-active,
+.folio-theme-vt-active *,
+.folio-theme-vt-active *::before,
+.folio-theme-vt-active *::after {
+  transition: none !important;
+}
+
+.folio-theme-transitioning,
+.folio-theme-transitioning *,
+.folio-theme-transitioning *::before,
+.folio-theme-transitioning *::after {
+  transition:
+    background-color var(--motion-theme) var(--ease-theme),
+    color var(--motion-theme) var(--ease-theme),
+    border-color var(--motion-theme) var(--ease-theme),
+    fill var(--motion-theme) var(--ease-theme),
+    stroke var(--motion-theme) var(--ease-theme),
+    box-shadow var(--motion-theme) var(--ease-theme) !important;
+}
+
+/* ============================================================================
+   Folionz Flashcard 3D Flip, Feedback & Study Navigation Motion System
+   ============================================================================ */
+.folio-flip-scene {
+  perspective: 1400px;
+  -webkit-perspective: 1400px;
+}
+
+.folio-flip-inner {
+  display: grid;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  transition: transform var(--motion-flip) var(--ease-flip);
+  will-change: transform;
+}
+
+.folio-flip-inner[data-flipped="true"] {
+  transform: rotateY(180deg);
+}
+
+.folio-flip-face {
+  grid-area: 1 / 1;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.folio-flip-face-front {
+  transform: rotateY(0deg) translateZ(1px);
+}
+
+.folio-flip-face-back {
+  transform: rotateY(180deg) translateZ(1px);
+}
+
+@keyframes folio-slide-in-right {
+  from {
+    opacity: 0;
+    transform: translate3d(24px, 0, 0) scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes folio-slide-in-left {
+  from {
+    opacity: 0;
+    transform: translate3d(-24px, 0, 0) scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes folio-card-shuffle {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.972);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes folio-card-reverse {
+  0% {
+    opacity: 0.72;
+    transform: scale(0.982);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes folio-feedback-shake {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20% {
+    transform: translate3d(-5px, 0, 0);
+  }
+  42% {
+    transform: translate3d(4.5px, 0, 0);
+  }
+  64% {
+    transform: translate3d(-3px, 0, 0);
+  }
+  82% {
+    transform: translate3d(1.5px, 0, 0);
+  }
+}
+
+@keyframes folio-feedback-success {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.012);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes folio-icon-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes folio-panel-reveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes folio-cloze-reveal {
+  from {
+    opacity: 0.45;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes folio-stage-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes folio-focus-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.986);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.folio-slide-in-right {
+  animation: folio-slide-in-right var(--motion-nav) var(--ease-standard) both;
+}
+
+.folio-slide-in-left {
+  animation: folio-slide-in-left var(--motion-nav) var(--ease-standard) both;
+}
+
+.folio-card-shuffle {
+  animation: folio-card-shuffle 340ms var(--ease-standard) both;
+}
+
+.folio-card-reverse {
+  animation: folio-card-reverse 260ms var(--ease-standard) both;
+}
+
+.folio-feedback-shake {
+  animation: folio-feedback-shake var(--motion-feedback) cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.folio-feedback-success {
+  animation: folio-feedback-success var(--motion-feedback) var(--ease-standard) both;
+}
+
+.folio-icon-pop {
+  animation: folio-icon-pop 260ms var(--ease-spring) both;
+}
+
+.folio-panel-reveal {
+  animation: folio-panel-reveal 250ms var(--ease-standard) both;
+}
+
+.folio-cloze-revealed {
+  animation: folio-cloze-reveal 240ms var(--ease-spring) both;
+}
+
+.folio-stage-enter {
+  animation: folio-stage-enter 280ms var(--ease-standard) both;
+}
+
+.folio-focus-enter {
+  animation: folio-focus-enter 260ms var(--ease-standard) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .folio-flip-inner,
+  .folio-flip-inner[data-flipped="true"],
+  .folio-flip-face-front,
+  .folio-flip-face-back {
+    transform: none !important;
+    transition: opacity 150ms ease !important;
+  }
+
+  .folio-flip-inner[data-flipped="false"] .folio-flip-face-back,
+  .folio-flip-inner[data-flipped="true"] .folio-flip-face-front {
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+
+  .folio-slide-in-right,
+  .folio-slide-in-left,
+  .folio-card-shuffle,
+  .folio-card-reverse,
+  .folio-feedback-shake,
+  .folio-feedback-success,
+  .folio-icon-pop,
+  .folio-panel-reveal,
+  .folio-cloze-revealed,
+  .folio-stage-enter,
+  .folio-focus-enter {
+    animation: folio-fade-in 150ms ease both !important;
   }
 }

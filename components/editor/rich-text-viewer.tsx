@@ -223,7 +223,7 @@ export function RichTextViewer({
                   e.stopPropagation();
                   onRevealCloze?.();
                 }}
-                className="mx-0.5 inline-flex items-center rounded-lg border border-brand bg-brand-soft px-2 py-0.5 text-[0.92em] font-semibold text-brand-text transition-colors hover:bg-brand hover:text-brand-foreground"
+                className="mx-0.5 inline-flex items-center rounded-lg border border-brand bg-brand-soft px-2 py-0.5 text-[0.92em] font-semibold text-brand-text transition-[color,background-color,transform] duration-150 active:scale-[0.96] hover:bg-brand hover:text-brand-foreground cursor-pointer"
                 aria-label={hint ? `Hidden cloze term, hint: ${hint}` : "Hidden cloze term"}
               >
                 [{hint || `...`}]
@@ -233,7 +233,7 @@ export function RichTextViewer({
             current = (
               <span
                 key={k}
-                className="mx-0.5 inline-block rounded-lg border border-success/40 bg-success-soft px-2 py-0.5 font-semibold text-success-text"
+                className="folio-cloze-revealed mx-0.5 inline-block rounded-lg border border-success/40 bg-success-soft px-2 py-0.5 font-semibold text-success-text"
               >
                 {current}
               </span>

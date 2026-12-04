@@ -69,25 +69,36 @@ export function CollapsibleEditorOptions({
 
         <ChevronDown
           className={cn(
-            "h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-150",
+            "h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
             open && "rotate-180"
           )}
           aria-hidden="true"
         />
       </button>
 
-      {/* Keep mounted via CSS `hidden` so child editor instances never lose unsaved cursor/state on toggle */}
-      <div
-        id={contentId}
-        className={cn(
-          focusPassthrough
-            ? "flex min-h-0 flex-1 flex-col"
-            : "border-t border-border px-4 pb-4 pt-3.5",
-          !open && !focusPassthrough && "hidden"
-        )}
-      >
-        {children}
-      </div>
+      {/* Smooth CSS Grid accordion keeps child editors mounted so cursor/draft state is never lost */}
+      {focusPassthrough ? (
+        <div id={contentId} className="flex min-h-0 flex-1 flex-col">
+          {children}
+        </div>
+      ) : (
+        <div
+          id={contentId}
+          aria-hidden={!open}
+          className={cn(
+            "grid transition-[grid-template-rows,opacity] duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
+            open
+              ? "grid-rows-[1fr] opacity-100 visible"
+              : "grid-rows-[0fr] opacity-0 invisible pointer-events-none"
+          )}
+        >
+          <div className="overflow-hidden">
+            <div className="border-t border-border px-4 pb-4 pt-3.5">
+              {children}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

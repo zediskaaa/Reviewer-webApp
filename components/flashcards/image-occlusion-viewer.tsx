@@ -142,6 +142,10 @@ export function ImageOcclusionViewer({
                 }
                 strokeWidth={isTarget ? 5 : 3}
                 strokeDasharray={isRevealed ? "10 6" : undefined}
+                style={{
+                  transition:
+                    "fill 280ms cubic-bezier(0.22, 1, 0.36, 1), stroke 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 280ms cubic-bezier(0.22, 1, 0.36, 1)",
+                }}
               />
             );
           })}
@@ -172,22 +176,23 @@ export function ImageOcclusionViewer({
                   : `Reveal occluded region ${idx + 1}${mask.label ? ` (${mask.label})` : ""}`
               }
               className={cn(
-                "absolute flex items-center justify-center rounded-md text-xs font-semibold transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                interactive ? "cursor-pointer" : "cursor-default"
+                "absolute flex items-center justify-center rounded-md text-xs font-semibold transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                interactive ? "cursor-pointer active:scale-[0.98]" : "cursor-default"
               )}
             >
-              {!isRevealed ? (
-                <span
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold shadow-xs",
-                    isTarget
-                      ? "bg-white text-[#5B3FD6]"
-                      : "bg-black/45 text-white"
-                  )}
-                >
-                  {mask.label ? `${idx + 1}: ${mask.label}` : `#${idx + 1}`}
-                </span>
-              ) : null}
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold shadow-xs transition-[opacity,transform] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                  isTarget
+                    ? "bg-white text-[#5B3FD6]"
+                    : "bg-black/45 text-white",
+                  isRevealed
+                    ? "scale-90 opacity-0 pointer-events-none"
+                    : "scale-100 opacity-100"
+                )}
+              >
+                {mask.label ? `${idx + 1}: ${mask.label}` : `#${idx + 1}`}
+              </span>
             </button>
           );
         })}
@@ -198,7 +203,7 @@ export function ImageOcclusionViewer({
           {revealedAnswers.map(({ mask, index }) => (
             <div
               key={mask.id}
-              className="inline-flex items-center gap-1.5 rounded-full border border-success/30 bg-success-soft px-3 py-1 text-xs text-success-text"
+              className="folio-panel-reveal inline-flex items-center gap-1.5 rounded-full border border-success/30 bg-success-soft px-3 py-1 text-xs text-success-text"
             >
               <span className="font-bold">#{index + 1}</span>
               {mask.label ? (

@@ -1,13 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { Moon, Sun } from "lucide-react";
-import { useTheme } from "@/components/providers/theme-provider";
 import { BrandMark } from "@/components/ui/brand-mark";
-import { Button } from "@/components/ui/button";
+import { ThemeToggleButton } from "@/components/ui/theme-toggle-button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-
-const noopSubscribe = () => () => {};
 
 interface AuthShellProps {
   title: string;
@@ -22,13 +18,6 @@ export function AuthShell({
   children,
   footer,
 }: AuthShellProps) {
-  const { resolvedTheme, toggleTheme } = useTheme();
-  const mounted = React.useSyncExternalStore(
-    noopSubscribe,
-    () => true,
-    () => false
-  );
-
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4 py-10">
       <div className="w-full max-w-[440px] space-y-5">
@@ -45,22 +34,7 @@ export function AuthShell({
             </div>
           </div>
 
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={toggleTheme}
-            aria-label={
-              mounted && resolvedTheme === "dark"
-                ? "Switch to light mode"
-                : "Switch to dark mode"
-            }
-          >
-            {mounted && resolvedTheme === "dark" ? (
-              <Sun className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <Moon className="h-4 w-4" aria-hidden="true" />
-            )}
-          </Button>
+          <ThemeToggleButton />
         </div>
 
         <Card>

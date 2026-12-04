@@ -57,11 +57,11 @@ export function QuestionInput({
                   onChange({ type: "multiple_choice", choiceId: choice.id })
                 }
                 className={cn(
-                  "flex w-full items-center gap-3.5 rounded-[16px] border p-4 text-left transition-colors duration-150 min-h-[52px] cursor-pointer disabled:cursor-default",
+                  "flex w-full items-center gap-3.5 rounded-[16px] border p-4 text-left transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99] disabled:active:scale-100 min-h-[52px] cursor-pointer disabled:cursor-default",
                   isCorrectChoice
                     ? "border-success bg-success-soft text-foreground"
                     : isWrongSelected
-                      ? "border-destructive bg-destructive-soft text-foreground"
+                      ? "folio-feedback-shake border-destructive bg-destructive-soft text-foreground"
                       : isSelected
                         ? "border-brand bg-brand-soft/60 text-foreground"
                         : "border-border bg-card text-foreground hover:border-border-strong hover:bg-surface-subtle"
@@ -69,7 +69,7 @@ export function QuestionInput({
               >
                 <span
                   className={cn(
-                    "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold border transition-colors",
+                    "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold border transition-[color,background-color,border-color,transform] duration-150",
                     isCorrectChoice
                       ? "border-success bg-success text-white"
                       : isWrongSelected
@@ -86,12 +86,12 @@ export function QuestionInput({
                 </span>
                 {isCorrectChoice ? (
                   <CheckCircle2
-                    className="h-5 w-5 shrink-0 text-success"
+                    className="folio-icon-pop h-5 w-5 shrink-0 text-success"
                     aria-label="Correct option"
                   />
                 ) : isWrongSelected ? (
                   <XCircle
-                    className="h-5 w-5 shrink-0 text-destructive"
+                    className="folio-icon-pop h-5 w-5 shrink-0 text-destructive"
                     aria-label="Incorrect selection"
                   />
                 ) : null}
@@ -167,11 +167,11 @@ export function QuestionInput({
                   onChange({ type: "true_or_false", value: opt.val })
                 }
                 className={cn(
-                  "flex items-center justify-between rounded-[16px] border px-5 py-4 text-left text-base font-medium transition-colors duration-150 min-h-[56px] cursor-pointer disabled:cursor-default",
+                  "flex items-center justify-between rounded-[16px] border px-5 py-4 text-left text-base font-medium transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985] disabled:active:scale-100 min-h-[56px] cursor-pointer disabled:cursor-default",
                   isCorrectOpt
                     ? "border-success bg-success-soft text-foreground"
                     : isWrongSelected
-                      ? "border-destructive bg-destructive-soft text-foreground"
+                      ? "folio-feedback-shake border-destructive bg-destructive-soft text-foreground"
                       : isSelected
                         ? "border-brand bg-brand-soft/60 text-brand-text"
                         : "border-border bg-card text-foreground hover:border-border-strong hover:bg-surface-subtle"
@@ -179,9 +179,9 @@ export function QuestionInput({
               >
                 <span>{opt.label}</span>
                 {isCorrectOpt ? (
-                  <CheckCircle2 className="h-5 w-5 text-success" aria-hidden="true" />
+                  <CheckCircle2 className="folio-icon-pop h-5 w-5 text-success" aria-hidden="true" />
                 ) : isWrongSelected ? (
-                  <XCircle className="h-5 w-5 text-destructive" aria-hidden="true" />
+                  <XCircle className="folio-icon-pop h-5 w-5 text-destructive" aria-hidden="true" />
                 ) : null}
               </button>
             );
@@ -238,11 +238,11 @@ export function QuestionInput({
                     })
                   }
                   className={cn(
-                    "flex items-center justify-between rounded-[16px] border px-5 py-4 text-left text-sm sm:text-base font-medium transition-colors duration-150 min-h-[56px] cursor-pointer disabled:cursor-default",
+                    "flex items-center justify-between rounded-[16px] border px-5 py-4 text-left text-sm sm:text-base font-medium transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985] disabled:active:scale-100 min-h-[56px] cursor-pointer disabled:cursor-default",
                     isCorrectOpt
                       ? "border-success bg-success-soft text-foreground"
                       : isWrongSelected
-                        ? "border-destructive bg-destructive-soft text-foreground"
+                        ? "folio-feedback-shake border-destructive bg-destructive-soft text-foreground"
                         : isSelected
                           ? "border-brand bg-brand-soft/60 text-brand-text"
                           : "border-border bg-card text-foreground hover:border-border-strong hover:bg-surface-subtle"
@@ -250,9 +250,9 @@ export function QuestionInput({
                 >
                   <span>{opt.label}</span>
                   {isCorrectOpt ? (
-                    <CheckCircle2 className="h-5 w-5 text-success shrink-0" aria-hidden="true" />
+                    <CheckCircle2 className="folio-icon-pop h-5 w-5 text-success shrink-0" aria-hidden="true" />
                   ) : isWrongSelected ? (
-                    <XCircle className="h-5 w-5 text-destructive shrink-0" aria-hidden="true" />
+                    <XCircle className="folio-icon-pop h-5 w-5 text-destructive shrink-0" aria-hidden="true" />
                   ) : null}
                 </button>
               );
@@ -260,7 +260,7 @@ export function QuestionInput({
           </div>
 
           {current.isTrue === false ? (
-            <div className="space-y-2">
+            <div className="folio-panel-reveal space-y-2">
               <Label htmlFor={`mtf-corr-${question.id}`} className="text-sm font-medium">
                 Replacement term or correction
               </Label>

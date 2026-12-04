@@ -48,6 +48,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { cn, formatDuration } from "@/lib/utils";
+import { resolveDirectionalStep } from "@/lib/ui/motion";
 
 interface QuizPlayerProps {
   session: ActiveQuizSession;
@@ -75,6 +76,9 @@ export function QuizPlayer({
   const [restartConfirmOpen, setRestartConfirmOpen] = React.useState(false);
   const [navigatorOpen, setNavigatorOpen] = React.useState(false);
   const [practiceMistakesOnly, setPracticeMistakesOnly] = React.useState(false);
+  const [navDirection, setNavDirection] = React.useState<
+    "forward" | "backward" | "neutral"
+  >("neutral");
 
   // Warn before accidental page reload/close during an active quiz attempt
   useBeforeUnloadWarning(true);
@@ -231,6 +235,7 @@ export function QuizPlayer({
 
   const goToIndex = (idx: number) => {
     const clamped = Math.max(0, Math.min(session.questions.length - 1, idx));
+    setNavDirection(resolveDirectionalStep(session.currentIndex, clamped));
     onUpdateSession({ ...session, currentIndex: clamped });
     setNavigatorOpen(false);
   };
@@ -287,7 +292,7 @@ export function QuizPlayer({
               aria-label={`Question ${idx + 1}${answered ? ", answered" : ", unanswered"}`}
               aria-current={isCurrent ? "step" : undefined}
               className={cn(
-                "flex h-10 items-center justify-center rounded-[12px] border text-sm font-medium tabular-nums transition-colors duration-150 cursor-pointer",
+                "flex h-10 items-center justify-center rounded-[12px] border text-sm font-medium tabular-nums transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.95] cursor-pointer",
                 isCurrent
                   ? "border-primary bg-primary text-primary-foreground"
                   : checkRes?.isCorrect
@@ -407,7 +412,7 @@ export function QuizPlayer({
             className="h-2 w-full overflow-hidden rounded-full bg-surface-subtle"
           >
             <div
-              className="h-full rounded-full bg-brand transition-[width] duration-200"
+              className="h-full rounded-full bg-brand transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
               style={{ width: `${progressPct}%` }}
             />
           </div>
@@ -416,8 +421,16 @@ export function QuizPlayer({
 
       <div className={cn("grid grid-cols-1 lg:grid-cols-12 items-start", CARD_GRID_GAP_CLASS)}>
         {/* Active Question Card */}
-        <Card className="lg:col-span-8">
+        <Card className="lg:col-span-8 overflow-hidden">
           <CardContent className="space-y-6 p-5 sm:p-8">
+            <div
+              key={currentQuestion.id}
+              className={cn(
+                "space-y-6",
+                navDirection === "forward" && "folio-slide-in-right",
+                navDirection === "backward" && "folio-slide-in-left"
+              )}
+            >
             <div className="flex items-start justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="brand">
@@ -475,17 +488,17 @@ export function QuizPlayer({
                 className={cn(
                   "rounded-[18px] border p-4 sm:p-5 space-y-2.5",
                   practiceFeedbackTone === "correct"
-                    ? "border-success/35 bg-success-soft"
+                    ? "folio-feedback-success folio-panel-reveal border-success/35 bg-success-soft"
                     : practiceFeedbackTone === "partial"
-                      ? "border-highlight/40 bg-highlight-soft"
-                      : "border-destructive/35 bg-destructive-soft"
+                      ? "folio-panel-reveal border-highlight/40 bg-highlight-soft"
+                      : "folio-feedback-shake border-destructive/35 bg-destructive-soft"
                 )}
               >
                 <div className="flex items-center gap-2 font-semibold text-sm">
                   {practiceFeedbackTone === "correct" ? (
                     <>
                       <CheckCircle2
-                        className="h-4 w-4 text-success-text"
+                        className="folio-icon-pop h-4 w-4 text-success-text"
                         aria-hidden="true"
                       />
                       <span className="text-success-text">Correct</span>
@@ -493,7 +506,7 @@ export function QuizPlayer({
                   ) : practiceFeedbackTone === "partial" ? (
                     <>
                       <AlertCircle
-                        className="h-4 w-4 text-highlight-text"
+                        className="folio-icon-pop h-4 w-4 text-highlight-text"
                         aria-hidden="true"
                       />
                       <span className="text-highlight-text">
@@ -503,7 +516,7 @@ export function QuizPlayer({
                   ) : (
                     <>
                       <XCircle
-                        className="h-4 w-4 text-destructive-text"
+                        className="folio-icon-pop h-4 w-4 text-destructive-text"
                         aria-hidden="true"
                       />
                       <span className="text-destructive-text">Incorrect</span>
@@ -533,6 +546,7 @@ export function QuizPlayer({
                 ) : null}
               </div>
             ) : null}
+            </div>
 
             {/* Navigation Footer */}
             <div className="flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">

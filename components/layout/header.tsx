@@ -3,13 +3,12 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronLeft, Moon, Plus, Sun } from "lucide-react";
-import { useTheme } from "@/components/providers/theme-provider";
+import { ChevronLeft, Plus } from "lucide-react";
 import { useHeaderActionState } from "@/components/providers/workspace-provider";
 import { GlobalSearch } from "@/components/layout/global-search";
 import { BrandMark } from "@/components/ui/brand-mark";
 import { Button } from "@/components/ui/button";
-import { IconTooltip } from "@/components/ui/tooltip";
+import { ThemeToggleButton } from "@/components/ui/theme-toggle-button";
 
 const ROUTE_TITLES: Array<{ match: (path: string) => boolean; title: string }> = [
   { match: (p) => p === "/", title: "Overview" },
@@ -37,8 +36,6 @@ function resolveNestedParentHref(pathname: string): string | null {
   return null;
 }
 
-const noopSubscribe = () => () => {};
-
 function subscribeStandaloneMode(callback: () => void): () => void {
   if (typeof window === "undefined" || !window.matchMedia) return () => {};
   const mq = window.matchMedia("(display-mode: standalone)");
@@ -59,13 +56,7 @@ function getStandaloneModeSnapshot(): boolean {
 export function AppHeader() {
   const pathname = usePathname();
   const router = useRouter();
-  const { resolvedTheme, toggleTheme } = useTheme();
   const { action: contextualAction } = useHeaderActionState();
-  const mounted = React.useSyncExternalStore(
-    noopSubscribe,
-    () => true,
-    () => false
-  );
   const isStandalonePwa = React.useSyncExternalStore(
     subscribeStandaloneMode,
     getStandaloneModeSnapshot,
@@ -86,11 +77,6 @@ export function AppHeader() {
       router.push(pwaParentHref);
     }
   };
-
-  const themeToggleLabel =
-    mounted && resolvedTheme === "dark"
-      ? "Switch to light mode"
-      : "Switch to dark mode";
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-background/92 backdrop-blur-sm transition-colors duration-200">
@@ -146,21 +132,11 @@ export function AppHeader() {
             </Button>
           ) : null}
 
-          <IconTooltip label={themeToggleLabel} side="bottom">
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={toggleTheme}
-              aria-label={themeToggleLabel}
-              className="h-10 w-10 min-[360px]:h-11 min-[360px]:w-11 lg:h-10 lg:w-10 shrink-0"
-            >
-              {mounted && resolvedTheme === "dark" ? (
-                <Sun className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <Moon className="h-4 w-4" aria-hidden="true" />
-              )}
-            </Button>
-          </IconTooltip>
+          <ThemeToggleButton
+            withTooltip
+            tooltipSide="bottom"
+            className="h-10 w-10 min-[360px]:h-11 min-[360px]:w-11 lg:h-10 lg:w-10 shrink-0"
+          />
         </div>
       </div>
     </header>

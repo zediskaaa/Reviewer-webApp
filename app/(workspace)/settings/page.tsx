@@ -57,6 +57,7 @@ import {
   setQuizPreferences,
 } from "@/lib/storage/local-store";
 import { notifyError, notifySuccess } from "@/lib/ui/toast";
+import { extractElementOrigin } from "@/lib/ui/motion";
 import { playSound } from "@/lib/audio/sound-engine";
 import { SoundSettingsCard } from "@/components/settings/sound-settings-card";
 import type {
@@ -285,10 +286,16 @@ export default function SettingsPage() {
                 <button
                   key={opt.value}
                   type="button"
-                  onClick={() => setTheme(opt.value)}
+                  onClick={(event) => {
+                    const origin = extractElementOrigin(event.currentTarget, {
+                      clientX: event.clientX,
+                      clientY: event.clientY,
+                    });
+                    setTheme(opt.value, origin);
+                  }}
                   aria-pressed={active}
                   className={cn(
-                    "flex items-center justify-center gap-2.5 rounded-[16px] border px-4 py-3.5 text-sm font-medium transition-colors duration-150 cursor-pointer min-h-[48px]",
+                    "flex items-center justify-center gap-2.5 rounded-[16px] border px-4 py-3.5 text-sm font-medium transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.985] cursor-pointer min-h-[48px]",
                     active
                       ? "border-brand bg-brand-soft text-brand-text"
                       : "border-border bg-surface-subtle/60 text-foreground hover:border-border-strong hover:bg-surface-subtle"

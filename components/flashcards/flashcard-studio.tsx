@@ -5,8 +5,10 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
+  AlertCircle,
   ArrowLeftRight,
   Bookmark,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -18,6 +20,7 @@ import {
   RotateCcw,
   RotateCw,
   Shuffle,
+  XCircle,
 } from "lucide-react";
 import {
   DeleteIcon,
@@ -31,6 +34,14 @@ import {
   useSuppressFloatingDock,
 } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
+import { useBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
+import {
+  MOTION_DURATIONS,
+  classifyFlashcardRatingFeedback,
+  prefersReducedMotion,
+  type CardNavigationDirection,
+  type FlashcardRatingFeedbackKind,
+} from "@/lib/ui/motion";
 import { loadStudyItemsForTopics } from "@/lib/cache/repository";
 import {
   invalidateCachedTopicQuestions,
@@ -255,6 +266,10 @@ export function FlashcardStudio() {
   const [focusMode, setFocusMode] = useState(false);
 
   useSuppressFloatingDock(focusMode);
+  useBackNavigationLayer(focusMode, () => {
+    setFocusMode(false);
+    return "close";
+  });
 
   const [fetchedScope, setFetchedScope] = useState<{
     key: string;
@@ -275,6 +290,47 @@ export function FlashcardStudio() {
   const [missedCardKeys, setMissedCardKeys] = useState<string[]>([]);
   const [sessionCompleted, setSessionCompleted] = useState(false);
   const [sessionReviewedCount, setSessionReviewedCount] = useState(0);
+
+  // Coordinated card transition & rating feedback states (100% client-side, interruptible)
+  const [cardTransition, setCardTransition] = useState<{
+    nonce: number;
+    direction: CardNavigationDirection;
+  }>({ nonce: 0, direction: "neutral" });
+  const [ratingFeedback, setRatingFeedback] = useState<{
+    rating: SrsRating;
+    kind: FlashcardRatingFeedbackKind;
+    nonce: number;
+  } | null>(null);
+  const pendingAdvanceRef = useRef<{
+    timerId: number;
+    commit: () => void;
+  } | null>(null);
+
+  const cancelPendingAdvance = () => {
+    if (pendingAdvanceRef.current) {
+      window.clearTimeout(pendingAdvanceRef.current.timerId);
+      pendingAdvanceRef.current = null;
+    }
+    setRatingFeedback(null);
+  };
+
+  const flushPendingAdvance = () => {
+    const pending = pendingAdvanceRef.current;
+    if (!pending) return false;
+    window.clearTimeout(pending.timerId);
+    pendingAdvanceRef.current = null;
+    pending.commit();
+    return true;
+  };
+
+  useEffect(() => {
+    return () => {
+      if (pendingAdvanceRef.current) {
+        window.clearTimeout(pendingAdvanceRef.current.timerId);
+        pendingAdvanceRef.current = null;
+      }
+    };
+  }, []);
 
   // Manual flashcard create / edit / delete dialogs
   const [editorOpen, setEditorOpen] = useState(false);
@@ -417,13 +473,17 @@ export function FlashcardStudio() {
     return defaultQueue;
   }, [customSession, deckScopeKey, defaultQueue]);
 
-  const resetSessionCursor = () => {
+  const resetSessionCursor = (
+    direction: CardNavigationDirection = "neutral"
+  ) => {
+    cancelPendingAdvance();
     setCurrentIndex(0);
     setRevealed(false);
     setRevealedMaskIds(new Set());
     setMissedCardKeys([]);
     setSessionCompleted(false);
     setSessionReviewedCount(0);
+    setCardTransition((prev) => ({ nonce: prev.nonce + 1, direction }));
   };
 
   const rebuildQueue = (
@@ -445,7 +505,7 @@ export function FlashcardStudio() {
       scopeKey: `${fetchScopeKey}|${selectedTag}|${filter}`,
       queue: nextQueue,
     });
-    resetSessionCursor();
+    resetSessionCursor(shouldShuffle ? "shuffle" : "neutral");
   };
 
   const safeIndex =
@@ -456,6 +516,7 @@ export function FlashcardStudio() {
 
   const toggleReveal = () => {
     if (!currentUnit) return;
+    if (flushPendingAdvance()) return;
     const next = !revealed;
     playSound(next ? "cardReveal" : "cardFlip");
     setRevealed(next);
@@ -473,23 +534,38 @@ export function FlashcardStudio() {
   };
 
   const goPrev = () => {
+    if (flushPendingAdvance()) return;
     if (sessionQueue.length === 0 || safeIndex <= 0) return;
     playSound("cardFlip");
     setCurrentIndex((prev) => Math.max(0, prev - 1));
     setRevealed(false);
     setRevealedMaskIds(new Set());
+    setCardTransition((prev) => ({
+      nonce: prev.nonce + 1,
+      direction: "backward",
+    }));
   };
 
   const goNext = () => {
+    if (flushPendingAdvance()) return;
     if (sessionQueue.length === 0 || safeIndex >= sessionQueue.length - 1) return;
     playSound("cardFlip");
     setCurrentIndex((prev) => Math.min(sessionQueue.length - 1, prev + 1));
     setRevealed(false);
     setRevealedMaskIds(new Set());
+    setCardTransition((prev) => ({
+      nonce: prev.nonce + 1,
+      direction: "forward",
+    }));
   };
 
   const handleRate = (rating: SrsRating) => {
     if (!currentUnit) return;
+    // Prevent duplicate rating while a brief post-rating feedback beat is finishing
+    if (pendingAdvanceRef.current) {
+      flushPendingAdvance();
+      return;
+    }
 
     recordSrsCardReview(userId, currentUnit.cardKey, rating);
     const nextReviewedCount = sessionReviewedCount + 1;
@@ -524,35 +600,70 @@ export function FlashcardStudio() {
       playSound(ratingSound);
     }
 
-    if (learnUntilMastered && needsRetry) {
-      // Re-insert card 2 slots later (or end of queue) until rated Good or Easy
-      const baseQueue =
-        customSession && customSession.scopeKey === deckScopeKey
-          ? customSession.queue
-          : sessionQueue;
-      const insertAt = Math.min(baseQueue.length, safeIndex + 3);
-      const next = [...baseQueue];
-      next.splice(insertAt, 0, currentUnit);
-      setCustomSession({ scopeKey: deckScopeKey, queue: next });
-      setCurrentIndex(safeIndex + 1);
-      setRevealed(false);
-      setRevealedMaskIds(new Set());
+    const ratedUnit = currentUnit;
+    const ratedIndex = safeIndex;
+    const activeScopeKey = deckScopeKey;
+    const snapshotQueue =
+      customSession && customSession.scopeKey === deckScopeKey
+        ? customSession.queue
+        : sessionQueue;
+    const shouldRequeue = learnUntilMastered && needsRetry;
+    const shouldFreezeQueue =
+      !customSession || customSession.scopeKey !== deckScopeKey;
+
+    const commitAdvance = () => {
+      setRatingFeedback(null);
+      if (shouldRequeue) {
+        const insertAt = Math.min(snapshotQueue.length, ratedIndex + 3);
+        const next = [...snapshotQueue];
+        next.splice(insertAt, 0, ratedUnit);
+        setCustomSession({ scopeKey: activeScopeKey, queue: next });
+        setCurrentIndex(ratedIndex + 1);
+        setRevealed(false);
+        setRevealedMaskIds(new Set());
+        setCardTransition((prev) => ({
+          nonce: prev.nonce + 1,
+          direction: "forward",
+        }));
+        return;
+      }
+
+      if (ratedIndex < snapshotQueue.length - 1) {
+        if (shouldFreezeQueue) {
+          setCustomSession({ scopeKey: activeScopeKey, queue: snapshotQueue });
+        }
+        setCurrentIndex(ratedIndex + 1);
+        setRevealed(false);
+        setRevealedMaskIds(new Set());
+        setCardTransition((prev) => ({
+          nonce: prev.nonce + 1,
+          direction: "forward",
+        }));
+      } else {
+        setSessionCompleted(true);
+        setRevealed(false);
+        setRevealedMaskIds(new Set());
+      }
+    };
+
+    if (prefersReducedMotion()) {
+      commitAdvance();
       return;
     }
 
-    if (safeIndex < sessionQueue.length - 1) {
-      // Freeze the active queue order on first rating so mid-session SRS updates don't shift indices
-      if (!customSession || customSession.scopeKey !== deckScopeKey) {
-        setCustomSession({ scopeKey: deckScopeKey, queue: sessionQueue });
-      }
-      setCurrentIndex(safeIndex + 1);
-      setRevealed(false);
-      setRevealedMaskIds(new Set());
-    } else {
-      setSessionCompleted(true);
-      setRevealed(false);
-      setRevealedMaskIds(new Set());
-    }
+    const feedbackKind = classifyFlashcardRatingFeedback(rating);
+    setRatingFeedback((prev) => ({
+      rating,
+      kind: feedbackKind,
+      nonce: (prev?.nonce ?? 0) + 1,
+    }));
+
+    const timerId = window.setTimeout(() => {
+      pendingAdvanceRef.current = null;
+      commitAdvance();
+    }, MOTION_DURATIONS.cardAdvanceDelayMs);
+
+    pendingAdvanceRef.current = { timerId, commit: commitAdvance };
   };
 
   const keyHandlersRef = useRef({
@@ -683,46 +794,77 @@ export function FlashcardStudio() {
       ? Math.round(((safeIndex + 1) / sessionQueue.length) * 100)
       : 0;
 
-  // Render front & back faces cleanly for every card type
+  // Render front & back faces cleanly with realistic 3D flip for Basic/Quiz and
+  // anchored smooth reveal for Cloze and Image Occlusion formats
   const renderCardStage = (unit: ReviewCardUnit) => {
     if (unit.kind === "basic") {
-      const flippedByDirection =
-        unit.reversedVariant !== reverseDirection;
-      const showBackContent = flippedByDirection ? !revealed : revealed;
+      const flippedByDirection = unit.reversedVariant !== reverseDirection;
+
+      const frontContent = unit.item.question_json ? (
+        <RichTextViewer doc={unit.item.question_json} />
+      ) : (
+        <p className="text-xl sm:text-2xl font-medium text-foreground">
+          {unit.item.question}
+        </p>
+      );
+
+      const backContent = unit.item.answer.backJson ? (
+        <RichTextViewer doc={unit.item.answer.backJson} />
+      ) : (
+        <p className="text-xl sm:text-2xl font-medium text-foreground">
+          {unit.item.answer.backText}
+        </p>
+      );
+
+      const notesBlock = unit.item.explanation_json ? (
+        <div className="folio-panel-reveal mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm">
+          <RichTextViewer doc={unit.item.explanation_json} />
+        </div>
+      ) : unit.item.explanation ? (
+        <div className="folio-panel-reveal mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm text-muted-foreground">
+          {unit.item.explanation}
+        </div>
+      ) : null;
 
       return (
-        <div className="space-y-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.06em] text-brand-text">
-            {showBackContent ? "Back" : "Front"}
-            {flippedByDirection && !revealed ? " (Reversed)" : ""}
-          </p>
-          <div className="text-left sm:text-center">
-            {showBackContent ? (
-              unit.item.answer.backJson ? (
-                <RichTextViewer doc={unit.item.answer.backJson} />
-              ) : (
-                <p className="text-xl sm:text-2xl font-medium text-foreground">
-                  {unit.item.answer.backText}
-                </p>
-              )
-            ) : unit.item.question_json ? (
-              <RichTextViewer doc={unit.item.question_json} />
-            ) : (
-              <p className="text-xl sm:text-2xl font-medium text-foreground">
-                {unit.item.question}
+        <div className="folio-flip-scene w-full">
+          <div
+            className="folio-flip-inner w-full"
+            data-flipped={revealed ? "true" : "false"}
+          >
+            {/* Front face (0 deg) */}
+            <div
+              aria-hidden={revealed}
+              className={cn(
+                "folio-flip-face folio-flip-face-front flex flex-col justify-center space-y-4",
+                revealed && "pointer-events-none"
+              )}
+            >
+              <p className="text-xs font-semibold uppercase tracking-[0.06em] text-brand-text">
+                {flippedByDirection ? "Back (Reversed)" : "Front"}
               </p>
-            )}
-          </div>
+              <div className="text-left sm:text-center">
+                {flippedByDirection ? backContent : frontContent}
+              </div>
+            </div>
 
-          {revealed && unit.item.explanation_json ? (
-            <div className="mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm">
-              <RichTextViewer doc={unit.item.explanation_json} />
+            {/* Back face (180 deg) */}
+            <div
+              aria-hidden={!revealed}
+              className={cn(
+                "folio-flip-face folio-flip-face-back flex flex-col justify-center space-y-4",
+                !revealed && "pointer-events-none"
+              )}
+            >
+              <p className="text-xs font-semibold uppercase tracking-[0.06em] text-brand-text">
+                {flippedByDirection ? "Front" : "Back"}
+              </p>
+              <div className="text-left sm:text-center">
+                {flippedByDirection ? frontContent : backContent}
+              </div>
+              {revealed ? notesBlock : null}
             </div>
-          ) : revealed && unit.item.explanation ? (
-            <div className="mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm text-muted-foreground">
-              {unit.item.explanation}
-            </div>
-          ) : null}
+          </div>
         </div>
       );
     }
@@ -745,11 +887,11 @@ export function FlashcardStudio() {
             />
           </div>
           {revealed && unit.item.explanation_json ? (
-            <div className="mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm">
+            <div className="folio-panel-reveal mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm">
               <RichTextViewer doc={unit.item.explanation_json} />
             </div>
           ) : revealed && unit.item.explanation ? (
-            <div className="mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm text-muted-foreground">
+            <div className="folio-panel-reveal mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm text-muted-foreground">
               {unit.item.explanation}
             </div>
           ) : null}
@@ -787,11 +929,11 @@ export function FlashcardStudio() {
             }}
           />
           {revealed && unit.item.explanation_json ? (
-            <div className="mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm">
+            <div className="folio-panel-reveal mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm">
               <RichTextViewer doc={unit.item.explanation_json} />
             </div>
           ) : revealed && unit.item.explanation ? (
-            <div className="mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm text-muted-foreground">
+            <div className="folio-panel-reveal mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm text-muted-foreground">
               {unit.item.explanation}
             </div>
           ) : null}
@@ -799,20 +941,60 @@ export function FlashcardStudio() {
       );
     }
 
-    // Quiz question bank item (supports optional reverse direction!)
-    const showBack = reverseDirection ? !revealed : revealed;
-    return showBack ? (
-      <QuizQuestionBack question={unit.item} />
-    ) : (
-      <QuizQuestionFront question={unit.item} />
+    // Quiz question bank item — smooth 3D flip between Prompt and Answer (respects Reverse mode)
+    return (
+      <div className="folio-flip-scene w-full">
+        <div
+          className="folio-flip-inner w-full"
+          data-flipped={revealed ? "true" : "false"}
+        >
+          <div
+            aria-hidden={revealed}
+            className={cn(
+              "folio-flip-face folio-flip-face-front flex flex-col justify-center",
+              revealed && "pointer-events-none"
+            )}
+          >
+            {reverseDirection ? (
+              <QuizQuestionBack question={unit.item} />
+            ) : (
+              <QuizQuestionFront question={unit.item} />
+            )}
+          </div>
+          <div
+            aria-hidden={!revealed}
+            className={cn(
+              "folio-flip-face folio-flip-face-back flex flex-col justify-center",
+              !revealed && "pointer-events-none"
+            )}
+          >
+            {reverseDirection ? (
+              <QuizQuestionFront question={unit.item} />
+            ) : (
+              <QuizQuestionBack question={unit.item} />
+            )}
+          </div>
+        </div>
+      </div>
     );
   };
+
+  const cardMotionClass =
+    cardTransition.direction === "forward"
+      ? "folio-slide-in-right"
+      : cardTransition.direction === "backward"
+        ? "folio-slide-in-left"
+        : cardTransition.direction === "shuffle"
+          ? "folio-card-shuffle"
+          : cardTransition.direction === "reverse"
+            ? "folio-card-reverse"
+            : "";
 
   return (
     <div
       className={cn(
         focusMode
-          ? "fixed inset-0 z-40 overflow-y-auto bg-background px-4 py-4 md:px-6 md:py-5 lg:px-8 lg:py-6"
+          ? "folio-focus-enter fixed inset-0 z-40 overflow-y-auto bg-background px-4 py-4 md:px-6 md:py-5 lg:px-8 lg:py-6"
           : "mx-auto w-full max-w-[920px]"
       )}
     >
@@ -947,8 +1129,13 @@ export function FlashcardStudio() {
                       size="sm"
                       className="h-10 sm:h-9 gap-1.5 px-3"
                       onClick={() => {
+                        cancelPendingAdvance();
                         setReverseDirection((v) => !v);
                         setRevealed(false);
+                        setCardTransition((prev) => ({
+                          nonce: prev.nonce + 1,
+                          direction: "reverse",
+                        }));
                       }}
                       title="Study cards Back to Front"
                     >
@@ -1053,10 +1240,10 @@ export function FlashcardStudio() {
         {loadingCards ? (
           <FlashcardStageSkeleton />
         ) : sessionCompleted ? (
-          <Card>
+          <Card className="folio-stage-enter">
             <CardContent className="flex flex-col items-center justify-center gap-4 px-6 py-12 text-center">
               <SuccessIcon
-                className="h-11 w-11 text-success-text"
+                className="folio-icon-pop h-11 w-11 text-success-text"
                 aria-hidden="true"
               />
               <div className="space-y-1">
@@ -1153,14 +1340,28 @@ export function FlashcardStudio() {
                 className="h-1.5 w-full overflow-hidden rounded-full bg-card border border-border"
               >
                 <div
-                  className="h-full rounded-full bg-brand transition-[width] duration-200"
+                  className="h-full rounded-full bg-brand transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
             </div>
 
-            {/* Interactive Card Surface */}
-            <Card className="overflow-hidden">
+            {/* Interactive Card Surface with directional transition & tactile rating feedback */}
+            <div
+              key={`${currentUnit.cardKey}-${cardTransition.nonce}`}
+              className={cn("relative", cardMotionClass)}
+            >
+              <Card
+                className={cn(
+                  "overflow-hidden transition-[border-color,background-color,box-shadow] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                  ratingFeedback?.kind === "incorrect" &&
+                    "folio-feedback-shake border-destructive/45 bg-destructive-soft/20",
+                  ratingFeedback?.kind === "hard" &&
+                    "border-highlight/45 bg-highlight-soft/20",
+                  ratingFeedback?.kind === "correct" &&
+                    "folio-feedback-success border-success/45 bg-success-soft/20"
+                )}
+              >
               <CardContent className="p-0">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-3.5 sm:px-6">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -1283,33 +1484,72 @@ export function FlashcardStudio() {
                     {renderCardStage(currentUnit)}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleReveal();
-                    }}
-                    className="mt-7 inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-subtle px-4 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    {revealed ? (
-                      <>
-                        <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
-                        Hide answer (Space)
-                      </>
-                    ) : (
-                      <>
-                        <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                        Reveal answer (Space)
-                      </>
-                    )}
-                  </button>
+                  <div className="mt-7 flex flex-col items-center gap-2.5">
+                    {ratingFeedback ? (
+                      <div
+                        key={ratingFeedback.nonce}
+                        role="status"
+                        aria-live="polite"
+                        className={cn(
+                          "folio-icon-pop inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-semibold",
+                          ratingFeedback.kind === "correct" &&
+                            "border-success/35 bg-success-soft text-success-text",
+                          ratingFeedback.kind === "hard" &&
+                            "border-highlight/40 bg-highlight-soft text-highlight-text",
+                          ratingFeedback.kind === "incorrect" &&
+                            "border-destructive/35 bg-destructive-soft text-destructive-text"
+                        )}
+                      >
+                        {ratingFeedback.kind === "correct" ? (
+                          <>
+                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            {ratingFeedback.rating === "easy"
+                              ? "Easy recall"
+                              : "Good recall"}
+                          </>
+                        ) : ratingFeedback.kind === "hard" ? (
+                          <>
+                            <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                            {learnUntilMastered ? "Marked hard · Queued" : "Marked hard"}
+                          </>
+                        ) : (
+                          <>
+                            <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                            {learnUntilMastered ? "Queued for retry" : "Review again"}
+                          </>
+                        )}
+                      </div>
+                    ) : null}
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleReveal();
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-subtle px-4 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-[color,background-color,transform] duration-150 active:scale-[0.97] cursor-pointer"
+                    >
+                      {revealed ? (
+                        <>
+                          <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                          Hide answer (Space)
+                        </>
+                      ) : (
+                        <>
+                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                          Reveal answer (Space)
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
               </CardContent>
             </Card>
+            </div>
 
             {/* SM-2 Confidence Rating Bar (shown once answer is revealed) + Navigation */}
             {revealed ? (
-              <div className="space-y-2.5">
+              <div className="folio-panel-reveal space-y-2.5">
                 <p className="text-center text-xs font-medium text-muted-foreground">
                   How well did you recall this card?
                 </p>
@@ -1317,7 +1557,7 @@ export function FlashcardStudio() {
                   <button
                     type="button"
                     onClick={() => handleRate("again")}
-                    className="flex min-h-[54px] flex-col items-center justify-center rounded-2xl border border-destructive/30 bg-destructive-soft/70 px-3 py-2 text-destructive-text transition-colors hover:bg-destructive-soft"
+                    className="flex min-h-[54px] flex-col items-center justify-center rounded-2xl border border-destructive/30 bg-destructive-soft/70 px-3 py-2 text-destructive-text transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] hover:bg-destructive-soft cursor-pointer"
                   >
                     <span className="text-sm font-semibold">1 · Again</span>
                     <span className="text-[11px] opacity-80">
@@ -1327,7 +1567,7 @@ export function FlashcardStudio() {
                   <button
                     type="button"
                     onClick={() => handleRate("hard")}
-                    className="flex min-h-[54px] flex-col items-center justify-center rounded-2xl border border-highlight/40 bg-highlight-soft/70 px-3 py-2 text-highlight-text transition-colors hover:bg-highlight-soft"
+                    className="flex min-h-[54px] flex-col items-center justify-center rounded-2xl border border-highlight/40 bg-highlight-soft/70 px-3 py-2 text-highlight-text transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] hover:bg-highlight-soft cursor-pointer"
                   >
                     <span className="text-sm font-semibold">2 · Hard</span>
                     <span className="text-[11px] opacity-80">
@@ -1337,7 +1577,7 @@ export function FlashcardStudio() {
                   <button
                     type="button"
                     onClick={() => handleRate("good")}
-                    className="flex min-h-[54px] flex-col items-center justify-center rounded-2xl border border-brand/40 bg-brand-soft/80 px-3 py-2 text-brand-text transition-colors hover:bg-brand-soft"
+                    className="flex min-h-[54px] flex-col items-center justify-center rounded-2xl border border-brand/40 bg-brand-soft/80 px-3 py-2 text-brand-text transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] hover:bg-brand-soft cursor-pointer"
                   >
                     <span className="text-sm font-semibold">3 · Good</span>
                     <span className="text-[11px] opacity-80">
@@ -1347,7 +1587,7 @@ export function FlashcardStudio() {
                   <button
                     type="button"
                     onClick={() => handleRate("easy")}
-                    className="flex min-h-[54px] flex-col items-center justify-center rounded-2xl border border-success/40 bg-success-soft/80 px-3 py-2 text-success-text transition-colors hover:bg-success-soft"
+                    className="flex min-h-[54px] flex-col items-center justify-center rounded-2xl border border-success/40 bg-success-soft/80 px-3 py-2 text-success-text transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] hover:bg-success-soft cursor-pointer"
                   >
                     <span className="text-sm font-semibold">4 · Easy</span>
                     <span className="text-[11px] opacity-80">

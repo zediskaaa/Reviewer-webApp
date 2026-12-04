@@ -23,6 +23,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { IconTooltip } from "@/components/ui/tooltip";
 import { PAGE_STACK_CLASS } from "@/components/layout/page-header";
 import { notifySuccess } from "@/lib/ui/toast";
+import { MOTION_DURATIONS, prefersReducedMotion } from "@/lib/ui/motion";
 import { cn, formatDuration } from "@/lib/utils";
 
 interface QuizResultsProps {
@@ -60,10 +61,38 @@ export function QuizResults({
   const { summary } = report;
   const hasIncorrect = summary.incorrectQuestionIds.length > 0;
 
+  // Smooth client-side score percentage count-up (respects reduced motion)
+  const [displayedPercentage, setDisplayedPercentage] = React.useState(
+    summary.percentage
+  );
+
+  React.useEffect(() => {
+    if (prefersReducedMotion() || summary.percentage <= 0) {
+      return;
+    }
+    let rafId = 0;
+    const start = performance.now();
+    const duration = MOTION_DURATIONS.scoreCountMs;
+    const target = summary.percentage;
+
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / duration);
+      // Cubic ease-out for natural deceleration into the final score
+      const eased = 1 - Math.pow(1 - t, 3);
+      setDisplayedPercentage(Math.round(target * eased));
+      if (t < 1) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [summary.percentage]);
+
   return (
     <div className={cn("mx-auto w-full max-w-[1040px]", PAGE_STACK_CLASS)}>
       {/* Score Summary Bento */}
-      <Card>
+      <Card className="folio-stage-enter">
         <CardContent className="p-6 sm:p-8 space-y-6">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1.5">
@@ -83,8 +112,11 @@ export function QuizResults({
             </div>
 
             <div className="flex items-baseline gap-2 rounded-[20px] border border-border bg-surface-subtle px-6 py-4">
-              <span className="text-[36px] sm:text-[42px] font-semibold leading-none tracking-tight tabular-nums text-foreground">
-                {summary.percentage}%
+              <span
+                aria-label={`${summary.percentage}%`}
+                className="text-[36px] sm:text-[42px] font-semibold leading-none tracking-tight tabular-nums text-foreground"
+              >
+                {displayedPercentage}%
               </span>
               <span className="text-sm font-medium text-muted-foreground tabular-nums">
                 ({summary.correctCount}/{summary.totalQuestions})
@@ -153,7 +185,7 @@ export function QuizResults({
       </div>
 
       {/* Answer Review Cards */}
-      <div className={PAGE_STACK_CLASS}>
+      <div key={filter} className={cn("folio-panel-reveal", PAGE_STACK_CLASS)}>
         {filteredQuestions.map((question) => {
           const idx = report.questions.findIndex((q) => q.id === question.id);
           const result = report.results[question.id]!;

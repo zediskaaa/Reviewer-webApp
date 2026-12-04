@@ -16,14 +16,17 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "flex h-10 w-full items-center justify-between gap-2 rounded-[12px] border border-input bg-card px-3.5 py-2 text-sm text-foreground placeholder:text-subtle-foreground transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer [&>span]:line-clamp-1",
+      "group flex h-10 w-full items-center justify-between gap-2 rounded-[12px] border border-input bg-card px-3.5 py-2 text-sm text-foreground placeholder:text-subtle-foreground transition-[color,border-color,background-color] duration-150 hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer [&>span]:line-clamp-1",
       className
     )}
     {...props}
   >
     {children}
     <SelectPrimitive.Icon asChild>
-      <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />
+      <ChevronDown
+        className="h-4 w-4 text-muted-foreground shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-data-[state=open]:rotate-180"
+        aria-hidden="true"
+      />
     </SelectPrimitive.Icon>
   </SelectPrimitive.Trigger>
 ));
@@ -65,7 +68,7 @@ const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex w-full cursor-pointer select-none items-center rounded-[10px] py-2 pl-3 pr-8 text-sm outline-none focus:bg-surface-subtle data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      "relative flex w-full cursor-pointer select-none items-center rounded-[10px] py-2 pl-3 pr-8 text-sm outline-none transition-colors duration-150 focus:bg-surface-subtle data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
       className
     )}
     {...props}

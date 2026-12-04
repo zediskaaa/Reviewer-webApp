@@ -6,21 +6,18 @@ import { usePathname } from "next/navigation";
 import {
   Loader2,
   Menu,
-  Moon,
-  Sun,
 } from "lucide-react";
 import {
   LogoutIcon,
   OverviewIcon,
   UsersIcon,
 } from "@/components/icons/folion-icons";
-import { useTheme } from "@/components/providers/theme-provider";
 import { adminSignOutAction } from "@/features/admin/user-actions";
 import { clearAllContentCache } from "@/lib/cache/indexed-db";
 import { revokeAllStudyImageObjectUrls } from "@/lib/images/storage";
 import { BrandMark } from "@/components/ui/brand-mark";
 import { Button } from "@/components/ui/button";
-import { IconTooltip } from "@/components/ui/tooltip";
+import { ThemeToggleButton } from "@/components/ui/theme-toggle-button";
 import { NetworkStatusBanner } from "@/components/ui/network-status-banner";
 import {
   Sheet,
@@ -35,18 +32,10 @@ const ADMIN_NAV = [
   { label: "User Management", href: "/admin/users", icon: UsersIcon, exact: false },
 ] as const;
 
-const noopSubscribe = () => () => {};
-
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { resolvedTheme, toggleTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
-  const mounted = React.useSyncExternalStore(
-    noopSubscribe,
-    () => true,
-    () => false
-  );
 
   const handleSignOut = React.useCallback(async () => {
     setSigningOut(true);
@@ -175,32 +164,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 </Link>
               </Button>
 
-              <IconTooltip
-                label={
-                  mounted && resolvedTheme === "dark"
-                    ? "Switch to light mode"
-                    : "Switch to dark mode"
-                }
-                side="bottom"
-              >
-                <Button
-                  variant="outline"
-                  size="icon"
-                  onClick={toggleTheme}
-                  aria-label={
-                    mounted && resolvedTheme === "dark"
-                      ? "Switch to light mode"
-                      : "Switch to dark mode"
-                  }
-                  className="h-11 w-11 lg:h-10 lg:w-10 shrink-0"
-                >
-                  {mounted && resolvedTheme === "dark" ? (
-                    <Sun className="h-4 w-4" aria-hidden="true" />
-                  ) : (
-                    <Moon className="h-4 w-4" aria-hidden="true" />
-                  )}
-                </Button>
-              </IconTooltip>
+              <ThemeToggleButton
+                withTooltip
+                tooltipSide="bottom"
+                className="h-11 w-11 lg:h-10 lg:w-10 shrink-0"
+              />
             </div>
           </div>
         </header>

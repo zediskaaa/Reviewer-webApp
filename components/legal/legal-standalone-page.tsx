@@ -2,13 +2,9 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Moon, Sun } from "lucide-react";
-import { useTheme } from "@/components/providers/theme-provider";
 import { LegalCenterView } from "@/components/legal/legal-center";
-import { Button } from "@/components/ui/button";
+import { ThemeToggleButton } from "@/components/ui/theme-toggle-button";
 import type { LegalDocId } from "@/lib/legal/policies";
-
-const noopSubscribe = () => () => {};
 
 interface LegalStandalonePageProps {
   initialDoc: LegalDocId;
@@ -22,12 +18,6 @@ export function LegalStandalonePage({
   backLabel,
 }: LegalStandalonePageProps) {
   const router = useRouter();
-  const { resolvedTheme, toggleTheme } = useTheme();
-  const mounted = React.useSyncExternalStore(
-    noopSubscribe,
-    () => true,
-    () => false
-  );
   const [activeDoc, setActiveDoc] = React.useState<LegalDocId>(initialDoc);
 
   const handleSwitchDoc = (next: LegalDocId) => {
@@ -45,24 +35,7 @@ export function LegalStandalonePage({
           mode="page"
           backHref={backHref}
           backLabel={backLabel}
-          headerExtra={
-            <Button
-              variant="outline"
-              size="iconSm"
-              onClick={toggleTheme}
-              aria-label={
-                mounted && resolvedTheme === "dark"
-                  ? "Switch to light mode"
-                  : "Switch to dark mode"
-              }
-            >
-              {mounted && resolvedTheme === "dark" ? (
-                <Sun className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <Moon className="h-4 w-4" aria-hidden="true" />
-              )}
-            </Button>
-          }
+          headerExtra={<ThemeToggleButton size="iconSm" />}
         />
       </div>
     </div>

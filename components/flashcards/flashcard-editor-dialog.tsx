@@ -1481,20 +1481,45 @@ function FlashcardEditorDialogInner({
                           Flip card
                         </Button>
                       </div>
-                      <div className="my-auto py-4">
-                        <RichTextViewer
-                          doc={previewFlipped ? backDoc : frontDoc}
-                          interactiveImages={true}
-                        />
-                      </div>
-                      {previewFlipped && hasNotesContent ? (
-                        <div className="rounded-2xl border border-border bg-card p-3.5 text-sm">
-                          <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                            Extra study notes
-                          </p>
-                          <RichTextViewer doc={notesDoc} />
+                      <div className="folio-flip-scene my-auto py-4">
+                        <div
+                          className="folio-flip-inner"
+                          data-flipped={previewFlipped ? "true" : "false"}
+                        >
+                          <div
+                            aria-hidden={previewFlipped}
+                            className={cn(
+                              "folio-flip-face folio-flip-face-front flex flex-col justify-center",
+                              previewFlipped && "pointer-events-none"
+                            )}
+                          >
+                            <RichTextViewer
+                              doc={frontDoc}
+                              interactiveImages={true}
+                            />
+                          </div>
+                          <div
+                            aria-hidden={!previewFlipped}
+                            className={cn(
+                              "folio-flip-face folio-flip-face-back flex flex-col justify-center space-y-4",
+                              !previewFlipped && "pointer-events-none"
+                            )}
+                          >
+                            <RichTextViewer
+                              doc={backDoc}
+                              interactiveImages={true}
+                            />
+                            {previewFlipped && hasNotesContent ? (
+                              <div className="folio-panel-reveal rounded-2xl border border-border bg-card p-3.5 text-sm">
+                                <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                                  Extra study notes
+                                </p>
+                                <RichTextViewer doc={notesDoc} />
+                              </div>
+                            ) : null}
+                          </div>
                         </div>
-                      ) : null}
+                      </div>
                     </>
                   ) : null}
 
