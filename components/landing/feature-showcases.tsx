@@ -98,7 +98,7 @@ export function EditorialFeatureShowcases() {
       aria-labelledby="features-heading"
       className="scroll-mt-20 border-t border-[var(--landing-border)]"
     >
-      <div className="mx-auto max-w-[1180px] px-6 py-24 sm:px-10 sm:py-32">
+      <div className="mx-auto max-w-[1180px] px-4 py-16 sm:px-10 sm:py-32">
         {/* Editorial Section Lead */}
         <ScrollReveal variant="mask">
           <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
@@ -123,7 +123,7 @@ export function EditorialFeatureShowcases() {
           </div>
         </ScrollReveal>
 
-        <div className="mt-20 space-y-28 sm:mt-24 sm:space-y-36">
+        <div className="mt-14 space-y-20 sm:mt-24 sm:space-y-36">
           {/* =================================================================
               01 — ORGANIZE: Authentic SubjectCard & Overview Stats (5 : 7)
               ================================================================= */}
@@ -173,7 +173,7 @@ export function EditorialFeatureShowcases() {
             </ScrollReveal>
 
             <ScrollReveal variant="scale" delayMs={90} className="lg:col-span-7">
-              <div className="space-y-4 rounded-[26px] border border-[var(--landing-border)] bg-[var(--landing-surface)] p-5 shadow-[0_24px_60px_-34px_rgba(37,28,50,0.22)] dark:shadow-[0_28px_68px_-32px_rgba(0,0,0,0.7)] sm:p-6">
+              <div className="space-y-4 rounded-[24px] border border-[var(--landing-border)] bg-[var(--landing-surface)] p-4 shadow-[0_24px_60px_-34px_rgba(37,28,50,0.22)] dark:shadow-[0_28px_68px_-32px_rgba(0,0,0,0.7)] sm:rounded-[26px] sm:p-6">
                 {/* Preset Switcher */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--landing-subtle)]">
@@ -347,16 +347,16 @@ export function EditorialFeatureShowcases() {
                         <div
                           key={stat.label}
                           className={cn(
-                            "relative flex min-w-0 items-center justify-between gap-2 px-3.5 py-3.5 sm:px-5 sm:py-4",
+                            "relative flex min-w-0 items-center justify-between gap-1.5 px-2.5 py-3 sm:gap-2 sm:px-5 sm:py-4",
                             idx > 0 &&
                               "before:pointer-events-none before:absolute before:left-0 before:top-1/2 before:h-9 before:w-px before:-translate-y-1/2 before:bg-border/90"
                           )}
                         >
                           <div className="min-w-0">
-                            <p className="text-[11px] font-medium text-muted-foreground">
+                            <p className="truncate text-[10.5px] font-medium text-muted-foreground sm:text-[11px]">
                               {stat.label}
                             </p>
-                            <p className="mt-1 text-2xl font-semibold leading-none tracking-[-0.03em] text-foreground tabular-nums">
+                            <p className="mt-1 text-xl font-semibold leading-none tracking-[-0.03em] text-foreground tabular-nums sm:text-2xl">
                               {stat.count}
                             </p>
                             {stat.meta ? (
@@ -366,7 +366,7 @@ export function EditorialFeatureShowcases() {
                             ) : null}
                           </div>
                           <Icon
-                            className={cn("h-5 w-5 shrink-0 sm:h-6 sm:w-6", stat.tone)}
+                            className={cn("h-4 w-4 shrink-0 sm:h-6 sm:w-6", stat.tone)}
                             aria-hidden="true"
                           />
                         </div>
@@ -433,15 +433,15 @@ export function EditorialFeatureShowcases() {
                   <div className="relative pt-11">
                     <div
                       aria-hidden="true"
-                      className="folio-selection-pill absolute top-2 left-2 inline-flex items-center gap-1 rounded-full border border-border-strong px-2 py-1 shadow-md"
+                      className="folio-selection-pill absolute top-2 left-0 inline-flex max-w-full items-center gap-0.5 rounded-full border border-border-strong px-1.5 py-1 shadow-md sm:left-2 sm:gap-1 sm:px-2"
                     >
-                      <span className="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-foreground">
-                        <FlashcardsIcon className="h-3.5 w-3.5 text-brand-text" />
+                      <span className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2 text-[11px] font-medium text-foreground sm:gap-1.5 sm:px-2.5 sm:text-xs">
+                        <FlashcardsIcon className="h-3.5 w-3.5 shrink-0 text-brand-text" />
                         Create flashcard
                       </span>
-                      <span className="h-3.5 w-px bg-border" />
-                      <span className="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-foreground">
-                        <EyeOff className="h-3.5 w-3.5 text-brand-text" />
+                      <span className="h-3.5 w-px shrink-0 bg-border" />
+                      <span className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2 text-[11px] font-medium text-foreground sm:gap-1.5 sm:px-2.5 sm:text-xs">
+                        <EyeOff className="h-3.5 w-3.5 shrink-0 text-brand-text" />
                         Create Cloze
                       </span>
                     </div>
@@ -545,7 +545,7 @@ export function EditorialFeatureShowcases() {
             </ScrollReveal>
 
             <ScrollReveal variant="scale" delayMs={90} className="lg:col-span-7">
-              <div className="space-y-4 rounded-[26px] border border-[var(--landing-border)] bg-[var(--landing-surface)] p-5 shadow-[0_24px_60px_-34px_rgba(37,28,50,0.22)] dark:shadow-[0_28px_68px_-32px_rgba(0,0,0,0.7)] sm:p-6">
+              <div className="space-y-4 rounded-[24px] border border-[var(--landing-border)] bg-[var(--landing-surface)] p-4 shadow-[0_24px_60px_-34px_rgba(37,28,50,0.22)] dark:shadow-[0_28px_68px_-32px_rgba(0,0,0,0.7)] sm:rounded-[26px] sm:p-6">
                 {/* Authentic FlashcardStudio Compact Controls & 4-Pill Queue */}
                 <div className="space-y-2.5">
                   <div className="grid grid-cols-2 gap-2">
@@ -790,7 +790,7 @@ export function EditorialFeatureShowcases() {
                               <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/20 text-[11px] font-bold">
                                 {mask.index}
                               </span>
-                              <span>Tap to reveal</span>
+                              <span className="hidden sm:inline">Tap to reveal</span>
                             </span>
                           ) : null}
                         </button>
@@ -841,7 +841,7 @@ export function EditorialFeatureShowcases() {
               delayMs={80}
               className="order-2 lg:order-1 lg:col-span-7"
             >
-              <div className="space-y-4 rounded-[26px] border border-[var(--landing-border)] bg-[var(--landing-surface)] p-5 shadow-[0_24px_60px_-34px_rgba(37,28,50,0.22)] dark:shadow-[0_28px_68px_-32px_rgba(0,0,0,0.7)] sm:p-6">
+              <div className="space-y-4 rounded-[24px] border border-[var(--landing-border)] bg-[var(--landing-surface)] p-4 shadow-[0_24px_60px_-34px_rgba(37,28,50,0.22)] dark:shadow-[0_28px_68px_-32px_rgba(0,0,0,0.7)] sm:rounded-[26px] sm:p-6">
                 {/* Switch between REAL Smart Question Rotation & REAL Question Count controls */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="inline-flex items-center gap-2 text-xs font-medium text-foreground">

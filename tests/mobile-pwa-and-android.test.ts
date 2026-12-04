@@ -57,18 +57,24 @@ describe("Android & installed iPhone/iPad PWA entry routing policy", () => {
     });
   });
 
-  it("still shows the editorial landing page on ordinary desktop and iPad Safari without PWA source or app-shell cookie", () => {
-    const headers = new Headers({
-      "user-agent":
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
-      "sec-ch-ua-mobile": "?0",
-    });
+  it("shows the responsive landing page on ordinary desktop, mobile phone, and iPad browsers without PWA source or app-shell cookie", () => {
+    const browserUAs = [
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+      "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1",
+    ];
 
-    const signals = extractEntrySignalsFromHeaders(headers, null, null);
-    expect(resolveUnauthenticatedRootSurface(signals)).toEqual({
-      surface: "landing",
-      reason: "desktop-browser",
-    });
+    for (const ua of browserUAs) {
+      const headers = new Headers({
+        "user-agent": ua,
+        "sec-ch-ua-mobile": ua.includes("Mobile") ? "?1" : "?0",
+      });
+      const signals = extractEntrySignalsFromHeaders(headers, null, null);
+      expect(resolveUnauthenticatedRootSurface(signals)).toEqual({
+        surface: "landing",
+        reason: "web-browser",
+      });
+    }
   });
 });
 

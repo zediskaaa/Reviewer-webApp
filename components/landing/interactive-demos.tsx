@@ -178,7 +178,7 @@ export function InteractiveLandingDemos() {
       aria-labelledby="experience-heading"
       className="scroll-mt-20 border-t border-[var(--landing-border)]"
     >
-      <div className="mx-auto max-w-[1180px] px-6 py-24 sm:px-10 sm:py-32">
+      <div className="mx-auto max-w-[1180px] px-4 py-16 sm:px-10 sm:py-32">
         <ScrollReveal variant="mask">
           <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
             <div className="max-w-[34rem]">
@@ -263,7 +263,7 @@ export function InteractiveLandingDemos() {
             </div>
 
             {/* Demo Canvas Body */}
-            <div className="p-6 sm:p-9 lg:p-11">
+            <div className="p-4 sm:p-9 lg:p-11">
               {/* =============================================================
                   TAB 1 — AUTHENTIC FLASHCARD STUDIO FLIP & SM-2 RATINGS
                   ============================================================= */}
@@ -301,7 +301,7 @@ export function InteractiveLandingDemos() {
                     >
                       <div
                         data-flipped={isFlipped ? "true" : "false"}
-                        className="folio-flip-inner min-h-[270px] sm:min-h-[290px]"
+                        className="folio-flip-inner min-h-[300px] sm:min-h-[290px]"
                       >
                         {/* Front Face (matches FlashcardStudio Card) */}
                         <div className="folio-flip-face folio-flip-face-front flex flex-col justify-between rounded-[22px] border border-border bg-card p-5 sm:p-7">
@@ -612,7 +612,7 @@ export function InteractiveLandingDemos() {
                   {/* Interactive Reviewer Surface rendered by REAL RichTextViewer */}
                   <div
                     className={cn(
-                      "mx-auto rounded-[22px] border border-border bg-card p-6 transition-all duration-300 sm:p-8",
+                      "mx-auto rounded-[22px] border border-border bg-card p-4 transition-all duration-300 sm:p-8",
                       focusMode
                         ? "max-w-[540px] border-brand/40 shadow-md"
                         : "max-w-full"

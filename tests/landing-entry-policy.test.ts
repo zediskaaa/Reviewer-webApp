@@ -70,31 +70,20 @@ describe("Landing vs Login unauthenticated entry routing policy", () => {
 
     expect(decision).toEqual({
       surface: "landing",
-      reason: "desktop-browser",
+      reason: "web-browser",
     });
   });
 
-  it("uses Sec-CH-UA-Mobile client hint when present", () => {
+  it("serves the responsive landing page on ordinary mobile browsers (including Sec-CH-UA-Mobile ?1) when no installed app shell is active", () => {
     expect(
       resolveUnauthenticatedRootSurface({
         secChUaMobile: "?1",
       })
     ).toEqual({
-      surface: "login",
-      reason: "client-hint-mobile",
-    });
-
-    expect(
-      resolveUnauthenticatedRootSurface({
-        secChUaMobile: "?0",
-      })
-    ).toEqual({
       surface: "landing",
-      reason: "desktop-browser",
+      reason: "web-browser",
     });
-  });
 
-  it("preserves mobile browser login redirect via conservative fallback UAs", () => {
     const mobileUAs = [
       "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1",
       "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/124.0.0.0 Mobile/15E148 Safari/604.1",
@@ -104,8 +93,8 @@ describe("Landing vs Login unauthenticated entry routing policy", () => {
 
     for (const userAgent of mobileUAs) {
       expect(resolveUnauthenticatedRootSurface({ userAgent })).toEqual({
-        surface: "login",
-        reason: "mobile-browser-ua",
+        surface: "landing",
+        reason: "web-browser",
       });
     }
   });
@@ -123,7 +112,7 @@ describe("Landing vs Login unauthenticated entry routing policy", () => {
     for (const userAgent of desktopAndCrawlerUAs) {
       expect(resolveUnauthenticatedRootSurface({ userAgent })).toEqual({
         surface: "landing",
-        reason: "desktop-browser",
+        reason: "web-browser",
       });
     }
   });

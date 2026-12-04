@@ -81,8 +81,9 @@ export default async function RootPage({
     );
   }
 
-  // Defense-in-depth entry check matching proxy.ts: mobile browsers, Android app,
-  // and installed iPhone/iPad PWAs proceed directly to login while desktop browsers see the landing page.
+  // Defense-in-depth entry check matching proxy.ts: installed Android app and
+  // installed iPhone/iPad PWAs proceed directly to login while desktop and
+  // mobile browsers see the responsive public landing page.
   const [headerStore, cookieStore, resolvedSearch] = await Promise.all([
     headers(),
     cookies(),

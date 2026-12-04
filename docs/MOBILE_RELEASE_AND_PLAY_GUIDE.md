@@ -10,7 +10,7 @@ Folion preserves a **single shared Next.js 16 + Supabase + Cloudflare R2 codebas
 
 | Platform | Distribution | Technology | Unauthenticated `/` Entry |
 | :--- | :--- | :--- | :--- |
-| **Desktop & Tablet Web** | `https://folionz.vercel.app/` | Next.js 16 (App Router) | Editorial landing page (`EditorialLandingPage`) |
+| **Desktop, Tablet & Mobile Web Browsers** | `https://folionz.vercel.app/` | Next.js 16 (App Router) | Responsive landing page (`EditorialLandingPage`) with direct Android APK download & iOS PWA guide |
 | **Android App** | Signed APK (direct download) + Signed AAB (Google Play Store) | Capacitor 8.6.3 + Gradle (AGP 8.13, JDK 21, API 24–36) | Direct Sign In (`/login`) or Workspace (`/`) |
 | **iPhone & iPad** | Installable Standalone PWA (Safari → Add to Home Screen) | Web App Manifest (`app/manifest.ts`) + Static-Only Service Worker (`public/sw.js`) | Direct Sign In (`/login`) or Workspace (`/`) |
 

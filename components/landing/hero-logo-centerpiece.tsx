@@ -248,7 +248,7 @@ export function HeroLogoCenterpiece({
         "folio-hero-stage relative mx-auto flex select-none items-center justify-center",
         variant === "auth"
           ? "h-[clamp(192px,31vh,316px)] w-[clamp(192px,31vh,316px)]"
-          : "h-[320px] w-[320px] sm:h-[400px] sm:w-[400px] lg:h-[460px] lg:w-[460px]",
+          : "h-[224px] w-[224px] sm:h-[360px] sm:w-[360px] lg:h-[460px] lg:w-[460px]",
         className
       )}
     >
@@ -270,7 +270,7 @@ export function HeroLogoCenterpiece({
           "folio-hero-shadow-enter pointer-events-none absolute flex justify-center",
           variant === "auth"
             ? "bottom-2 w-[clamp(132px,21vh,196px)]"
-            : "bottom-4 sm:bottom-6 w-[180px] sm:w-[230px]"
+            : "bottom-2 sm:bottom-6 w-[136px] sm:w-[210px] lg:w-[230px]"
         )}
       >
         <div
@@ -288,7 +288,7 @@ export function HeroLogoCenterpiece({
             "folio-hero-rig relative will-change-transform",
             variant === "auth"
               ? "h-[clamp(160px,26vh,268px)] w-[clamp(160px,26vh,268px)]"
-              : "h-[270px] w-[270px] sm:h-[340px] sm:w-[340px] lg:h-[388px] lg:w-[388px]"
+              : "h-[192px] w-[192px] sm:h-[310px] sm:w-[310px] lg:h-[388px] lg:w-[388px]"
           )}
         >
           {/* Plane 1: Back Folded Folio Page (deepest Z-plane) */}

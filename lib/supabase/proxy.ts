@@ -136,7 +136,6 @@ export async function updateAppSession(request: NextRequest) {
         }
         return redirectResponse;
       }
-      supabaseResponse.headers.set("Accept-CH", "Sec-CH-UA-Mobile");
       return supabaseResponse;
     }
 

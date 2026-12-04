@@ -17,9 +17,7 @@ export type RootEntryReason =
   | "native-app-shell-cookie"
   | "native-app-shell-ua"
   | "installed-pwa-start-url"
-  | "client-hint-mobile"
-  | "mobile-browser-ua"
-  | "desktop-browser";
+  | "web-browser";
 
 export interface RootEntrySignals {
   /** Explicit signal injected by a native or installed mobile app shell. */
@@ -30,7 +28,7 @@ export interface RootEntrySignals {
   sourceParam?: string | null;
   /** Structured Chromium Client Hint (`?1` for mobile handheld, `?0` for desktop/tablet). */
   secChUaMobile?: string | null;
-  /** Conservative fallback User-Agent string for browsers without Client Hints (e.g., iOS Safari). */
+  /** Request User-Agent string (used solely to detect Folion's Android app shell token). */
   userAgent?: string | null;
 }
 
@@ -41,16 +39,6 @@ export interface RootEntryDecision {
 
 const DISABLED_SHELL_VALUES = new Set(["", "0", "false", "no", "browser", "web"]);
 
-/**
- * Conservative handheld mobile browser User-Agent matcher.
- *
- * Intentionally excludes desktop/laptop browsers, iPadOS desktop-class browsers,
- * and search/social preview crawlers (Googlebot, Twitterbot, LinkedInBot, etc.)
- * so SEO indexing and desktop visitors always receive the public landing page.
- */
-const MOBILE_HANDHELD_UA_REGEX =
-  /\b(iPhone|iPod|Windows Phone|IEMobile|Opera Mini|BlackBerry|BB10|webOS|FxiOS|CriOS|EdgiOS)\b|Android[\s\S]*\bMobile\b/i;
-
 function isTruthyAppShellSignal(value: string | null | undefined): boolean {
   if (!value) return false;
   const normalized = value.trim().toLowerCase();
@@ -59,14 +47,16 @@ function isTruthyAppShellSignal(value: string | null | undefined): boolean {
 
 /**
  * Determines whether an unauthenticated request to `/` should render the public
- * desktop editorial landing page or proceed directly to `/login`.
+ * responsive landing page or bypass straight to `/login`.
  *
- * Priority order:
+ * Only installed app shells bypass the landing page:
  * 1. Explicit native app-shell header (`x-folion-app-shell`)
- * 2. Explicit native app-shell cookie (`folion_app_shell`)
- * 3. Structured `Sec-CH-UA-Mobile` Client Hint (`?1` -> login, `?0` -> landing)
- * 4. Conservative mobile handheld User-Agent fallback (Safari iOS / Firefox Android)
- * 5. Default desktop / laptop / crawler -> public landing page
+ * 2. Explicit installed app-shell cookie (`folion_app_shell=android|pwa`)
+ * 3. Installed Android Capacitor app User-Agent (`FolionAndroidApp`)
+ * 4. Installed iPhone/iPad PWA launch URL (`/?source=pwa`)
+ * 5. All ordinary web browsers (mobile phones, tablets, iPads, desktops, crawlers)
+ *    receive the responsive public landing page so visitors without the app can
+ *    explore Folion, download the Android APK, or follow the iPhone/iPad PWA guide.
  */
 export function resolveUnauthenticatedRootSurface(
   signals: RootEntrySignals
@@ -88,19 +78,7 @@ export function resolveUnauthenticatedRootSurface(
     return { surface: "login", reason: "installed-pwa-start-url" };
   }
 
-  const chMobile = signals.secChUaMobile?.trim();
-  if (chMobile === "?1") {
-    return { surface: "login", reason: "client-hint-mobile" };
-  }
-  if (chMobile === "?0") {
-    return { surface: "landing", reason: "desktop-browser" };
-  }
-
-  if (ua && MOBILE_HANDHELD_UA_REGEX.test(ua)) {
-    return { surface: "login", reason: "mobile-browser-ua" };
-  }
-
-  return { surface: "landing", reason: "desktop-browser" };
+  return { surface: "landing", reason: "web-browser" };
 }
 
 export function extractEntrySignalsFromHeaders(

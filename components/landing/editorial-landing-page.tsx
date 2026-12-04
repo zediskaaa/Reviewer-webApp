@@ -266,7 +266,7 @@ export function EditorialLandingPage({
   return (
     <div
       id="top"
-      className="folio-landing-surface relative min-h-screen selection:bg-[var(--landing-accent-soft)] selection:text-[var(--landing-accent-text)]"
+      className="folio-landing-surface relative min-h-screen overflow-x-clip selection:bg-[var(--landing-accent-soft)] selection:text-[var(--landing-accent-text)]"
     >
       {/* Skip Navigation Link for Keyboard Users */}
       <a
@@ -288,17 +288,17 @@ export function EditorialLandingPage({
           ===================================================================== */}
       <header
         ref={headerRef}
-        className="sticky top-0 z-30 border-b border-[var(--landing-border)] bg-[var(--landing-canvas)]/84 backdrop-blur-md"
+        className="sticky top-0 z-30 border-b border-[var(--landing-border)] bg-[var(--landing-canvas)]/88 backdrop-blur-md"
       >
-        <div className="mx-auto flex h-[68px] max-w-[1180px] items-center justify-between gap-4 px-6 sm:px-10">
+        <div className="mx-auto flex h-[60px] max-w-[1180px] items-center justify-between gap-2 px-4 sm:h-[68px] sm:gap-4 sm:px-6 lg:px-10">
           <a
             href="#top"
             onClick={handleScrollTopClick}
             aria-label="folionz — Scroll to top"
-            className="group inline-flex items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--landing-canvas)]"
+            className="group inline-flex shrink-0 items-center gap-2 rounded-xl sm:gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--landing-canvas)]"
           >
             <BrandMark size="sm" />
-            <span className="font-landing-display text-[19px] font-extrabold leading-none tracking-[-0.04em] text-[var(--landing-ink)] transition-opacity duration-200 group-hover:opacity-85">
+            <span className="font-landing-display text-[17.5px] font-extrabold leading-none tracking-[-0.04em] text-[var(--landing-ink)] transition-opacity duration-200 group-hover:opacity-85 sm:text-[19px]">
               folion<span className="text-[var(--landing-accent)]">z</span>
             </span>
           </a>
@@ -344,19 +344,19 @@ export function EditorialLandingPage({
             />
           </nav>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             <ThemeToggleButton size="iconSm" withTooltip />
 
             <Link
               href="/login"
-              className="inline-flex min-h-[40px] items-center rounded-full px-3.5 text-[13.5px] font-medium text-[var(--landing-muted)] transition-colors duration-200 hover:text-[var(--landing-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-[40px] items-center whitespace-nowrap rounded-full px-2.5 text-[13px] font-medium text-[var(--landing-muted)] transition-colors duration-200 hover:text-[var(--landing-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3.5 sm:text-[13.5px]"
             >
               Sign in
             </Link>
 
             <Link
               href="/register"
-              className="group inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--landing-cta-bg)] px-4.5 text-[13.5px] font-semibold text-[var(--landing-cta-fg)] transition-all duration-200 hover:bg-[var(--landing-cta-hover)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--landing-canvas)]"
+              className="group inline-flex min-h-[40px] items-center gap-1 whitespace-nowrap rounded-full bg-[var(--landing-cta-bg)] px-3.5 text-[13px] font-semibold text-[var(--landing-cta-fg)] transition-all duration-200 hover:bg-[var(--landing-cta-hover)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--landing-canvas)] sm:gap-1.5 sm:px-4.5 sm:text-[13.5px]"
             >
               <span>Get started</span>
               <ArrowUpRight
@@ -366,6 +366,34 @@ export function EditorialLandingPage({
             </Link>
           </div>
         </div>
+
+        {/* Compact Mobile Section Navigation Bar (phones & small tablets) */}
+        <nav
+          aria-label="Mobile landing navigation"
+          className="border-t border-[var(--landing-border)]/70 md:hidden"
+        >
+          <div className="mx-auto flex max-w-[1180px] items-center justify-between gap-1 overflow-x-auto px-3 py-1.5 folio-no-scrollbar">
+            {LANDING_NAV_SECTIONS.map((item) => {
+              const isActive = activeSection === item.id;
+              return (
+                <a
+                  key={item.id}
+                  href={`#${item.id}`}
+                  aria-current={isActive ? "location" : undefined}
+                  onClick={(event) => handleSectionLinkClick(event, item.id)}
+                  className={cn(
+                    "inline-flex min-h-[34px] shrink-0 items-center justify-center rounded-full px-3 text-[12.5px] font-medium whitespace-nowrap transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    isActive
+                      ? "bg-[var(--landing-accent-soft)] text-[var(--landing-accent-text)]"
+                      : "text-[var(--landing-muted)] hover:text-[var(--landing-ink)]"
+                  )}
+                >
+                  {item.label}
+                </a>
+              );
+            })}
+          </div>
+        </nav>
       </header>
 
       <main id="landing-main">
@@ -374,14 +402,14 @@ export function EditorialLandingPage({
             =================================================================== */}
         <section
           aria-labelledby="hero-heading"
-          className="relative mx-auto flex min-h-[calc(100svh-68px)] max-w-[1180px] items-center px-6 py-16 sm:px-10 sm:py-20 lg:py-24"
+          className="relative mx-auto flex max-w-[1180px] items-center px-4 py-10 sm:px-6 sm:py-16 lg:min-h-[calc(100svh-68px)] lg:px-10 lg:py-24"
         >
-          <div className="grid w-full grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-8">
+          <div className="grid w-full grid-cols-1 items-center gap-7 sm:gap-10 lg:grid-cols-12 lg:gap-8">
             {/* Left Side: Pure Expressive Editorial Typography */}
             <div className="order-2 text-center lg:order-1 lg:col-span-6 lg:text-left">
               <h1
                 id="hero-heading"
-                className="text-[3.25rem] leading-[0.98] tracking-[-0.045em] text-[var(--landing-ink)] sm:text-[4.35rem] lg:text-[5.1rem]"
+                className="text-[2.65rem] leading-[1.0] tracking-[-0.045em] text-[var(--landing-ink)] sm:text-[4.2rem] lg:text-[5.1rem]"
               >
                 <span className="folio-line-mask">
                   <span className="folio-mask-line-1 font-landing-display font-extrabold">
@@ -400,15 +428,15 @@ export function EditorialLandingPage({
                 </span>
               </h1>
 
-              <p className="folio-editorial-reveal-3 mx-auto mt-7 max-w-[40ch] text-[16px] leading-[1.74] text-[var(--landing-muted)] sm:text-[18px] lg:mx-0">
+              <p className="folio-editorial-reveal-3 mx-auto mt-5 max-w-[40ch] text-[15px] leading-[1.7] text-[var(--landing-muted)] sm:mt-7 sm:text-[18px] sm:leading-[1.74] lg:mx-0">
                 Your notes, flashcards, and practice quizzes. One thoughtfully
                 organized space for learning.
               </p>
 
-              <div className="folio-editorial-reveal-3 mt-8 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
+              <div className="folio-editorial-reveal-3 mt-7 flex flex-col items-stretch justify-center gap-3 sm:mt-8 sm:flex-row sm:flex-wrap sm:items-center lg:justify-start">
                 <Link
                   href="/register"
-                  className="group inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-[var(--landing-cta-bg)] px-6 text-[14.5px] font-semibold text-[var(--landing-cta-fg)] shadow-[0_14px_28px_-14px_rgba(37,28,50,0.45)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--landing-cta-hover)] active:translate-y-0 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--landing-canvas)]"
+                  className="group inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[var(--landing-cta-bg)] px-6 text-[14.5px] font-semibold text-[var(--landing-cta-fg)] shadow-[0_14px_28px_-14px_rgba(37,28,50,0.45)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--landing-cta-hover)] active:translate-y-0 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--landing-canvas)] sm:w-auto"
                 >
                   <span>Open workspace</span>
                   <ArrowUpRight
@@ -425,7 +453,7 @@ export function EditorialLandingPage({
                       description: `Folion v${androidRelease.versionName} APK download started.`,
                     });
                   }}
-                  className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full border border-[var(--landing-border-strong)] bg-[var(--landing-surface)] px-5 text-[14px] font-medium text-[var(--landing-ink)] transition-colors duration-200 hover:border-[var(--landing-accent)] hover:text-[var(--landing-accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full border border-[var(--landing-border-strong)] bg-[var(--landing-surface)] px-5 text-[14px] font-medium text-[var(--landing-ink)] transition-colors duration-200 hover:border-[var(--landing-accent)] hover:text-[var(--landing-accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-auto"
                 >
                   <Download className="h-4 w-4" aria-hidden="true" />
                   <span>Download for Android</span>
@@ -458,7 +486,7 @@ export function EditorialLandingPage({
           aria-labelledby="about-heading"
           className="scroll-mt-20 border-t border-[var(--landing-border)]"
         >
-          <div className="mx-auto max-w-[1180px] px-6 py-24 sm:px-10 sm:py-32">
+          <div className="mx-auto max-w-[1180px] px-4 py-16 sm:px-10 sm:py-32">
             <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
               <ScrollReveal variant="rise" className="lg:col-span-4">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--landing-subtle)]">
@@ -511,7 +539,7 @@ export function EditorialLandingPage({
           aria-labelledby="closing-cta-heading"
           className="border-t border-[var(--landing-border)]"
         >
-          <div className="mx-auto max-w-[1180px] px-6 py-24 sm:px-10 sm:py-32">
+          <div className="mx-auto max-w-[1180px] px-4 py-16 sm:px-10 sm:py-32">
             <ScrollReveal variant="scale">
               <div className="relative overflow-hidden rounded-[30px] border border-[var(--landing-border)] bg-[var(--landing-surface)] px-7 py-16 text-center shadow-[0_28px_72px_-40px_rgba(37,28,50,0.22)] dark:shadow-[0_32px_78px_-34px_rgba(0,0,0,0.72)] sm:px-14 sm:py-22">
                 <div
@@ -567,7 +595,7 @@ export function EditorialLandingPage({
           COMPACT EDITORIAL FOOTER
           ===================================================================== */}
       <footer className="border-t border-[var(--landing-border)]">
-        <div className="mx-auto flex max-w-[1180px] flex-col items-start justify-between gap-6 px-6 py-10 text-xs text-[var(--landing-subtle)] sm:px-10 md:flex-row md:items-center">
+        <div className="mx-auto flex max-w-[1180px] flex-col items-start justify-between gap-6 px-4 py-10 text-xs text-[var(--landing-subtle)] sm:px-10 md:flex-row md:items-center">
           <a
             href="#top"
             onClick={handleScrollTopClick}

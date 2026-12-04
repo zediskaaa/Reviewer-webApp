@@ -71,7 +71,7 @@ export function MobileAppDownloadSection({
       aria-labelledby="download-heading"
       className="scroll-mt-20 border-t border-[var(--landing-border)]"
     >
-      <div className="mx-auto max-w-[1180px] px-6 py-24 sm:px-10 sm:py-32">
+      <div className="mx-auto max-w-[1180px] px-4 py-16 sm:px-10 sm:py-32">
         <ScrollReveal variant="rise" className="max-w-[38rem]">
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--landing-accent-text)]">
             Study Anywhere
@@ -95,7 +95,7 @@ export function MobileAppDownloadSection({
         <div className="mt-12 grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8">
           {/* Android Direct Signed APK Card */}
           <ScrollReveal variant="rise" delayMs={60}>
-            <div className="flex h-full flex-col justify-between rounded-[26px] border border-[var(--landing-border)] bg-[var(--landing-surface)] p-7 sm:p-8">
+            <div className="flex h-full flex-col justify-between rounded-[24px] border border-[var(--landing-border)] bg-[var(--landing-surface)] p-5 sm:rounded-[26px] sm:p-8">
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="inline-flex items-center gap-2.5">
@@ -163,7 +163,7 @@ export function MobileAppDownloadSection({
                         description: `Folion v${release.versionName} APK download started.`,
                       });
                     }}
-                    className="group inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-[var(--landing-cta-bg)] px-6 text-[14.5px] font-semibold text-[var(--landing-cta-fg)] shadow-[0_14px_28px_-14px_rgba(37,28,50,0.45)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--landing-cta-hover)] active:translate-y-0 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--landing-surface)]"
+                    className="group inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[var(--landing-cta-bg)] px-6 text-[14.5px] font-semibold text-[var(--landing-cta-fg)] shadow-[0_14px_28px_-14px_rgba(37,28,50,0.45)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--landing-cta-hover)] active:translate-y-0 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--landing-surface)] sm:w-auto"
                   >
                     <Download
                       className="h-4 w-4 transition-transform duration-200 group-hover:translate-y-0.5 motion-reduce:transform-none"
@@ -199,7 +199,7 @@ export function MobileAppDownloadSection({
 
           {/* iPhone & iPad Installable PWA Card */}
           <ScrollReveal variant="rise" delayMs={120}>
-            <div className="flex h-full flex-col justify-between rounded-[26px] border border-[var(--landing-border)] bg-[var(--landing-surface)] p-7 sm:p-8">
+            <div className="flex h-full flex-col justify-between rounded-[24px] border border-[var(--landing-border)] bg-[var(--landing-surface)] p-5 sm:rounded-[26px] sm:p-8">
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="inline-flex items-center gap-2.5">
