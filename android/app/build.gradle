@@ -31,13 +31,13 @@ def hasReleaseSigning =
 def computedVersionCode = (
     project.findProperty('folionVersionCode')
         ?: System.getenv('FOLION_VERSION_CODE')
-        ?: '5'
+        ?: '6'
 ).toString().toInteger()
 
 def computedVersionName = (
     project.findProperty('folionVersionName')
         ?: System.getenv('FOLION_VERSION_NAME')
-        ?: '1.0.4'
+        ?: '1.0.5'
 ).toString()
 
 android {

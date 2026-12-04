@@ -116,6 +116,33 @@ export function AppLaunchSplash() {
     };
 
     const waitForReady = async () => {
+      const waitSurface = new Promise<void>((resolve) => {
+        const isReady = () =>
+          Boolean(
+            document.querySelector(
+              "[data-folion-app-header], header.folio-app-header, .folio-auth-grid, #offline-title"
+            )
+          );
+        if (isReady()) {
+          resolve();
+          return;
+        }
+        const deadline = Date.now() + 3000;
+        let raf = 0;
+        const poll = () => {
+          if (cancelled || isReady() || Date.now() >= deadline) {
+            resolve();
+            return;
+          }
+          raf = window.requestAnimationFrame(poll);
+        };
+        raf = window.requestAnimationFrame(poll);
+        window.setTimeout(() => {
+          if (raf) window.cancelAnimationFrame(raf);
+          resolve();
+        }, 3050);
+      });
+
       const fontReady =
         typeof document.fonts?.ready?.then === "function"
           ? Promise.race([
@@ -124,7 +151,7 @@ export function AppLaunchSplash() {
             ])
           : Promise.resolve();
 
-      await fontReady;
+      await Promise.all([fontReady, waitSurface]);
       if (cancelled) return;
 
       const startedAt =
@@ -176,7 +203,6 @@ export function AppLaunchSplash() {
           />
           <span className="folio-app-launch-sweep" />
         </div>
-        <span className="folio-app-launch-wordmark">Folionz</span>
       </div>
     </div>
   );

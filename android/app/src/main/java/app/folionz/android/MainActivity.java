@@ -17,7 +17,6 @@ import android.graphics.Matrix;
 import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Shader;
-import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -36,8 +35,6 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 import androidx.core.graphics.Insets;
 import androidx.core.splashscreen.SplashScreen;
 import androidx.core.view.ViewCompat;
@@ -57,19 +54,18 @@ public class MainActivity extends BridgeActivity {
 
     private static final int LIGHT_SURFACE_BG = Color.parseColor("#F2F2F2");
     private static final int DARK_SURFACE_BG = Color.parseColor("#0E0E11");
-    private static final int LIGHT_WORDMARK_INK = Color.parseColor("#18171F");
-    private static final int DARK_WORDMARK_INK = Color.parseColor("#F2F2F7");
 
     private static final int SPLASH_LOGO_DP = 120;
     private static final float SPLASH_CORNER_RATIO = 0.285f;
     private static final long MIN_SPLASH_VISIBLE_MS = 780L;
-    private static final long MAX_SPLASH_FAILSAFE_MS = 6500L;
+    private static final long WARM_MIN_SPLASH_VISIBLE_MS = 320L;
+    private static final long MAX_SPLASH_FAILSAFE_MS = 15000L;
     private static final long STAGE1_ENTRANCE_MS = 320L;
     private static final long STAGE2_CYCLE_MS = 2200L;
     private static final long STAGE3_EXIT_MS = 380L;
 
-    // Process-scoped cold-launch guard so returning from Recents or config changes
-    // never replays the startup intro unnecessarily.
+    // Tracks whether a full cold-process presentation has already run so warm Activity
+    // recreations still cover WebView loading with the logo (zero blackout) while exiting briskly.
     private static boolean coldLaunchIntroCompleted = false;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -79,10 +75,10 @@ public class MainActivity extends BridgeActivity {
     private FrameLayout logoCardFrame;
     private LogoLightingSweepView logoSweepView;
     private View launchHaloView;
-    private TextView launchWordmarkView;
     private AnimatorSet introPresentationAnimator;
     private long launchOverlayShownAtMs = 0L;
     private boolean launchOverlayDismissed = false;
+    private boolean isWarmProcessLaunch = false;
     private boolean currentDarkMode = false;
     private volatile int lastTopSafeInsetPx = 0;
     private int lastLeftSafeInsetPx = 0;
@@ -106,13 +102,14 @@ public class MainActivity extends BridgeActivity {
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
 
         this.currentDarkMode = resolveInitialDarkMode();
+        this.isWarmProcessLaunch = coldLaunchIntroCompleted;
         hardenWebView();
         configureSafeAreaSystemBars(this.currentDarkMode);
 
-        // Only play the 3-stage brand intro on a genuine cold app launch.
-        if (savedInstanceState == null && !coldLaunchIntroCompleted) {
-            attachNativeBrandIntro(this.currentDarkMode);
-        }
+        // Always cover newly created WebView instances with the official Folionz logo
+        // overlay until the workspace or login screen paints — eliminating any blank or
+        // black loading screen even when reopening after swiping away from Recents.
+        attachNativeBrandIntro(this.currentDarkMode);
     }
 
     @Override
@@ -322,6 +319,10 @@ public class MainActivity extends BridgeActivity {
         View decorView = getWindow().getDecorView();
         decorView.setBackgroundColor(bgColor);
 
+        View contentRoot = findViewById(android.R.id.content);
+        if (contentRoot != null) {
+            contentRoot.setBackgroundColor(bgColor);
+        }
         if (this.webContainerView != null) {
             this.webContainerView.setBackgroundColor(bgColor);
         }
@@ -330,11 +331,6 @@ public class MainActivity extends BridgeActivity {
         }
         if (this.launchOverlay != null && !this.launchOverlayDismissed) {
             this.launchOverlay.setBackgroundColor(bgColor);
-            if (this.launchWordmarkView != null) {
-                this.launchWordmarkView.setTextColor(
-                    isDark ? DARK_WORDMARK_INK : LIGHT_WORDMARK_INK
-                );
-            }
             if (this.launchHaloView != null) {
                 this.launchHaloView.setAlpha(isDark ? 0.44f : 0.24f);
             }
@@ -460,33 +456,14 @@ public class MainActivity extends BridgeActivity {
         logoParams.gravity = Gravity.CENTER;
         overlay.addView(logoCard, logoParams);
 
-        // Subtle brand label anchored cleanly below the centered logo (zero center shift)
-        TextView wordmark = new TextView(this);
-        wordmark.setText(R.string.app_name);
-        wordmark.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
-        wordmark.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        wordmark.setLetterSpacing(-0.02f);
-        wordmark.setTextColor(isDark ? DARK_WORDMARK_INK : LIGHT_WORDMARK_INK);
-        wordmark.setGravity(Gravity.CENTER);
-        FrameLayout.LayoutParams wordmarkParams = new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        wordmarkParams.gravity = Gravity.CENTER;
-        wordmarkParams.topMargin = dpToPx(86);
-        overlay.addView(wordmark, wordmarkParams);
-
         root.addView(overlay);
         this.launchOverlay = overlay;
         this.logoCardFrame = logoCard;
         this.logoSweepView = sweepView;
         this.launchHaloView = halo;
-        this.launchWordmarkView = wordmark;
 
         if (!reducedMotion) {
-            runStage1AndStage2Animations(logoCard, sweepView, halo, wordmark, isDark);
-        } else {
-            wordmark.setAlpha(0.92f);
+            runStage1AndStage2Animations(logoCard, sweepView, halo, isDark);
         }
 
         mainHandler.postDelayed(failsafeDismissRunnable, MAX_SPLASH_FAILSAFE_MS);
@@ -496,7 +473,6 @@ public class MainActivity extends BridgeActivity {
         View logoCard,
         LogoLightingSweepView sweepView,
         View halo,
-        TextView wordmark,
         boolean isDark
     ) {
         PathInterpolator easeOut = new PathInterpolator(0.22f, 1f, 0.36f, 1f);
@@ -506,8 +482,6 @@ public class MainActivity extends BridgeActivity {
         logoCard.setScaleX(0.965f);
         logoCard.setScaleY(0.965f);
         logoCard.setAlpha(0.94f);
-        wordmark.setAlpha(0f);
-        wordmark.setTranslationY(dpToPx(8));
 
         ObjectAnimator logoEnter = ObjectAnimator.ofPropertyValuesHolder(
             logoCard,
@@ -517,15 +491,6 @@ public class MainActivity extends BridgeActivity {
         );
         logoEnter.setDuration(STAGE1_ENTRANCE_MS);
         logoEnter.setInterpolator(easeOut);
-
-        ObjectAnimator wordmarkEnter = ObjectAnimator.ofPropertyValuesHolder(
-            wordmark,
-            PropertyValuesHolder.ofFloat(View.ALPHA, 0f, 0.92f),
-            PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, dpToPx(8), 0f)
-        );
-        wordmarkEnter.setStartDelay(110L);
-        wordmarkEnter.setDuration(300L);
-        wordmarkEnter.setInterpolator(easeOut);
 
         // Stage 2 — Logo presentation: subtle dimensional settle + refined lighting sweep
         Keyframe[] settleScaleFrames = new Keyframe[] {
@@ -581,14 +546,11 @@ public class MainActivity extends BridgeActivity {
         haloBreath.setRepeatCount(ValueAnimator.INFINITE);
         haloBreath.setRepeatMode(ValueAnimator.RESTART);
 
-        AnimatorSet stage1 = new AnimatorSet();
-        stage1.playTogether(logoEnter, wordmarkEnter);
-
         AnimatorSet stage2 = new AnimatorSet();
         stage2.playTogether(dimensionalSettle, sweepAnim, haloBreath);
 
         AnimatorSet fullSequence = new AnimatorSet();
-        fullSequence.playSequentially(stage1, stage2);
+        fullSequence.playSequentially(logoEnter, stage2);
         fullSequence.start();
         this.introPresentationAnimator = fullSequence;
     }
@@ -623,7 +585,9 @@ public class MainActivity extends BridgeActivity {
             }
             boolean reducedMotion = isReducedMotionEnabled();
             long elapsed = SystemClock.uptimeMillis() - launchOverlayShownAtMs;
-            long minDuration = reducedMotion ? 220L : MIN_SPLASH_VISIBLE_MS;
+            long minDuration = reducedMotion
+                ? 220L
+                : (isWarmProcessLaunch ? WARM_MIN_SPLASH_VISIBLE_MS : MIN_SPLASH_VISIBLE_MS);
             long delay = immediate ? 0L : Math.max(0L, minDuration - elapsed);
 
             mainHandler.removeCallbacks(failsafeDismissRunnable);
@@ -638,7 +602,6 @@ public class MainActivity extends BridgeActivity {
                 final FrameLayout overlay = launchOverlay;
                 final FrameLayout logoCard = logoCardFrame;
                 final View halo = launchHaloView;
-                final TextView wordmark = launchWordmarkView;
                 final LogoLightingSweepView sweep = logoSweepView;
 
                 if (sweep != null) {
@@ -647,15 +610,6 @@ public class MainActivity extends BridgeActivity {
 
                 PathInterpolator exitEase = new PathInterpolator(0.22f, 1f, 0.36f, 1f);
                 long exitMs = reducedMotion ? 180L : STAGE3_EXIT_MS;
-
-                if (wordmark != null) {
-                    wordmark.animate()
-                        .alpha(0f)
-                        .translationY(reducedMotion ? 0f : -dpToPx(6))
-                        .setDuration(Math.min(200L, exitMs))
-                        .setInterpolator(exitEase)
-                        .start();
-                }
 
                 if (halo != null) {
                     halo.animate()
@@ -720,7 +674,6 @@ public class MainActivity extends BridgeActivity {
                             logoCardFrame = null;
                             logoSweepView = null;
                             launchHaloView = null;
-                            launchWordmarkView = null;
                         }
                     })
                     .start();

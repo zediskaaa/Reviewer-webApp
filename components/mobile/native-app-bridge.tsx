@@ -182,12 +182,47 @@ export function NativeAppBridge() {
       };
     };
 
+    const isDestinationSurfaceReady = (): boolean => {
+      if (pathname === "/" && document.getElementById("landing-main")) {
+        return false;
+      }
+      return Boolean(
+        document.querySelector(
+          "[data-folion-app-header], header.folio-app-header, .folio-auth-grid, #offline-title"
+        ) ||
+          (pathname !== "/" && pathname !== "/login" && document.querySelector("main"))
+      );
+    };
+
+    const waitForDestinationSurface = (): Promise<void> => {
+      if (isDestinationSurfaceReady()) {
+        return Promise.resolve();
+      }
+      return new Promise<void>((resolve) => {
+        const deadline = Date.now() + 3500;
+        let pollRaf = 0;
+        const check = () => {
+          if (cancelled || isDestinationSurfaceReady() || Date.now() >= deadline) {
+            resolve();
+            return;
+          }
+          pollRaf = window.requestAnimationFrame(check);
+        };
+        pollRaf = window.requestAnimationFrame(check);
+        window.setTimeout(() => {
+          if (pollRaf) window.cancelAnimationFrame(pollRaf);
+          resolve();
+        }, 3550);
+      });
+    };
+
     const signalNativeReady = async () => {
       if (pathname === "/" && document.getElementById("landing-main")) {
         return;
       }
 
-      // Wait briefly for fonts & initial document layout so no unstyled text or blank frame shows
+      // Wait for fonts, initial document layout, AND the actual workspace/auth DOM surface
+      // so the official Folionz logo stays visible until the destination UI is painted.
       const waitDocumentLoad =
         document.readyState === "complete"
           ? Promise.resolve()
@@ -211,7 +246,7 @@ export function NativeAppBridge() {
             ])
           : Promise.resolve();
 
-      await Promise.all([waitDocumentLoad, waitFonts]);
+      await Promise.all([waitDocumentLoad, waitFonts, waitForDestinationSurface()]);
       if (cancelled || nativeSplashDismissedRef.current) return;
 
       raf1 = window.requestAnimationFrame(() => {

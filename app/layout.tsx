@@ -131,8 +131,9 @@ const themeInitScript = `
       document.documentElement.style.backgroundColor = '#F2F2F2';
     }
     var isStandalonePwa = (window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches));
-    var hasNativeSplash = Boolean(window.FolionNativeSplash || (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()));
-    if (isStandalonePwa && !hasNativeSplash && sessionStorage.getItem('folion:launch_splash_seen') !== '1') {
+    var isCapacitorNative = Boolean(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+    var hasNativeSplash = Boolean(window.FolionNativeSplash);
+    if ((isStandalonePwa || isCapacitorNative) && !hasNativeSplash && sessionStorage.getItem('folion:launch_splash_seen') !== '1') {
       window.__FOLION_SPLASH_START__ = Date.now();
       document.documentElement.dataset.folionPwaSplash = 'active';
     }
