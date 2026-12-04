@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/client";
 import { resetPasswordSchema } from "@/lib/validation/schemas";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
 import { notifySuccess } from "@/lib/ui/toast";
+import { startNavigationProgress } from "@/components/ui/navigation-progress";
 import type { z } from "zod";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { PasswordInput } from "@/components/auth/password-input";
@@ -21,6 +22,8 @@ type ResetValues = z.infer<typeof resetPasswordSchema>;
 export default function ResetPasswordPage() {
   const router = useRouter();
   const [formError, setFormError] = React.useState<string | null>(null);
+  const [phase, setPhase] = React.useState<"idle" | "submitting" | "redirecting">("idle");
+  const submitLockRef = React.useRef(false);
 
   const {
     register,
@@ -31,29 +34,47 @@ export default function ResetPasswordPage() {
     defaultValues: { password: "", confirmPassword: "" },
   });
 
+  const isLocked = isSubmitting || phase !== "idle";
+
   const onSubmit = async (values: ResetValues) => {
+    if (submitLockRef.current) return;
+    submitLockRef.current = true;
+    setPhase("submitting");
     setFormError(null);
-    const supabase = createClient();
 
-    const { error } = await supabase.auth.updateUser({
-      password: values.password,
-    });
+    try {
+      const supabase = createClient();
 
-    if (error) {
+      const { error } = await supabase.auth.updateUser({
+        password: values.password,
+      });
+
+      if (error) {
+        submitLockRef.current = false;
+        setPhase("idle");
+        setFormError(
+          getFriendlyErrorMessage(
+            error.message,
+            "Your recovery link may have expired. Request a new password reset link."
+          )
+        );
+        return;
+      }
+
+      await supabase.auth.signOut();
+      setPhase("redirecting");
+      startNavigationProgress();
+      notifySuccess("Password updated", {
+        description: "Sign in with your new password.",
+      });
+      router.replace("/login?reset=1");
+    } catch {
+      submitLockRef.current = false;
+      setPhase("idle");
       setFormError(
-        getFriendlyErrorMessage(
-          error.message,
-          "Your recovery link may have expired. Request a new password reset link."
-        )
+        "Unable to update password right now. Check your connection and try again."
       );
-      return;
     }
-
-    await supabase.auth.signOut();
-    notifySuccess("Password updated", {
-      description: "Sign in with your new password.",
-    });
-    router.replace("/login?reset=1");
   };
 
   return (
@@ -82,7 +103,18 @@ export default function ResetPasswordPage() {
         </div>
       ) : null}
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+      <form
+        onSubmit={(event) => {
+          if (submitLockRef.current) {
+            event.preventDefault();
+            return;
+          }
+          void handleSubmit(onSubmit)(event);
+        }}
+        aria-busy={isLocked}
+        className="space-y-4"
+        noValidate
+      >
         <div className="space-y-2">
           <Label htmlFor="reset-password">
             New password{" "}
@@ -95,7 +127,7 @@ export default function ResetPasswordPage() {
             id="reset-password"
             autoComplete="new-password"
             placeholder="At least 8 characters"
-            disabled={isSubmitting}
+            disabled={isLocked}
             aria-invalid={Boolean(errors.password)}
             {...register("password")}
           />
@@ -121,7 +153,7 @@ export default function ResetPasswordPage() {
             id="reset-confirm-password"
             autoComplete="new-password"
             placeholder="Re-enter your new password"
-            disabled={isSubmitting}
+            disabled={isLocked}
             aria-invalid={Boolean(errors.confirmPassword)}
             {...register("confirmPassword")}
           />
@@ -135,8 +167,11 @@ export default function ResetPasswordPage() {
         <Button
           type="submit"
           size="lg"
-          loading={isSubmitting}
-          loadingText="Updating password..."
+          disabled={isLocked}
+          loading={isLocked}
+          loadingText={
+            phase === "redirecting" ? "Returning to sign in..." : "Updating password..."
+          }
           className="w-full min-h-[44px]"
         >
           Update password

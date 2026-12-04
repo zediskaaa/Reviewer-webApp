@@ -8,6 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { registerAccountAction } from "@/features/auth/actions";
 import { registerSchema } from "@/lib/validation/schemas";
 import { notifySuccess } from "@/lib/ui/toast";
+import { startNavigationProgress } from "@/components/ui/navigation-progress";
 import type { LegalDocId } from "@/lib/legal/policies";
 import type { z } from "zod";
 import { AuthShell } from "@/components/auth/auth-shell";
@@ -24,8 +25,10 @@ type RegisterValues = z.infer<typeof registerSchema>;
 export default function RegisterPage() {
   const router = useRouter();
   const [formError, setFormError] = React.useState<string | null>(null);
+  const [phase, setPhase] = React.useState<"idle" | "submitting" | "redirecting">("idle");
   const [legalOpen, setLegalOpen] = React.useState(false);
   const [legalDoc, setLegalDoc] = React.useState<LegalDocId>("terms");
+  const submitLockRef = React.useRef(false);
 
   const openLegal = (doc: LegalDocId) => {
     setLegalDoc(doc);
@@ -47,22 +50,42 @@ export default function RegisterPage() {
     },
   });
 
+  const isLocked = isSubmitting || phase !== "idle";
+
   const onSubmit = async (values: RegisterValues) => {
+    if (submitLockRef.current) return;
+    submitLockRef.current = true;
+    setPhase("submitting");
     setFormError(null);
-    const result = await registerAccountAction(values);
 
-    if (!result.ok) {
-      setFormError(
-        result.error ??
-          "Unable to process registration right now. Check your email format and password requirements."
+    try {
+      const result = await registerAccountAction(values);
+
+      if (!result.ok) {
+        submitLockRef.current = false;
+        setPhase("idle");
+        setFormError(
+          result.error ??
+            "Unable to process registration right now. Check your email format and password requirements."
+        );
+        return;
+      }
+
+      setPhase("redirecting");
+      startNavigationProgress();
+      notifySuccess("Verification email sent", {
+        description: "Check your inbox to activate your workspace.",
+      });
+      router.push(
+        `/verify-email?email=${encodeURIComponent(values.email.trim())}`
       );
-      return;
+    } catch {
+      submitLockRef.current = false;
+      setPhase("idle");
+      setFormError(
+        "Unable to complete registration right now. Check your connection and try again."
+      );
     }
-
-    notifySuccess("Verification email sent", {
-      description: "Check your inbox to activate your workspace.",
-    });
-    router.push(`/verify-email?email=${encodeURIComponent(values.email.trim())}`);
   };
 
   return (
@@ -91,7 +114,18 @@ export default function RegisterPage() {
         </div>
       ) : null}
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+      <form
+        onSubmit={(event) => {
+          if (submitLockRef.current) {
+            event.preventDefault();
+            return;
+          }
+          void handleSubmit(onSubmit)(event);
+        }}
+        aria-busy={isLocked}
+        className="space-y-4"
+        noValidate
+      >
         <div className="space-y-2">
           <Label htmlFor="register-email">
             Email address{" "}
@@ -105,7 +139,7 @@ export default function RegisterPage() {
             type="email"
             autoComplete="email"
             placeholder="you@example.com"
-            disabled={isSubmitting}
+            disabled={isLocked}
             aria-invalid={Boolean(errors.email)}
             {...register("email")}
           />
@@ -126,7 +160,7 @@ export default function RegisterPage() {
             id="register-password"
             autoComplete="new-password"
             placeholder="At least 8 characters"
-            disabled={isSubmitting}
+            disabled={isLocked}
             aria-invalid={Boolean(errors.password)}
             {...register("password")}
           />
@@ -152,7 +186,7 @@ export default function RegisterPage() {
             id="register-confirm-password"
             autoComplete="new-password"
             placeholder="Re-enter your password"
-            disabled={isSubmitting}
+            disabled={isLocked}
             aria-invalid={Boolean(errors.confirmPassword)}
             {...register("confirmPassword")}
           />
@@ -173,7 +207,7 @@ export default function RegisterPage() {
                   id="register-legal-consent"
                   checked={field.value}
                   onCheckedChange={(checked) => field.onChange(checked === true)}
-                  disabled={isSubmitting}
+                  disabled={isLocked}
                   aria-invalid={Boolean(errors.acceptedLegal)}
                   aria-describedby={
                     errors.acceptedLegal ? "register-legal-error" : undefined
@@ -228,8 +262,11 @@ export default function RegisterPage() {
         <Button
           type="submit"
           size="lg"
-          loading={isSubmitting}
-          loadingText="Creating account..."
+          disabled={isLocked}
+          loading={isLocked}
+          loadingText={
+            phase === "redirecting" ? "Redirecting..." : "Creating account..."
+          }
           className="w-full min-h-[44px]"
         >
           Create account

@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { Loader2 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ErrorIcon, SuccessIcon } from "@/components/icons/folion-icons";
@@ -15,6 +16,7 @@ import {
 } from "@/lib/supabase/auth-helpers";
 import { loginSchema } from "@/lib/validation/schemas";
 import { notifySuccess } from "@/lib/ui/toast";
+import { startNavigationProgress } from "@/components/ui/navigation-progress";
 import type { z } from "zod";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { PasswordInput } from "@/components/auth/password-input";
@@ -24,8 +26,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 
 type LoginValues = z.infer<typeof loginSchema>;
+type LoginPhase = "idle" | "authenticating" | "redirecting_workspace" | "redirecting_verify";
 
 function LoginFormContent() {
   const router = useRouter();
@@ -42,8 +46,21 @@ function LoginFormContent() {
         : null;
 
   const [formError, setFormError] = React.useState<string | null>(initialBannerError);
+  const [phase, setPhase] = React.useState<LoginPhase>("idle");
   const [legalOpen, setLegalOpen] = React.useState(false);
   const [legalDoc, setLegalDoc] = React.useState<LegalDocId>("terms");
+
+  // Synchronous ref guard prevents double-clicks / rapid Enter key spamming before React re-renders
+  const submitLockRef = React.useRef(false);
+  const fallbackNavTimerRef = React.useRef<number | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      if (fallbackNavTimerRef.current !== null) {
+        window.clearTimeout(fallbackNavTimerRef.current);
+      }
+    };
+  }, []);
 
   const openLegal = (doc: LegalDocId) => {
     setLegalDoc(doc);
@@ -59,57 +76,106 @@ function LoginFormContent() {
     defaultValues: { email: "", password: "" },
   });
 
+  const isLocked = isSubmitting || phase !== "idle";
+  const isRedirecting =
+    phase === "redirecting_workspace" || phase === "redirecting_verify";
+
+  const beginRedirect = React.useCallback(
+    (destination: string, nextPhase: "redirecting_workspace" | "redirecting_verify") => {
+      setPhase(nextPhase);
+      startNavigationProgress();
+      router.replace(destination);
+      router.refresh();
+
+      // Resilience fallback if client router navigation stalls on a flaky network
+      if (fallbackNavTimerRef.current !== null) {
+        window.clearTimeout(fallbackNavTimerRef.current);
+      }
+      fallbackNavTimerRef.current = window.setTimeout(() => {
+        window.location.assign(destination);
+      }, 10000);
+    },
+    [router]
+  );
+
   const onSubmit = async (values: LoginValues) => {
+    if (submitLockRef.current) return;
+    submitLockRef.current = true;
+    setPhase("authenticating");
     setFormError(null);
-    const supabase = createClient();
 
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email: values.email,
-      password: values.password,
-    });
+    try {
+      const supabase = createClient();
 
-    if (error) {
-      const msg = error.message.toLowerCase();
-      if (msg.includes("email not confirmed")) {
-        router.push(`/verify-email?email=${encodeURIComponent(values.email)}`);
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: values.email,
+        password: values.password,
+      });
+
+      if (error) {
+        const msg = error.message.toLowerCase();
+        if (msg.includes("email not confirmed")) {
+          beginRedirect(
+            `/verify-email?email=${encodeURIComponent(values.email)}`,
+            "redirecting_verify"
+          );
+          return;
+        }
+        if (msg.includes("banned") || msg.includes("suspended")) {
+          submitLockRef.current = false;
+          setPhase("idle");
+          setFormError(
+            "Your account has been suspended. Contact an administrator for assistance."
+          );
+          return;
+        }
+        submitLockRef.current = false;
+        setPhase("idle");
+        setFormError("Invalid email address or password.");
         return;
       }
-      if (msg.includes("banned") || msg.includes("suspended")) {
+
+      const user = data.user;
+      if (!user) {
+        submitLockRef.current = false;
+        setPhase("idle");
+        setFormError("Unable to complete sign in. Please try again.");
+        return;
+      }
+
+      if (isUserSuspended(user)) {
+        await supabase.auth.signOut();
+        submitLockRef.current = false;
+        setPhase("idle");
         setFormError(
           "Your account has been suspended. Contact an administrator for assistance."
         );
         return;
       }
-      setFormError("Invalid email address or password.");
-      return;
-    }
 
-    const user = data.user;
-    if (!user) {
-      setFormError("Unable to complete sign in. Please try again.");
-      return;
-    }
+      if (!isUserEmailVerified(user)) {
+        beginRedirect(
+          `/verify-email?email=${encodeURIComponent(values.email)}`,
+          "redirecting_verify"
+        );
+        return;
+      }
 
-    if (isUserSuspended(user)) {
-      await supabase.auth.signOut();
+      const safeNext = sanitizeRedirectPath(nextParam, "/");
+      const destination =
+        safeNext.startsWith("/admin") && !isAdminUser(user) ? "/" : safeNext;
+
+      notifySuccess("Signed in", {
+        description: "Opening your workspace...",
+      });
+      beginRedirect(destination, "redirecting_workspace");
+    } catch {
+      submitLockRef.current = false;
+      setPhase("idle");
       setFormError(
-        "Your account has been suspended. Contact an administrator for assistance."
+        "Unable to reach the authentication server. Check your connection and try again."
       );
-      return;
     }
-
-    if (!isUserEmailVerified(user)) {
-      router.replace(`/verify-email?email=${encodeURIComponent(values.email)}`);
-      return;
-    }
-
-    const safeNext = sanitizeRedirectPath(nextParam, "/");
-    const destination =
-      safeNext.startsWith("/admin") && !isAdminUser(user) ? "/" : safeNext;
-
-    notifySuccess("Signed in");
-    router.replace(destination);
-    router.refresh();
   };
 
   return (
@@ -121,14 +187,51 @@ function LoginFormContent() {
           Don&apos;t have an account?{" "}
           <Link
             href="/register"
-            className="font-medium text-brand-text hover:underline underline-offset-4"
+            aria-disabled={isLocked || undefined}
+            tabIndex={isLocked ? -1 : undefined}
+            className={cn(
+              "font-medium text-brand-text hover:underline underline-offset-4",
+              isLocked && "pointer-events-none opacity-55"
+            )}
           >
             Create an account
           </Link>
         </>
       }
     >
-      {resetSuccess && !formError ? (
+      {isRedirecting ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="folio-panel-reveal relative overflow-hidden rounded-[16px] border border-brand/30 bg-brand-soft/65 px-4 py-3.5"
+        >
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand/15 text-brand-text">
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-foreground">
+                {phase === "redirecting_verify"
+                  ? "Opening email verification..."
+                  : "Opening your workspace..."}
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {phase === "redirecting_verify"
+                  ? "Please wait while we prepare verification details."
+                  : "Loading your subjects, reviewers, and study progress."}
+              </p>
+            </div>
+          </div>
+          <div
+            aria-hidden="true"
+            className="mt-3 h-1 w-full overflow-hidden rounded-full bg-brand/15"
+          >
+            <div className="h-full w-2/3 animate-pulse rounded-full bg-brand" />
+          </div>
+        </div>
+      ) : null}
+
+      {resetSuccess && !formError && !isRedirecting ? (
         <div
           role="status"
           className="flex items-start gap-2.5 rounded-[14px] border border-success/30 bg-success-soft px-4 py-3 text-sm text-success-text"
@@ -148,7 +251,18 @@ function LoginFormContent() {
         </div>
       ) : null}
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+      <form
+        onSubmit={(event) => {
+          if (submitLockRef.current) {
+            event.preventDefault();
+            return;
+          }
+          void handleSubmit(onSubmit)(event);
+        }}
+        aria-busy={isLocked}
+        className="space-y-4"
+        noValidate
+      >
         <div className="space-y-2">
           <Label htmlFor="login-email">
             Email address{" "}
@@ -162,7 +276,7 @@ function LoginFormContent() {
             type="email"
             autoComplete="email"
             placeholder="you@example.com"
-            disabled={isSubmitting}
+            disabled={isLocked}
             aria-invalid={Boolean(errors.email)}
             {...register("email")}
           />
@@ -182,7 +296,12 @@ function LoginFormContent() {
             </Label>
             <Link
               href="/forgot-password"
-              className="text-xs font-medium text-brand-text hover:underline"
+              aria-disabled={isLocked || undefined}
+              tabIndex={isLocked ? -1 : undefined}
+              className={cn(
+                "text-xs font-medium text-brand-text hover:underline",
+                isLocked && "pointer-events-none opacity-55"
+              )}
             >
               Forgot password?
             </Link>
@@ -191,7 +310,7 @@ function LoginFormContent() {
             id="login-password"
             autoComplete="current-password"
             placeholder="Enter your password"
-            disabled={isSubmitting}
+            disabled={isLocked}
             aria-invalid={Boolean(errors.password)}
             {...register("password")}
           />
@@ -205,8 +324,15 @@ function LoginFormContent() {
         <Button
           type="submit"
           size="lg"
-          loading={isSubmitting}
-          loadingText="Signing in..."
+          disabled={isLocked}
+          loading={isLocked}
+          loadingText={
+            phase === "redirecting_workspace"
+              ? "Opening workspace..."
+              : phase === "redirecting_verify"
+                ? "Redirecting..."
+                : "Signing in..."
+          }
           className="w-full min-h-[44px]"
         >
           Sign in

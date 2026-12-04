@@ -3,6 +3,17 @@
 import * as React from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 
+const NAV_START_EVENT = "folio:nav-start";
+
+/**
+ * Triggers the global top navigation progress bar for programmatic route
+ * transitions (e.g., signing in, creating an account, or signing out).
+ */
+export function startNavigationProgress(): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new Event(NAV_START_EVENT));
+}
+
 function NavigationProgressInner() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -38,8 +49,39 @@ function NavigationProgressInner() {
     return clearAllTimers;
   }, [routeKey, clearAllTimers]);
 
-  // Listen for internal anchor clicks to start subtle top progress indicator
+  const beginProgress = React.useCallback(
+    (delayMs: number) => {
+      clearAllTimers();
+      const startTimer = window.setTimeout(() => {
+        setState({ visible: true, progress: 35 });
+        const trickle1 = window.setTimeout(() => {
+          setState((prev) =>
+            prev.visible ? { visible: true, progress: 72 } : prev
+          );
+        }, 220);
+        const trickle2 = window.setTimeout(() => {
+          setState((prev) =>
+            prev.visible ? { visible: true, progress: 88 } : prev
+          );
+        }, 650);
+        // Safety fallback so indicator never stays stuck indefinitely
+        const safetyHide = window.setTimeout(() => {
+          setState({ visible: false, progress: 0 });
+        }, 12000);
+        timersRef.current.push(trickle1, trickle2, safetyHide);
+      }, delayMs);
+
+      timersRef.current.push(startTimer);
+    },
+    [clearAllTimers]
+  );
+
+  // Listen for internal anchor clicks and explicit programmatic navigation starts
   React.useEffect(() => {
+    const handleProgrammaticStart = () => {
+      beginProgress(0);
+    };
+
     const handleClick = (event: MouseEvent) => {
       if (
         event.defaultPrevented ||
@@ -75,36 +117,18 @@ function NavigationProgressInner() {
       const nextFull = `${destUrl.pathname}${destUrl.search}`;
       if (currentFull === nextFull) return;
 
-      clearAllTimers();
       // Slight 90ms debounce avoids unnecessary flash on instant cached transitions
-      const startTimer = window.setTimeout(() => {
-        setState({ visible: true, progress: 35 });
-        const trickle1 = window.setTimeout(() => {
-          setState((prev) =>
-            prev.visible ? { visible: true, progress: 72 } : prev
-          );
-        }, 220);
-        const trickle2 = window.setTimeout(() => {
-          setState((prev) =>
-            prev.visible ? { visible: true, progress: 88 } : prev
-          );
-        }, 650);
-        // Safety fallback so indicator never stays stuck indefinitely
-        const safetyHide = window.setTimeout(() => {
-          setState({ visible: false, progress: 0 });
-        }, 8000);
-        timersRef.current.push(trickle1, trickle2, safetyHide);
-      }, 90);
-
-      timersRef.current.push(startTimer);
+      beginProgress(90);
     };
 
+    window.addEventListener(NAV_START_EVENT, handleProgrammaticStart);
     document.addEventListener("click", handleClick, true);
     return () => {
+      window.removeEventListener(NAV_START_EVENT, handleProgrammaticStart);
       document.removeEventListener("click", handleClick, true);
       clearAllTimers();
     };
-  }, [clearAllTimers]);
+  }, [beginProgress, clearAllTimers]);
 
   if (!state.visible) return null;
 
