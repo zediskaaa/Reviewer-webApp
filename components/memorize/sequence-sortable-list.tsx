@@ -25,7 +25,7 @@ interface ActiveDragVisual {
   width: number;
   height: number;
   left: number;
-  initialTop: number;
+  currentTop: number;
 }
 
 interface GestureSession {
@@ -36,12 +36,14 @@ interface GestureSession {
   startX: number;
   startY: number;
   lastClientY: number;
+  currentTop: number;
   grabOffsetY: number;
   cardLeft: number;
   cardWidth: number;
   cardHeight: number;
   initialOrder: number[];
   longPressTimer: number | null;
+  capturedOnList: boolean;
 }
 
 function findScrollParent(el: HTMLElement | null): HTMLElement | Window {
@@ -91,12 +93,14 @@ export function SequenceSortableList({
   const gestureRef = React.useRef<GestureSession | null>(null);
   const autoScrollRafRef = React.useRef<number | null>(null);
 
+  const itemsRef = React.useRef<readonly string[]>(items);
   const orderRef = React.useRef<readonly number[]>(order);
   const onReorderRef = React.useRef(onReorder);
   React.useEffect(() => {
+    itemsRef.current = items;
     orderRef.current = order;
     onReorderRef.current = onReorder;
-  }, [order, onReorder]);
+  }, [items, order, onReorder]);
 
   const [activeDrag, setActiveDrag] = React.useState<ActiveDragVisual | null>(
     null
@@ -178,14 +182,17 @@ export function SequenceSortableList({
 
   const updateFloatingPosition = React.useCallback((clientY: number) => {
     const g = gestureRef.current;
-    const floating = floatingElRef.current;
-    if (!g || g.mode !== "dragging" || !floating) return;
+    if (!g || g.mode !== "dragging") return;
     const rawTop = clientY - g.grabOffsetY;
     const clampedTop = Math.max(
       12,
       Math.min(window.innerHeight - g.cardHeight - 12, rawTop)
     );
-    floating.style.transform = `translate3d(${g.cardLeft}px, ${clampedTop}px, 0) scale(1.022)`;
+    g.currentTop = clampedTop;
+    const floating = floatingElRef.current;
+    if (floating) {
+      floating.style.transform = `translate3d(${g.cardLeft}px, ${clampedTop}px, 0) scale(1.022)`;
+    }
   }, []);
 
   const recomputeDragTarget = React.useCallback(
@@ -227,7 +234,9 @@ export function SequenceSortableList({
         onReorderRef.current(nextOrder);
         playSound("sequenceShift");
         setActiveDrag((prev) =>
-          prev ? { ...prev, slotIndex: targetSlotIdx } : prev
+          prev
+            ? { ...prev, slotIndex: targetSlotIdx, currentTop: g.currentTop }
+            : prev
         );
       }
     },
@@ -296,11 +305,21 @@ export function SequenceSortableList({
       if (g.longPressTimer !== null) {
         window.clearTimeout(g.longPressTimer);
       }
+      if (g.capturedOnList && listRef.current) {
+        try {
+          if (listRef.current.hasPointerCapture(g.pointerId)) {
+            listRef.current.releasePointerCapture(g.pointerId);
+          }
+        } catch {
+          // Ignore if pointer capture was already released
+        }
+      }
       stopAutoScroll();
       document.body.classList.remove("folio-seq-dragging-body");
       cleanupGlobalListenersRef.current?.();
       cleanupGlobalListenersRef.current = null;
 
+      const latestItems = itemsRef.current;
       if (cancelled && g.mode === "dragging") {
         captureRowTops();
         orderRef.current = g.initialOrder;
@@ -312,7 +331,7 @@ export function SequenceSortableList({
         const finalPos = orderRef.current.indexOf(g.origIdx) + 1;
         if (finalPos > 0) {
           setLiveAnnouncement(
-            `Placed ${items[g.origIdx] ?? "item"} at position ${finalPos} of ${items.length}.`
+            `Placed ${latestItems[g.origIdx] ?? "item"} at position ${finalPos} of ${latestItems.length}.`
           );
         }
       }
@@ -320,23 +339,29 @@ export function SequenceSortableList({
       gestureRef.current = null;
       setActiveDrag(null);
     },
-    [captureRowTops, items, stopAutoScroll]
+    [captureRowTops, stopAutoScroll]
   );
 
-  // Clean up on unmount or when evaluation locks the list
+  const finishGestureRef = React.useRef(finishGesture);
+  React.useEffect(() => {
+    finishGestureRef.current = finishGesture;
+  }, [finishGesture]);
+
+  // Clean up only when evaluation locks the list or the component truly unmounts
+  // (never when `items` receives a new array reference from background session auto-save).
   React.useEffect(() => {
     if (locked && gestureRef.current) {
-      finishGesture(true);
+      finishGestureRef.current(true);
     }
-  }, [locked, finishGesture]);
+  }, [locked]);
 
   React.useEffect(() => {
     return () => {
       if (gestureRef.current) {
-        finishGesture(false);
+        finishGestureRef.current(false);
       }
     };
-  }, [finishGesture]);
+  }, []);
 
   const activateDrag = React.useCallback(() => {
     const g = gestureRef.current;
@@ -359,6 +384,20 @@ export function SequenceSortableList({
     }
 
     g.mode = "dragging";
+    // Capture the active pointer on the stationary <ol> container so reordering child <li>
+    // nodes in the DOM never detaches the touch target or triggers spurious pointercancel.
+    if (
+      listRef.current &&
+      typeof listRef.current.setPointerCapture === "function"
+    ) {
+      try {
+        listRef.current.setPointerCapture(g.pointerId);
+        g.capturedOnList = true;
+      } catch {
+        // Ignore if pointer cannot be captured (e.g. synthetic test events)
+      }
+    }
+
     playSound("sequencePickup");
     document.body.classList.add("folio-seq-dragging-body");
     try {
@@ -375,25 +414,26 @@ export function SequenceSortableList({
     }
 
     const slotIndex = Math.max(0, orderRef.current.indexOf(g.origIdx));
-    const initialTop = Math.max(
+    const currentTop = Math.max(
       12,
       Math.min(
         window.innerHeight - g.cardHeight - 12,
         g.lastClientY - g.grabOffsetY
       )
     );
+    g.currentTop = currentTop;
 
     setActiveDrag({
       origIdx: g.origIdx,
-      text: items[g.origIdx] ?? "",
+      text: itemsRef.current[g.origIdx] ?? "",
       slotIndex,
       width: g.cardWidth,
       height: g.cardHeight,
       left: g.cardLeft,
-      initialTop,
+      currentTop,
     });
     startAutoScrollLoop();
-  }, [items, startAutoScrollLoop]);
+  }, [startAutoScrollLoop]);
 
   const beginPointerGesture = (
     event: React.PointerEvent,
@@ -424,6 +464,7 @@ export function SequenceSortableList({
       startX: event.clientX,
       startY: event.clientY,
       lastClientY: event.clientY,
+      currentTop: rect.top,
       grabOffsetY: Math.max(
         10,
         Math.min(rect.height - 10, event.clientY - rect.top)
@@ -433,6 +474,7 @@ export function SequenceSortableList({
       cardHeight: rect.height,
       initialOrder: [...orderRef.current],
       longPressTimer: null,
+      capturedOnList: false,
     };
 
     gestureRef.current = session;
@@ -500,6 +542,7 @@ export function SequenceSortableList({
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     window.addEventListener("touchmove", onTouchMovePreventScroll, {
       passive: false,
+      capture: true,
     });
     window.addEventListener("pointerup", onPointerUp);
     window.addEventListener("pointercancel", onPointerCancel);
@@ -508,7 +551,9 @@ export function SequenceSortableList({
 
     cleanupGlobalListenersRef.current = () => {
       window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("touchmove", onTouchMovePreventScroll);
+      window.removeEventListener("touchmove", onTouchMovePreventScroll, {
+        capture: true,
+      });
       window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("pointercancel", onPointerCancel);
       window.removeEventListener("keydown", onKeyDown);
@@ -615,7 +660,10 @@ export function SequenceSortableList({
       <ol
         ref={listRef}
         aria-label="Sortable sequence items"
-        className="relative space-y-2 rounded-[18px] border border-border bg-surface-subtle/40 p-3 sm:p-4"
+        className={cn(
+          "relative space-y-2 rounded-[18px] border border-border bg-surface-subtle/40 p-3 sm:p-4",
+          activeDrag && "touch-none"
+        )}
       >
         {order.map((origIdx, slotIdx) => {
           const itemText = items[origIdx] ?? "";
@@ -662,80 +710,88 @@ export function SequenceSortableList({
                 {slotIdx + 1}.
               </span>
 
+              {/* Keep original row contents mounted & invisible while dragged so tall cards
+                  preserve exact slot height and the active touch handle never unmounts mid-drag */}
+              <div
+                aria-hidden={isBeingDragged || undefined}
+                className={cn(
+                  "flex min-w-0 flex-1 items-center gap-2.5",
+                  isBeingDragged && "invisible pointer-events-none"
+                )}
+              >
+                {!locked ? (
+                  <button
+                    type="button"
+                    data-seq-control="true"
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      beginPointerGesture(e, origIdx, true);
+                    }}
+                    onKeyDown={(e) => handleHandleKeyDown(e, origIdx, slotIdx)}
+                    aria-label={`Drag handle for ${itemText}, position ${slotIdx + 1} of ${order.length}`}
+                    aria-roledescription="sortable item"
+                    aria-pressed={isKbGrabbed}
+                    title="Drag to reorder (or press Space then Arrow keys)"
+                    style={{ touchAction: "none" }}
+                    className="inline-flex h-8 w-7 shrink-0 items-center justify-center rounded-lg text-subtle-foreground hover:bg-surface-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-grab active:cursor-grabbing"
+                  >
+                    <GripVertical className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                ) : null}
+
+                <span
+                  className={cn(
+                    "min-w-0 flex-1 break-words text-sm font-medium text-foreground",
+                    !locked && "cursor-grab"
+                  )}
+                >
+                  {itemText}
+                </span>
+
+                {!locked ? (
+                  <div
+                    data-seq-control="true"
+                    className="flex shrink-0 items-center gap-0.5"
+                  >
+                    <button
+                      type="button"
+                      disabled={slotIdx === 0}
+                      onClick={() => handleMoveButton(slotIdx, -1)}
+                      aria-label={`Move "${itemText}" up`}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground disabled:opacity-25 cursor-pointer disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={slotIdx === order.length - 1}
+                      onClick={() => handleMoveButton(slotIdx, 1)}
+                      aria-label={`Move "${itemText}" down`}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground disabled:opacity-25 cursor-pointer disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                ) : evalSlot?.correct ? (
+                  <Check
+                    className="h-4 w-4 shrink-0 text-success-text"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <span className="max-w-[44%] shrink-0 text-right text-[11px] font-medium text-destructive-text">
+                    Expected: {evalSlot?.expectedText}
+                  </span>
+                )}
+              </div>
+
               {isBeingDragged ? (
                 <span
                   aria-hidden="true"
-                  className="flex min-w-0 flex-1 items-center text-xs font-medium text-brand-text/80"
+                  className="pointer-events-none absolute inset-y-0 left-10 right-3 flex items-center text-xs font-medium text-brand-text/80"
                 >
                   Drop here (position {slotIdx + 1})
                 </span>
-              ) : (
-                <>
-                  {!locked ? (
-                    <button
-                      type="button"
-                      data-seq-control="true"
-                      onPointerDown={(e) => {
-                        e.stopPropagation();
-                        beginPointerGesture(e, origIdx, true);
-                      }}
-                      onKeyDown={(e) => handleHandleKeyDown(e, origIdx, slotIdx)}
-                      aria-label={`Drag handle for ${itemText}, position ${slotIdx + 1} of ${order.length}`}
-                      aria-roledescription="sortable item"
-                      aria-pressed={isKbGrabbed}
-                      title="Drag to reorder (or press Space then Arrow keys)"
-                      style={{ touchAction: "none" }}
-                      className="inline-flex h-8 w-7 shrink-0 items-center justify-center rounded-lg text-subtle-foreground hover:bg-surface-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-grab active:cursor-grabbing"
-                    >
-                      <GripVertical className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  ) : null}
-
-                  <span
-                    className={cn(
-                      "min-w-0 flex-1 break-words text-sm font-medium text-foreground",
-                      !locked && "cursor-grab"
-                    )}
-                  >
-                    {itemText}
-                  </span>
-
-                  {!locked ? (
-                    <div
-                      data-seq-control="true"
-                      className="flex shrink-0 items-center gap-0.5"
-                    >
-                      <button
-                        type="button"
-                        disabled={slotIdx === 0}
-                        onClick={() => handleMoveButton(slotIdx, -1)}
-                        aria-label={`Move "${itemText}" up`}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground disabled:opacity-25 cursor-pointer disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={slotIdx === order.length - 1}
-                        onClick={() => handleMoveButton(slotIdx, 1)}
-                        aria-label={`Move "${itemText}" down`}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground disabled:opacity-25 cursor-pointer disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    </div>
-                  ) : evalSlot?.correct ? (
-                    <Check
-                      className="h-4 w-4 shrink-0 text-success-text"
-                      aria-hidden="true"
-                    />
-                  ) : (
-                    <span className="max-w-[44%] shrink-0 text-right text-[11px] font-medium text-destructive-text">
-                      Expected: {evalSlot?.expectedText}
-                    </span>
-                  )}
-                </>
-              )}
+              ) : null}
             </li>
           );
         })}
@@ -752,7 +808,7 @@ export function SequenceSortableList({
                 left: 0,
                 width: `${activeDrag.width}px`,
                 minHeight: `${activeDrag.height}px`,
-                transform: `translate3d(${activeDrag.left}px, ${activeDrag.initialTop}px, 0) scale(1.022)`,
+                transform: `translate3d(${activeDrag.left}px, ${activeDrag.currentTop}px, 0) scale(1.022)`,
               }}
               className="folio-seq-floating flex items-center gap-2.5 rounded-[13px] border border-brand/65 bg-card px-3 py-2.5 text-foreground"
             >

@@ -2856,6 +2856,11 @@ html[data-folion-shell="android"] .folio-app-header {
   will-change: transform;
 }
 
+.folio-seq-dragging-body {
+  overscroll-behavior: none;
+  touch-action: none;
+}
+
 .folio-seq-dragging-body,
 .folio-seq-dragging-body * {
   user-select: none !important;

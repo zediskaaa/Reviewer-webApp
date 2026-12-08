@@ -1135,4 +1135,27 @@ describe("Adaptive First Letter, Focused Mistake Practice, Assisted Bank & Sessi
     expect(studioSrc).not.toContain("fetch(");
     expect(studioSrc).not.toContain("supabase");
   });
+
+  it("prevents SequenceSortableList from prematurely dropping items when parent re-renders mid-drag", () => {
+    const root = path.resolve(__dirname, "..");
+    const sortableSrc = fs.readFileSync(
+      path.join(root, "components/memorize/sequence-sortable-list.tsx"),
+      "utf8"
+    );
+
+    // Must read latest `items` via ref so `finishGesture` identity never changes on `items` re-renders
+    expect(sortableSrc).toContain("itemsRef.current = items");
+    expect(sortableSrc).toContain("finishGestureRef.current = finishGesture");
+    // Unmount cleanup effect must use finishGestureRef with empty deps `[]`
+    expect(sortableSrc).toMatch(
+      /return \(\) => \{\s*if \(gestureRef\.current\) \{\s*finishGestureRef\.current\(false\);\s*\}\s*\};\s*\}, \[\]\);/
+    );
+    // Pointer capture on stationary <ol> prevents mobile pointercancel when <li> nodes reorder
+    expect(sortableSrc).toContain("listRef.current.setPointerCapture(g.pointerId)");
+    // Floating drag card tracks live `currentTop` rather than resetting to static `initialTop`
+    expect(sortableSrc).toContain("currentTop: g.currentTop");
+    expect(sortableSrc).not.toContain("activeDrag.initialTop");
+    // Dragged row keeps its inner contents mounted (`invisible pointer-events-none`) to preserve height & touch target
+    expect(sortableSrc).toContain('isBeingDragged && "invisible pointer-events-none"');
+  });
 });
