@@ -494,9 +494,6 @@ function SubjectsContent() {
                 userId={userId}
                 subject={subject}
                 topicCount={topicsBySubject.get(subject.id)?.length ?? 0}
-                topicNames={(topicsBySubject.get(subject.id) ?? []).map(
-                  (t) => t.name
-                )}
                 reviewerCount={reviewerCountBySubject.get(subject.id) ?? 0}
                 questionCount={questionCountBySubject.get(subject.id) ?? 0}
                 accentTintClass={ACCENT_TINTS[idx % ACCENT_TINTS.length]!}

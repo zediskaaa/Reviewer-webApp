@@ -38,7 +38,6 @@ interface SubjectCardProps {
   userId: string;
   subject: SubjectCardItem;
   topicCount: number;
-  topicNames?: readonly string[];
   reviewerCount: number;
   questionCount: number;
   accentTintClass: string;
@@ -46,13 +45,10 @@ interface SubjectCardProps {
   onDelete: () => void;
 }
 
-const MAX_TOPIC_PREVIEW_PILLS = 3;
-
 export function SubjectCard({
   userId,
   subject,
   topicCount,
-  topicNames,
   reviewerCount,
   questionCount,
   accentTintClass,
@@ -188,36 +184,6 @@ export function SubjectCard({
           >
             {subject.description}
           </p>
-        ) : null}
-
-        {topicNames && topicNames.length > 0 ? (
-          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-            {topicNames.slice(0, MAX_TOPIC_PREVIEW_PILLS).map((name, idx) => (
-              <span
-                key={`${name}-${idx}`}
-                className={cn(
-                  "max-w-[140px] truncate rounded-full px-2 py-0.5 text-[11px] font-medium",
-                  hasCover
-                    ? "border border-white/15 bg-black/45 text-white/90 backdrop-blur-xs"
-                    : "bg-surface-subtle text-muted-foreground"
-                )}
-              >
-                {name}
-              </span>
-            ))}
-            {topicNames.length > MAX_TOPIC_PREVIEW_PILLS ? (
-              <span
-                className={cn(
-                  "rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums",
-                  hasCover
-                    ? "bg-white/15 text-white/90"
-                    : "bg-brand-soft/60 text-brand-text"
-                )}
-              >
-                +{topicNames.length - MAX_TOPIC_PREVIEW_PILLS} more
-              </span>
-            ) : null}
-          </div>
         ) : null}
       </CardHeader>
 
