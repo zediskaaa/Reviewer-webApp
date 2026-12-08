@@ -2861,15 +2861,15 @@ export function MemorizeStudio({
                 {/* Progressive Action Footer */}
                 <div
                   ref={progressiveFooterRef}
-                  className="flex flex-wrap items-center justify-between gap-2 border-t border-border/75 pt-3.5"
+                  className="flex flex-col gap-2.5 border-t border-border/75 pt-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
                 >
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex w-full items-center gap-2 sm:w-auto sm:gap-1.5">
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
                       onClick={handleToggleRevealAll}
-                      className="h-9 rounded-full px-3.5"
+                      className="min-h-[42px] flex-1 rounded-full px-3.5 sm:h-9 sm:min-h-0 sm:flex-initial"
                     >
                       {revealAll ? (
                         <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
@@ -2890,32 +2890,32 @@ export function MemorizeStudio({
                           ? "Reshuffle hidden words at current level"
                           : "Reshuffle is available at 25%, 50%, and 75%"
                       }
-                      className="h-9 w-9 rounded-full text-foreground disabled:opacity-40"
+                      className="h-[42px] w-[42px] shrink-0 rounded-full text-foreground disabled:opacity-40 sm:h-9 sm:w-9"
                     >
                       <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
                     </Button>
                     <Button
                       type="button"
-                      variant="ghost"
+                      variant="outline"
                       size="iconSm"
                       onClick={handleResetProgressive}
                       aria-label="Reset progressive hiding"
                       title="Reset"
-                      className="h-9 w-9 rounded-full text-muted-foreground"
+                      className="h-[42px] w-[42px] shrink-0 rounded-full text-muted-foreground hover:text-foreground sm:h-9 sm:w-9"
                     >
                       <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                     </Button>
                   </div>
 
                   {isGuided ? (
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                       {guidedAutoAdjust &&
                       normalizedGuidedStage === "progressive_75" &&
                       usedRevealAll ? (
                         <Button
                           type="button"
                           onClick={() => advanceGuidedStage("progressive_50")}
-                          className="rounded-full"
+                          className="min-h-[44px] w-full rounded-full sm:min-h-0 sm:w-auto"
                         >
                           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                           Review 50% first
@@ -2923,7 +2923,7 @@ export function MemorizeStudio({
                       ) : (
                         <Button
                           type="button"
-                          className="rounded-full"
+                          className="min-h-[44px] w-full rounded-full sm:min-h-0 sm:w-auto"
                           onClick={() => {
                             if (normalizedGuidedStage === "progressive_25") {
                               advanceGuidedStage("progressive_50");
@@ -2955,22 +2955,22 @@ export function MemorizeStudio({
                     <Button
                       type="button"
                       onClick={handleNextProgressiveLevel}
-                      className="rounded-full"
+                      className="min-h-[44px] w-full rounded-full sm:min-h-0 sm:w-auto"
                     >
                       Next level
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </Button>
                   ) : (
-                    <div className="flex flex-col items-end gap-1.5">
-                      <span className="text-[10px] font-medium text-subtle-foreground">
+                    <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-end sm:gap-1.5">
+                      <span className="text-center text-[11px] font-medium text-subtle-foreground sm:text-right sm:text-[10px]">
                         100% hidden · Verify by typing or self-rate below
                       </span>
-                      <div className="flex flex-wrap items-center justify-end gap-2">
+                      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="rounded-full"
+                          className="min-h-[40px] rounded-full sm:min-h-0"
                           onClick={() => handleSelectModeTab("type_memory")}
                         >
                           <Keyboard
@@ -2983,7 +2983,7 @@ export function MemorizeStudio({
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="rounded-full"
+                          className="min-h-[40px] rounded-full sm:min-h-0"
                           onClick={() =>
                             recordOutcomeAndAdvance(
                               {
@@ -3006,7 +3006,7 @@ export function MemorizeStudio({
                         <Button
                           type="button"
                           size="sm"
-                          className="rounded-full"
+                          className="col-span-2 min-h-[44px] rounded-full sm:col-span-1 sm:min-h-0"
                           onClick={() =>
                             recordOutcomeAndAdvance(
                               {
