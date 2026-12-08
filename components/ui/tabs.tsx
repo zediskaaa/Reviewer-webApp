@@ -13,7 +13,7 @@ const TabsList = React.forwardRef<
   <TabsPrimitive.List
     ref={ref}
     className={cn(
-      "inline-flex items-center gap-1 rounded-full border border-border-strong/65 bg-muted/75 p-1 text-muted-foreground shadow-[inset_0_1px_2px_rgba(17,17,24,0.05)] dark:border-border dark:bg-surface-subtle dark:shadow-none",
+      "inline-flex max-w-full items-center gap-1 rounded-full border border-border-strong/65 bg-muted/75 p-1 text-muted-foreground shadow-[inset_0_1px_2px_rgba(17,17,24,0.05)] dark:border-border dark:bg-surface-subtle dark:shadow-none",
       className
     )}
     {...props}
@@ -28,7 +28,7 @@ const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      "inline-flex items-center justify-center whitespace-nowrap rounded-full border border-transparent px-4 py-1.5 text-sm font-medium transition-[color,background-color,border-color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 cursor-pointer hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:font-semibold data-[state=active]:border-border-strong/75 data-[state=active]:shadow-[0_1px_3px_rgba(17,17,24,0.1)] dark:data-[state=active]:border-border-strong dark:data-[state=active]:shadow-[0_1px_3px_rgba(0,0,0,0.4)]",
+      "inline-flex min-w-0 items-center justify-center whitespace-nowrap rounded-full border border-transparent px-4 py-1.5 text-sm font-medium transition-[color,background-color,border-color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 cursor-pointer hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:font-semibold data-[state=active]:border-border-strong/75 data-[state=active]:shadow-[0_1px_3px_rgba(17,17,24,0.1)] dark:data-[state=active]:border-border-strong dark:data-[state=active]:shadow-[0_1px_3px_rgba(0,0,0,0.4)]",
       className
     )}
     {...props}

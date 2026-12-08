@@ -215,12 +215,22 @@ export default function BookmarksPage() {
       >
         <Card>
           <CardContent className="flex flex-col gap-2.5 p-3.5 sm:p-4 lg:flex-row lg:items-center lg:justify-between">
-            <TabsList className="w-full lg:w-auto">
-              <TabsTrigger value="reviewers" className="flex-1 lg:flex-none">
-                Saved reviewers ({filteredReviewers.length})
+            <TabsList className="grid w-full grid-cols-2 lg:inline-flex lg:w-auto">
+              <TabsTrigger
+                value="reviewers"
+                className="min-w-0 px-2.5 text-xs sm:px-4 sm:text-sm"
+              >
+                <span className="truncate">
+                  Saved reviewers ({filteredReviewers.length})
+                </span>
               </TabsTrigger>
-              <TabsTrigger value="questions" className="flex-1 lg:flex-none">
-                Saved questions ({filteredQuestions.length})
+              <TabsTrigger
+                value="questions"
+                className="min-w-0 px-2.5 text-xs sm:px-4 sm:text-sm"
+              >
+                <span className="truncate">
+                  Saved questions ({filteredQuestions.length})
+                </span>
               </TabsTrigger>
             </TabsList>
 
