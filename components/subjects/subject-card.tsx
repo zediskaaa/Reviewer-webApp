@@ -82,14 +82,6 @@ export function SubjectCard({
           : "hover:border-border-strong hover:bg-surface-subtle/35"
       )}
     >
-      {/* Optional subject color accent bar */}
-      {subjectColor ? (
-        <div
-          aria-hidden="true"
-          style={{ backgroundColor: subjectColor }}
-          className="pointer-events-none absolute inset-x-0 top-0 z-[1] h-[3.5px]"
-        />
-      ) : null}
       {/* Full-card clickable overlay link — direct child of Card so filter/overflow never clips it */}
       <Link
         href={`/subjects/${subject.id}`}

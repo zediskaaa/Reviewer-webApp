@@ -96,6 +96,102 @@ export const SUBJECT_COLOR_GROUPS: readonly SubjectColorGroup[] = [
 export const SUBJECT_COLOR_PRESETS: readonly SubjectColorPreset[] =
   SUBJECT_COLOR_GROUPS.flatMap((group) => group.colors);
 
+/** 12 balanced quick-pick accents for one-tap selection beneath the interactive color picker */
+export const SUBJECT_QUICK_SWATCHES: readonly SubjectColorPreset[] = [
+  { hex: "#DC2626", name: "Crimson", family: "Reds & Corals" },
+  { hex: "#E11D48", name: "Rose", family: "Reds & Corals" },
+  { hex: "#EA580C", name: "Ember", family: "Oranges & Golds" },
+  { hex: "#D97706", name: "Amber", family: "Oranges & Golds" },
+  { hex: "#65A30D", name: "Sage", family: "Greens & Teals" },
+  { hex: "#059669", name: "Emerald", family: "Greens & Teals" },
+  { hex: "#0D9488", name: "Teal", family: "Greens & Teals" },
+  { hex: "#0284C7", name: "Sky", family: "Blues & Cyans" },
+  { hex: "#2563EB", name: "Cobalt", family: "Blues & Cyans" },
+  { hex: "#5B3FD6", name: "Folionz Violet", family: "Purples & Pinks" },
+  { hex: "#9333EA", name: "Orchid", family: "Purples & Pinks" },
+  { hex: "#475569", name: "Steel", family: "Neutrals & Earth" },
+];
+
+export interface HsvColor {
+  /** Hue 0..360 */
+  h: number;
+  /** Saturation 0..100 */
+  s: number;
+  /** Value (Brightness) 0..100 */
+  v: number;
+}
+
+export function hexToHsv(hex: string): HsvColor {
+  const normalized = normalizeSubjectHexColor(hex) ?? "#5B3FD6";
+  const r = parseInt(normalized.slice(1, 3), 16) / 255;
+  const g = parseInt(normalized.slice(3, 5), 16) / 255;
+  const b = parseInt(normalized.slice(5, 7), 16) / 255;
+
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+
+  let h = 0;
+  if (d !== 0) {
+    if (max === r) {
+      h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+    } else if (max === g) {
+      h = ((b - r) / d + 2) * 60;
+    } else {
+      h = ((r - g) / d + 4) * 60;
+    }
+  }
+
+  const s = max === 0 ? 0 : (d / max) * 100;
+  const v = max * 100;
+  return {
+    h: Math.round(h) % 360,
+    s: Math.round(s),
+    v: Math.round(v),
+  };
+}
+
+export function hsvToHex({ h, s, v }: HsvColor): string {
+  const hue = ((h % 360) + 360) % 360;
+  const sat = Math.max(0, Math.min(100, s)) / 100;
+  const val = Math.max(0, Math.min(100, v)) / 100;
+
+  const c = val * sat;
+  const x = c * (1 - Math.abs(((hue / 60) % 2) - 1));
+  const m = val - c;
+
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  if (hue < 60) {
+    r = c;
+    g = x;
+  } else if (hue < 120) {
+    r = x;
+    g = c;
+  } else if (hue < 180) {
+    g = c;
+    b = x;
+  } else if (hue < 240) {
+    g = x;
+    b = c;
+  } else if (hue < 300) {
+    r = x;
+    b = c;
+  } else {
+    r = c;
+    b = x;
+  }
+
+  const toHex = (n: number) =>
+    Math.round((n + m) * 255)
+      .toString(16)
+      .padStart(2, "0")
+      .toUpperCase();
+
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
 const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
 const SHORT_HEX_RE = /^#([0-9A-Fa-f]{3})$/;
 

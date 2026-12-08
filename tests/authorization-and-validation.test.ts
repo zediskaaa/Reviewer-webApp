@@ -13,7 +13,10 @@ import { deriveAdminAccountStatus } from "@/lib/supabase/admin-users";
 import {
   SUBJECT_COLOR_GROUPS,
   SUBJECT_COLOR_PRESETS,
+  SUBJECT_QUICK_SWATCHES,
   getSubjectColorLabel,
+  hexToHsv,
+  hsvToHex,
   normalizeSubjectHexColor,
 } from "@/lib/subjects/colors";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
@@ -420,6 +423,11 @@ describe("Subject cover image validation (subjectInputSchema)", () => {
     expect(normalizeSubjectHexColor("")).toBeNull();
     expect(normalizeSubjectHexColor("red")).toBeNull();
     expect(getSubjectColorLabel("#5B3FD6")).toBe("Folionz Violet");
+    expect(SUBJECT_QUICK_SWATCHES).toHaveLength(12);
+    expect(hsvToHex({ h: 0, s: 100, v: 100 })).toBe("#FF0000");
+    expect(hsvToHex({ h: 120, s: 100, v: 100 })).toBe("#00FF00");
+    expect(hsvToHex({ h: 240, s: 100, v: 100 })).toBe("#0000FF");
+    expect(hsvToHex(hexToHsv("#5B3FD6"))).toMatch(/^#[0-9A-F]{6}$/);
 
     const omitted = subjectInputSchema.safeParse({ name: "Chemistry" });
     expect(omitted.success).toBe(true);

@@ -326,13 +326,6 @@ function SubjectDetailContent() {
           hasCover && "border-black/10 dark:border-white/12 bg-[#121218]"
         )}
       >
-        {subjectColor ? (
-          <div
-            aria-hidden="true"
-            style={{ backgroundColor: subjectColor }}
-            className="pointer-events-none absolute inset-x-0 top-0 z-[1] h-[3.5px]"
-          />
-        ) : null}
         {hasCover && coverUrl ? (
           <div
             aria-hidden="true"
