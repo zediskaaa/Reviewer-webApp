@@ -1362,6 +1362,45 @@
   animation: folio-focus-enter 260ms var(--ease-standard) both;
 }
 
+/* Interactive Multiple-Choice Flashcard Choices — silky hover, press & answer feedback */
+@keyframes folio-mc-correct {
+  0% {
+    transform: scale(0.988);
+  }
+  45% {
+    transform: scale(1.016);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--success) 20%, transparent);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+.folio-mc-choice {
+  transition:
+    transform 190ms var(--ease-standard),
+    background-color 200ms var(--ease-standard),
+    border-color 200ms var(--ease-standard),
+    box-shadow 220ms var(--ease-standard),
+    opacity 220ms var(--ease-standard);
+  will-change: transform;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .folio-mc-choice[data-interactive="true"]:hover {
+    transform: translate3d(0, -1.5px, 0);
+  }
+}
+
+.folio-mc-choice[data-interactive="true"]:active {
+  transform: scale(0.985);
+}
+
+.folio-mc-choice-correct {
+  animation: folio-mc-correct 360ms var(--ease-spring) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .folio-flip-inner,
   .folio-flip-inner[data-flipped="true"],
@@ -1387,8 +1426,15 @@
   .folio-panel-reveal,
   .folio-cloze-revealed,
   .folio-stage-enter,
-  .folio-focus-enter {
+  .folio-focus-enter,
+  .folio-mc-choice-correct {
     animation: folio-fade-in 150ms ease both !important;
+  }
+
+  .folio-mc-choice,
+  .folio-mc-choice[data-interactive="true"]:hover,
+  .folio-mc-choice[data-interactive="true"]:active {
+    transform: none !important;
   }
 }
 

@@ -124,7 +124,20 @@ const FlashcardEditorDialog = dynamic(
 
 type QueueFilter = "due" | "new" | "difficult" | "all";
 
-function QuizQuestionFront({ question }: { question: QuestionRecord }) {
+function QuizQuestionFront({
+  question,
+  interactiveChoices = false,
+  selectedChoiceId = null,
+  onSelectChoice,
+}: {
+  question: QuestionRecord;
+  interactiveChoices?: boolean;
+  selectedChoiceId?: string | null;
+  onSelectChoice?: (choiceId: string) => void;
+}) {
+  const hasPicked =
+    question.type === "multiple_choice" && selectedChoiceId !== null;
+
   return (
     <div className="space-y-5">
       {question.question_json ? (
@@ -138,19 +151,89 @@ function QuizQuestionFront({ question }: { question: QuestionRecord }) {
       )}
 
       {question.type === "multiple_choice" ? (
-        <ul className="space-y-2 text-left max-w-xl mx-auto">
-          {question.choices.map((c, idx) => (
-            <li
-              key={c.id}
-              className="flex items-center gap-3 rounded-[14px] border border-border bg-surface-subtle/70 px-4 py-2.5 text-sm text-foreground"
-            >
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-border bg-card text-xs font-semibold text-muted-foreground">
-                {String.fromCharCode(65 + idx)}
-              </span>
-              <span>{c.text}</span>
-            </li>
-          ))}
-        </ul>
+        <div
+          role={interactiveChoices ? "group" : undefined}
+          aria-label={interactiveChoices ? "Answer choices" : undefined}
+          className="space-y-2.5 text-left max-w-xl mx-auto"
+        >
+          {question.choices.map((c, idx) => {
+            const letter = String.fromCharCode(65 + idx);
+            const isSelected = selectedChoiceId === c.id;
+            const isCorrectChoice = c.id === question.answer.correctChoiceId;
+            const showCorrect = hasPicked && isCorrectChoice;
+            const showWrong = hasPicked && isSelected && !isCorrectChoice;
+            const isDimmed = hasPicked && !showCorrect && !showWrong;
+            const canClick =
+              interactiveChoices && !hasPicked && Boolean(onSelectChoice);
+
+            if (interactiveChoices) {
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  disabled={!canClick}
+                  data-interactive={canClick ? "true" : "false"}
+                  aria-pressed={isSelected}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (canClick) onSelectChoice?.(c.id);
+                  }}
+                  className={cn(
+                    "folio-mc-choice group flex min-h-[48px] w-full items-center gap-3 rounded-[14px] border px-4 py-3 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    canClick &&
+                      "cursor-pointer border-border bg-surface-subtle/70 text-foreground hover:border-brand/55 hover:bg-brand-soft/35",
+                    !canClick && "cursor-default",
+                    showCorrect &&
+                      "folio-mc-choice-correct border-success/65 bg-success-soft/80 text-foreground shadow-xs",
+                    showWrong &&
+                      "folio-feedback-shake border-destructive/55 bg-destructive-soft/80 text-foreground",
+                    isDimmed &&
+                      "border-border/70 bg-surface-subtle/40 text-muted-foreground opacity-55"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs font-semibold transition-colors duration-200",
+                      showCorrect
+                        ? "border-success bg-success text-white"
+                        : showWrong
+                          ? "border-destructive bg-destructive text-white"
+                          : "border-border bg-card text-muted-foreground group-hover:border-brand/60 group-hover:text-brand-text"
+                    )}
+                  >
+                    {letter}
+                  </span>
+                  <span className="min-w-0 flex-1 leading-snug break-words">
+                    {c.text}
+                  </span>
+                  {showCorrect ? (
+                    <CheckCircle2
+                      className="folio-icon-pop h-4 w-4 shrink-0 text-success-text"
+                      aria-label="Correct choice"
+                    />
+                  ) : showWrong ? (
+                    <XCircle
+                      className="folio-icon-pop h-4 w-4 shrink-0 text-destructive-text"
+                      aria-label="Incorrect choice"
+                    />
+                  ) : null}
+                </button>
+              );
+            }
+
+            return (
+              <div
+                key={c.id}
+                className="flex items-center gap-3 rounded-[14px] border border-border bg-surface-subtle/70 px-4 py-2.5 text-sm text-foreground"
+              >
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-border bg-card text-xs font-semibold text-muted-foreground">
+                  {letter}
+                </span>
+                <span className="min-w-0 flex-1 break-words">{c.text}</span>
+              </div>
+            );
+          })}
+        </div>
       ) : null}
 
       {question.type === "modified_true_or_false" &&
@@ -202,9 +285,55 @@ function QuizQuestionFront({ question }: { question: QuestionRecord }) {
   );
 }
 
-function QuizQuestionBack({ question }: { question: QuestionRecord }) {
+function QuizQuestionBack({
+  question,
+  selectedChoiceId = null,
+}: {
+  question: QuestionRecord;
+  selectedChoiceId?: string | null;
+}) {
+  const mcPickSummary =
+    question.type === "multiple_choice" && selectedChoiceId
+      ? (() => {
+          const pickedIdx = question.choices.findIndex(
+            (c) => c.id === selectedChoiceId
+          );
+          if (pickedIdx < 0) return null;
+          return {
+            letter: String.fromCharCode(65 + pickedIdx),
+            text: question.choices[pickedIdx]!.text,
+            isCorrect: selectedChoiceId === question.answer.correctChoiceId,
+          };
+        })()
+      : null;
+
   return (
     <div className="space-y-4">
+      {mcPickSummary ? (
+        <div className="flex justify-center">
+          <span
+            className={cn(
+              "folio-icon-pop inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold",
+              mcPickSummary.isCorrect
+                ? "border-success/35 bg-success-soft text-success-text"
+                : "border-destructive/35 bg-destructive-soft text-destructive-text"
+            )}
+          >
+            {mcPickSummary.isCorrect ? (
+              <>
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                Correct · Choice {mcPickSummary.letter}
+              </>
+            ) : (
+              <>
+                <XCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                You picked {mcPickSummary.letter} · Review answer
+              </>
+            )}
+          </span>
+        </div>
+      ) : null}
+
       <p className="text-xs font-semibold uppercase tracking-[0.06em] text-brand-text">
         Answer
       </p>
@@ -319,6 +448,11 @@ export function FlashcardStudio() {
   const [revealedMaskIds, setRevealedMaskIds] = useState<Set<string>>(
     () => new Set()
   );
+  const [mcSelection, setMcSelection] = useState<{
+    cardKey: string;
+    choiceId: string;
+  } | null>(null);
+  const choiceRevealTimerRef = useRef<number | null>(null);
   const [missedCardKeys, setMissedCardKeys] = useState<string[]>([]);
   const [sessionCompleted, setSessionCompleted] = useState(false);
   const [sessionReviewedCount, setSessionReviewedCount] = useState(0);
@@ -338,7 +472,15 @@ export function FlashcardStudio() {
     commit: () => void;
   } | null>(null);
 
+  const clearPendingChoiceReveal = () => {
+    if (choiceRevealTimerRef.current !== null) {
+      window.clearTimeout(choiceRevealTimerRef.current);
+      choiceRevealTimerRef.current = null;
+    }
+  };
+
   const cancelPendingAdvance = () => {
+    clearPendingChoiceReveal();
     if (pendingAdvanceRef.current) {
       window.clearTimeout(pendingAdvanceRef.current.timerId);
       pendingAdvanceRef.current = null;
@@ -347,6 +489,7 @@ export function FlashcardStudio() {
   };
 
   const flushPendingAdvance = () => {
+    clearPendingChoiceReveal();
     const pending = pendingAdvanceRef.current;
     if (!pending) return false;
     window.clearTimeout(pending.timerId);
@@ -357,6 +500,7 @@ export function FlashcardStudio() {
 
   useEffect(() => {
     return () => {
+      clearPendingChoiceReveal();
       if (pendingAdvanceRef.current) {
         window.clearTimeout(pendingAdvanceRef.current.timerId);
         pendingAdvanceRef.current = null;
@@ -593,6 +737,7 @@ export function FlashcardStudio() {
     cancelPendingAdvance();
     setCurrentIndex(0);
     setRevealed(false);
+    setMcSelection(null);
     setRevealedMaskIds(new Set());
     setMissedCardKeys([]);
     setSessionCompleted(false);
@@ -670,6 +815,37 @@ export function FlashcardStudio() {
     smartScroll.scrollToReadingStart(sessionCompleteRef.current);
   }, [sessionCompleted, smartScroll]);
 
+  const handleSelectMultipleChoice = (choiceId: string) => {
+    if (
+      !currentUnit ||
+      currentUnit.kind !== "quiz" ||
+      currentUnit.item.type !== "multiple_choice" ||
+      reverseDirection ||
+      revealed
+    ) {
+      return;
+    }
+    if (flushPendingAdvance()) return;
+    if (mcSelection && mcSelection.cardKey === currentUnit.cardKey) return;
+
+    const isCorrect = choiceId === currentUnit.item.answer.correctChoiceId;
+    setMcSelection({ cardKey: currentUnit.cardKey, choiceId });
+    playSound(isCorrect ? "correct" : "incorrect");
+
+    const revealDelayMs = prefersReducedMotion()
+      ? 180
+      : isCorrect
+        ? 480
+        : 640;
+
+    clearPendingChoiceReveal();
+    choiceRevealTimerRef.current = window.setTimeout(() => {
+      choiceRevealTimerRef.current = null;
+      playSound("cardReveal");
+      setRevealed(true);
+    }, revealDelayMs);
+  };
+
   const toggleReveal = () => {
     if (!currentUnit) return;
     if (flushPendingAdvance()) return;
@@ -695,6 +871,7 @@ export function FlashcardStudio() {
     playSound("cardFlip");
     setCurrentIndex((prev) => Math.max(0, prev - 1));
     setRevealed(false);
+    setMcSelection(null);
     setRevealedMaskIds(new Set());
     setCardTransition((prev) => ({
       nonce: prev.nonce + 1,
@@ -708,6 +885,7 @@ export function FlashcardStudio() {
     playSound("cardFlip");
     setCurrentIndex((prev) => Math.min(sessionQueue.length - 1, prev + 1));
     setRevealed(false);
+    setMcSelection(null);
     setRevealedMaskIds(new Set());
     setCardTransition((prev) => ({
       nonce: prev.nonce + 1,
@@ -769,6 +947,7 @@ export function FlashcardStudio() {
 
     const commitAdvance = () => {
       setRatingFeedback(null);
+      setMcSelection(null);
       if (shouldRequeue) {
         const insertAt = Math.min(snapshotQueue.length, ratedIndex + 3);
         const next = [...snapshotQueue];
@@ -827,6 +1006,7 @@ export function FlashcardStudio() {
     goPrev,
     goNext,
     handleRate,
+    handleSelectMultipleChoice,
   });
 
   useEffect(() => {
@@ -835,6 +1015,7 @@ export function FlashcardStudio() {
       goPrev,
       goNext,
       handleRate,
+      handleSelectMultipleChoice,
     };
   });
 
@@ -873,6 +1054,9 @@ export function FlashcardStudio() {
       if (sessionCompleted || !currentUnit) return;
 
       if (e.key === " " || e.key === "Enter") {
+        if (target && target.closest("button")) {
+          return;
+        }
         e.preventDefault();
         keyHandlersRef.current.toggleReveal();
       } else if (e.key === "ArrowLeft") {
@@ -893,12 +1077,36 @@ export function FlashcardStudio() {
       } else if (revealed && e.key === "4") {
         e.preventDefault();
         keyHandlersRef.current.handleRate("easy");
+      } else if (
+        !revealed &&
+        !reverseDirection &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        currentUnit.kind === "quiz" &&
+        currentUnit.item.type === "multiple_choice" &&
+        /^[a-d]$/i.test(e.key)
+      ) {
+        const idx = e.key.toUpperCase().charCodeAt(0) - 65;
+        const choice = currentUnit.item.choices[idx];
+        if (choice) {
+          e.preventDefault();
+          keyHandlersRef.current.handleSelectMultipleChoice(choice.id);
+        }
       }
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [editorOpen, deletingCard, focusMode, sessionCompleted, currentUnit, revealed]);
+  }, [
+    editorOpen,
+    deletingCard,
+    focusMode,
+    sessionCompleted,
+    currentUnit,
+    revealed,
+    reverseDirection,
+  ]);
 
   const handleDeleteManualCard = async () => {
     if (!deletingCard) return;
@@ -1098,6 +1306,11 @@ export function FlashcardStudio() {
     }
 
     // Quiz question bank item — smooth 3D flip between Prompt and Answer (respects Reverse mode)
+    const activeMcChoiceId =
+      mcSelection && mcSelection.cardKey === unit.cardKey
+        ? mcSelection.choiceId
+        : null;
+
     return (
       <div className="folio-flip-scene w-full">
         <div
@@ -1114,7 +1327,12 @@ export function FlashcardStudio() {
             {reverseDirection ? (
               <QuizQuestionBack question={unit.item} />
             ) : (
-              <QuizQuestionFront question={unit.item} />
+              <QuizQuestionFront
+                question={unit.item}
+                interactiveChoices={unit.item.type === "multiple_choice"}
+                selectedChoiceId={activeMcChoiceId}
+                onSelectChoice={handleSelectMultipleChoice}
+              />
             )}
           </div>
           <div
@@ -1127,7 +1345,10 @@ export function FlashcardStudio() {
             {reverseDirection ? (
               <QuizQuestionFront question={unit.item} />
             ) : (
-              <QuizQuestionBack question={unit.item} />
+              <QuizQuestionBack
+                question={unit.item}
+                selectedChoiceId={activeMcChoiceId}
+              />
             )}
           </div>
         </div>
@@ -1633,6 +1854,12 @@ export function FlashcardStudio() {
                   onKeyDown={
                     currentUnit.kind !== "occlusion"
                       ? (e) => {
+                          if (
+                            e.target !== e.currentTarget &&
+                            (e.target as HTMLElement).closest("button")
+                          ) {
+                            return;
+                          }
                           if (e.key === " " || e.key === "Enter") {
                             e.preventDefault();
                             toggleReveal();
