@@ -15,6 +15,8 @@ import {
 } from "@/lib/cache/indexed-db";
 import { parseQuestionRow, parseStudyItemRow } from "@/lib/validation/schemas";
 import { sanitizeRichTextDoc } from "@/lib/rich-text/schema";
+import { getSubjectColors } from "@/lib/storage/local-store";
+import { normalizeSubjectHexColor } from "@/lib/subjects/colors";
 import {
   QUESTION_TYPES,
   isQuizQuestionRecord,
@@ -68,6 +70,8 @@ async function fetchCatalogVersionFromNetwork(): Promise<CatalogVersionInfo | nu
 }
 
 const SUBJECT_CATALOG_COLUMNS =
+  "id, name, description, color, cover_image_id, cover_position_x, cover_position_y, created_at, updated_at";
+const SUBJECT_CATALOG_WITHOUT_COLOR_COLUMNS =
   "id, name, description, cover_image_id, cover_position_x, cover_position_y, created_at, updated_at";
 const SUBJECT_CATALOG_LEGACY_COLUMNS =
   "id, name, description, created_at, updated_at";
@@ -76,6 +80,7 @@ interface RawCatalogSubjectRow {
   id: string;
   name: string;
   description: string | null;
+  color?: string | null;
   cover_image_id?: string | null;
   cover_position_x?: number | null;
   cover_position_y?: number | null;
@@ -90,12 +95,18 @@ function clampCoverAxis(value: unknown): number {
 }
 
 function normalizeCatalogSubject(
-  raw: RawCatalogSubjectRow
+  raw: RawCatalogSubjectRow,
+  fallbackColorMap?: Record<string, string>
 ): CatalogSnapshot["subjects"][number] {
+  const remoteColor = normalizeSubjectHexColor(raw.color);
+  const fallbackColor = fallbackColorMap
+    ? normalizeSubjectHexColor(fallbackColorMap[raw.id])
+    : null;
   return {
     id: raw.id,
     name: raw.name,
     description: raw.description ?? null,
+    color: remoteColor ?? fallbackColor ?? null,
     cover_image_id:
       typeof raw.cover_image_id === "string" && raw.cover_image_id.length > 0
         ? raw.cover_image_id
@@ -116,7 +127,7 @@ function normalizeCatalogSnapshot(snapshot: CatalogSnapshot): CatalogSnapshot {
   };
 }
 
-function isMissingSubjectCoverColumnError(error: {
+function isMissingSubjectOptionalColumnError(error: {
   code?: string;
   message?: string;
 } | null): boolean {
@@ -124,6 +135,7 @@ function isMissingSubjectCoverColumnError(error: {
   if (error.code === "42703" || error.code === "PGRST204") return true;
   const msg = (error.message ?? "").toLowerCase();
   return (
+    msg.includes("color") ||
     msg.includes("cover_image_id") ||
     msg.includes("cover_position_x") ||
     msg.includes("cover_position_y")
@@ -134,29 +146,42 @@ async function fetchSubjectsForCatalog(
   supabase: ReturnType<typeof createClient>,
   userId: string
 ): Promise<CatalogSnapshot["subjects"]> {
-  const withCovers = await supabase
+  const full = await supabase
     .from("subjects")
     .select(SUBJECT_CATALOG_COLUMNS)
     .eq("user_id", userId)
     .order("name", { ascending: true });
 
-  if (!withCovers.error) {
-    const rows = (withCovers.data ?? []) as unknown as RawCatalogSubjectRow[];
+  if (!full.error) {
+    const rows = (full.data ?? []) as unknown as RawCatalogSubjectRow[];
     return rows.map((row) => normalizeCatalogSubject(row));
   }
 
-  if (isMissingSubjectCoverColumnError(withCovers.error)) {
-    const legacy = await supabase
+  if (isMissingSubjectOptionalColumnError(full.error)) {
+    const localColors = getSubjectColors(userId);
+    const withCovers = await supabase
       .from("subjects")
-      .select(SUBJECT_CATALOG_LEGACY_COLUMNS)
+      .select(SUBJECT_CATALOG_WITHOUT_COLOR_COLUMNS)
       .eq("user_id", userId)
       .order("name", { ascending: true });
-    if (legacy.error) throw new Error(legacy.error.message);
-    const rows = (legacy.data ?? []) as unknown as RawCatalogSubjectRow[];
-    return rows.map((row) => normalizeCatalogSubject(row));
+    if (!withCovers.error) {
+      const rows = (withCovers.data ?? []) as unknown as RawCatalogSubjectRow[];
+      return rows.map((row) => normalizeCatalogSubject(row, localColors));
+    }
+    if (isMissingSubjectOptionalColumnError(withCovers.error)) {
+      const legacy = await supabase
+        .from("subjects")
+        .select(SUBJECT_CATALOG_LEGACY_COLUMNS)
+        .eq("user_id", userId)
+        .order("name", { ascending: true });
+      if (legacy.error) throw new Error(legacy.error.message);
+      const rows = (legacy.data ?? []) as unknown as RawCatalogSubjectRow[];
+      return rows.map((row) => normalizeCatalogSubject(row, localColors));
+    }
+    throw new Error(withCovers.error.message);
   }
 
-  throw new Error(withCovers.error.message);
+  throw new Error(full.error.message);
 }
 
 async function fetchFullCatalogFromNetwork(
@@ -260,7 +285,9 @@ export async function loadCatalog(
     const hasCoverFields = Boolean(
       rawCached &&
         rawCached.subjects.every(
-          (s) => "cover_image_id" in (s as unknown as Record<string, unknown>)
+          (s) =>
+            "cover_image_id" in (s as unknown as Record<string, unknown>) &&
+            "color" in (s as unknown as Record<string, unknown>)
         )
     );
     const cached = rawCached ? normalizeCatalogSnapshot(rawCached) : null;

@@ -54,6 +54,12 @@ import {
   createInitialCoverDraft,
   type SubjectCoverDraft,
 } from "@/components/subjects/subject-cover-field";
+import { SubjectColorField } from "@/components/subjects/subject-color-field";
+import {
+  removeSubjectColor,
+  setSubjectColor,
+} from "@/lib/storage/local-store";
+import { normalizeSubjectHexColor } from "@/lib/subjects/colors";
 import {
   CARD_GRID_GAP_CLASS,
   PAGE_STACK_CLASS,
@@ -115,6 +121,8 @@ function SubjectsContent() {
   const [coverDraft, setCoverDraft] = React.useState<SubjectCoverDraft>(() =>
     createInitialCoverDraft(null)
   );
+  const [selectedColor, setSelectedColor] = React.useState<string | null>(null);
+  const [colorPickerOpen, setColorPickerOpen] = React.useState(false);
   const [uploadProgress, setUploadProgress] = React.useState<number | null>(
     null
   );
@@ -169,13 +177,21 @@ function SubjectsContent() {
     );
   }, [coverDraft, editingSubject]);
 
-  const isFormDirty = dialogOpen && (form.formState.isDirty || isCoverDirty);
+  const isColorDirty = React.useMemo(() => {
+    const initialColor = normalizeSubjectHexColor(editingSubject?.color);
+    return normalizeSubjectHexColor(selectedColor) !== initialColor;
+  }, [selectedColor, editingSubject]);
+
+  const isFormDirty =
+    dialogOpen && (form.formState.isDirty || isCoverDirty || isColorDirty);
   useBeforeUnloadWarning(isFormDirty);
 
   const openCreate = React.useCallback(() => {
     setEditingSubject(null);
     form.reset({ name: "", description: "" });
     resetCoverDraft(null);
+    setSelectedColor(null);
+    setColorPickerOpen(false);
     setDialogOpen(true);
   }, [form, resetCoverDraft]);
 
@@ -186,21 +202,32 @@ function SubjectsContent() {
       description: subject.description ?? "",
     });
     resetCoverDraft(subject);
+    setSelectedColor(normalizeSubjectHexColor(subject.color));
+    setColorPickerOpen(false);
     setDialogOpen(true);
   };
 
   const requestCloseForm = (): "close" | "stay" => {
     if (form.formState.isSubmitting) return "stay";
-    if (form.formState.isDirty || isCoverDirty) {
+    if (colorPickerOpen) {
+      setColorPickerOpen(false);
+      return "stay";
+    }
+    if (form.formState.isDirty || isCoverDirty || isColorDirty) {
       setDiscardDialogOpen(true);
       return "stay";
     }
     resetCoverDraft(null);
+    setSelectedColor(null);
     setDialogOpen(false);
     return "close";
   };
 
   useBackNavigationLayer(dialogOpen, () => {
+    if (colorPickerOpen) {
+      setColorPickerOpen(false);
+      return "stay";
+    }
     if (discardDialogOpen) {
       setDiscardDialogOpen(false);
       return "stay";
@@ -249,9 +276,11 @@ function SubjectsContent() {
         }
       }
 
+      const normalizedColor = normalizeSubjectHexColor(selectedColor);
       const payload: SubjectFormInput = {
         name: values.name,
         description: values.description,
+        color: normalizedColor,
         cover_image_id: finalCoverImageId,
         cover_position_x: finalCoverImageId ? coverDraft.positionX : 50,
         cover_position_y: finalCoverImageId ? coverDraft.positionY : 50,
@@ -273,6 +302,11 @@ function SubjectsContent() {
         return;
       }
 
+      const savedSubjectId = editingSubject?.id ?? res.data?.id;
+      if (savedSubjectId) {
+        setSubjectColor(userId, savedSubjectId, normalizedColor);
+      }
+
       await invalidateCatalogCache(userId);
       await refreshCatalog();
       notifySuccess(editingSubject ? "Subject updated" : "Subject created", {
@@ -282,6 +316,8 @@ function SubjectsContent() {
       });
       form.reset({ name: values.name, description: values.description });
       resetCoverDraft(null);
+      setSelectedColor(null);
+      setColorPickerOpen(false);
       setDialogOpen(false);
     } catch (err) {
       if (isUploadAbortError(err)) return;
@@ -295,6 +331,7 @@ function SubjectsContent() {
     if (!res.ok) {
       return res;
     }
+    removeSubjectColor(userId, deleteTarget.id);
     await invalidateCatalogCache(userId);
     await refreshCatalog();
     notifySuccess("Subject deleted", {
@@ -588,6 +625,18 @@ function SubjectsContent() {
               ) : null}
             </div>
 
+            <SubjectColorField
+              value={selectedColor}
+              onChange={setSelectedColor}
+              previewTitle={watchedName ?? ""}
+              hasCoverImage={Boolean(
+                coverDraft.pendingPreviewUrl || coverDraft.existingImageId
+              )}
+              disabled={form.formState.isSubmitting}
+              open={colorPickerOpen}
+              onOpenChange={setColorPickerOpen}
+            />
+
             <SubjectCoverField
               userId={userId}
               draft={coverDraft}
@@ -637,6 +686,8 @@ function SubjectsContent() {
         onConfirm={() => {
           form.reset();
           resetCoverDraft(null);
+          setSelectedColor(null);
+          setColorPickerOpen(false);
           setDialogOpen(false);
         }}
       />

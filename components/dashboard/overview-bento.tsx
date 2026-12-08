@@ -44,6 +44,7 @@ import {
   PAGE_STACK_CLASS,
 } from "@/components/layout/page-header";
 import { cn, formatRelativeDate } from "@/lib/utils";
+import { normalizeSubjectHexColor } from "@/lib/subjects/colors";
 import { notifyError, notifySuccess } from "@/lib/ui/toast";
 
 export function OverviewBento() {
@@ -530,6 +531,7 @@ export function OverviewBento() {
                     const topicCount = topicsBySubject.get(subject.id)?.length ?? 0;
                     const reviewerCount = reviewerCountBySubject.get(subject.id) ?? 0;
                     const questionCount = questionCountBySubject.get(subject.id) ?? 0;
+                    const subjectColor = normalizeSubjectHexColor(subject.color);
                     return (
                       <Link
                         key={subject.id}
@@ -537,15 +539,24 @@ export function OverviewBento() {
                         prefetch={false}
                         className="group flex flex-col gap-2 rounded-[16px] border border-border bg-surface-subtle/60 p-3.5 sm:p-4 transition-colors duration-150 hover:border-border-strong hover:bg-surface-subtle sm:flex-row sm:items-center sm:justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        <div className="min-w-0">
-                          <p className="truncate text-[15px] font-medium text-foreground group-hover:text-brand-text transition-colors">
-                            {subject.name}
-                          </p>
-                          {subject.description ? (
-                            <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
-                              {subject.description}
-                            </p>
+                        <div className="flex min-w-0 items-start gap-2.5">
+                          {subjectColor ? (
+                            <span
+                              aria-hidden="true"
+                              style={{ backgroundColor: subjectColor }}
+                              className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ring-2 ring-background"
+                            />
                           ) : null}
+                          <div className="min-w-0">
+                            <p className="truncate text-[15px] font-medium text-foreground group-hover:text-brand-text transition-colors">
+                              {subject.name}
+                            </p>
+                            {subject.description ? (
+                              <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
+                                {subject.description}
+                              </p>
+                            ) : null}
+                          </div>
                         </div>
                         <div className="flex shrink-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
                           <Badge variant="default">

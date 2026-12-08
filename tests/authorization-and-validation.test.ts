@@ -10,6 +10,12 @@ import {
   sanitizeRedirectPath,
 } from "@/lib/supabase/auth-helpers";
 import { deriveAdminAccountStatus } from "@/lib/supabase/admin-users";
+import {
+  SUBJECT_COLOR_GROUPS,
+  SUBJECT_COLOR_PRESETS,
+  getSubjectColorLabel,
+  normalizeSubjectHexColor,
+} from "@/lib/subjects/colors";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
 import {
   LEGAL_DOCUMENTS,
@@ -400,5 +406,50 @@ describe("Subject cover image validation (subjectInputSchema)", () => {
       cover_image_id: "not-a-uuid",
     });
     expect(invalidUuid.success).toBe(false);
+  });
+
+  it("supports optional hex subject colors, normalizes valid codes, rejects invalid inputs, and ships a rich curated palette", () => {
+    expect(SUBJECT_COLOR_GROUPS.length).toBeGreaterThanOrEqual(6);
+    expect(SUBJECT_COLOR_PRESETS.length).toBeGreaterThanOrEqual(36);
+    expect(new Set(SUBJECT_COLOR_PRESETS.map((c) => c.hex)).size).toBe(
+      SUBJECT_COLOR_PRESETS.length
+    );
+
+    expect(normalizeSubjectHexColor("5b3fd6")).toBe("#5B3FD6");
+    expect(normalizeSubjectHexColor("#f0a")).toBe("#FF00AA");
+    expect(normalizeSubjectHexColor("")).toBeNull();
+    expect(normalizeSubjectHexColor("red")).toBeNull();
+    expect(getSubjectColorLabel("#5B3FD6")).toBe("Folionz Violet");
+
+    const omitted = subjectInputSchema.safeParse({ name: "Chemistry" });
+    expect(omitted.success).toBe(true);
+    if (omitted.success) expect(omitted.data.color).toBeNull();
+
+    const colored = subjectInputSchema.safeParse({
+      name: "Chemistry",
+      color: "#059669",
+    });
+    expect(colored.success).toBe(true);
+    if (colored.success) expect(colored.data.color).toBe("#059669");
+
+    const shortHex = subjectInputSchema.safeParse({
+      name: "Chemistry",
+      color: "#0af",
+    });
+    expect(shortHex.success).toBe(true);
+    if (shortHex.success) expect(shortHex.data.color).toBe("#00AAFF");
+
+    const cleared = subjectInputSchema.safeParse({
+      name: "Chemistry",
+      color: "",
+    });
+    expect(cleared.success).toBe(true);
+    if (cleared.success) expect(cleared.data.color).toBeNull();
+
+    const invalidColor = subjectInputSchema.safeParse({
+      name: "Chemistry",
+      color: "javascript:alert(1)",
+    });
+    expect(invalidColor.success).toBe(false);
   });
 });

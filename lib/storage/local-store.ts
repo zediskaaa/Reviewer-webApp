@@ -33,6 +33,7 @@ import {
   DEFAULT_AI_PROMPT_CONFIG,
   sanitizeOutputFormats,
 } from "@/lib/import/prompt-generator";
+import { normalizeSubjectHexColor } from "@/lib/subjects/colors";
 
 const GLOBAL_PREFIX = "reviewer_app:v2:";
 
@@ -59,6 +60,7 @@ export function getUserStorageKeys(userId: string) {
     activeMemorizeSession: `${p}active_memorize_session`,
     recentReviewers: `${p}recent_reviewers`,
     recentSubjects: `${p}recent_subjects`,
+    subjectColors: `${p}subject_colors`,
     quizHistory: `${p}quiz_history`,
     activeQuiz: `${p}active_quiz`,
   } as const;
@@ -1043,6 +1045,40 @@ export function importLocalStudyData(
   if (!parsed.ok) return parsed;
   applyImportedLocalStudyData(userId, parsed.data);
   return parsed;
+}
+
+export function getSubjectColors(userId: string): Record<string, string> {
+  const raw = readStorageJson<unknown>(
+    getUserStorageKeys(userId).subjectColors,
+    {}
+  );
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const cleaned: Record<string, string> = {};
+  for (const [id, val] of Object.entries(raw as Record<string, unknown>)) {
+    const hex = normalizeSubjectHexColor(val);
+    if (id && hex) cleaned[id] = hex;
+  }
+  return cleaned;
+}
+
+export function setSubjectColor(
+  userId: string,
+  subjectId: string,
+  color: string | null
+): Record<string, string> {
+  const current = getSubjectColors(userId);
+  const normalized = normalizeSubjectHexColor(color);
+  if (normalized) {
+    current[subjectId] = normalized;
+  } else {
+    delete current[subjectId];
+  }
+  writeStorageJson(getUserStorageKeys(userId).subjectColors, current);
+  return current;
+}
+
+export function removeSubjectColor(userId: string, subjectId: string): void {
+  setSubjectColor(userId, subjectId, null);
 }
 
 export function resetLocalStudyProgress(userId: string): void {

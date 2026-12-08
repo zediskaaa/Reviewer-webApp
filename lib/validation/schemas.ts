@@ -13,6 +13,7 @@ import {
   richTextDocSchema,
   sanitizeRichTextDoc,
 } from "@/lib/rich-text/schema";
+import { normalizeSubjectHexColor } from "@/lib/subjects/colors";
 
 const trimmedString = (min: number, max: number, label: string) =>
   z
@@ -159,6 +160,23 @@ export const subjectInputSchema = z.object({
     .transform((v) => (v && v.length > 0 ? v : null)),
   cover_position_x: coverPositionSchema.optional().default(50),
   cover_position_y: coverPositionSchema.optional().default(50),
+  color: z
+    .string()
+    .trim()
+    .optional()
+    .nullable()
+    .transform((v, ctx): string | null => {
+      if (v === undefined || v === null || v === "") return null;
+      const normalized = normalizeSubjectHexColor(v);
+      if (!normalized) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Color must be a valid hex code (e.g., #5B3FD6)",
+        });
+        return z.NEVER;
+      }
+      return normalized;
+    }),
 });
 
 export const topicInputSchema = z.object({

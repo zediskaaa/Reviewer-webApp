@@ -120,6 +120,7 @@ export interface SubjectRow {
   user_id: string;
   name: string;
   description: string | null;
+  color?: string | null;
   cover_image_id: string | null;
   cover_position_x: number;
   cover_position_y: number;
@@ -363,6 +364,7 @@ export interface CatalogSnapshot {
     | "id"
     | "name"
     | "description"
+    | "color"
     | "cover_image_id"
     | "cover_position_x"
     | "cover_position_y"

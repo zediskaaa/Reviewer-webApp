@@ -13,6 +13,11 @@ import {
 } from "@/components/icons/folion-icons";
 import { useResolvedStudyImage } from "@/hooks/use-resolved-study-image";
 import { SUBJECT_COVER_GRADIENT } from "@/components/subjects/subject-cover-field";
+import {
+  getSubjectBadgeTintStyle,
+  getSubjectCardSurfaceStyle,
+  normalizeSubjectHexColor,
+} from "@/lib/subjects/colors";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,6 +34,7 @@ export interface SubjectCardItem {
   id: string;
   name: string;
   description: string | null;
+  color?: string | null;
   cover_image_id: string | null;
   cover_position_x: number;
   cover_position_y: number;
@@ -61,9 +67,13 @@ export function SubjectCard({
   const coverUrl = resolvedCover?.url ?? null;
   const hasCover = Boolean(subject.cover_image_id && coverUrl);
   const isImageReady = Boolean(coverUrl && loadedUrl === coverUrl);
+  const subjectColor = normalizeSubjectHexColor(subject.color);
+  const cardSurfaceStyle = getSubjectCardSurfaceStyle(subjectColor, hasCover);
+  const badgeTintStyle = getSubjectBadgeTintStyle(subjectColor, hasCover);
 
   return (
     <Card
+      style={cardSurfaceStyle}
       className={cn(
         "group relative isolate flex flex-col justify-between overflow-hidden cursor-pointer transition-[border-color,background-color,box-shadow] duration-200 has-[a.card-stretch-link:focus-visible]:ring-2 has-[a.card-stretch-link:focus-visible]:ring-ring",
         hasCover
@@ -71,6 +81,14 @@ export function SubjectCard({
           : "hover:border-border-strong hover:bg-surface-subtle/35"
       )}
     >
+      {/* Optional subject color accent bar */}
+      {subjectColor ? (
+        <div
+          aria-hidden="true"
+          style={{ backgroundColor: subjectColor }}
+          className="pointer-events-none absolute inset-x-0 top-0 z-[1] h-[3.5px]"
+        />
+      ) : null}
       {/* Full-card clickable overlay link — direct child of Card so filter/overflow never clips it */}
       <Link
         href={`/subjects/${subject.id}`}
@@ -109,11 +127,14 @@ export function SubjectCard({
       <CardHeader className="pb-3">
         <div className="mb-3 flex items-center justify-between gap-2">
           <SubjectsIcon
+            style={!hasCover && subjectColor ? { color: subjectColor } : undefined}
             className={cn(
               "h-7 w-7 shrink-0 transition-[transform,color] duration-200 ease-out group-hover:scale-[1.04] motion-reduce:transform-none",
               hasCover
                 ? "text-white/95 drop-shadow-[0_1px_5px_rgba(0,0,0,0.45)]"
-                : accentTintClass
+                : subjectColor
+                  ? ""
+                  : accentTintClass
             )}
             aria-hidden="true"
           />
@@ -121,6 +142,7 @@ export function SubjectCard({
           <div className="flex items-center gap-1">
             <Badge
               variant="default"
+              style={badgeTintStyle}
               className={cn(
                 "mr-0.5 tabular-nums",
                 hasCover &&

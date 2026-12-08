@@ -48,7 +48,7 @@ function formatZodError(
 // SUBJECTS (Owner-Scoped)
 // ============================================================================
 
-function isMissingCoverColumnError(error: {
+function isMissingSubjectColumnError(error: {
   code?: string;
   message?: string;
 } | null): boolean {
@@ -56,9 +56,29 @@ function isMissingCoverColumnError(error: {
   if (error.code === "42703" || error.code === "PGRST204") return true;
   const msg = (error.message ?? "").toLowerCase();
   return (
+    msg.includes("color") ||
     msg.includes("cover_image_id") ||
     msg.includes("cover_position_x") ||
     msg.includes("cover_position_y")
+  );
+}
+
+function isMissingCoverColumnError(error: {
+  code?: string;
+  message?: string;
+} | null): boolean {
+  if (!error) return false;
+  const msg = (error.message ?? "").toLowerCase();
+  if (
+    msg.includes("cover_image_id") ||
+    msg.includes("cover_position_x") ||
+    msg.includes("cover_position_y")
+  ) {
+    return true;
+  }
+  return (
+    (error.code === "42703" || error.code === "PGRST204") &&
+    !msg.includes("color")
   );
 }
 
@@ -127,26 +147,45 @@ export async function createSubjectAction(
       .single();
 
     if (error) {
-      if (isMissingCoverColumnError(error)) {
-        if (parsed.data.cover_image_id) {
-          return {
-            ok: false,
-            error:
-              "Subject cover images require running migration 20261204000005_subject_cover_images.sql in Supabase first.",
-          };
-        }
-        const fallback = await supabase
+      if (isMissingSubjectColumnError(error)) {
+        // Retry without optional `color` first if only the color migration hasn't been applied yet
+        const withoutColor = await supabase
           .from("subjects")
           .insert({
             name: parsed.data.name,
             description: parsed.data.description,
+            cover_image_id: parsed.data.cover_image_id,
+            cover_position_x: parsed.data.cover_position_x,
+            cover_position_y: parsed.data.cover_position_y,
             user_id: userId,
           })
           .select("id")
           .single();
-        if (!fallback.error && fallback.data) {
+        if (!withoutColor.error && withoutColor.data) {
           revalidatePath("/subjects");
-          return { ok: true, data: { id: fallback.data.id } };
+          return { ok: true, data: { id: withoutColor.data.id } };
+        }
+        if (isMissingCoverColumnError(withoutColor.error ?? error)) {
+          if (parsed.data.cover_image_id) {
+            return {
+              ok: false,
+              error:
+                "Subject cover images require running migration 20261204000005_subject_cover_images.sql in Supabase first.",
+            };
+          }
+          const fallback = await supabase
+            .from("subjects")
+            .insert({
+              name: parsed.data.name,
+              description: parsed.data.description,
+              user_id: userId,
+            })
+            .select("id")
+            .single();
+          if (!fallback.error && fallback.data) {
+            revalidatePath("/subjects");
+            return { ok: true, data: { id: fallback.data.id } };
+          }
         }
       }
       return {
@@ -214,26 +253,44 @@ export async function updateSubjectAction(
       .eq("user_id", userId);
 
     if (error) {
-      if (isMissingCoverColumnError(error)) {
-        if (parsed.data.cover_image_id) {
-          return {
-            ok: false,
-            error:
-              "Subject cover images require running migration 20261204000005_subject_cover_images.sql in Supabase first.",
-          };
-        }
-        const fallback = await supabase
+      if (isMissingSubjectColumnError(error)) {
+        const withoutColor = await supabase
           .from("subjects")
           .update({
             name: parsed.data.name,
             description: parsed.data.description,
+            cover_image_id: parsed.data.cover_image_id,
+            cover_position_x: parsed.data.cover_position_x,
+            cover_position_y: parsed.data.cover_position_y,
           })
           .eq("id", validId.data)
           .eq("user_id", userId);
-        if (!fallback.error) {
+        if (!withoutColor.error) {
           revalidatePath("/subjects");
           revalidatePath(`/subjects/${validId.data}`);
           return { ok: true, data: undefined };
+        }
+        if (isMissingCoverColumnError(withoutColor.error ?? error)) {
+          if (parsed.data.cover_image_id) {
+            return {
+              ok: false,
+              error:
+                "Subject cover images require running migration 20261204000005_subject_cover_images.sql in Supabase first.",
+            };
+          }
+          const fallback = await supabase
+            .from("subjects")
+            .update({
+              name: parsed.data.name,
+              description: parsed.data.description,
+            })
+            .eq("id", validId.data)
+            .eq("user_id", userId);
+          if (!fallback.error) {
+            revalidatePath("/subjects");
+            revalidatePath(`/subjects/${validId.data}`);
+            return { ok: true, data: undefined };
+          }
         }
       }
       return {

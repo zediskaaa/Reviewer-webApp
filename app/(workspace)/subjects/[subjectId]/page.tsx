@@ -73,6 +73,10 @@ import { formatRelativeDate, cn } from "@/lib/utils";
 import { recordRecentSubject } from "@/lib/storage/local-store";
 import { useResolvedStudyImage } from "@/hooks/use-resolved-study-image";
 import { SUBJECT_COVER_GRADIENT } from "@/components/subjects/subject-cover-field";
+import {
+  getSubjectCardSurfaceStyle,
+  normalizeSubjectHexColor,
+} from "@/lib/subjects/colors";
 import { PAGE_STACK_CLASS } from "@/components/layout/page-header";
 
 const ReviewerEditorDialog = dynamic(
@@ -303,6 +307,8 @@ function SubjectDetailContent() {
   const coverUrl = resolvedCover?.url ?? null;
   const hasCover = Boolean(subject.cover_image_id && coverUrl);
   const isCoverReady = Boolean(coverUrl && loadedCoverUrl === coverUrl);
+  const subjectColor = normalizeSubjectHexColor(subject.color);
+  const heroColorStyle = getSubjectCardSurfaceStyle(subjectColor, hasCover);
   const deleteNoteCount = deleteTarget
     ? (reviewersByTopic.get(deleteTarget.id)?.length ?? 0)
     : 0;
@@ -314,11 +320,19 @@ function SubjectDetailContent() {
     <div className={PAGE_STACK_CLASS}>
       {/* Subject Hero Card */}
       <Card
+        style={heroColorStyle}
         className={cn(
           "relative isolate overflow-hidden",
           hasCover && "border-black/10 dark:border-white/12 bg-[#121218]"
         )}
       >
+        {subjectColor ? (
+          <div
+            aria-hidden="true"
+            style={{ backgroundColor: subjectColor }}
+            className="pointer-events-none absolute inset-x-0 top-0 z-[1] h-[3.5px]"
+          />
+        ) : null}
         {hasCover && coverUrl ? (
           <div
             aria-hidden="true"
