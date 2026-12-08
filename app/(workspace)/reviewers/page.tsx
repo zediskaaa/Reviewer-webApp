@@ -462,15 +462,23 @@ export default function ReviewersPage() {
                 <CardContent className="flex h-full flex-col justify-between gap-4 p-5 sm:p-6">
                   <div className="space-y-2.5 min-w-0">
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
                         {subject ? (
-                          <Badge variant="brand" className="max-w-[160px] truncate">
-                            {subject.name}
+                          <Badge
+                            variant="brand"
+                            title={subject.name}
+                            className="max-w-full min-w-0"
+                          >
+                            <span className="truncate">{subject.name}</span>
                           </Badge>
                         ) : null}
                         {topic ? (
-                          <Badge variant="default" className="max-w-[160px] truncate">
-                            {topic.name}
+                          <Badge
+                            variant="default"
+                            title={topic.name}
+                            className="max-w-full min-w-0"
+                          >
+                            <span className="truncate">{topic.name}</span>
                           </Badge>
                         ) : null}
                       </div>
