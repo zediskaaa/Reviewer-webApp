@@ -408,7 +408,7 @@ function parseJsonImport(rawText: string, fileName?: string): ParseImportResult 
       draft: null,
       parseError: "No valid JSON block was found in the provided input.",
       parseSuggestion:
-        "Paste valid Folionz JSON (raw or inside ```json ... ``` fences) or switch to Structured Text / CSV.",
+        "Paste valid Folionz JSON (raw or inside ```json ... ``` fences) or structured Plain Text.",
       parseWarnings: [],
     };
   }
@@ -1174,7 +1174,7 @@ export function parseUniversalImport(
       draft: null,
       parseError: "No content to parse yet.",
       parseSuggestion:
-        "Upload a .json, .csv, or .txt file or paste AI-generated reviewer content.",
+        "Upload a .json or .txt file, or paste AI-generated JSON or Plain Text reviewer content.",
       parseWarnings: [],
     };
   }

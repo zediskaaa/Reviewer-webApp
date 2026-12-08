@@ -5,12 +5,10 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowRight,
-  Check,
   CheckCircle2,
   Clipboard,
   ClipboardPaste,
   FileCode2,
-  FileSpreadsheet,
   FileText,
   FileUp,
   GraduationCap,
@@ -52,7 +50,6 @@ import {
 } from "@/lib/import/schema";
 import { validateUniversalDraft } from "@/lib/import/validator";
 import {
-  SAMPLE_UNIVERSAL_REVIEWER_CSV,
   SAMPLE_UNIVERSAL_REVIEWER_JSON,
   SAMPLE_UNIVERSAL_REVIEWER_TXT,
   sanitizeOutputFormats,
@@ -149,13 +146,6 @@ const FORMAT_DISPLAY: Record<ImportFormat, string> = {
   text: "Structured Text",
   unknown: "Auto-detect",
 };
-
-const WORKFLOW_STEPS = [
-  { id: "source", label: "Import Method" },
-  { id: "validate", label: "Parse & Validate" },
-  { id: "preview", label: "Preview & Edit" },
-  { id: "complete", label: "Start Reviewing" },
-] as const;
 
 export function UniversalImportStudio() {
   const searchParams = useSearchParams();
@@ -760,7 +750,7 @@ export function UniversalImportStudio() {
     pasteTextareaRef.current?.focus({ preventScroll: false });
   };
 
-  const handleLoadSample = (content: string, format: "json" | "csv" | "text") => {
+  const handleLoadSample = (content: string, format: "json" | "text") => {
     setPasteText(content);
     setSourceTab("paste");
     setRestoredDraftBanner(false);
@@ -891,9 +881,6 @@ export function UniversalImportStudio() {
     setClientImportId(createClientUuid());
   };
 
-  const activeStepIndex =
-    stage === "source" ? 0 : stage === "preview" ? 2 : 3;
-
   const pastedByteSize = React.useMemo(
     () => (pasteText.length > 0 ? new Blob([pasteText]).size : 0),
     [pasteText]
@@ -952,44 +939,6 @@ export function UniversalImportStudio() {
           </Button>
         </div>
       ) : null}
-
-      {/* Workflow Stepper */}
-      <nav aria-label="Import workflow progress">
-        <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {WORKFLOW_STEPS.map((step, idx) => {
-            const done = idx < activeStepIndex || stage === "complete";
-            const current = idx === activeStepIndex && stage !== "complete";
-            return (
-              <li
-                key={step.id}
-                aria-current={current ? "step" : undefined}
-                className={cn(
-                  "flex items-center gap-2 rounded-[14px] border px-3 py-2.5 text-xs transition-colors min-w-0",
-                  current
-                    ? "border-brand bg-brand-soft/70 text-brand-text font-semibold"
-                    : done
-                      ? "border-success/30 bg-success-soft/50 text-success-text font-medium"
-                      : "border-border bg-card text-muted-foreground"
-                )}
-              >
-                <span
-                  className={cn(
-                    "inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums",
-                    current
-                      ? "bg-brand text-white"
-                      : done
-                        ? "bg-success text-white"
-                        : "bg-surface-subtle text-muted-foreground border border-border"
-                  )}
-                >
-                  {done ? <Check className="h-3 w-3" aria-hidden="true" /> : idx + 1}
-                </span>
-                <span className="truncate">{step.label}</span>
-              </li>
-            );
-          })}
-        </ol>
-      </nav>
 
       {/* STAGE 1: IMPORT METHOD OR COPY AI PROMPT */}
       {stage === "source" ? (
@@ -1060,8 +1009,8 @@ export function UniversalImportStudio() {
                   <p className="mt-1.5 max-w-md text-xs sm:text-sm text-muted-foreground leading-relaxed">
                     Browse <strong>Downloads</strong>, <strong>Files</strong>,{" "}
                     <strong>iCloud Drive</strong>, or cloud storage for{" "}
-                    <strong>.json</strong>, <strong>.csv</strong>, or{" "}
-                    <strong>.txt</strong> files (up to 2 MB / 500 questions).
+                    <strong>.json</strong> or <strong>.txt</strong> files (up to
+                    2 MB / 500 questions).
                   </p>
 
                   {/* Native <label htmlFor> guarantees reliable iOS Safari / Android WebView file chooser activation */}
@@ -1088,14 +1037,14 @@ export function UniversalImportStudio() {
                     </Button>
                   </div>
 
-                  {/* Omit restrictive MIME filter on iOS/iPadOS/Android so Downloads & iCloud Drive never gray out .json/.csv */}
+                  {/* Omit restrictive MIME filter on iOS/iPadOS/Android so Downloads & iCloud Drive never gray out .json/.txt */}
                   <input
                     id={fileInputId}
                     type="file"
                     accept={isTouchPicker ? undefined : DESKTOP_FILE_ACCEPT}
                     onChange={handleFileInputChange}
                     className="sr-only"
-                    aria-label="Choose JSON, CSV, or TXT reviewer file"
+                    aria-label="Choose JSON or TXT reviewer file"
                   />
                 </div>
 
@@ -1161,7 +1110,7 @@ export function UniversalImportStudio() {
                       Have a PDF, PowerPoint, or lecture notes instead?
                     </p>
                     <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                      Copy Folionz&apos;s AI prompt, attach your files in ChatGPT, Gemini, or Claude, and import the JSON here — zero API costs.
+                      Copy Folionz&apos;s AI prompt, attach your files in ChatGPT, Gemini, or Claude, and upload or paste the generated JSON or Plain Text here — zero API costs.
                     </p>
                   </div>
                   <Button
@@ -1191,7 +1140,7 @@ export function UniversalImportStudio() {
                       Paste AI-generated reviewer content
                     </Label>
                     <p className="text-xs text-muted-foreground leading-relaxed">
-                      Accepts raw JSON, Markdown <code className="font-mono">```json</code> blocks, CSV, or numbered Q&amp;A text.
+                      Accepts raw JSON, Markdown <code className="font-mono">```json</code> blocks, or structured Plain Text Q&amp;A.
                     </p>
                   </div>
 
@@ -1264,7 +1213,7 @@ export function UniversalImportStudio() {
                   <div
                     className={cn(
                       "grid w-full gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center",
-                      pasteText.trim() ? "grid-cols-4" : "grid-cols-3"
+                      pasteText.trim() ? "grid-cols-3" : "grid-cols-2"
                     )}
                   >
                     <span className="hidden sm:inline text-xs text-muted-foreground mr-1">
@@ -1275,7 +1224,7 @@ export function UniversalImportStudio() {
                       variant="outline"
                       size="sm"
                       onClick={() => setPasteText(SAMPLE_UNIVERSAL_REVIEWER_JSON)}
-                      className="min-h-[40px] sm:min-h-[32px] w-full sm:w-auto rounded-full px-2.5 text-xs justify-center"
+                      className="min-h-[40px] sm:min-h-[32px] w-full sm:w-auto rounded-full px-3 text-xs justify-center"
                     >
                       <FileCode2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       <span>JSON</span>
@@ -1284,21 +1233,11 @@ export function UniversalImportStudio() {
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={() => setPasteText(SAMPLE_UNIVERSAL_REVIEWER_CSV)}
-                      className="min-h-[40px] sm:min-h-[32px] w-full sm:w-auto rounded-full px-2.5 text-xs justify-center"
-                    >
-                      <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span>CSV</span>
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
                       onClick={() => setPasteText(SAMPLE_UNIVERSAL_REVIEWER_TXT)}
-                      className="min-h-[40px] sm:min-h-[32px] w-full sm:w-auto rounded-full px-2.5 text-xs justify-center"
+                      className="min-h-[40px] sm:min-h-[32px] w-full sm:w-auto rounded-full px-3 text-xs justify-center"
                     >
                       <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span>Text</span>
+                      <span>Plain Text</span>
                     </Button>
                     {pasteText.trim() ? (
                       <Button
@@ -1313,7 +1252,7 @@ export function UniversalImportStudio() {
                           clearSmartImportDraft(userId);
                           setRestoredDraftBanner(false);
                         }}
-                        className="min-h-[40px] sm:min-h-[32px] w-full sm:w-auto rounded-full px-2.5 text-xs text-muted-foreground justify-center"
+                        className="min-h-[40px] sm:min-h-[32px] w-full sm:w-auto rounded-full px-3 text-xs text-muted-foreground justify-center"
                       >
                         <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         <span>Clear</span>

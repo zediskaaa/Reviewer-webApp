@@ -308,7 +308,7 @@ export function validateImportFileMeta(file: {
       ok: false,
       error: "The selected file is empty.",
       suggestion:
-        "Choose a file that contains JSON, CSV, or structured Q&A reviewer content.",
+        "Choose a file that contains JSON or structured Plain Text reviewer content.",
     };
   }
 
@@ -335,10 +335,10 @@ export function validateImportFileMeta(file: {
     const isStudyDoc = STUDY_DOCUMENT_EXTENSIONS.has(ext);
     return {
       ok: false,
-      error: `Unsupported file format (${ext}). Folionz Smart Import accepts .json, .csv, and .txt files.`,
+      error: `Unsupported file format (${ext}). Folionz Smart Import accepts .json and .txt files.`,
       suggestion: isStudyDoc
-        ? "Attach your PDF, slides, or document to ChatGPT, Gemini, or Claude using the Copy AI Prompt tab, then paste or upload the generated JSON here."
-        : "Export or save your reviewer as .json, .csv, or structured .txt and try again.",
+        ? "Attach your PDF, slides, or document to ChatGPT, Gemini, or Claude using the Copy AI Prompt tab, then paste or upload the generated JSON or Plain Text here."
+        : "Export or save your reviewer as .json or structured .txt and try again.",
     };
   }
 
@@ -354,9 +354,9 @@ export function validateImportFileMeta(file: {
 
   return {
     ok: false,
-    error: `Unsupported file format (${ext || normalizedMime || "unknown"}). Folionz Smart Import accepts .json, .csv, and .txt files.`,
+    error: `Unsupported file format (${ext || normalizedMime || "unknown"}). Folionz Smart Import accepts .json and .txt files.`,
     suggestion:
-      "Save or export your reviewer as .json, .csv, or structured .txt, or paste the text directly into the Paste Text tab.",
+      "Save or export your reviewer as .json or structured .txt, or paste the content directly into the Paste Text tab.",
   };
 }
 
@@ -372,7 +372,7 @@ export function inspectUploadedFileBytes(
     return {
       ok: false,
       error: "The selected file is empty.",
-      suggestion: "Select a non-empty .json, .csv, or .txt reviewer file.",
+      suggestion: "Select a non-empty .json or .txt reviewer file.",
     };
   }
 
@@ -386,9 +386,9 @@ export function inspectUploadedFileBytes(
   ) {
     return {
       ok: false,
-      error: `"${fileName}" is a PDF document, not a structured JSON/CSV/TXT reviewer.`,
+      error: `"${fileName}" is a PDF document, not a structured JSON or Plain Text reviewer.`,
       suggestion:
-        "Attach this PDF to ChatGPT, Gemini, or Claude with Folionz's Copy AI Prompt, then paste or upload the generated JSON.",
+        "Attach this PDF to ChatGPT, Gemini, or Claude with Folionz's Copy AI Prompt, then upload or paste the generated JSON or Plain Text.",
     };
   }
 
@@ -439,7 +439,7 @@ export function inspectUploadedFileBytes(
       ok: false,
       error: `"${fileName}" is an image file, not a structured reviewer file.`,
       suggestion:
-        "Upload a .json, .csv, or .txt reviewer file, or paste your study image into an external AI with Copy AI Prompt to extract questions.",
+        "Upload a .json or .txt reviewer file, or share your study image with an external AI using Copy AI Prompt to extract questions.",
     };
   }
 
@@ -459,7 +459,7 @@ export function inspectUploadedFileBytes(
           ok: false,
           error: `"${fileName}" contains binary data and cannot be parsed as text.`,
           suggestion:
-            "Choose a plain-text .json, .csv, or .txt reviewer file.",
+            "Choose a UTF-8 .json or .txt reviewer file.",
         };
       }
       if (b < 0x09 || (b > 0x0d && b < 0x20)) {
@@ -470,7 +470,7 @@ export function inspectUploadedFileBytes(
       return {
         ok: false,
         error: `"${fileName}" does not appear to be readable UTF-8 text.`,
-        suggestion: "Export your reviewer as UTF-8 .json, .csv, or .txt.",
+        suggestion: "Export your reviewer as UTF-8 .json or .txt.",
       };
     }
   }

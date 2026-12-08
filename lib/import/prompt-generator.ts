@@ -13,14 +13,10 @@ export type PromptQuestionStyle =
   | "scenario";
 
 export type OutputDeliveryMode = "file" | "text";
-export type OutputFormatId = "json" | "csv" | "plainText";
+export type OutputFormatId = "json" | "plainText";
 
 export interface PromptOutputFormatsConfig {
   json: {
-    enabled: boolean;
-    delivery: OutputDeliveryMode;
-  };
-  csv: {
     enabled: boolean;
     delivery: OutputDeliveryMode;
   };
@@ -43,13 +39,11 @@ export interface AiPromptConfig {
 
 export const DEFAULT_OUTPUT_FORMATS: PromptOutputFormatsConfig = {
   json: { enabled: true, delivery: "file" },
-  csv: { enabled: false, delivery: "file" },
   plainText: { enabled: false },
 };
 
 export const SELECT_ALL_OUTPUT_FORMATS: PromptOutputFormatsConfig = {
   json: { enabled: true, delivery: "file" },
-  csv: { enabled: true, delivery: "file" },
   plainText: { enabled: true },
 };
 
@@ -74,36 +68,46 @@ export interface SelectedOutputFormatDescriptor {
   deliverableLabel: string;
 }
 
+type LegacyOutputFormatsInput = Partial<PromptOutputFormatsConfig> & {
+  csv?: { enabled?: boolean; delivery?: OutputDeliveryMode };
+};
+
 export function sanitizeOutputFormats(
-  raw?: Partial<PromptOutputFormatsConfig> | null
+  raw?: LegacyOutputFormatsInput | null
 ): PromptOutputFormatsConfig {
   if (!raw || typeof raw !== "object") {
     return {
       json: { ...DEFAULT_OUTPUT_FORMATS.json },
-      csv: { ...DEFAULT_OUTPUT_FORMATS.csv },
       plainText: { ...DEFAULT_OUTPUT_FORMATS.plainText },
     };
   }
+
+  const jsonEnabled =
+    typeof raw.json?.enabled === "boolean"
+      ? raw.json.enabled
+      : DEFAULT_OUTPUT_FORMATS.json.enabled;
+  const jsonDelivery: OutputDeliveryMode =
+    raw.json?.delivery === "text" ? "text" : "file";
+  const plainTextEnabled =
+    typeof raw.plainText?.enabled === "boolean"
+      ? raw.plainText.enabled
+      : DEFAULT_OUTPUT_FORMATS.plainText.enabled;
+
+  // Gracefully migrate legacy CSV-only saved preferences to the recommended JSON File default
+  if (!jsonEnabled && !plainTextEnabled && raw.csv?.enabled === true) {
+    return {
+      json: { enabled: true, delivery: "file" },
+      plainText: { enabled: false },
+    };
+  }
+
   return {
     json: {
-      enabled:
-        typeof raw.json?.enabled === "boolean"
-          ? raw.json.enabled
-          : DEFAULT_OUTPUT_FORMATS.json.enabled,
-      delivery: raw.json?.delivery === "text" ? "text" : "file",
-    },
-    csv: {
-      enabled:
-        typeof raw.csv?.enabled === "boolean"
-          ? raw.csv.enabled
-          : DEFAULT_OUTPUT_FORMATS.csv.enabled,
-      delivery: raw.csv?.delivery === "text" ? "text" : "file",
+      enabled: jsonEnabled,
+      delivery: jsonDelivery,
     },
     plainText: {
-      enabled:
-        typeof raw.plainText?.enabled === "boolean"
-          ? raw.plainText.enabled
-          : DEFAULT_OUTPUT_FORMATS.plainText.enabled,
+      enabled: plainTextEnabled,
     },
   };
 }
@@ -118,23 +122,12 @@ export function getSelectedOutputFormats(
     selected.push({
       id: "json",
       delivery: safe.json.delivery,
-      shortLabel: safe.json.delivery === "file" ? "JSON file (.json)" : "JSON text",
+      shortLabel:
+        safe.json.delivery === "file" ? "JSON File (.json)" : "JSON Text",
       deliverableLabel:
         safe.json.delivery === "file"
           ? "One downloadable `.json` file (`folionz-reviewer.json`)"
           : "One copyable JSON code block (` ```json `)",
-    });
-  }
-
-  if (safe.csv.enabled) {
-    selected.push({
-      id: "csv",
-      delivery: safe.csv.delivery,
-      shortLabel: safe.csv.delivery === "file" ? "CSV file (.csv)" : "CSV text",
-      deliverableLabel:
-        safe.csv.delivery === "file"
-          ? "One downloadable `.csv` file (`folionz-reviewer.csv`)"
-          : "One copyable CSV code block (` ```csv `)",
     });
   }
 
@@ -143,7 +136,10 @@ export function getSelectedOutputFormats(
       id: "plainText",
       delivery: "text",
       shortLabel: "Plain Text",
-      deliverableLabel: "One copyable structured Plain Text reviewer",
+      deliverableLabel:
+        safe.json.enabled && safe.json.delivery === "text"
+          ? "One separately identifiable, copyable structured Plain Text reviewer"
+          : "One complete, copyable structured Plain Text reviewer",
     });
   }
 
@@ -160,7 +156,7 @@ export function areAllOutputFormatsSelected(
   formats?: PromptOutputFormatsConfig | null
 ): boolean {
   const safe = sanitizeOutputFormats(formats);
-  return safe.json.enabled && safe.csv.enabled && safe.plainText.enabled;
+  return safe.json.enabled && safe.plainText.enabled;
 }
 
 export function formatOutputSelectionSummary(
@@ -170,7 +166,7 @@ export function formatOutputSelectionSummary(
   if (selected.length === 0) {
     return "No output format selected";
   }
-  return selected.map((item) => item.shortLabel).join(" · ");
+  return selected.map((item) => item.shortLabel).join(" + ");
 }
 
 const DIFFICULTY_INSTRUCTIONS: Record<PromptDifficulty, string> = {
@@ -242,11 +238,11 @@ function buildJsonSpecBlock(
       ? [
           "#### JSON Deliverable (Downloadable `.json` File)",
           `- Create and provide an actual downloadable UTF-8 \`.json\` file (e.g., \`folionz-reviewer.json\`) strictly matching Folionz Universal Reviewer Schema v${UNIVERSAL_REVIEWER_SCHEMA_VERSION}.`,
-          "- Do NOT print the complete JSON content in the conversation when the downloadable file is created.",
+          "- Do NOT display the complete JSON content in the conversation when the downloadable file is created.",
         ]
       : [
           "#### JSON Deliverable (Copyable JSON Text)",
-          `- Return valid, copyable JSON strictly matching Folionz Universal Reviewer Schema v${UNIVERSAL_REVIEWER_SCHEMA_VERSION} inside a single \`\`\`json code block, with zero unnecessary commentary, no trailing commas, and properly escaped quotes.`,
+          `- Return valid, copyable JSON strictly matching Folionz Universal Reviewer Schema v${UNIVERSAL_REVIEWER_SCHEMA_VERSION} inside a single \`\`\`json code block, with no trailing commas and properly escaped quotes.`,
           "- Do NOT create a downloadable `.json` file.",
         ];
 
@@ -265,50 +261,6 @@ function buildJsonSpecBlock(
     "  ]",
     "}",
     "```",
-  ].join("\n");
-}
-
-function buildCsvSpecBlock(
-  config: AiPromptConfig,
-  delivery: OutputDeliveryMode
-): string {
-  const columns = [
-    "title",
-    "subject",
-    "description",
-    "question",
-    "answer",
-    ...(config.includeDistractors
-      ? ["distractor_1", "distractor_2", "distractor_3"]
-      : []),
-    ...(config.includeExplanations ? ["explanation"] : []),
-    "difficulty",
-    "source_reference",
-    "tags",
-  ];
-  const headerLine = columns.join(",");
-
-  const deliveryDirective =
-    delivery === "file"
-      ? [
-          "#### CSV Deliverable (Downloadable `.csv` File)",
-          "- Create and provide an actual downloadable UTF-8 `.csv` file (e.g., `folionz-reviewer.csv`) following Folionz's exact CSV schema.",
-          "- Do NOT print the complete CSV content in the conversation when the downloadable file is created.",
-        ]
-      : [
-          "#### CSV Deliverable (Copyable CSV Text)",
-          "- Return valid, copyable UTF-8 CSV inside a single ```csv code block, with zero unnecessary commentary.",
-          "- Do NOT create a downloadable `.csv` file.",
-        ];
-
-  return [
-    ...deliveryDirective,
-    `- Exact header row: \`${headerLine}\``,
-    "- Encoding & escaping: UTF-8, comma-delimited (RFC 4180). Wrap any cell containing commas, double quotes, or line breaks in double quotes (`\"...\"`) and escape internal quotes by doubling them (`\"\"`).",
-    '- Repeat the same `title`, `subject`, and `description` values on every row, and separate multiple tags with `|` (e.g., `"biology|midterms"`).',
-    config.includeDistractors
-      ? "- Fill `distractor_1`, `distractor_2`, and `distractor_3` on every row with 3 distinct incorrect answers."
-      : "- Do not add distractor columns; keep each row focused on Question + Answer for Flashcards & Memorize.",
   ].join("\n");
 }
 
@@ -349,7 +301,7 @@ function buildPlainTextSpecBlock(config: AiPromptConfig): string {
 
   return [
     "#### Plain Text Deliverable (Copyable Structured Text)",
-    "- Provide a clean, human-readable, copyable reviewer formatted strictly so Folionz's text importer parses every field accurately.",
+    "- Provide a clean, human-readable, copyable reviewer formatted strictly so Folionz's plain-text importer parses every field accurately.",
     "- Include top metadata lines (`Title:`, `Subject:`, `Description:`, `Tags:`), then number every question (`1.`, `2.`, ...) separated by a blank line.",
     config.includeDistractors
       ? "- For every question, list 4 labeled options (`A)` through `D)`) containing the 1 correct answer and 3 distinct distractors, followed by an explicit `Answer:` line (matching the correct option letter, e.g., `Answer: B`)."
@@ -366,7 +318,7 @@ function buildPlainTextSpecBlock(config: AiPromptConfig): string {
 
 /**
  * Dynamically compiles a concise, zero-redundancy external AI prompt strictly matching
- * the user's selected output formats and delivery preferences. Returns an empty string
+ * the user's selected JSON and/or Plain Text output configuration. Returns an empty string
  * when no output format is selected.
  */
 export function generateExternalAiPrompt(config: AiPromptConfig): string {
@@ -380,10 +332,10 @@ export function generateExternalAiPrompt(config: AiPromptConfig): string {
   const language = config.language.trim() || "English";
   const subjectHint = config.subjectHint.trim();
 
-  const hasFileOutput = selected.some((item) => item.delivery === "file");
+  const jsonFileSelected = formats.json.enabled && formats.json.delivery === "file";
+  const jsonTextSelected = formats.json.enabled && formats.json.delivery === "text";
+  const plainTextSelected = formats.plainText.enabled;
   const hasMultipleFormats = selected.length > 1;
-  const isSingleTextOnly =
-    selected.length === 1 && selected[0]!.delivery === "text";
 
   const distractorRules = config.includeDistractors
     ? [
@@ -418,35 +370,48 @@ export function generateExternalAiPrompt(config: AiPromptConfig): string {
     "- Plain text values only — never output raw HTML tags or script snippets.",
   ];
 
-  // Single Source of Truth (only when 2+ formats are selected)
+  // Unified Question Bank (only when both JSON and Plain Text are selected)
   if (hasMultipleFormats) {
     sections.push(
       "",
-      "### Single Source of Truth (Multi-Format Consistency)",
-      `- Generate ONE canonical question bank of exactly ${safeCount} unique questions first, then serialize that EXACT same dataset into every requested format below.`,
-      `- All ${selected.length} outputs must share identical question counts (${safeCount}), question wording, correct answers${config.includeDistractors ? ", distractors" : ""}${config.includeExplanations ? ", explanations" : ""}, difficulty labels, source references, and reviewer metadata.`,
-      "- NEVER independently regenerate different questions or different answer mappings for separate formats."
+      "### Unified Question Bank (Single Source of Truth)",
+      `- Generate ONE canonical question bank of exactly ${safeCount} unique questions first, then serialize that EXACT same dataset into both requested formats below.`,
+      `- Both outputs must preserve identical question counts (${safeCount}), question order, question wording, correct answers${config.includeDistractors ? ", distractors" : ""}${config.includeExplanations ? ", explanations" : ""}, difficulty labels, source references, and reviewer metadata.`,
+      "- NEVER generate independent question banks or different answer mappings for separate formats."
     );
   }
 
   // Exact Requested Deliverables & Redundancy Prevention
   sections.push(
     "",
-    "### Exact Deliverables & Redundancy Rules",
-    "Provide ONLY the following output" + (hasMultipleFormats ? "s" : "") + ":",
+    "### Exact Deliverables & Output Rules",
+    `Provide ONLY the following output${hasMultipleFormats ? "s" : ""}:`,
     ...selected.map((item, idx) => `${idx + 1}. ${item.deliverableLabel}`)
   );
 
-  if (hasFileOutput) {
+  if (jsonFileSelected && !plainTextSelected) {
     sections.push(
-      "- Do NOT print the full contents of any downloadable file inline in the conversation. Deliver the file only — never output both a downloadable file and its full inline text.",
-      "- File creation fallback: Prioritize creating real downloadable file(s). If your platform cannot generate real downloadable files, clearly disclose that limitation and provide the exact corresponding import-compatible fenced code block as a fallback. Never fabricate download links or pretend a file was created."
+      "- Do NOT print the complete JSON content in the conversation when the downloadable file is created. Provide only the downloadable `.json` file and a minimal completion message.",
+      "- File creation fallback: Prioritize creating an actual downloadable `.json` file. If your platform cannot generate downloadable files, explicitly disclose that limitation and provide valid, copyable JSON inside a single ```json code block as a fallback. Never fabricate download links or output both a downloadable file and its full inline JSON."
     );
-  }
-
-  if (isSingleTextOnly) {
+  } else if (jsonFileSelected && plainTextSelected) {
     sections.push(
-      "- Return ONLY the requested copyable output with no extra introductory or closing commentary and no downloadable file."
+      "- Do NOT additionally display raw JSON content in the conversation when the downloadable `.json` file is created — deliver only the downloadable `.json` file and the copyable Plain Text reviewer.",
+      "- File creation fallback: Prioritize creating an actual downloadable `.json` file. If your platform cannot generate downloadable files, explicitly disclose that limitation and provide valid, copyable JSON inside a single ```json code block alongside the Plain Text reviewer. Never fabricate download links."
+    );
+  } else if (jsonTextSelected && plainTextSelected) {
+    sections.push(
+      "- Present the JSON code block and the Plain Text reviewer as two clearly separated, copyable sections.",
+      "- Do NOT create downloadable files."
+    );
+  } else if (jsonTextSelected) {
+    sections.push(
+      "- Return ONLY the valid, copyable JSON inside a single ```json code block with no unnecessary explanations or surrounding commentary.",
+      "- Do NOT create a downloadable file."
+    );
+  } else if (plainTextSelected) {
+    sections.push(
+      "- Return ONLY the copyable structured Plain Text reviewer with no unnecessary surrounding commentary and no downloadable files."
     );
   }
 
@@ -456,12 +421,8 @@ export function generateExternalAiPrompt(config: AiPromptConfig): string {
   if (formats.json.enabled) {
     sections.push(buildJsonSpecBlock(config, formats.json.delivery, subjectHint));
   }
-  if (formats.csv.enabled) {
-    if (formats.json.enabled) sections.push("");
-    sections.push(buildCsvSpecBlock(config, formats.csv.delivery));
-  }
   if (formats.plainText.enabled) {
-    if (formats.json.enabled || formats.csv.enabled) sections.push("");
+    if (formats.json.enabled) sections.push("");
     sections.push(buildPlainTextSpecBlock(config));
   }
 
@@ -538,31 +499,39 @@ export const SAMPLE_UNIVERSAL_REVIEWER_JSON = JSON.stringify(
   2
 );
 
-export const SAMPLE_UNIVERSAL_REVIEWER_CSV = [
-  "title,subject,question,answer,distractor_1,distractor_2,distractor_3,explanation,difficulty,source_reference,tags",
-  '"Cell Biology — Cellular Respiration & ATP","Biology","Which organelle synthesizes most cellular ATP via oxidative phosphorylation?","Mitochondrion","Golgi apparatus","Smooth endoplasmic reticulum","Peroxisome","The inner mitochondrial membrane houses the electron transport chain and ATP synthase.","easy","Chapter 9, p. 174","biology|respiration"',
-  '"Cell Biology — Cellular Respiration & ATP","Biology","Where does glycolysis occur in eukaryotic cells?","Cytosol","Mitochondrial matrix","Thylakoid lumen","Lysosome","Glycolysis occurs in the cytosol without requiring oxygen.","easy","Chapter 9, p. 176","biology|respiration"',
-  '"Cell Biology — Cellular Respiration & ATP","Biology","Define chemiosmosis in one concise statement.","The coupling of proton gradient flow across a membrane to ATP synthesis via ATP synthase.",,,,"Open-ended flashcard item without distractors — ready for Flashcards and Memorize.","medium","Chapter 9, p. 184","biology|respiration"',
-].join("\n");
-
 export const SAMPLE_UNIVERSAL_REVIEWER_TXT = [
-  "Title: Cell Biology — Quick Review",
+  "Title: Cell Biology — Cellular Respiration & ATP",
   "Subject: Biology",
-  "Tags: biology, respiration",
+  "Description: Core bioenergetics concepts covering glycolysis, oxidative phosphorylation, and metabolic regulation.",
+  "Tags: biology, respiration, midterms",
   "",
-  "1. Which organelle synthesizes most cellular ATP via oxidative phosphorylation?",
+  "1. Which organelle synthesizes most cellular ATP via oxidative phosphorylation in eukaryotic cells?",
   "A) Golgi apparatus",
   "B) Mitochondrion",
   "C) Smooth endoplasmic reticulum",
   "D) Peroxisome",
   "Answer: B",
-  "Explanation: The inner mitochondrial membrane contains the electron transport chain and ATP synthase.",
+  "Explanation: The inner mitochondrial membrane houses the electron transport chain and ATP synthase complexes that drive chemiosmosis.",
   "Difficulty: easy",
-  "Source: Chapter 9, p. 174",
+  "Source: Chapter 9 — Cellular Respiration, p. 174",
   "",
-  "2. What is the net ATP gain from glycolysis per molecule of glucose?",
-  "Answer: 2 ATP",
-  "Explanation: Glycolysis invests 2 ATP and generates 4 ATP, leaving a net yield of 2 ATP plus 2 NADH.",
+  "2. Where does glycolysis take place inside both prokaryotic and eukaryotic cells?",
+  "A) Mitochondrial matrix",
+  "B) Thylakoid lumen",
+  "C) Cytosol",
+  "D) Nuclear envelope",
+  "Answer: C",
+  "Explanation: Glycolysis is an anaerobic ten-step pathway occurring in the cytosol that converts glucose into two pyruvate molecules.",
+  "Difficulty: easy",
+  "Source: Chapter 9 — Glycolysis Overview, p. 176",
+  "",
+  "3. What is the final electron acceptor at the end of the aerobic mitochondrial electron transport chain?",
+  "A) Molecular oxygen (O2)",
+  "B) NAD+",
+  "C) Pyruvate",
+  "D) Carbon dioxide (CO2)",
+  "Answer: A",
+  "Explanation: Oxygen accepts low-energy electrons and combines with hydrogen ions to form water (H2O), sustaining electron flow.",
   "Difficulty: medium",
-  "Source: Chapter 9, p. 177",
+  "Source: Chapter 9 — Oxidative Phosphorylation, p. 183",
 ].join("\n");

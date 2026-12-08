@@ -939,7 +939,7 @@ function PracticeQuizContent() {
       <EmptyState
         icon={PracticeQuizIcon}
         title="No questions in your question bank yet"
-        description="Open any topic under Subjects to add individual questions or bulk import via JSON/CSV."
+        description="Open any topic under Subjects or use Smart Import to add questions via JSON or Plain Text."
         action={
           <Button asChild>
             <Link href="/subjects" prefetch={false}>

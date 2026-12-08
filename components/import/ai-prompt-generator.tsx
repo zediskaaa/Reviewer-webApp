@@ -7,7 +7,6 @@ import {
   Copy,
   Download,
   FileCode2,
-  FileSpreadsheet,
   FileText,
   FileUp,
   Sparkles,
@@ -15,7 +14,6 @@ import {
 import {
   DEFAULT_AI_PROMPT_CONFIG,
   DEFAULT_OUTPUT_FORMATS,
-  SAMPLE_UNIVERSAL_REVIEWER_CSV,
   SAMPLE_UNIVERSAL_REVIEWER_JSON,
   SAMPLE_UNIVERSAL_REVIEWER_TXT,
   SELECT_ALL_OUTPUT_FORMATS,
@@ -32,7 +30,6 @@ import {
   type PromptOutputFormatsConfig,
   type PromptQuestionStyle,
 } from "@/lib/import/prompt-generator";
-import { UNIVERSAL_REVIEWER_SCHEMA_VERSION } from "@/lib/import/schema";
 import {
   copyTextWithFallback,
   exportTextFileWithFallback,
@@ -80,21 +77,35 @@ function normalizePromptConfig(
   };
 }
 
-interface DeliverySegmentedToggleProps {
-  label: string;
-  fileExtension: ".json" | ".csv";
+function getExpectedOutputCaption(formats: PromptOutputFormatsConfig): string {
+  const { json, plainText } = formats;
+  if (json.enabled && plainText.enabled) {
+    return json.delivery === "file"
+      ? "Expected output: Downloadable .json file + Plain Text (unified question bank)"
+      : "Expected output: Copyable JSON + Plain Text (unified question bank)";
+  }
+  if (json.enabled) {
+    return json.delivery === "file"
+      ? "Expected output: Downloadable .json file (no raw JSON clutter in chat)"
+      : "Expected output: Single copyable JSON code block";
+  }
+  if (plainText.enabled) {
+    return "Expected output: Copyable structured Plain Text reviewer";
+  }
+  return "Select JSON or Plain Text above to build your prompt.";
+}
+
+interface JsonDeliveryToggleProps {
   value: OutputDeliveryMode;
   enabled: boolean;
   onChange: (mode: OutputDeliveryMode) => void;
 }
 
-function DeliverySegmentedToggle({
-  label,
-  fileExtension,
+function JsonDeliveryToggle({
   value,
   enabled,
   onChange,
-}: DeliverySegmentedToggleProps) {
+}: JsonDeliveryToggleProps) {
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (!enabled) return;
     if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
@@ -110,7 +121,7 @@ function DeliverySegmentedToggle({
     <div className="space-y-1.5">
       <div
         role="radiogroup"
-        aria-label={label}
+        aria-label="JSON delivery preference"
         onKeyDown={handleKeyDown}
         className="grid grid-cols-2 gap-1 rounded-[10px] border border-border/80 bg-card/85 p-1"
       >
@@ -118,43 +129,43 @@ function DeliverySegmentedToggle({
           type="button"
           role="radio"
           aria-checked={value === "file"}
-          aria-label={`Downloadable ${fileExtension} file`}
+          aria-label="Downloadable JSON file (.json)"
           tabIndex={enabled ? 0 : -1}
           disabled={!enabled}
           onClick={() => onChange("file")}
           className={cn(
-            "flex min-h-[38px] sm:min-h-[36px] items-center justify-center gap-1.5 rounded-[7px] px-2 text-xs transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "flex min-h-[38px] sm:min-h-[36px] items-center justify-center gap-1.5 rounded-[7px] px-2.5 text-xs transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             value === "file"
               ? "bg-brand-soft text-brand-text font-semibold shadow-2xs"
               : "text-muted-foreground hover:text-foreground font-medium"
           )}
         >
           <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>File</span>
+          <span className="truncate">Download file</span>
         </button>
         <button
           type="button"
           role="radio"
           aria-checked={value === "text"}
-          aria-label={`Copyable ${fileExtension === ".json" ? "JSON" : "CSV"} text`}
+          aria-label="Copyable JSON text"
           tabIndex={enabled ? 0 : -1}
           disabled={!enabled}
           onClick={() => onChange("text")}
           className={cn(
-            "flex min-h-[38px] sm:min-h-[36px] items-center justify-center gap-1.5 rounded-[7px] px-2 text-xs transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "flex min-h-[38px] sm:min-h-[36px] items-center justify-center gap-1.5 rounded-[7px] px-2.5 text-xs transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             value === "text"
               ? "bg-brand-soft text-brand-text font-semibold shadow-2xs"
               : "text-muted-foreground hover:text-foreground font-medium"
           )}
         >
           <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>Text</span>
+          <span className="truncate">Copyable text</span>
         </button>
       </div>
       <p className="text-[11px] leading-snug text-muted-foreground px-0.5">
         {value === "file"
-          ? `Creates a downloadable ${fileExtension} file`
-          : `Returns a copyable ${fileExtension === ".json" ? "JSON" : "CSV"} code block`}
+          ? "Creates a downloadable .json file ready to upload"
+          : "Returns a single copyable JSON code block to paste"}
       </p>
     </div>
   );
@@ -165,7 +176,7 @@ interface AiPromptGeneratorProps {
   config?: AiPromptConfig;
   initialConfig?: AiPromptConfig;
   onConfigChange?: (config: AiPromptConfig) => void;
-  onLoadSample?: (content: string, format: "json" | "csv" | "text") => void;
+  onLoadSample?: (content: string, format: "json" | "text") => void;
   onGoToPaste?: () => void;
   onGoToUpload?: () => void;
 }
@@ -193,8 +204,21 @@ export function AiPromptGenerator({
 
   const [copied, setCopied] = React.useState(false);
   const [manualCopyHint, setManualCopyHint] = React.useState(false);
+  const [customCountDraft, setCustomCountDraft] = React.useState<string | null>(
+    null
+  );
   const copyTimerRef = React.useRef<number | null>(null);
   const promptPreRef = React.useRef<HTMLPreElement>(null);
+
+  const isPresetCount = (QUICK_QUESTION_COUNTS as readonly number[]).includes(
+    config.questionCount
+  );
+  const displayedCustomCount =
+    customCountDraft !== null
+      ? customCountDraft
+      : isPresetCount
+        ? ""
+        : String(config.questionCount);
 
   React.useEffect(() => {
     return () => {
@@ -227,15 +251,18 @@ export function AiPromptGenerator({
   const hasAnyFormat = hasAnySelectedOutputFormat(outputFormats);
   const allFormatsSelected = areAllOutputFormatsSelected(outputFormats);
   const isOptimizedSelectAll =
-    allFormatsSelected &&
+    allFormatsSelected && outputFormats.json.delivery === "file";
+  const isJsonFileOnly =
+    outputFormats.json.enabled &&
     outputFormats.json.delivery === "file" &&
-    outputFormats.csv.delivery === "file";
-  const allSelectedAreFiles =
-    selectedFormats.length > 0 &&
-    selectedFormats.every((item) => item.delivery === "file");
+    !outputFormats.plainText.enabled;
 
   const selectionSummary = React.useMemo(
     () => formatOutputSelectionSummary(outputFormats),
+    [outputFormats]
+  );
+  const expectedOutputCaption = React.useMemo(
+    () => getExpectedOutputCaption(outputFormats),
     [outputFormats]
   );
 
@@ -244,40 +271,23 @@ export function AiPromptGenerator({
     [config]
   );
 
-  const primarySample = React.useMemo<{
-    label: string;
-    format: "json" | "csv" | "text";
+  const activeSample = React.useMemo<{
+    format: "json" | "text";
     content: string;
   }>(() => {
-    if (outputFormats.json.enabled) {
+    if (!outputFormats.json.enabled && outputFormats.plainText.enabled) {
       return {
-        label: "Try JSON",
-        format: "json",
-        content: SAMPLE_UNIVERSAL_REVIEWER_JSON,
-      };
-    }
-    if (outputFormats.csv.enabled) {
-      return {
-        label: "Try CSV",
-        format: "csv",
-        content: SAMPLE_UNIVERSAL_REVIEWER_CSV,
-      };
-    }
-    if (outputFormats.plainText.enabled) {
-      return {
-        label: "Try Text",
         format: "text",
         content: SAMPLE_UNIVERSAL_REVIEWER_TXT,
       };
     }
     return {
-      label: "Try JSON",
       format: "json",
       content: SAMPLE_UNIVERSAL_REVIEWER_JSON,
     };
   }, [outputFormats]);
 
-  const toggleFormat = (format: "json" | "csv" | "plainText") => {
+  const toggleFormat = (format: "json" | "plainText") => {
     playSound("navTap");
     updateConfig((prev) => ({
       ...prev,
@@ -291,18 +301,14 @@ export function AiPromptGenerator({
     }));
   };
 
-  const setFormatDelivery = (
-    format: "json" | "csv",
-    delivery: OutputDeliveryMode
-  ) => {
-    if (outputFormats[format].delivery === delivery) return;
+  const setJsonDelivery = (delivery: OutputDeliveryMode) => {
+    if (outputFormats.json.delivery === delivery) return;
     playSound("navTap");
     updateConfig((prev) => ({
       ...prev,
       outputFormats: {
         ...prev.outputFormats,
-        [format]: {
-          ...prev.outputFormats[format],
+        json: {
           enabled: true,
           delivery,
         },
@@ -316,7 +322,6 @@ export function AiPromptGenerator({
       ...prev,
       outputFormats: {
         json: { ...SELECT_ALL_OUTPUT_FORMATS.json },
-        csv: { ...SELECT_ALL_OUTPUT_FORMATS.csv },
         plainText: { ...SELECT_ALL_OUTPUT_FORMATS.plainText },
       },
     }));
@@ -328,7 +333,6 @@ export function AiPromptGenerator({
       ...prev,
       outputFormats: {
         json: { ...prev.outputFormats.json, enabled: false },
-        csv: { ...prev.outputFormats.csv, enabled: false },
         plainText: { enabled: false },
       },
     }));
@@ -340,7 +344,6 @@ export function AiPromptGenerator({
       ...prev,
       outputFormats: {
         json: { ...DEFAULT_OUTPUT_FORMATS.json },
-        csv: { ...DEFAULT_OUTPUT_FORMATS.csv },
         plainText: { ...DEFAULT_OUTPUT_FORMATS.plainText },
       },
     }));
@@ -401,41 +404,31 @@ export function AiPromptGenerator({
     }
   };
 
-  const handleDownloadSampleCsv = async () => {
-    const res = await exportTextFileWithFallback(
-      "folionz-sample-reviewer.csv",
-      SAMPLE_UNIVERSAL_REVIEWER_CSV,
-      "text/csv;charset=utf-8"
-    );
+  const handleCopySampleJson = async () => {
+    const res = await copyTextWithFallback(SAMPLE_UNIVERSAL_REVIEWER_JSON);
     if (res.ok) {
-      notifySuccess(
-        res.method === "copy-fallback"
-          ? "Sample CSV copied to clipboard"
-          : res.method === "share"
-            ? "Sample CSV ready to save or share"
-            : "Sample CSV downloaded"
-      );
+      playSound("success");
+      notifySuccess("Sample JSON copied", {
+        description: "Paste it into Paste Text or save it as a .json file.",
+      });
+    } else {
+      notifyInfo("Tap 'Try Sample' to load it directly into the importer.");
     }
   };
 
-  const handleDownloadSampleTxt = async () => {
-    const res = await exportTextFileWithFallback(
-      "folionz-sample-reviewer.txt",
-      SAMPLE_UNIVERSAL_REVIEWER_TXT,
-      "text/plain;charset=utf-8"
-    );
+  const handleCopySampleText = async () => {
+    const res = await copyTextWithFallback(SAMPLE_UNIVERSAL_REVIEWER_TXT);
     if (res.ok) {
-      notifySuccess(
-        res.method === "copy-fallback"
-          ? "Sample Text copied to clipboard"
-          : res.method === "share"
-            ? "Sample Text ready to save or share"
-            : "Sample Text downloaded"
-      );
+      playSound("success");
+      notifySuccess("Sample Plain Text copied", {
+        description: "Paste it into Paste Text to test structured text import.",
+      });
+    } else {
+      notifyInfo("Tap 'Try Sample' to load a sample directly into the importer.");
     }
   };
 
-  const showUploadSecondaryCta = allSelectedAreFiles && Boolean(onGoToUpload);
+  const showUploadSecondaryCta = isJsonFileOnly && Boolean(onGoToUpload);
   const showPasteSecondaryCta = !showUploadSecondaryCta && Boolean(onGoToPaste);
   const hasSecondaryCta = showUploadSecondaryCta || showPasteSecondaryCta;
 
@@ -444,15 +437,6 @@ export function AiPromptGenerator({
       {/* Guided 3-step external AI workflow */}
       <Card>
         <CardContent className="p-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
-            <div className="flex items-center gap-2 min-w-0">
-              <Sparkles className="h-4 w-4 text-brand shrink-0" aria-hidden="true" />
-              <h2 className="text-sm font-semibold text-foreground leading-snug">
-                Generate a reviewer with any AI — free, no API key needed
-              </h2>
-            </div>
-            <Badge variant="brand">Schema v{UNIVERSAL_REVIEWER_SCHEMA_VERSION}</Badge>
-          </div>
           <ol className="grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs sm:text-[13px]">
             <li className="rounded-[14px] border border-border bg-surface-subtle/70 p-3.5">
               <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-soft text-[11px] font-semibold text-brand-text mb-1.5">
@@ -460,7 +444,7 @@ export function AiPromptGenerator({
               </span>
               <p className="font-medium text-foreground">Configure &amp; copy prompt</p>
               <p className="mt-0.5 text-muted-foreground leading-relaxed">
-                Choose question count, difficulty, language, and your preferred output formats.
+                Pick question count, difficulty, language, and JSON or Plain Text output.
               </p>
             </li>
             <li className="rounded-[14px] border border-border bg-surface-subtle/70 p-3.5">
@@ -469,7 +453,7 @@ export function AiPromptGenerator({
               </span>
               <p className="font-medium text-foreground">Attach notes in ChatGPT, Gemini, or Claude</p>
               <p className="mt-0.5 text-muted-foreground leading-relaxed">
-                Upload your PDF, slides, photos, or paste lecture notes with the prompt to generate clean files or text.
+                Upload your PDF, slides, photos, or paste lecture notes with the prompt to generate your reviewer.
               </p>
             </li>
             <li className="rounded-[14px] border border-border bg-surface-subtle/70 p-3.5">
@@ -493,50 +477,78 @@ export function AiPromptGenerator({
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-5">
-          {/* Question count — symmetric 3x2 grid on mobile, 6x1 full-width on sm+ */}
+          {/* Question count — 5 preset pills + clearly distinct rectangular custom input */}
           <div className="space-y-2">
             <Label htmlFor="ai-prompt-count">Number of questions</Label>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-              {QUICK_QUESTION_COUNTS.map((count) => {
-                const active = config.questionCount === count;
-                return (
-                  <button
-                    key={count}
-                    type="button"
-                    onClick={() =>
-                      updateConfig((prev) => ({ ...prev, questionCount: count }))
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+              <div className="grid grid-cols-5 gap-1.5 sm:flex-1 sm:gap-2">
+                {QUICK_QUESTION_COUNTS.map((count) => {
+                  const active = config.questionCount === count;
+                  return (
+                    <button
+                      key={count}
+                      type="button"
+                      onClick={() => {
+                        setCustomCountDraft(null);
+                        updateConfig((prev) => ({
+                          ...prev,
+                          questionCount: count,
+                        }));
+                      }}
+                      className={cn(
+                        "min-h-[42px] sm:min-h-[38px] w-full rounded-full border px-2 text-sm font-medium transition-colors cursor-pointer tabular-nums",
+                        active
+                          ? "border-brand bg-brand-soft text-brand-text font-semibold"
+                          : "border-border bg-card text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
+                      )}
+                    >
+                      {count}
+                    </button>
+                  );
+                })}
+              </div>
+              <div
+                className={cn(
+                  "flex h-11 sm:h-[38px] w-full sm:w-[210px] shrink-0 items-center gap-2 rounded-[12px] border px-3 transition-colors focus-within:border-brand focus-within:ring-2 focus-within:ring-ring/30",
+                  !isPresetCount
+                    ? "border-brand bg-brand-soft/25"
+                    : "border-border bg-surface-subtle/60 hover:border-border-strong"
+                )}
+              >
+                <span className="text-xs font-medium text-muted-foreground shrink-0 select-none">
+                  Custom
+                </span>
+                <span
+                  className="h-4 w-px bg-border shrink-0"
+                  aria-hidden="true"
+                />
+                <input
+                  id="ai-prompt-count"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={200}
+                  value={displayedCustomCount}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    setCustomCountDraft(raw);
+                    const val = parseInt(raw, 10);
+                    if (!Number.isNaN(val)) {
+                      updateConfig((prev) => ({
+                        ...prev,
+                        questionCount: Math.min(200, Math.max(1, val)),
+                      }));
                     }
-                    className={cn(
-                      "min-h-[44px] sm:min-h-[38px] w-full rounded-full border px-3 text-sm font-medium transition-colors cursor-pointer tabular-nums",
-                      active
-                        ? "border-brand bg-brand-soft text-brand-text"
-                        : "border-border bg-card text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
-                    )}
-                  >
-                    {count}
-                  </button>
-                );
-              })}
-              <Input
-                id="ai-prompt-count"
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={200}
-                value={config.questionCount}
-                onChange={(e) => {
-                  const val = parseInt(e.target.value, 10);
-                  if (!Number.isNaN(val)) {
-                    updateConfig((prev) => ({
-                      ...prev,
-                      questionCount: Math.min(200, Math.max(1, val)),
-                    }));
-                  }
-                }}
-                aria-label="Custom question count"
-                placeholder="Custom"
-                className="h-11 sm:h-[38px] w-full rounded-full text-center text-base sm:text-sm tabular-nums"
-              />
+                  }}
+                  onBlur={() => setCustomCountDraft(null)}
+                  aria-label="Custom number of questions (1 to 200)"
+                  placeholder="1–200"
+                  className="h-full w-full min-w-0 bg-transparent text-base sm:text-sm font-medium text-foreground placeholder:text-subtle-foreground tabular-nums focus:outline-none"
+                />
+                <span className="text-[11px] text-subtle-foreground shrink-0 select-none">
+                  Qs
+                </span>
+              </div>
             </div>
           </div>
 
@@ -657,7 +669,7 @@ export function AiPromptGenerator({
             />
           </div>
 
-          {/* Toggles */}
+          {/* Content Toggles */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="flex items-center justify-between gap-3 rounded-[14px] border border-border bg-surface-subtle/60 px-3.5 py-3 min-h-[56px]">
               <div className="min-w-0">
@@ -702,7 +714,7 @@ export function AiPromptGenerator({
             </div>
           </div>
 
-          {/* Dynamic Multi-Select Output Format Configuration */}
+          {/* Output Format Configuration (JSON + Plain Text) */}
           <div
             className="space-y-3 border-t border-border/80 pt-5"
             aria-labelledby="ai-output-format-heading"
@@ -731,7 +743,7 @@ export function AiPromptGenerator({
                 >
                   {hasAnyFormat
                     ? selectionSummary
-                    : "Choose at least one format to generate your AI prompt."}
+                    : "Choose JSON, Plain Text, or both to generate your AI prompt."}
                 </p>
               </div>
 
@@ -759,7 +771,7 @@ export function AiPromptGenerator({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3 items-start">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 items-start">
               {/* JSON Format Card */}
               <div
                 className={cn(
@@ -773,7 +785,7 @@ export function AiPromptGenerator({
                   type="button"
                   aria-pressed={outputFormats.json.enabled}
                   onClick={() => toggleFormat("json")}
-                  className="flex w-full min-h-[58px] items-center gap-3 rounded-[13px] px-3.5 py-3 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex w-full min-h-[60px] items-center gap-3 rounded-[13px] px-3.5 py-3 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span
                     className={cn(
@@ -786,16 +798,16 @@ export function AiPromptGenerator({
                     <FileCode2 className="h-4 w-4" aria-hidden="true" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5">
+                    <span className="flex flex-wrap items-center gap-1.5">
                       <span className="text-sm font-semibold text-foreground leading-tight">
                         JSON
                       </span>
-                      <span className="rounded-full bg-brand-soft px-1.5 py-0.5 text-[10px] font-semibold text-brand-text leading-none">
-                        Best
+                      <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-semibold text-brand-text leading-none">
+                        Recommended
                       </span>
                     </span>
                     <span className="block text-xs text-muted-foreground truncate mt-0.5">
-                      Best for Folionz
+                      Best for Folionz &amp; instant import
                     </span>
                   </span>
                   <span
@@ -820,79 +832,10 @@ export function AiPromptGenerator({
                 >
                   <div className="folio-collapse-inner">
                     <div className="border-t border-border/60 px-3.5 py-3">
-                      <DeliverySegmentedToggle
-                        label="JSON delivery preference"
-                        fileExtension=".json"
+                      <JsonDeliveryToggle
                         value={outputFormats.json.delivery}
                         enabled={outputFormats.json.enabled}
-                        onChange={(mode) => setFormatDelivery("json", mode)}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* CSV Format Card */}
-              <div
-                className={cn(
-                  "rounded-[14px] border transition-[border-color,background-color,box-shadow] duration-200",
-                  outputFormats.csv.enabled
-                    ? "border-brand/60 bg-brand-soft/30 shadow-2xs"
-                    : "border-border bg-surface-subtle/45 hover:border-border-strong hover:bg-surface-subtle/75"
-                )}
-              >
-                <button
-                  type="button"
-                  aria-pressed={outputFormats.csv.enabled}
-                  onClick={() => toggleFormat("csv")}
-                  className="flex w-full min-h-[58px] items-center gap-3 rounded-[13px] px-3.5 py-3 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <span
-                    className={cn(
-                      "flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border transition-colors",
-                      outputFormats.csv.enabled
-                        ? "border-brand/30 bg-brand-soft text-brand-text"
-                        : "border-border bg-card text-muted-foreground"
-                    )}
-                  >
-                    <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold text-foreground leading-tight">
-                      CSV
-                    </span>
-                    <span className="block text-xs text-muted-foreground truncate mt-0.5">
-                      Tables &amp; spreadsheets
-                    </span>
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-all duration-150",
-                      outputFormats.csv.enabled
-                        ? "border-brand bg-brand text-white"
-                        : "border-border-strong bg-card"
-                    )}
-                  >
-                    {outputFormats.csv.enabled ? (
-                      <Check className="h-3 w-3" strokeWidth={2.75} />
-                    ) : null}
-                  </span>
-                </button>
-
-                <div
-                  className="folio-collapse-grid"
-                  data-open={outputFormats.csv.enabled ? "true" : "false"}
-                  aria-hidden={!outputFormats.csv.enabled}
-                >
-                  <div className="folio-collapse-inner">
-                    <div className="border-t border-border/60 px-3.5 py-3">
-                      <DeliverySegmentedToggle
-                        label="CSV delivery preference"
-                        fileExtension=".csv"
-                        value={outputFormats.csv.delivery}
-                        enabled={outputFormats.csv.enabled}
-                        onChange={(mode) => setFormatDelivery("csv", mode)}
+                        onChange={setJsonDelivery}
                       />
                     </div>
                   </div>
@@ -912,7 +855,7 @@ export function AiPromptGenerator({
                   type="button"
                   aria-pressed={outputFormats.plainText.enabled}
                   onClick={() => toggleFormat("plainText")}
-                  className="flex w-full min-h-[58px] items-center gap-3 rounded-[13px] px-3.5 py-3 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex w-full min-h-[60px] items-center gap-3 rounded-[13px] px-3.5 py-3 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span
                     className={cn(
@@ -929,7 +872,7 @@ export function AiPromptGenerator({
                       Plain Text
                     </span>
                     <span className="block text-xs text-muted-foreground truncate mt-0.5">
-                      Readable &amp; easy to paste
+                      Readable &amp; easy to paste or read
                     </span>
                   </span>
                   <span
@@ -954,12 +897,12 @@ export function AiPromptGenerator({
                 >
                   <div className="folio-collapse-inner">
                     <div className="border-t border-border/60 px-3.5 py-3 space-y-1.5">
-                      <div className="flex min-h-[46px] sm:min-h-[44px] items-center justify-center gap-1.5 rounded-[10px] border border-border/80 bg-card/85 px-2.5 text-xs font-semibold text-brand-text">
+                      <div className="flex min-h-[46px] sm:min-h-[44px] items-center justify-center gap-1.5 rounded-[10px] border border-border/80 bg-card/85 px-3 text-xs font-semibold text-brand-text">
                         <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        <span className="truncate">Copyable text</span>
+                        <span className="truncate">Copyable structured text</span>
                       </div>
                       <p className="text-[11px] leading-snug text-muted-foreground px-0.5">
-                        Formatted for Folionz Paste Text
+                        Formatted for Folionz Paste Text &amp; reading
                       </p>
                     </div>
                   </div>
@@ -979,9 +922,7 @@ export function AiPromptGenerator({
                 Ready-to-paste AI prompt
               </CardTitle>
               <p className="text-xs text-muted-foreground mt-0.5 leading-snug">
-                {hasAnyFormat
-                  ? `Outputs: ${selectionSummary}`
-                  : "Select at least one output format above to build your prompt."}
+                {expectedOutputCaption}
               </p>
             </div>
             <div
@@ -1077,7 +1018,7 @@ export function AiPromptGenerator({
                     Select at least one output format
                   </p>
                   <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                    Choose JSON, CSV, or Plain Text above to generate a copy-ready prompt for ChatGPT, Gemini, or Claude.
+                    Choose JSON or Plain Text above to generate a copy-ready prompt for ChatGPT, Gemini, or Claude.
                   </p>
                 </div>
               </div>
@@ -1093,14 +1034,14 @@ export function AiPromptGenerator({
             </div>
           )}
 
-          {/* Sample files & format templates — aligned across JSON, CSV, and Plain Text */}
+          {/* Sample files & format templates — JSON and Plain Text */}
           <div className="space-y-3 rounded-[14px] border border-border bg-card p-3.5">
             <div className="min-w-0">
               <p className="text-xs font-semibold text-foreground">
                 Sample files &amp; format templates
               </p>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Download a verified template or load a sample directly to test the import flow.
+                Download, copy, or load a verified JSON or Plain Text sample to test the import preview.
               </p>
             </div>
             <div
@@ -1113,44 +1054,48 @@ export function AiPromptGenerator({
                 type="button"
                 variant="outline"
                 size="sm"
+                aria-label="Download Sample JSON"
                 onClick={() => void handleDownloadSampleJson()}
                 className="min-h-[42px] sm:min-h-[36px] w-full rounded-full px-3 text-xs justify-center"
               >
-                <FileCode2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span className="truncate">Sample JSON</span>
               </Button>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => void handleDownloadSampleCsv()}
+                aria-label="Copy Sample JSON"
+                onClick={() => void handleCopySampleJson()}
                 className="min-h-[42px] sm:min-h-[36px] w-full rounded-full px-3 text-xs justify-center"
               >
-                <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span className="truncate">Sample CSV</span>
+                <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">Copy JSON</span>
               </Button>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => void handleDownloadSampleTxt()}
+                aria-label="Copy Sample Text"
+                onClick={() => void handleCopySampleText()}
                 className="min-h-[42px] sm:min-h-[36px] w-full rounded-full px-3 text-xs justify-center"
               >
                 <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span className="truncate">Sample Text</span>
+                <span className="truncate">Copy Text</span>
               </Button>
               {onLoadSample ? (
                 <Button
                   type="button"
                   variant="soft"
                   size="sm"
+                  aria-label="Try sample in import preview"
                   onClick={() =>
-                    onLoadSample(primarySample.content, primarySample.format)
+                    onLoadSample(activeSample.content, activeSample.format)
                   }
                   className="min-h-[42px] sm:min-h-[36px] w-full rounded-full px-3 text-xs justify-center"
                 >
                   <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span className="truncate">{primarySample.label}</span>
+                  <span className="truncate">Try Sample</span>
                 </Button>
               ) : null}
             </div>

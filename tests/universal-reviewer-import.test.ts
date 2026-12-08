@@ -25,7 +25,6 @@ import {
 import {
   DEFAULT_AI_PROMPT_CONFIG,
   DEFAULT_OUTPUT_FORMATS,
-  SAMPLE_UNIVERSAL_REVIEWER_CSV,
   SAMPLE_UNIVERSAL_REVIEWER_JSON,
   SAMPLE_UNIVERSAL_REVIEWER_TXT,
   SELECT_ALL_OUTPUT_FORMATS,
@@ -34,6 +33,7 @@ import {
   generateExternalAiPrompt,
   getSelectedOutputFormats,
   hasAnySelectedOutputFormat,
+  sanitizeOutputFormats,
 } from "@/lib/import/prompt-generator";
 import {
   DEFAULT_IMPORT_PROMPT_PREFERENCES,
@@ -58,6 +58,14 @@ import {
 import { formatCorrectAnswer } from "@/lib/quiz/checker";
 import { extractMemorizeItemsFromReviewer } from "@/lib/memorize/extractor";
 import type { RawQuestionRow, RichTextDoc } from "@/types/database";
+
+// Legacy CSV fixture kept strictly to verify backward compatibility of the underlying CSV parser
+const LEGACY_COMPAT_CSV = [
+  "title,subject,question,answer,distractor_1,distractor_2,distractor_3,explanation,difficulty,source_reference,tags",
+  '"Cell Biology — Cellular Respiration & ATP","Biology","Which organelle synthesizes most cellular ATP via oxidative phosphorylation?","Mitochondrion","Golgi apparatus","Smooth endoplasmic reticulum","Peroxisome","The inner mitochondrial membrane houses the electron transport chain and ATP synthase.","easy","Chapter 9, p. 174","biology|respiration"',
+  '"Cell Biology — Cellular Respiration & ATP","Biology","Where does glycolysis occur in eukaryotic cells?","Cytosol","Mitochondrial matrix","Thylakoid lumen","Lysosome","Glycolysis occurs in the cytosol without requiring oxygen.","easy","Chapter 9, p. 176","biology|respiration"',
+  '"Cell Biology — Cellular Respiration & ATP","Biology","Define chemiosmosis in one concise statement.","The coupling of proton gradient flow across a membrane to ATP synthesis via ATP synthase.",,,,"Open-ended flashcard item without distractors — ready for Flashcards and Memorize.","medium","Chapter 9, p. 184","biology|respiration"',
+].join("\n");
 
 function toRawRow(
   dbRow: ReturnType<typeof transformUniversalQuestionToDbRow>,
@@ -115,8 +123,8 @@ describe("Universal Reviewer Import System — Parsing, Validation & Sanitizatio
     );
   });
 
-  it("parses CSV with multiline fields, Unicode, CRLF, and mixed MC/flashcard rows", () => {
-    const crlfCsv = SAMPLE_UNIVERSAL_REVIEWER_CSV.replace(/\n/g, "\r\n");
+  it("retains backward-compatible CSV parsing with multiline fields, Unicode, CRLF, and mixed MC/flashcard rows", () => {
+    const crlfCsv = LEGACY_COMPAT_CSV.replace(/\n/g, "\r\n");
     const res = parseUniversalImport(crlfCsv, { fileName: "respiration.csv" });
     expect(res.ok).toBe(true);
     expect(res.detectedFormat).toBe("csv");
@@ -147,15 +155,23 @@ describe("Universal Reviewer Import System — Parsing, Validation & Sanitizatio
     });
     expect(sampleRes.ok).toBe(true);
     expect(sampleRes.detectedFormat).toBe("text");
-    expect(sampleRes.draft?.title).toBe("Cell Biology — Quick Review");
+    expect(sampleRes.draft?.title).toBe("Cell Biology — Cellular Respiration & ATP");
     expect(sampleRes.draft?.subject).toBe("Biology");
-    expect(sampleRes.draft?.questions).toHaveLength(2);
+    expect(sampleRes.draft?.description).toContain("glycolysis");
+    expect(sampleRes.draft?.questions).toHaveLength(3);
     expect(sampleRes.draft?.questions[0]?.answer).toBe("Mitochondrion");
     expect(sampleRes.draft?.questions[0]?.distractors).toHaveLength(3);
-    expect(sampleRes.draft?.questions[1]?.answer).toBe("2 ATP");
-    expect(sampleRes.draft?.questions[1]?.distractors).toHaveLength(0);
+    expect(sampleRes.draft?.questions[1]?.answer).toBe("Cytosol");
+    expect(sampleRes.draft?.questions[1]?.distractors).toHaveLength(3);
+    expect(sampleRes.draft?.questions[2]?.answer).toBe("Molecular oxygen (O2)");
+    expect(sampleRes.draft?.questions[2]?.distractors).toHaveLength(3);
 
-    // Structured text where Q2 has choices but NO answer line: must NOT invent an answer!
+    const sampleReport = validateUniversalDraft(sampleRes.draft!);
+    expect(sampleReport.canImport).toBe(true);
+    expect(sampleReport.summary.multipleChoiceCompatibleCount).toBe(3);
+    expect(sampleReport.summary.flashcardOnlyCount).toBe(0);
+
+    // Structured text where Q1 is open-ended Q&A (0 distractors) and Q2 has choices but NO answer line: must NOT invent an answer!
     const missingAnswerText = [
       "1. Capital of the Philippines?",
       "Answer: Manila",
@@ -170,6 +186,7 @@ describe("Universal Reviewer Import System — Parsing, Validation & Sanitizatio
     const parsed = parseUniversalImport(missingAnswerText);
     expect(parsed.ok).toBe(true);
     expect(parsed.draft?.questions).toHaveLength(2);
+    expect(parsed.draft?.questions[0]?.distractors).toHaveLength(0);
     expect(parsed.draft?.questions[1]?.answer).toBe("");
 
     const report = validateUniversalDraft({
@@ -298,17 +315,17 @@ describe("Universal Reviewer Import System — Parsing, Validation & Sanitizatio
     expect(cleaned).toContain("x < 7");
   });
 
-  it("detects formats accurately across JSON, CSV, and Structured Text", () => {
+  it("detects formats accurately across JSON, Structured Text, and legacy CSV", () => {
     expect(detectImportFormat(SAMPLE_UNIVERSAL_REVIEWER_JSON)).toBe("json");
-    expect(detectImportFormat(SAMPLE_UNIVERSAL_REVIEWER_CSV)).toBe("csv");
     expect(detectImportFormat(SAMPLE_UNIVERSAL_REVIEWER_TXT)).toBe("text");
+    expect(detectImportFormat(LEGACY_COMPAT_CSV)).toBe("csv");
   });
 });
 
 describe("Universal Reviewer Import System — Study Mode Integration & AI Prompt", () => {
   it("transforms imported items into unified records compatible with Flashcards, Memorize, Practice Quiz, and Exam with shuffle-safe answers", () => {
     const topicId = "00000000-0000-4000-8000-000000000099";
-    const parsed = parseUniversalImport(SAMPLE_UNIVERSAL_REVIEWER_CSV);
+    const parsed = parseUniversalImport(LEGACY_COMPAT_CSV);
     expect(parsed.ok).toBe(true);
 
     const report = validateUniversalDraft(parsed.draft!);
@@ -497,194 +514,115 @@ describe("Universal Reviewer Import System — Study Mode Integration & AI Promp
   });
 });
 
-describe("Universal Reviewer Import System — Dynamic Output Format Configuration", () => {
-  it("defaults to JSON downloadable file only with zero unselected format bloat", () => {
+describe("Universal Reviewer Import System — Simplified JSON & Plain Text Output Configuration", () => {
+  it("defaults to Downloadable JSON File only with zero CSV or unselected format bloat", () => {
     expect(DEFAULT_OUTPUT_FORMATS).toEqual({
       json: { enabled: true, delivery: "file" },
-      csv: { enabled: false, delivery: "file" },
       plainText: { enabled: false },
     });
     expect(formatOutputSelectionSummary(DEFAULT_OUTPUT_FORMATS)).toBe(
-      "JSON file (.json)"
+      "JSON File (.json)"
     );
 
     const prompt = generateExternalAiPrompt(DEFAULT_AI_PROMPT_CONFIG);
     expect(prompt).toContain("#### JSON Deliverable (Downloadable `.json` File)");
     expect(prompt).toContain("Do NOT print the complete JSON content");
+    expect(prompt).toContain("minimal completion message");
     expect(prompt).toContain("File creation fallback:");
     expect(prompt).toContain("Never fabricate download links");
-    expect(prompt).not.toContain("#### CSV Deliverable");
     expect(prompt).not.toContain("#### Plain Text Deliverable");
-    expect(prompt).not.toContain("Single Source of Truth");
+    expect(prompt).not.toContain("Unified Question Bank");
     expect(prompt).not.toContain("Do NOT create a downloadable `.json` file.");
+    expect(prompt.toLowerCase()).not.toContain("csv");
   });
 
-  it("supports every single-format delivery mode without redundant or unselected instructions", () => {
-    // 1. JSON Text only
+  it("supports all 5 active JSON and Plain Text combinations cleanly without redundancy", () => {
+    // 1. JSON Text Only
     const jsonTextPrompt = generateExternalAiPrompt({
       ...DEFAULT_AI_PROMPT_CONFIG,
       outputFormats: {
         json: { enabled: true, delivery: "text" },
-        csv: { enabled: false, delivery: "file" },
         plainText: { enabled: false },
       },
     });
     expect(jsonTextPrompt).toContain("#### JSON Deliverable (Copyable JSON Text)");
     expect(jsonTextPrompt).toContain("Do NOT create a downloadable `.json` file.");
-    expect(jsonTextPrompt).toContain("no downloadable file");
+    expect(jsonTextPrompt).toContain("no unnecessary explanations or surrounding commentary");
+    expect(jsonTextPrompt).toContain("Do NOT create a downloadable file.");
     expect(jsonTextPrompt).not.toContain("File creation fallback:");
-    expect(jsonTextPrompt).not.toContain("#### CSV Deliverable");
     expect(jsonTextPrompt).not.toContain("#### Plain Text Deliverable");
-    expect(jsonTextPrompt).not.toContain("Single Source of Truth");
+    expect(jsonTextPrompt).not.toContain("Unified Question Bank");
+    expect(jsonTextPrompt.toLowerCase()).not.toContain("csv");
 
-    // 2. CSV File only
-    const csvFilePrompt = generateExternalAiPrompt({
-      ...DEFAULT_AI_PROMPT_CONFIG,
-      outputFormats: {
-        json: { enabled: false, delivery: "file" },
-        csv: { enabled: true, delivery: "file" },
-        plainText: { enabled: false },
-      },
-    });
-    expect(csvFilePrompt).toContain("#### CSV Deliverable (Downloadable `.csv` File)");
-    expect(csvFilePrompt).toContain(
-      "title,subject,description,question,answer,distractor_1,distractor_2,distractor_3,explanation,difficulty,source_reference,tags"
-    );
-    expect(csvFilePrompt).toContain("Do NOT print the complete CSV content");
-    expect(csvFilePrompt).toContain("File creation fallback:");
-    expect(csvFilePrompt).not.toContain("#### JSON Deliverable");
-    expect(csvFilePrompt).not.toContain('"schemaVersion"');
-    expect(csvFilePrompt).not.toContain("#### Plain Text Deliverable");
-    expect(csvFilePrompt).not.toContain("Single Source of Truth");
-
-    // 3. CSV Text only
-    const csvTextPrompt = generateExternalAiPrompt({
-      ...DEFAULT_AI_PROMPT_CONFIG,
-      outputFormats: {
-        json: { enabled: false, delivery: "file" },
-        csv: { enabled: true, delivery: "text" },
-        plainText: { enabled: false },
-      },
-    });
-    expect(csvTextPrompt).toContain("#### CSV Deliverable (Copyable CSV Text)");
-    expect(csvTextPrompt).toContain("single ```csv code block");
-    expect(csvTextPrompt).toContain("Do NOT create a downloadable `.csv` file.");
-    expect(csvTextPrompt).not.toContain("File creation fallback:");
-    expect(csvTextPrompt).not.toContain("#### JSON Deliverable");
-    expect(csvTextPrompt).not.toContain("#### Plain Text Deliverable");
-
-    // 4. Plain Text only
+    // 2. Plain Text Only
     const plainTextPrompt = generateExternalAiPrompt({
       ...DEFAULT_AI_PROMPT_CONFIG,
       outputFormats: {
         json: { enabled: false, delivery: "file" },
-        csv: { enabled: false, delivery: "file" },
         plainText: { enabled: true },
       },
     });
     expect(plainTextPrompt).toContain("#### Plain Text Deliverable (Copyable Structured Text)");
     expect(plainTextPrompt).toContain("Title: Concise Reviewer Title");
     expect(plainTextPrompt).toContain("Answer: B");
+    expect(plainTextPrompt).toContain("no downloadable files");
     expect(plainTextPrompt).not.toContain("File creation fallback:");
     expect(plainTextPrompt).not.toContain("#### JSON Deliverable");
-    expect(plainTextPrompt).not.toContain("#### CSV Deliverable");
     expect(plainTextPrompt).not.toContain('"schemaVersion"');
-    expect(plainTextPrompt).not.toContain("distractor_1");
-    expect(plainTextPrompt).not.toContain("Single Source of Truth");
-  });
+    expect(plainTextPrompt).not.toContain("Unified Question Bank");
+    expect(plainTextPrompt.toLowerCase()).not.toContain("csv");
 
-  it("enforces Single Source of Truth across paired formats, Select All, and mixed delivery combinations", () => {
-    // Pair 1: JSON + CSV
-    const jsonCsv = generateExternalAiPrompt({
-      ...DEFAULT_AI_PROMPT_CONFIG,
-      questionCount: 40,
-      outputFormats: {
-        json: { enabled: true, delivery: "file" },
-        csv: { enabled: true, delivery: "file" },
-        plainText: { enabled: false },
-      },
-    });
-    expect(jsonCsv).toContain("Single Source of Truth");
-    expect(jsonCsv).toContain("All 2 outputs must share identical question counts (40)");
-    expect(jsonCsv).toContain("#### JSON Deliverable (Downloadable `.json` File)");
-    expect(jsonCsv).toContain("#### CSV Deliverable (Downloadable `.csv` File)");
-    expect(jsonCsv).not.toContain("#### Plain Text Deliverable");
-
-    // Pair 2: JSON + Plain Text
-    const jsonPlain = generateExternalAiPrompt({
-      ...DEFAULT_AI_PROMPT_CONFIG,
-      outputFormats: {
-        json: { enabled: true, delivery: "text" },
-        csv: { enabled: false, delivery: "file" },
-        plainText: { enabled: true },
-      },
-    });
-    expect(jsonPlain).toContain("Single Source of Truth");
-    expect(jsonPlain).toContain("#### JSON Deliverable (Copyable JSON Text)");
-    expect(jsonPlain).toContain("#### Plain Text Deliverable");
-    expect(jsonPlain).not.toContain("#### CSV Deliverable");
-    expect(jsonPlain).not.toContain("File creation fallback:");
-
-    // Pair 3: CSV + Plain Text
-    const csvPlain = generateExternalAiPrompt({
-      ...DEFAULT_AI_PROMPT_CONFIG,
-      outputFormats: {
-        json: { enabled: false, delivery: "file" },
-        csv: { enabled: true, delivery: "file" },
-        plainText: { enabled: true },
-      },
-    });
-    expect(csvPlain).toContain("Single Source of Truth");
-    expect(csvPlain).toContain("#### CSV Deliverable (Downloadable `.csv` File)");
-    expect(csvPlain).toContain("#### Plain Text Deliverable");
-    expect(csvPlain).not.toContain("#### JSON Deliverable");
-
-    // All three formats with Select All optimized defaults (JSON File + CSV File + Plain Text)
+    // 3. JSON File + Plain Text (also matches Select All optimized defaults)
     expect(SELECT_ALL_OUTPUT_FORMATS).toEqual({
       json: { enabled: true, delivery: "file" },
-      csv: { enabled: true, delivery: "file" },
       plainText: { enabled: true },
     });
     expect(areAllOutputFormatsSelected(SELECT_ALL_OUTPUT_FORMATS)).toBe(true);
     expect(formatOutputSelectionSummary(SELECT_ALL_OUTPUT_FORMATS)).toBe(
-      "JSON file (.json) · CSV file (.csv) · Plain Text"
+      "JSON File (.json) + Plain Text"
     );
 
-    const allThree = generateExternalAiPrompt({
+    const jsonFileAndText = generateExternalAiPrompt({
       ...DEFAULT_AI_PROMPT_CONFIG,
       questionCount: 150,
       outputFormats: SELECT_ALL_OUTPUT_FORMATS,
     });
-    expect(allThree).toContain("Generate ONE canonical question bank of exactly 150 unique questions first");
-    expect(allThree).toContain("All 3 outputs must share identical question counts (150)");
-    expect(allThree).toContain("1. One downloadable `.json` file (`folionz-reviewer.json`)");
-    expect(allThree).toContain("2. One downloadable `.csv` file (`folionz-reviewer.csv`)");
-    expect(allThree).toContain("3. One copyable structured Plain Text reviewer");
-    expect(allThree).toContain("Do NOT print the full contents of any downloadable file inline");
-    expect(allThree).toContain("File creation fallback:");
+    expect(jsonFileAndText).toContain("Unified Question Bank (Single Source of Truth)");
+    expect(jsonFileAndText).toContain(
+      "Generate ONE canonical question bank of exactly 150 unique questions first"
+    );
+    expect(jsonFileAndText).toContain(
+      "Both outputs must preserve identical question counts (150), question order, question wording, correct answers, distractors, explanations"
+    );
+    expect(jsonFileAndText).toContain("1. One downloadable `.json` file (`folionz-reviewer.json`)");
+    expect(jsonFileAndText).toContain("2. One complete, copyable structured Plain Text reviewer");
+    expect(jsonFileAndText).toContain("Do NOT additionally display raw JSON content");
+    expect(jsonFileAndText).toContain("File creation fallback:");
+    expect(jsonFileAndText.toLowerCase()).not.toContain("csv");
 
-    // Mixed delivery: JSON Text + CSV File + Plain Text
-    const mixed = generateExternalAiPrompt({
+    // 4. JSON Text + Plain Text
+    const jsonTextAndText = generateExternalAiPrompt({
       ...DEFAULT_AI_PROMPT_CONFIG,
+      questionCount: 50,
       outputFormats: {
         json: { enabled: true, delivery: "text" },
-        csv: { enabled: true, delivery: "file" },
         plainText: { enabled: true },
       },
     });
-    expect(mixed).toContain("#### JSON Deliverable (Copyable JSON Text)");
-    expect(mixed).toContain("Do NOT create a downloadable `.json` file.");
-    expect(mixed).not.toContain("Do NOT print the complete JSON content");
-    expect(mixed).toContain("#### CSV Deliverable (Downloadable `.csv` File)");
-    expect(mixed).toContain("Do NOT print the complete CSV content");
-    expect(mixed).toContain("#### Plain Text Deliverable");
-    expect(mixed).toContain("File creation fallback:");
+    expect(jsonTextAndText).toContain("Unified Question Bank (Single Source of Truth)");
+    expect(jsonTextAndText).toContain("1. One copyable JSON code block (` ```json `)");
+    expect(jsonTextAndText).toContain(
+      "2. One separately identifiable, copyable structured Plain Text reviewer"
+    );
+    expect(jsonTextAndText).toContain("Do NOT create downloadable files.");
+    expect(jsonTextAndText).not.toContain("File creation fallback:");
+    expect(jsonTextAndText).not.toContain("Do NOT additionally display raw JSON content");
+    expect(jsonTextAndText.toLowerCase()).not.toContain("csv");
   });
 
   it("handles Deselect All / empty format selection and adapts schema fields when distractors or explanations are disabled", () => {
     const emptyFormats = {
       json: { enabled: false, delivery: "file" as const },
-      csv: { enabled: false, delivery: "text" as const },
       plainText: { enabled: false },
     };
     expect(hasAnySelectedOutputFormat(emptyFormats)).toBe(false);
@@ -697,25 +635,23 @@ describe("Universal Reviewer Import System — Dynamic Output Format Configurati
       })
     ).toBe("");
 
-    // Flashcards-only + no explanations across all 3 formats
-    const minimalAll = generateExternalAiPrompt({
+    // Flashcards-only + no explanations across JSON File + Plain Text
+    const minimalBoth = generateExternalAiPrompt({
       ...DEFAULT_AI_PROMPT_CONFIG,
       includeDistractors: false,
       includeExplanations: false,
       outputFormats: SELECT_ALL_OUTPUT_FORMATS,
     });
-    expect(minimalAll).toContain('"distractors": []');
-    expect(minimalAll).not.toContain('"explanation":');
-    expect(minimalAll).toContain(
-      "`title,subject,description,question,answer,difficulty,source_reference,tags`"
-    );
-    expect(minimalAll).not.toContain("distractor_1");
-    expect(minimalAll).toContain("omit `Explanation:`");
-    expect(minimalAll).not.toContain("Explanation: Concise source-grounded explanation.");
-    expect(minimalAll).not.toContain("A) Plausible wrong choice 1");
+    expect(minimalBoth).toContain('"distractors": []');
+    expect(minimalBoth).not.toContain('"explanation":');
+    expect(minimalBoth).toContain("omit `Explanation:`");
+    expect(minimalBoth).not.toContain("Explanation: Concise source-grounded explanation.");
+    expect(minimalBoth).not.toContain("A) Plausible wrong choice 1");
+    expect(minimalBoth).not.toContain(", distractors");
+    expect(minimalBoth).not.toContain(", explanations");
   });
 
-  it("parses JSON, fenced CSV, and fenced Plain Text outputs following the generated prompt templates identically", () => {
+  it("parses JSON and fenced Plain Text outputs identically and maps them cleanly to all 4 study modes", () => {
     const jsonOutput = JSON.stringify({
       schemaVersion: "1.0",
       title: "Cardiovascular Physiology",
@@ -733,13 +669,6 @@ describe("Universal Reviewer Import System — Dynamic Output Format Configurati
         },
       ],
     });
-
-    const fencedCsvOutput = [
-      "```csv",
-      "title,subject,description,question,answer,distractor_1,distractor_2,distractor_3,explanation,difficulty,source_reference,tags",
-      '"Cardiovascular Physiology","Anatomy & Physiology","Core cardiac cycle and conduction principles.","Which structure acts as the primary natural pacemaker of the heart?","Sinoatrial (SA) node","Atrioventricular (AV) node","Purkinje fibers","Bundle of His","The SA node depolarizes fastest and sets normal sinus rhythm.","easy","Lecture 4, Slide 12","cardio|midterms"',
-      "```",
-    ].join("\n");
 
     const fencedPlainTextOutput = [
       "```text",
@@ -761,18 +690,15 @@ describe("Universal Reviewer Import System — Dynamic Output Format Configurati
     ].join("\n");
 
     expect(detectImportFormat(jsonOutput)).toBe("json");
-    expect(detectImportFormat(fencedCsvOutput)).toBe("csv");
     expect(detectImportFormat(fencedPlainTextOutput)).toBe("text");
 
     const parsedJson = parseUniversalImport(jsonOutput);
-    const parsedCsv = parseUniversalImport(fencedCsvOutput);
     const parsedTxt = parseUniversalImport(fencedPlainTextOutput);
 
     expect(parsedJson.ok).toBe(true);
-    expect(parsedCsv.ok).toBe(true);
     expect(parsedTxt.ok).toBe(true);
 
-    for (const parsed of [parsedJson, parsedCsv, parsedTxt]) {
+    for (const parsed of [parsedJson, parsedTxt]) {
       const draft = parsed.draft!;
       const report = validateUniversalDraft(draft);
       expect(report.canImport).toBe(true);
@@ -798,7 +724,7 @@ describe("Universal Reviewer Import System — Dynamic Output Format Configurati
     }
   });
 
-  it("persists and restores user output format preferences across reloads and backup export/import", () => {
+  it("persists preferences, migrates legacy CSV-only preferences safely, and removes CSV controls from the Smart Import UI", () => {
     const store = new Map<string, string>();
     const mockStorage = {
       getItem: (k: string) => store.get(k) ?? null,
@@ -820,20 +746,27 @@ describe("Universal Reviewer Import System — Dynamic Output Format Configurati
 
     try {
       const userId = "user-format-prefs-1";
-      // New user gets JSON File default
+      // New user gets Downloadable JSON File default
       expect(getImportPromptPreferences(userId)).toEqual(
         DEFAULT_IMPORT_PROMPT_PREFERENCES
       );
 
-      // Save customized multi-format preferences + verify invalid values sanitize safely
+      // Legacy CSV-only preference migrates cleanly to JSON File default instead of empty selection
+      const migrated = sanitizeOutputFormats({
+        json: { enabled: false, delivery: "file" },
+        csv: { enabled: true, delivery: "file" },
+        plainText: { enabled: false },
+      });
+      expect(migrated).toEqual(DEFAULT_OUTPUT_FORMATS);
+
+      // Save customized JSON Text + Plain Text preferences + verify invalid values sanitize safely
       setImportPromptPreferences(userId, {
         questionCount: 999,
         language: "Spanish", // Disallowed language must fall back to English
         difficulty: "hard",
         includeExplanations: false,
         outputFormats: {
-          json: { enabled: false, delivery: "text" },
-          csv: { enabled: true, delivery: "text" },
+          json: { enabled: true, delivery: "text" },
           plainText: { enabled: true },
         },
       });
@@ -844,25 +777,60 @@ describe("Universal Reviewer Import System — Dynamic Output Format Configurati
       expect(saved.difficulty).toBe("hard");
       expect(saved.includeExplanations).toBe(false);
       expect(saved.outputFormats).toEqual({
-        json: { enabled: false, delivery: "text" },
-        csv: { enabled: true, delivery: "text" },
+        json: { enabled: true, delivery: "text" },
         plainText: { enabled: true },
       });
 
-      // Round-trip via local study export/import
+      // Round-trip via local study export/import (including legacy backup containing csv field)
       const exported = exportLocalStudyData(userId);
       expect(exported.importPromptPreferences).toEqual(saved);
 
+      const legacyBackupPayload = {
+        ...exported,
+        importPromptPreferences: {
+          ...saved,
+          outputFormats: {
+            json: { enabled: false, delivery: "file" },
+            csv: { enabled: true, delivery: "text" },
+            plainText: { enabled: false },
+          },
+        },
+      };
+
       const secondUserId = "user-format-prefs-2";
-      const imported = importLocalStudyData(secondUserId, JSON.stringify(exported));
+      const imported = importLocalStudyData(
+        secondUserId,
+        JSON.stringify(legacyBackupPayload)
+      );
       expect(imported.ok).toBe(true);
-      expect(getImportPromptPreferences(secondUserId)).toEqual(saved);
+      expect(getImportPromptPreferences(secondUserId).outputFormats).toEqual(
+        DEFAULT_OUTPUT_FORMATS
+      );
     } finally {
       Object.defineProperty(globalThis, "window", {
         value: originalWindow,
         configurable: true,
       });
     }
+
+    // Verify user-facing Smart Import & AI Prompt UI omits CSV controls and labels
+    const root = process.cwd();
+    const promptUi = fs.readFileSync(
+      path.join(root, "components/import/ai-prompt-generator.tsx"),
+      "utf8"
+    );
+    expect(promptUi.toLowerCase()).not.toContain("csv");
+    expect(promptUi).toContain("Download Sample JSON");
+    expect(promptUi).toContain("Copy Sample JSON");
+    expect(promptUi).toContain("Copy Sample Text");
+    expect(promptUi).toContain("Try Sample");
+
+    const studioUi = fs.readFileSync(
+      path.join(root, "components/import/universal-import-studio.tsx"),
+      "utf8"
+    );
+    expect(studioUi).not.toContain("SAMPLE_UNIVERSAL_REVIEWER_CSV");
+    expect(studioUi).not.toContain("<span>CSV</span>");
   });
 });
 

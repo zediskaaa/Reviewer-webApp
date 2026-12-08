@@ -97,7 +97,7 @@ export interface ExportTextFileResult {
 }
 
 /**
- * Exports a sample JSON/CSV file cleanly across desktop browsers, iOS Safari,
+ * Exports a sample JSON/TXT file cleanly across desktop browsers, iOS Safari,
  * Android Chrome, and Android Capacitor WebView (using Web Share API or clipboard
  * fallback when blob downloads are restricted).
  */

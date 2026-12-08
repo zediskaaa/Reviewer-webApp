@@ -663,10 +663,12 @@ export const importPromptPreferencesSchema = z.object({
       enabled: z.boolean(),
       delivery: z.enum(["file", "text"]),
     }),
-    csv: z.object({
-      enabled: z.boolean(),
-      delivery: z.enum(["file", "text"]),
-    }),
+    csv: z
+      .object({
+        enabled: z.boolean(),
+        delivery: z.enum(["file", "text"]),
+      })
+      .optional(),
     plainText: z.object({
       enabled: z.boolean(),
     }),
