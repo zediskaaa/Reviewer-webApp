@@ -76,6 +76,7 @@ import {
 import {
   PAGE_STACK_CLASS,
   PageHeader,
+  PRIMARY_ACTION_BUTTON_CLASS,
 } from "@/components/layout/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -865,7 +866,7 @@ export function UniversalImportStudio() {
               type="button"
               variant="soft"
               onClick={() => setSourceTab("prompt")}
-              className="min-h-[44px] sm:min-h-[40px] rounded-full px-4"
+              className={cn(PRIMARY_ACTION_BUTTON_CLASS, "rounded-full px-4")}
             >
               <Sparkles className="h-4 w-4" aria-hidden="true" />
               Copy AI Prompt
@@ -875,7 +876,7 @@ export function UniversalImportStudio() {
               type="button"
               variant="outline"
               onClick={handleResetAll}
-              className="min-h-[44px] sm:min-h-[40px] rounded-full px-4"
+              className={cn(PRIMARY_ACTION_BUTTON_CLASS, "rounded-full px-4")}
             >
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
               Import another

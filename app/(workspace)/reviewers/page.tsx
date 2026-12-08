@@ -288,24 +288,44 @@ export default function ReviewersPage() {
       <PageHeader
         title="Reviewers"
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          (catalog?.reviewers.length ?? 0) > 0 && hasTopics ? (
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
+              <Button
+                asChild
+                variant="outline"
+                className="h-11 w-full rounded-full px-3.5 sm:h-10 sm:w-auto justify-center"
+              >
+                <Link href="/import" prefetch={false}>
+                  <UploadIcon
+                    className="h-4 w-4 shrink-0 text-brand-text"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">Smart Import</span>
+                </Link>
+              </Button>
+              <Button
+                onClick={openCreate}
+                className="h-11 w-full rounded-full px-3.5 sm:h-10 sm:w-auto justify-center"
+              >
+                <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">New reviewer</span>
+              </Button>
+            </div>
+          ) : (
             <Button
               asChild
               variant="outline"
-              className="min-h-[40px] rounded-full px-3.5"
+              className={cn(PRIMARY_ACTION_BUTTON_CLASS, "rounded-full px-4")}
             >
               <Link href="/import" prefetch={false}>
-                <UploadIcon className="h-4 w-4 text-brand-text" aria-hidden="true" />
-                Smart Import
+                <UploadIcon
+                  className="h-4 w-4 shrink-0 text-brand-text"
+                  aria-hidden="true"
+                />
+                <span>Smart Import</span>
               </Link>
             </Button>
-            {(catalog?.reviewers.length ?? 0) > 0 && hasTopics ? (
-              <Button onClick={openCreate} className={PRIMARY_ACTION_BUTTON_CLASS}>
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                New reviewer
-              </Button>
-            ) : null}
-          </div>
+          )
         }
       />
 
