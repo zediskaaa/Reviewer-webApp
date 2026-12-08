@@ -335,6 +335,67 @@ export function ImportPreviewEditor({
         </div>
       ) : null}
 
+      {/* Top Explicit Confirmation Bar (always immediately accessible above large question banks) */}
+      <Card className="border-brand/25 bg-card">
+        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1 min-w-0">
+            <p className="text-sm font-semibold text-foreground">
+              {canProceed ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2
+                    className="h-4 w-4 text-success shrink-0"
+                    aria-hidden="true"
+                  />
+                  Ready to import {summary.readyToImportCount}{" "}
+                  {summary.readyToImportCount === 1 ? "question" : "questions"}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 text-highlight-text">
+                  <AlertTriangle
+                    className="h-4 w-4 shrink-0"
+                    aria-hidden="true"
+                  />
+                  Resolve remaining items before confirming
+                </span>
+              )}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {summary.invalidCount > 0
+                ? `${summary.invalidCount} invalid ${summary.invalidCount === 1 ? "question needs" : "questions need"} editing or removal.`
+                : summary.unresolvedDuplicateCount > 0
+                  ? `${summary.unresolvedDuplicateCount} duplicate ${summary.unresolvedDuplicateCount === 1 ? "question needs" : "questions need"} to be skipped, edited, or removed.`
+                  : destinationError
+                    ? destinationError
+                    : `${summary.multipleChoiceCompatibleCount} Quiz & Exam ready · ${summary.flashcardOnlyCount} Flashcards & Memorize only${
+                        summary.skippedDuplicateCount > 0
+                          ? ` · ${summary.skippedDuplicateCount} duplicate${summary.skippedDuplicateCount === 1 ? "" : "s"} skipped`
+                          : ""
+                      }`}
+            </p>
+          </div>
+
+          <Button
+            type="button"
+            variant="brand"
+            disabled={!canProceed}
+            onClick={() => setConfirmOpen(true)}
+            className="min-h-[48px] sm:min-h-[44px] w-full sm:w-auto rounded-full px-6 shrink-0"
+          >
+            {submitting ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                Importing...
+              </>
+            ) : (
+              <>
+                <UploadIcon className="h-4 w-4" aria-hidden="true" />
+                Confirm &amp; Import
+              </>
+            )}
+          </Button>
+        </CardContent>
+      </Card>
+
       {/* Destination & Reviewer Metadata Card */}
       <Card>
         <CardHeader className="pb-3">
@@ -910,67 +971,6 @@ export function ImportPreviewEditor({
           itemLabel="questions"
         />
       </div>
-
-      {/* Explicit Confirmation Footer */}
-      <Card className="border-brand/25 bg-card">
-        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1 min-w-0">
-            <p className="text-sm font-semibold text-foreground">
-              {canProceed ? (
-                <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2
-                    className="h-4 w-4 text-success shrink-0"
-                    aria-hidden="true"
-                  />
-                  Ready to import {summary.readyToImportCount}{" "}
-                  {summary.readyToImportCount === 1 ? "question" : "questions"}
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 text-highlight-text">
-                  <AlertTriangle
-                    className="h-4 w-4 shrink-0"
-                    aria-hidden="true"
-                  />
-                  Resolve remaining items before confirming
-                </span>
-              )}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {summary.invalidCount > 0
-                ? `${summary.invalidCount} invalid ${summary.invalidCount === 1 ? "question needs" : "questions need"} editing or removal.`
-                : summary.unresolvedDuplicateCount > 0
-                  ? `${summary.unresolvedDuplicateCount} duplicate ${summary.unresolvedDuplicateCount === 1 ? "question needs" : "questions need"} to be skipped, edited, or removed.`
-                  : destinationError
-                    ? destinationError
-                    : `${summary.multipleChoiceCompatibleCount} Quiz & Exam ready · ${summary.flashcardOnlyCount} Flashcards & Memorize only${
-                        summary.skippedDuplicateCount > 0
-                          ? ` · ${summary.skippedDuplicateCount} duplicate${summary.skippedDuplicateCount === 1 ? "" : "s"} skipped`
-                          : ""
-                      }`}
-            </p>
-          </div>
-
-          <Button
-            type="button"
-            variant="brand"
-            disabled={!canProceed}
-            onClick={() => setConfirmOpen(true)}
-            className="min-h-[48px] sm:min-h-[44px] w-full sm:w-auto rounded-full px-6 shrink-0"
-          >
-            {submitting ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                Importing...
-              </>
-            ) : (
-              <>
-                <UploadIcon className="h-4 w-4" aria-hidden="true" />
-                Confirm &amp; Import
-              </>
-            )}
-          </Button>
-        </CardContent>
-      </Card>
 
       {/* Explicit Confirmation Modal Before Saving */}
       <ConfirmDialog
