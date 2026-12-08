@@ -958,7 +958,7 @@ function PracticeQuizContent() {
       <div className={cn("grid grid-cols-1 lg:grid-cols-12 items-start", CARD_GRID_GAP_CLASS)}>
         <div className="lg:col-span-8 space-y-3.5">
           {/* Compact Mode Segmented Switcher */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-col items-center gap-2 text-center sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2.5 sm:text-left">
             <div
               role="group"
               aria-label="Assessment mode"
