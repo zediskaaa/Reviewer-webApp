@@ -346,12 +346,26 @@ export default function TopicQuestionBankPage() {
                 <Button
                   onClick={openAdd}
                   size="sm"
-                  className="h-10 w-full sm:h-9 sm:w-auto px-3.5 justify-center"
+                  className="col-span-2 sm:col-span-1 h-10 w-full sm:h-9 sm:w-auto px-3.5 justify-center"
                 >
                   <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span className="truncate">Add question</span>
                 </Button>
 
+                <Button
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className="h-10 w-full sm:h-9 sm:w-auto px-3.5 justify-center"
+                >
+                  <Link
+                    href={`/import?subject=${subject.id}&topic=${topic.id}`}
+                    prefetch={false}
+                  >
+                    <UploadIcon className="h-4 w-4 shrink-0 text-brand-text" aria-hidden="true" />
+                    <span className="truncate">Smart import</span>
+                  </Link>
+                </Button>
                 <Button
                   variant="outline"
                   size="sm"

@@ -32,6 +32,7 @@ import {
   PracticeQuizIcon,
   ReviewersIcon,
   SearchIcon,
+  UploadIcon,
 } from "@/components/icons/folion-icons";
 import { useLocalStudy } from "@/hooks/use-local-study";
 import {
@@ -568,6 +569,20 @@ export default function ReviewerDetailPage() {
         className="mx-1 h-4 w-px shrink-0 bg-border/90"
       />
 
+      <IconTooltip label="Append via Smart Import">
+        <Button
+          asChild
+          variant="ghost"
+          size="iconSm"
+          aria-label="Append questions via Smart Import"
+          className="h-9 w-9 rounded-full text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
+        >
+          <Link href={`/import?appendReviewer=${reviewer.id}`} prefetch={false}>
+            <UploadIcon className="h-3.5 w-3.5 text-brand-text" aria-hidden="true" />
+          </Link>
+        </Button>
+      </IconTooltip>
+
       <IconTooltip label="Sync latest copy">
         <Button
           variant="ghost"
@@ -833,6 +848,18 @@ export default function ReviewerDetailPage() {
                           aria-hidden="true"
                         />
                         Sync latest copy
+                      </DropdownMenuItem>
+                      <DropdownMenuItem asChild>
+                        <Link
+                          href={`/import?appendReviewer=${reviewer.id}`}
+                          prefetch={false}
+                        >
+                          <UploadIcon
+                            className="h-4 w-4 text-brand-text"
+                            aria-hidden="true"
+                          />
+                          Append via Smart Import
+                        </Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => setDetailsSheetOpen(true)}>
                         <Info

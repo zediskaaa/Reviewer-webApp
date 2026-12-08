@@ -112,6 +112,7 @@ function PracticeQuizContent() {
   const initialSubjectParam = searchParams.get("subject");
   const initialTopicParam = searchParams.get("topic");
   const sourceParam = searchParams.get("source");
+  const modeParam = searchParams.get("mode");
 
   const {
     userId,
@@ -200,7 +201,10 @@ function PracticeQuizContent() {
     return { mode: "all" };
   }, [topicSelectionOverride, initialTopicObj]);
 
-  const mode: QuizMode = modeOverride ?? study.quizPreferences.defaultMode;
+  const initialUrlMode: QuizMode | null =
+    modeParam === "exam" || modeParam === "practice" ? modeParam : null;
+  const mode: QuizMode =
+    modeOverride ?? initialUrlMode ?? study.quizPreferences.defaultMode;
   const selectionMode: QuizSelectionMode =
     selectionModeOverride ?? getDefaultSelectionMode(mode);
   const questionCount: number =

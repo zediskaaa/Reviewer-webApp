@@ -18,6 +18,7 @@ import {
   ReviewersIcon,
   SettingsIcon,
   SubjectsIcon,
+  UploadIcon,
   type FolionIconComponent,
 } from "@/components/icons/folion-icons";
 import { createClient } from "@/lib/supabase/client";
@@ -78,6 +79,7 @@ const PRIMARY_DOCK_ITEMS: PrimaryDockItem[] = [
 ];
 
 const MORE_STUDY_ITEMS: MoreRouteItem[] = [
+  { label: "Smart Import", href: "/import", icon: UploadIcon },
   { label: "Practice Quiz", href: "/quiz", icon: PracticeQuizIcon },
   { label: "Memorize", href: "/memorize", icon: MemorizeIcon },
   { label: "Mistakes", href: "/mistakes", icon: MistakesIcon },

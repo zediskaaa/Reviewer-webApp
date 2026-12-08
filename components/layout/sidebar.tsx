@@ -19,6 +19,7 @@ import {
   ReviewersIcon,
   SettingsIcon,
   SubjectsIcon,
+  UploadIcon,
   type FolionIconComponent,
 } from "@/components/icons/folion-icons";
 import { createClient } from "@/lib/supabase/client";
@@ -43,6 +44,7 @@ const WORKSPACE_ITEMS: NavItem[] = [
   { label: "Overview", href: "/", icon: OverviewIcon, matchExact: true },
   { label: "Subjects", href: "/subjects", icon: SubjectsIcon },
   { label: "Reviewers", href: "/reviewers", icon: ReviewersIcon },
+  { label: "Smart Import", href: "/import", icon: UploadIcon },
 ];
 
 const STUDY_ITEMS: NavItem[] = [

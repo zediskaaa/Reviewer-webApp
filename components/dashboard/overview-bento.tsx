@@ -18,6 +18,7 @@ import {
   PracticeQuizIcon,
   ReviewersIcon,
   SubjectsIcon,
+  UploadIcon,
 } from "@/components/icons/folion-icons";
 import {
   useCatalog,
@@ -330,12 +331,20 @@ export function OverviewBento() {
                       Create your first subject to add notes and questions.
                     </p>
                   </div>
-                  <Button asChild className="shrink-0">
-                    <Link href="/subjects?new=1" prefetch={false}>
-                      <Plus className="h-4 w-4" aria-hidden="true" />
-                      New subject
-                    </Link>
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <Button asChild variant="brand">
+                      <Link href="/import" prefetch={false}>
+                        <UploadIcon className="h-4 w-4" aria-hidden="true" />
+                        Smart Import
+                      </Link>
+                    </Button>
+                    <Button asChild variant="outline">
+                      <Link href="/subjects?new=1" prefetch={false}>
+                        <Plus className="h-4 w-4" aria-hidden="true" />
+                        New subject
+                      </Link>
+                    </Button>
+                  </div>
                 </div>
               </div>
             ) : null}

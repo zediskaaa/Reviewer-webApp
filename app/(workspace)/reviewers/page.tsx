@@ -18,6 +18,7 @@ import {
   ReviewersIcon,
   SearchIcon,
   SubjectsIcon,
+  UploadIcon,
 } from "@/components/icons/folion-icons";
 import { useCatalog } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
@@ -287,12 +288,24 @@ export default function ReviewersPage() {
       <PageHeader
         title="Reviewers"
         actions={
-          (catalog?.reviewers.length ?? 0) > 0 && hasTopics ? (
-            <Button onClick={openCreate} className={PRIMARY_ACTION_BUTTON_CLASS}>
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              New reviewer
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              asChild
+              variant="outline"
+              className="min-h-[40px] rounded-full px-3.5"
+            >
+              <Link href="/import" prefetch={false}>
+                <UploadIcon className="h-4 w-4 text-brand-text" aria-hidden="true" />
+                Smart Import
+              </Link>
             </Button>
-          ) : undefined
+            {(catalog?.reviewers.length ?? 0) > 0 && hasTopics ? (
+              <Button onClick={openCreate} className={PRIMARY_ACTION_BUTTON_CLASS}>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                New reviewer
+              </Button>
+            ) : null}
+          </div>
         }
       />
 
@@ -376,16 +389,32 @@ export default function ReviewersPage() {
                 Reset filters
               </Button>
             ) : hasTopics ? (
-              <Button onClick={openCreate}>
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                New reviewer
-              </Button>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <Button onClick={openCreate}>
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  New reviewer
+                </Button>
+                <Button asChild variant="outline">
+                  <Link href="/import" prefetch={false}>
+                    <UploadIcon className="h-4 w-4 text-brand-text" aria-hidden="true" />
+                    Smart Import
+                  </Link>
+                </Button>
+              </div>
             ) : (
-              <Button asChild>
-                <Link href="/subjects?new=1" prefetch={false}>
-                  Create a subject first
-                </Link>
-              </Button>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <Button asChild variant="brand">
+                  <Link href="/import" prefetch={false}>
+                    <UploadIcon className="h-4 w-4" aria-hidden="true" />
+                    Smart Import
+                  </Link>
+                </Button>
+                <Button asChild variant="outline">
+                  <Link href="/subjects?new=1" prefetch={false}>
+                    Create a subject first
+                  </Link>
+                </Button>
+              </div>
             )
           }
         />

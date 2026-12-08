@@ -1,0 +1,465 @@
+"use client";
+
+import * as React from "react";
+import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  Copy,
+  Pencil,
+  Plus,
+  SkipForward,
+  Trash2,
+  Wand2,
+  X,
+  XCircle,
+} from "lucide-react";
+import {
+  REQUIRED_MC_DISTRACTORS,
+  type ImportDifficulty,
+  type UniversalQuestionDraft,
+  type ValidatedQuestionItem,
+} from "@/lib/import/schema";
+import { cleanQuestionDistractors } from "@/lib/import/validator";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+
+interface ImportQuestionCardProps {
+  item: ValidatedQuestionItem;
+  displayIndex: number;
+  onUpdate: (draftId: string, next: UniversalQuestionDraft) => void;
+  onRemove: (draftId: string) => void;
+}
+
+export function ImportQuestionCard({
+  item,
+  displayIndex,
+  onUpdate,
+  onRemove,
+}: ImportQuestionCardProps) {
+  const [editing, setEditing] = React.useState(false);
+  const [focusDistractors, setFocusDistractors] = React.useState(false);
+  const { draft } = item;
+
+  const isDuplicate = item.isDuplicateInBatch || item.isDuplicateInTarget;
+  const isSkipped = Boolean(isDuplicate && draft.skipDuplicate);
+  const hasDistractorConflict = item.errors.some(
+    (e) =>
+      e.code === "distractor_matches_answer" ||
+      e.code === "duplicate_distractor" ||
+      e.code === "too_many_distractors"
+  );
+
+  // Local padded 3-slot distractor editing array
+  const distractorSlots = React.useMemo(() => {
+    const base = [...draft.distractors];
+    while (base.length < REQUIRED_MC_DISTRACTORS) base.push("");
+    return base;
+  }, [draft.distractors]);
+
+  const handleDistractorChange = (slotIdx: number, value: string) => {
+    const next = [...distractorSlots];
+    next[slotIdx] = value;
+    // Trim trailing empty slots past the 3 standard slots while preserving edited order
+    onUpdate(draft.draftId, {
+      ...draft,
+      distractors: next,
+    });
+  };
+
+  const handleCleanConflicts = () => {
+    onUpdate(draft.draftId, cleanQuestionDistractors(draft));
+  };
+
+  const handleToggleSkipDuplicate = () => {
+    onUpdate(draft.draftId, {
+      ...draft,
+      skipDuplicate: !draft.skipDuplicate,
+    });
+  };
+
+  const openEditorForDistractors = () => {
+    setFocusDistractors(true);
+    setEditing(true);
+  };
+
+  return (
+    <div
+      className={cn(
+        "rounded-[18px] border bg-card p-4 transition-colors",
+        item.status === "invalid" && !isSkipped
+          ? "border-destructive/45 bg-destructive-soft/20"
+          : isSkipped
+            ? "border-border bg-surface-subtle/50 opacity-75"
+            : isDuplicate
+              ? "border-highlight/50 bg-highlight-soft/20"
+              : "border-border"
+      )}
+    >
+      {/* Top Row: Number + Status Badges + Quick Actions */}
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+          <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-surface-subtle border border-border px-2 text-[11px] font-semibold text-muted-foreground tabular-nums">
+            #{displayIndex}
+          </span>
+
+          {item.status === "invalid" && !isSkipped ? (
+            <Badge variant="destructive">
+              <XCircle className="h-3 w-3" aria-hidden="true" />
+              Needs fix
+            </Badge>
+          ) : isSkipped ? (
+            <Badge variant="outline">
+              <SkipForward className="h-3 w-3" aria-hidden="true" />
+              Duplicate skipped
+            </Badge>
+          ) : isDuplicate ? (
+            <Badge variant="highlight">
+              <Copy className="h-3 w-3" aria-hidden="true" />
+              {item.isDuplicateInTarget
+                ? "Duplicate in destination"
+                : `Duplicate of #${item.duplicateOfIndex}`}
+            </Badge>
+          ) : item.isMultipleChoiceCompatible ? (
+            <Badge variant="success">
+              <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+              All 4 modes
+            </Badge>
+          ) : (
+            <Badge variant="highlight">
+              <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+              Flashcards &amp; Memorize only
+            </Badge>
+          )}
+
+          {draft.difficulty ? (
+            <Badge variant="outline" className="capitalize">
+              {draft.difficulty}
+            </Badge>
+          ) : null}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          {hasDistractorConflict ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleCleanConflicts}
+              className="h-8 rounded-full px-2.5 text-xs"
+            >
+              <Wand2 className="h-3 w-3" aria-hidden="true" />
+              Clean choices
+            </Button>
+          ) : null}
+
+          {isDuplicate ? (
+            <Button
+              type="button"
+              variant={isSkipped ? "outline" : "soft"}
+              size="sm"
+              onClick={handleToggleSkipDuplicate}
+              className="h-8 rounded-full px-2.5 text-xs"
+            >
+              {isSkipped ? "Include again" : "Skip duplicate"}
+            </Button>
+          ) : null}
+
+          <Button
+            type="button"
+            variant={editing ? "brand" : "outline"}
+            size="sm"
+            onClick={() => {
+              setFocusDistractors(false);
+              setEditing((prev) => !prev);
+            }}
+            className="h-8 rounded-full px-2.5 text-xs"
+            aria-expanded={editing}
+          >
+            {editing ? (
+              <>
+                <Check className="h-3 w-3" aria-hidden="true" />
+                Done
+              </>
+            ) : (
+              <>
+                <Pencil className="h-3 w-3" aria-hidden="true" />
+                Edit
+              </>
+            )}
+          </Button>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => onRemove(draft.draftId)}
+            aria-label={`Remove question #${displayIndex}`}
+            className="h-8 w-8 rounded-full p-0 text-muted-foreground hover:text-destructive-text hover:bg-destructive-soft"
+          >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+        </div>
+      </div>
+
+      {/* Inline View Mode vs Edit Mode */}
+      {!editing ? (
+        <div className="mt-3 space-y-2.5">
+          <p className="text-sm font-medium text-foreground leading-relaxed whitespace-pre-wrap break-words">
+            {draft.question.trim() || (
+              <span className="italic text-destructive-text">
+                (Missing question text — click Edit to add)
+              </span>
+            )}
+          </p>
+
+          <div className="rounded-[12px] border border-success/25 bg-success-soft/50 px-3 py-2 text-xs sm:text-[13px]">
+            <span className="font-semibold text-success-text mr-1.5">
+              Answer:
+            </span>
+            <span className="text-foreground whitespace-pre-wrap break-words">
+              {draft.answer.trim() || (
+                <span className="italic text-destructive-text">
+                  (Missing correct answer)
+                </span>
+              )}
+            </span>
+          </div>
+
+          {draft.distractors.some((d) => d.trim().length > 0) ? (
+            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+              {draft.distractors
+                .filter((d) => d.trim().length > 0)
+                .map((d, idx) => {
+                  const hasErr = item.errors.some(
+                    (e) => e.field === "distractors" && e.distractorIndex === idx
+                  );
+                  return (
+                    <div
+                      key={`${draft.draftId}-d-${idx}`}
+                      className={cn(
+                        "rounded-[10px] border px-2.5 py-1.5 text-xs break-words",
+                        hasErr
+                          ? "border-destructive/40 bg-destructive-soft/50 text-destructive-text"
+                          : "border-border bg-surface-subtle/70 text-muted-foreground"
+                      )}
+                    >
+                      <span className="font-medium opacity-70 mr-1">
+                        D{idx + 1}:
+                      </span>
+                      {d}
+                    </div>
+                  );
+                })}
+            </div>
+          ) : null}
+
+          {!item.isMultipleChoiceCompatible && item.status !== "invalid" && !isSkipped ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-highlight/30 bg-highlight-soft/45 px-3 py-2 text-xs">
+              <span className="text-highlight-text">
+                {item.validDistractors.length === 0
+                  ? "Available for Flashcards & Memorize. Add 3 distractors to unlock Practice Quiz & Exam."
+                  : `Has ${item.validDistractors.length}/3 valid distractors. Add ${
+                      REQUIRED_MC_DISTRACTORS - item.validDistractors.length
+                    } more to unlock Practice Quiz & Exam.`}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={openEditorForDistractors}
+                className="h-7 rounded-full px-2.5 text-[11px] bg-card"
+              >
+                <Plus className="h-3 w-3" aria-hidden="true" />
+                Add choices
+              </Button>
+            </div>
+          ) : null}
+
+          {draft.explanation.trim() ? (
+            <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-wrap break-words">
+              <span className="font-semibold text-foreground/80">Explanation: </span>
+              {draft.explanation}
+            </p>
+          ) : null}
+
+          {draft.sourceReference.trim() ? (
+            <p className="text-[11px] text-subtle-foreground">
+              Source: {draft.sourceReference}
+            </p>
+          ) : null}
+        </div>
+      ) : (
+        <div className="mt-3.5 space-y-3 border-t border-border pt-3.5">
+          <div className="space-y-1.5">
+            <Label htmlFor={`${draft.draftId}-question`} className="text-xs">
+              Question
+            </Label>
+            <Textarea
+              id={`${draft.draftId}-question`}
+              rows={2}
+              value={draft.question}
+              onChange={(e) =>
+                onUpdate(draft.draftId, { ...draft, question: e.target.value })
+              }
+              placeholder="Enter question prompt..."
+              className="text-sm"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor={`${draft.draftId}-answer`} className="text-xs">
+              Correct answer
+            </Label>
+            <Input
+              id={`${draft.draftId}-answer`}
+              value={draft.answer}
+              onChange={(e) =>
+                onUpdate(draft.draftId, { ...draft, answer: e.target.value })
+              }
+              placeholder="Enter the verified correct answer..."
+              className="text-sm"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label className="text-xs">
+                Multiple-choice distractors{" "}
+                <span className="text-muted-foreground font-normal">
+                  (3 distinct wrong choices unlock Quiz &amp; Exam)
+                </span>
+              </Label>
+              {draft.distractors.some((d) => d.trim()) ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdate(draft.draftId, { ...draft, distractors: [] })
+                  }
+                  className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  <X className="h-3 w-3" aria-hidden="true" />
+                  Clear distractors (Flashcards only)
+                </button>
+              ) : null}
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              {distractorSlots.map((val, idx) => (
+                <Input
+                  key={`${draft.draftId}-edit-d-${idx}`}
+                  value={val}
+                  autoFocus={focusDistractors && idx === 0}
+                  onChange={(e) => handleDistractorChange(idx, e.target.value)}
+                  placeholder={`Distractor ${idx + 1}`}
+                  aria-label={`Question ${displayIndex} distractor ${idx + 1}`}
+                  className="text-xs sm:text-sm"
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor={`${draft.draftId}-exp`} className="text-xs">
+              Explanation <span className="text-muted-foreground font-normal">(optional)</span>
+            </Label>
+            <Textarea
+              id={`${draft.draftId}-exp`}
+              rows={2}
+              value={draft.explanation}
+              onChange={(e) =>
+                onUpdate(draft.draftId, { ...draft, explanation: e.target.value })
+              }
+              placeholder="Explain why the answer is correct..."
+              className="text-xs sm:text-sm"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor={`${draft.draftId}-diff`} className="text-xs">
+                Difficulty
+              </Label>
+              <Select
+                value={draft.difficulty || "none"}
+                onValueChange={(v) =>
+                  onUpdate(draft.draftId, {
+                    ...draft,
+                    difficulty: v === "none" ? "" : (v as ImportDifficulty),
+                  })
+                }
+              >
+                <SelectTrigger id={`${draft.draftId}-diff`} className="h-9 text-xs">
+                  <SelectValue placeholder="Unspecified" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Unspecified</SelectItem>
+                  <SelectItem value="easy">Easy</SelectItem>
+                  <SelectItem value="medium">Medium</SelectItem>
+                  <SelectItem value="hard">Hard</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor={`${draft.draftId}-src`} className="text-xs">
+                Source reference <span className="text-muted-foreground font-normal">(optional)</span>
+              </Label>
+              <Input
+                id={`${draft.draftId}-src`}
+                value={draft.sourceReference}
+                onChange={(e) =>
+                  onUpdate(draft.draftId, {
+                    ...draft,
+                    sourceReference: e.target.value,
+                  })
+                }
+                placeholder="e.g., Chapter 4, Slide 12"
+                className="h-9 text-xs"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Blocking Error List with Actionable Suggestions */}
+      {item.errors.length > 0 && !isSkipped ? (
+        <div
+          role="alert"
+          className="mt-3 space-y-1 rounded-[12px] border border-destructive/30 bg-destructive-soft px-3 py-2 text-xs text-destructive-text"
+        >
+          {item.errors.map((err, i) => (
+            <div key={`${err.code}-${i}`}>
+              <p className="font-medium">• {err.message}</p>
+              <p className="pl-3 opacity-85">{err.suggestion}</p>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {/* Duplicate Warning Note (when not yet skipped) */}
+      {isDuplicate && !isSkipped ? (
+        <div className="mt-2.5 rounded-[12px] border border-highlight/35 bg-highlight-soft px-3 py-2 text-xs text-highlight-text">
+          <p className="font-medium">
+            {item.isDuplicateInTarget
+              ? "This question already exists in the chosen destination topic/reviewer."
+              : `This question duplicates Question #${item.duplicateOfIndex} in this import.`}
+          </p>
+          <p className="opacity-85 mt-0.5">
+            Click <strong>Skip duplicate</strong>, remove it, or edit the question prompt to make it unique before confirming.
+          </p>
+        </div>
+      ) : null}
+    </div>
+  );
+}
