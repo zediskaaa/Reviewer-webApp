@@ -895,17 +895,18 @@ export function scrollToReadingStartSmart(
 
 /**
  * Gently ensures a focused input/textarea remains clearly visible above a
- * virtual keyboard or below a sticky header without unnecessary jumping.
+ * virtual keyboard or below a sticky header without unnecessary jumping or
+ * mid-flight destination oscillation.
  */
 export function ensureFocusedInputVisibleSmart(
   inputEl: HTMLElement | null | undefined
 ): void {
   if (!inputEl || !inputEl.isConnected) return;
   scrollElementIntoViewSmart(inputEl, {
-    topPadding: 18,
-    bottomPadding: 28,
-    deadzonePx: 10,
+    topPadding: 16,
+    bottomPadding: 24,
+    deadzonePx: 14,
     tallPreference: "start",
-    trackLiveBounds: true,
+    trackLiveBounds: false,
   });
 }

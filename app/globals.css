@@ -2916,6 +2916,13 @@ html[data-folion-shell="android"] .folio-app-header {
   display: none;
 }
 
+/* Prevent double-jump when Android/iOS native focus-into-view aligns inputs near sticky headers or soft keyboards */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+textarea {
+  scroll-margin-top: 84px;
+  scroll-margin-bottom: 32px;
+}
+
 /* Smooth collapsible container (CSS Grid 0fr -> 1fr) for dynamic option reveals */
 .folio-collapse-grid {
   display: grid;

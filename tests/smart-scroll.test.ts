@@ -326,4 +326,37 @@ describe("System-wide Smart Auto-scroll integration & zero-egress verification",
     expect(settingsSrc).toContain("Smart auto-scroll");
     expect(settingsSrc).toContain("smartAutoScroll");
   });
+
+  it("prevents mobile soft-keyboard scroll flicker and tucks the Floating Dock reliably on Android adjustResize", () => {
+    const engineSrc = fs.readFileSync(
+      path.join(root, "lib/ui/smart-scroll.ts"),
+      "utf8"
+    );
+    const hookSrc = fs.readFileSync(
+      path.join(root, "hooks/use-smart-scroll.ts"),
+      "utf8"
+    );
+    const dockSrc = fs.readFileSync(
+      path.join(root, "components/layout/floating-navigation-dock.tsx"),
+      "utf8"
+    );
+    const globalsCss = fs.readFileSync(
+      path.join(root, "app/globals.css"),
+      "utf8"
+    );
+
+    // Focused input visibility uses fixed post-settle destination (no mid-flight oscillation)
+    expect(engineSrc).toContain("trackLiveBounds: false");
+    // Virtual keyboard hook debounces resize bursts and listens to both visualViewport and window resize
+    expect(hookSrc).toContain("resizeSettleTimer");
+    expect(hookSrc).toContain('window.addEventListener("resize", handleViewportResize)');
+    expect(hookSrc).toContain('root.addEventListener("focusout", handleFocusOut)');
+    // Floating dock tracks baseline viewport height so Android adjustResize reliably hides the dock
+    expect(dockSrc).toContain("baselineHeight");
+    expect(dockSrc).toContain('window.addEventListener("resize", handleResize)');
+    expect(dockSrc).toContain("wasShrunkByKeyboard");
+    // Native browser focus-into-view respects header & keyboard breathing room
+    expect(globalsCss).toContain("scroll-margin-top: 84px;");
+    expect(globalsCss).toContain("scroll-margin-bottom: 32px;");
+  });
 });

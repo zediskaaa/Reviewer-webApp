@@ -205,28 +205,114 @@ export function FloatingNavigationDock() {
     return () => observer.disconnect();
   }, []);
 
-  // Detect soft virtual keyboard on Android, iOS, and iPadOS so the dock tucks away cleanly
+  // Detect soft virtual keyboard on Android (including adjustResize WebViews), iOS, and iPadOS
+  // so the dock tucks away smoothly BEFORE the keyboard rises instead of riding on top of it.
   React.useEffect(() => {
     if (typeof window === "undefined") return;
     const vv = window.visualViewport;
-    if (!vv) return;
 
-    const evaluateKeyboard = () => {
-      const heightDelta = window.innerHeight - vv.height;
-      const focusedEditable = isEditableElement(document.activeElement);
-      setKeyboardOpen(focusedEditable && heightDelta > 150);
+    const getViewportHeight = () =>
+      Math.min(window.innerHeight, vv ? vv.height : window.innerHeight);
+
+    const isTouchMobileViewport = () =>
+      window.innerWidth < 1024 &&
+      (typeof window.matchMedia !== "function" ||
+        window.matchMedia("(pointer: coarse)").matches ||
+        navigator.maxTouchPoints > 0);
+
+    let baselineHeight = Math.max(
+      window.innerHeight,
+      vv ? vv.height : window.innerHeight
+    );
+    let wasShrunkByKeyboard = false;
+    let blurTimer: number | null = null;
+
+    const clearBlurTimer = () => {
+      if (blurTimer !== null) {
+        window.clearTimeout(blurTimer);
+        blurTimer = null;
+      }
     };
 
-    vv.addEventListener("resize", evaluateKeyboard);
-    window.addEventListener("focusin", evaluateKeyboard);
-    window.addEventListener("focusout", evaluateKeyboard);
-    window.addEventListener("orientationchange", evaluateKeyboard);
+    const handleResize = () => {
+      const currentHeight = getViewportHeight();
+      const vvOverlayDelta = vv ? window.innerHeight - vv.height : 0;
+      const focusedEditable = isEditableElement(document.activeElement);
+
+      if (!focusedEditable) {
+        baselineHeight = Math.max(baselineHeight, currentHeight);
+        if (currentHeight >= baselineHeight - 60) {
+          wasShrunkByKeyboard = false;
+          setKeyboardOpen(false);
+        }
+        return;
+      }
+
+      const shrunkFromBaseline = baselineHeight - currentHeight > 120;
+      const shrunkOverlay = vvOverlayDelta > 120;
+
+      if (shrunkFromBaseline || shrunkOverlay) {
+        wasShrunkByKeyboard = true;
+        clearBlurTimer();
+        setKeyboardOpen(true);
+      } else if (wasShrunkByKeyboard && currentHeight >= baselineHeight - 60) {
+        // User dismissed the Android keyboard via system hide button while input kept focus
+        wasShrunkByKeyboard = false;
+        setKeyboardOpen(false);
+      }
+    };
+
+    const handleFocusIn = (event: FocusEvent) => {
+      const target = (event.target as Element | null) ?? document.activeElement;
+      if (!isEditableElement(target)) return;
+      clearBlurTimer();
+
+      const currentHeight = getViewportHeight();
+      const vvOverlayDelta = vv ? window.innerHeight - vv.height : 0;
+      const shrunk =
+        baselineHeight - currentHeight > 120 || vvOverlayDelta > 120;
+
+      if (isTouchMobileViewport() || shrunk) {
+        setKeyboardOpen(true);
+      }
+    };
+
+    const handleFocusOut = () => {
+      clearBlurTimer();
+      // Short debounce avoids flicker when moving directly from one text input to another
+      blurTimer = window.setTimeout(() => {
+        blurTimer = null;
+        if (!isEditableElement(document.activeElement)) {
+          wasShrunkByKeyboard = false;
+          setKeyboardOpen(false);
+        }
+      }, 120);
+    };
+
+    const handleOrientationChange = () => {
+      wasShrunkByKeyboard = false;
+      baselineHeight = Math.max(
+        window.innerHeight,
+        vv ? vv.height : window.innerHeight
+      );
+      if (!isEditableElement(document.activeElement)) {
+        setKeyboardOpen(false);
+      }
+    };
+
+    vv?.addEventListener("resize", handleResize);
+    window.addEventListener("resize", handleResize);
+    window.addEventListener("focusin", handleFocusIn);
+    window.addEventListener("focusout", handleFocusOut);
+    window.addEventListener("orientationchange", handleOrientationChange);
 
     return () => {
-      vv.removeEventListener("resize", evaluateKeyboard);
-      window.removeEventListener("focusin", evaluateKeyboard);
-      window.removeEventListener("focusout", evaluateKeyboard);
-      window.removeEventListener("orientationchange", evaluateKeyboard);
+      clearBlurTimer();
+      vv?.removeEventListener("resize", handleResize);
+      window.removeEventListener("resize", handleResize);
+      window.removeEventListener("focusin", handleFocusIn);
+      window.removeEventListener("focusout", handleFocusOut);
+      window.removeEventListener("orientationchange", handleOrientationChange);
     };
   }, []);
 
@@ -357,7 +443,8 @@ export function FloatingNavigationDock() {
         data-hidden={dockHidden ? "true" : "false"}
         aria-hidden={dockHidden || undefined}
         className={cn(
-          "pointer-events-none fixed inset-x-0 z-40 flex justify-center px-4 transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:hidden",
+          "pointer-events-none fixed inset-x-0 z-40 flex justify-center px-4 transition-[opacity,transform] ease-[cubic-bezier(0.22,1,0.36,1)] lg:hidden",
+          keyboardOpen ? "duration-150" : "duration-250",
           "bottom-[max(14px,env(safe-area-inset-bottom),var(--safe-area-inset-bottom,0px))] sm:bottom-[max(18px,env(safe-area-inset-bottom),var(--safe-area-inset-bottom,0px))]",
           dockHidden
             ? "translate-y-[calc(100%+32px)] opacity-0"
