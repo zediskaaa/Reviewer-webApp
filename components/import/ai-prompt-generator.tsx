@@ -2,10 +2,7 @@
 
 import * as React from "react";
 import {
-  BookOpen,
   Check,
-  ChevronDown,
-  ChevronUp,
   Copy,
   Download,
   FileCode2,
@@ -16,8 +13,6 @@ import {
   DEFAULT_AI_PROMPT_CONFIG,
   SAMPLE_UNIVERSAL_REVIEWER_CSV,
   SAMPLE_UNIVERSAL_REVIEWER_JSON,
-  SAMPLE_UNIVERSAL_REVIEWER_TXT,
-  SCHEMA_DOCUMENTATION_FIELDS,
   generateExternalAiPrompt,
   type AiPromptConfig,
   type PromptCoverage,
@@ -84,7 +79,6 @@ export function AiPromptGenerator({
   );
   const [copied, setCopied] = React.useState(false);
   const [manualCopyHint, setManualCopyHint] = React.useState(false);
-  const [docsOpen, setDocsOpen] = React.useState(false);
   const copyTimerRef = React.useRef<number | null>(null);
   const promptPreRef = React.useRef<HTMLPreElement>(null);
 
@@ -142,7 +136,6 @@ export function AiPromptGenerator({
       return;
     }
 
-    // Graceful browser-restriction fallback: highlight the prompt for manual copy
     selectPromptText();
     setManualCopyHint(true);
     notifyInfo("Prompt selected for manual copy", {
@@ -175,7 +168,7 @@ export function AiPromptGenerator({
         description: "Paste it into Paste Text or save it as a .json file.",
       });
     } else {
-      notifyInfo("Tap 'Try sample now' to load it directly into the importer.");
+      notifyInfo("Tap 'Try sample' to load it directly into the importer.");
     }
   };
 
@@ -250,10 +243,10 @@ export function AiPromptGenerator({
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-5">
-          {/* Question count */}
+          {/* Question count — symmetric 3x2 grid on mobile, 6x1 full-width on sm+ (zero wasted space) */}
           <div className="space-y-2">
             <Label htmlFor="ai-prompt-count">Number of questions</Label>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
               {QUICK_QUESTION_COUNTS.map((count) => {
                 const active = config.questionCount === count;
                 return (
@@ -264,7 +257,7 @@ export function AiPromptGenerator({
                       updateConfig((prev) => ({ ...prev, questionCount: count }))
                     }
                     className={cn(
-                      "min-h-[44px] sm:min-h-[36px] min-w-[44px] rounded-full border px-3.5 text-sm font-medium transition-colors cursor-pointer",
+                      "min-h-[44px] sm:min-h-[38px] w-full rounded-full border px-3 text-sm font-medium transition-colors cursor-pointer tabular-nums",
                       active
                         ? "border-brand bg-brand-soft text-brand-text"
                         : "border-border bg-card text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
@@ -291,7 +284,8 @@ export function AiPromptGenerator({
                   }
                 }}
                 aria-label="Custom question count"
-                className="h-11 sm:h-9 w-24 rounded-full text-center text-base sm:text-sm tabular-nums"
+                placeholder="Custom"
+                className="h-11 sm:h-[38px] w-full rounded-full text-center text-base sm:text-sm tabular-nums"
               />
             </div>
           </div>
@@ -503,22 +497,27 @@ export function AiPromptGenerator({
                 Works with ChatGPT, Gemini, Claude, DeepSeek, or Perplexity.
               </p>
             </div>
-            <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center">
+            <div
+              className={cn(
+                "grid gap-2 sm:flex sm:items-center",
+                onGoToPaste ? "grid-cols-2" : "grid-cols-1"
+              )}
+            >
               <Button
                 type="button"
                 variant="brand"
                 onClick={() => void handleCopyPrompt()}
-                className="min-h-[44px] sm:min-h-[40px] w-full sm:w-auto rounded-full px-5"
+                className="min-h-[44px] sm:min-h-[40px] w-full sm:w-auto rounded-full px-4"
               >
                 {copied ? (
                   <>
-                    <Check className="h-4 w-4" aria-hidden="true" />
-                    Copied prompt
+                    <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">Copied</span>
                   </>
                 ) : (
                   <>
-                    <Copy className="h-4 w-4" aria-hidden="true" />
-                    Copy AI Prompt
+                    <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">Copy Prompt</span>
                   </>
                 )}
               </Button>
@@ -529,7 +528,7 @@ export function AiPromptGenerator({
                   onClick={onGoToPaste}
                   className="min-h-[44px] sm:min-h-[40px] w-full sm:w-auto rounded-full px-4"
                 >
-                  Paste AI output
+                  <span className="truncate">Paste Output</span>
                 </Button>
               ) : null}
             </div>
@@ -565,46 +564,53 @@ export function AiPromptGenerator({
             {promptText}
           </pre>
 
-          {/* Sample files & quick try */}
-          <div className="flex flex-col gap-3 rounded-[14px] border border-border bg-card p-3.5 sm:flex-row sm:items-center sm:justify-between">
+          {/* Sample files & quick try — symmetric full-width grid with zero orphan space */}
+          <div className="space-y-3 rounded-[14px] border border-border bg-card p-3.5">
             <div className="min-w-0">
               <p className="text-xs font-semibold text-foreground">
                 Sample files &amp; format templates
               </p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 Download, copy, or load a verified sample directly to test the import flow.
               </p>
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+            <div
+              className={cn(
+                "grid gap-2",
+                onLoadSample
+                  ? "grid-cols-2 sm:grid-cols-4"
+                  : "grid-cols-3"
+              )}
+            >
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => void handleDownloadSampleJson()}
-                className="min-h-[40px] sm:min-h-[34px] rounded-full text-xs justify-center"
+                className="min-h-[42px] sm:min-h-[36px] w-full rounded-full px-3 text-xs justify-center"
               >
                 <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                Sample JSON
+                <span className="truncate">Sample JSON</span>
               </Button>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => void handleDownloadSampleCsv()}
-                className="min-h-[40px] sm:min-h-[34px] rounded-full text-xs justify-center"
+                className="min-h-[42px] sm:min-h-[36px] w-full rounded-full px-3 text-xs justify-center"
               >
                 <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                Sample CSV
+                <span className="truncate">Sample CSV</span>
               </Button>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => void handleCopySampleJson()}
-                className="min-h-[40px] sm:min-h-[34px] rounded-full text-xs justify-center"
+                className="min-h-[42px] sm:min-h-[36px] w-full rounded-full px-3 text-xs justify-center"
               >
                 <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                Copy JSON
+                <span className="truncate">Copy JSON</span>
               </Button>
               {onLoadSample ? (
                 <Button
@@ -612,101 +618,13 @@ export function AiPromptGenerator({
                   variant="soft"
                   size="sm"
                   onClick={() => onLoadSample(SAMPLE_UNIVERSAL_REVIEWER_JSON, "json")}
-                  className="min-h-[40px] sm:min-h-[34px] rounded-full text-xs justify-center"
+                  className="min-h-[42px] sm:min-h-[36px] w-full rounded-full px-3 text-xs justify-center"
                 >
                   <FileCode2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  Try sample
+                  <span className="truncate">Try sample</span>
                 </Button>
               ) : null}
             </div>
-          </div>
-
-          {/* Collapsible Format Documentation */}
-          <div className="rounded-[16px] border border-border overflow-hidden">
-            <button
-              type="button"
-              onClick={() => setDocsOpen((prev) => !prev)}
-              aria-expanded={docsOpen}
-              className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm font-medium text-foreground hover:bg-surface-subtle transition-colors cursor-pointer min-h-[48px]"
-            >
-              <span className="inline-flex items-center gap-2 min-w-0">
-                <BookOpen className="h-4 w-4 text-brand shrink-0" aria-hidden="true" />
-                <span className="break-words">
-                  Format Documentation (JSON v{UNIVERSAL_REVIEWER_SCHEMA_VERSION}, CSV, TXT)
-                </span>
-              </span>
-              {docsOpen ? (
-                <ChevronUp className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />
-              ) : (
-                <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />
-              )}
-            </button>
-
-            {docsOpen ? (
-              <div className="border-t border-border bg-surface-subtle/50 p-4 space-y-4 text-xs">
-                <div className="space-y-2">
-                  <p className="font-semibold text-foreground">
-                    1. Folionz Universal JSON Schema (v{UNIVERSAL_REVIEWER_SCHEMA_VERSION})
-                  </p>
-                  <div className="overflow-x-auto rounded-[12px] border border-border bg-card">
-                    <table className="w-full text-left border-collapse">
-                      <thead>
-                        <tr className="border-b border-border bg-surface-subtle/70 text-[11px] uppercase tracking-wide text-muted-foreground">
-                          <th className="px-3 py-2 font-semibold">Field</th>
-                          <th className="px-3 py-2 font-semibold">Type</th>
-                          <th className="px-3 py-2 font-semibold">Description</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border">
-                        {SCHEMA_DOCUMENTATION_FIELDS.map((field) => (
-                          <tr key={field.name}>
-                            <td className="px-3 py-2 font-mono text-foreground whitespace-nowrap">
-                              {field.name}
-                              {field.required ? (
-                                <span className="ml-1 text-destructive-text">*</span>
-                              ) : null}
-                            </td>
-                            <td className="px-3 py-2 font-mono text-muted-foreground whitespace-nowrap">
-                              {field.type}
-                            </td>
-                            <td className="px-3 py-2 text-muted-foreground leading-relaxed">
-                              {field.description}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <p className="font-semibold text-foreground">
-                      2. CSV Format
-                    </p>
-                    <p className="text-muted-foreground leading-relaxed">
-                      Include <code className="font-mono text-foreground">question</code> and{" "}
-                      <code className="font-mono text-foreground">answer</code> headers, plus optional{" "}
-                      <code className="font-mono text-foreground">distractor_1</code>,{" "}
-                      <code className="font-mono text-foreground">distractor_2</code>,{" "}
-                      <code className="font-mono text-foreground">distractor_3</code>,{" "}
-                      <code className="font-mono text-foreground">explanation</code>,{" "}
-                      <code className="font-mono text-foreground">difficulty</code>, and{" "}
-                      <code className="font-mono text-foreground">source_reference</code>.
-                    </p>
-                  </div>
-
-                  <div className="space-y-1.5 min-w-0">
-                    <p className="font-semibold text-foreground">
-                      3. Structured Text (.txt or pasted Q&amp;A)
-                    </p>
-                    <pre className="rounded-[12px] border border-border bg-card p-3 font-mono text-[11px] leading-relaxed text-muted-foreground overflow-x-auto whitespace-pre-wrap break-words">
-                      {SAMPLE_UNIVERSAL_REVIEWER_TXT}
-                    </pre>
-                  </div>
-                </div>
-              </div>
-            ) : null}
           </div>
         </CardContent>
       </Card>

@@ -956,26 +956,28 @@ export function UniversalImportStudio() {
               setClipboardPasteHint(false);
             }}
           >
-            <TabsList className="grid w-full grid-cols-3 p-1 sm:inline-flex sm:w-auto">
+            <TabsList className="grid w-full grid-cols-3 gap-1 p-1 sm:inline-flex sm:w-auto">
               <TabsTrigger
                 value="upload"
-                className="min-h-[44px] sm:min-h-[36px] px-2.5 sm:px-4 gap-1.5 text-xs sm:text-sm"
+                className="min-h-[42px] sm:min-h-[36px] min-w-0 px-2 sm:px-4 gap-1.5 text-xs sm:text-sm justify-center"
               >
-                <FileUp className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">Upload File</span>
+                <FileUp className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" aria-hidden="true" />
+                <span className="truncate sm:hidden">Upload</span>
+                <span className="hidden sm:inline">Upload File</span>
               </TabsTrigger>
               <TabsTrigger
                 value="paste"
-                className="min-h-[44px] sm:min-h-[36px] px-2.5 sm:px-4 gap-1.5 text-xs sm:text-sm"
+                className="min-h-[42px] sm:min-h-[36px] min-w-0 px-2 sm:px-4 gap-1.5 text-xs sm:text-sm justify-center"
               >
-                <ClipboardPaste className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">Paste Text</span>
+                <ClipboardPaste className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" aria-hidden="true" />
+                <span className="truncate sm:hidden">Paste</span>
+                <span className="hidden sm:inline">Paste Text</span>
               </TabsTrigger>
               <TabsTrigger
                 value="prompt"
-                className="min-h-[44px] sm:min-h-[36px] px-2.5 sm:px-4 gap-1.5 text-xs sm:text-sm"
+                className="min-h-[42px] sm:min-h-[36px] min-w-0 px-2 sm:px-4 gap-1.5 text-xs sm:text-sm justify-center"
               >
-                <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" aria-hidden="true" />
                 <span className="truncate">AI Prompt</span>
               </TabsTrigger>
             </TabsList>
@@ -1016,16 +1018,16 @@ export function UniversalImportStudio() {
                   </p>
 
                   {/* Native <label htmlFor> guarantees reliable iOS Safari / Android WebView file chooser activation */}
-                  <div className="mt-5 flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:items-center sm:justify-center">
+                  <div className="mt-5 grid w-full grid-cols-2 gap-2 sm:inline-flex sm:w-auto sm:items-center sm:justify-center">
                     <label
                       htmlFor={fileInputId}
                       className={cn(
                         buttonVariants({ variant: "brand" }),
-                        "min-h-[48px] sm:min-h-[44px] w-full sm:w-auto rounded-full px-6 cursor-pointer"
+                        "min-h-[44px] w-full sm:w-auto rounded-full px-4 sm:px-6 cursor-pointer justify-center"
                       )}
                     >
                       <FileUp className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>Browse Files</span>
+                      <span className="truncate">Browse Files</span>
                     </label>
                     <Button
                       type="button"
@@ -1033,9 +1035,9 @@ export function UniversalImportStudio() {
                       onClick={() =>
                         handleLoadSample(SAMPLE_UNIVERSAL_REVIEWER_JSON, "json")
                       }
-                      className="min-h-[44px] w-full sm:w-auto rounded-full px-4"
+                      className="min-h-[44px] w-full sm:w-auto rounded-full px-4 justify-center"
                     >
-                      Try sample JSON
+                      <span className="truncate">Try sample</span>
                     </Button>
                   </div>
 
@@ -1212,39 +1214,44 @@ export function UniversalImportStudio() {
                 ) : null}
 
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-xs text-muted-foreground mr-1">
-                      Load sample:
+                  <div
+                    className={cn(
+                      "grid w-full gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center",
+                      pasteText.trim() ? "grid-cols-4" : "grid-cols-3"
+                    )}
+                  >
+                    <span className="hidden sm:inline text-xs text-muted-foreground mr-1">
+                      Sample:
                     </span>
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
                       onClick={() => setPasteText(SAMPLE_UNIVERSAL_REVIEWER_JSON)}
-                      className="min-h-[38px] sm:min-h-[32px] rounded-full text-xs"
+                      className="min-h-[40px] sm:min-h-[32px] w-full sm:w-auto rounded-full px-2.5 text-xs justify-center"
                     >
-                      <FileCode2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      JSON
+                      <FileCode2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span>JSON</span>
                     </Button>
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
                       onClick={() => setPasteText(SAMPLE_UNIVERSAL_REVIEWER_CSV)}
-                      className="min-h-[38px] sm:min-h-[32px] rounded-full text-xs"
+                      className="min-h-[40px] sm:min-h-[32px] w-full sm:w-auto rounded-full px-2.5 text-xs justify-center"
                     >
-                      <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
-                      CSV
+                      <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span>CSV</span>
                     </Button>
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
                       onClick={() => setPasteText(SAMPLE_UNIVERSAL_REVIEWER_TXT)}
-                      className="min-h-[38px] sm:min-h-[32px] rounded-full text-xs"
+                      className="min-h-[40px] sm:min-h-[32px] w-full sm:w-auto rounded-full px-2.5 text-xs justify-center"
                     >
-                      <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-                      Text
+                      <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span>Text</span>
                     </Button>
                     {pasteText.trim() ? (
                       <Button
@@ -1259,10 +1266,10 @@ export function UniversalImportStudio() {
                           clearSmartImportDraft(userId);
                           setRestoredDraftBanner(false);
                         }}
-                        className="min-h-[38px] sm:min-h-[32px] rounded-full text-xs text-muted-foreground"
+                        className="min-h-[40px] sm:min-h-[32px] w-full sm:w-auto rounded-full px-2.5 text-xs text-muted-foreground justify-center"
                       >
-                        <X className="h-3.5 w-3.5" aria-hidden="true" />
-                        Clear
+                        <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>Clear</span>
                       </Button>
                     ) : null}
                   </div>
@@ -1376,8 +1383,8 @@ export function UniversalImportStudio() {
                 </Button>
               </div>
 
-              {/* Direct Study Mode Launch Cards */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {/* Direct Study Mode Launch Cards — 2x2 on mobile/tablet, 4x1 on desktop */}
+              <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
                 <Link
                   href={`/flashcards?topic=${completedImport.topicId}`}
                   className="group flex flex-col justify-between rounded-[18px] border border-border bg-surface-subtle/60 p-4 transition-colors hover:border-brand/45 hover:bg-brand-soft/35 min-h-[112px]"
