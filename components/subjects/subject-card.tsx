@@ -6,6 +6,7 @@ import { ArrowRight, MoreHorizontal } from "lucide-react";
 import {
   DeleteIcon,
   EditIcon,
+  FOLION_ICON_TONES,
   PracticeQuizIcon,
   QuestionsIcon,
   ReviewersIcon,
@@ -218,30 +219,45 @@ export function SubjectCard({
         >
           <div
             className={cn(
-              "flex items-center gap-3.5 text-xs tabular-nums",
-              hasCover ? "text-white/85" : "text-muted-foreground"
+              "flex items-center gap-3.5 text-[13px] font-medium tabular-nums",
+              hasCover ? "text-white/95" : "text-foreground/85"
             )}
           >
-            <span className="inline-flex items-center gap-1">
+            <span
+              title={`${reviewerCount} ${reviewerCount === 1 ? "note" : "notes"}`}
+              className="inline-flex items-center gap-1.5"
+            >
               <ReviewersIcon
                 className={cn(
-                  "h-3.5 w-3.5",
-                  hasCover ? "text-white/70" : "text-subtle-foreground"
+                  "h-[18px] w-[18px]",
+                  hasCover
+                    ? "text-indigo-300 drop-shadow-[0_1px_3px_rgba(0,0,0,0.45)]"
+                    : FOLION_ICON_TONES.reviewers
                 )}
                 aria-hidden="true"
               />
-              {reviewerCount} {reviewerCount === 1 ? "note" : "notes"}
+              <span>{reviewerCount}</span>
+              <span className="sr-only">
+                {reviewerCount === 1 ? "note" : "notes"}
+              </span>
             </span>
-            <span className="inline-flex items-center gap-1">
+            <span
+              title={`${questionCount} ${questionCount === 1 ? "question" : "questions"}`}
+              className="inline-flex items-center gap-1.5"
+            >
               <QuestionsIcon
                 className={cn(
-                  "h-3.5 w-3.5",
-                  hasCover ? "text-white/70" : "text-subtle-foreground"
+                  "h-[18px] w-[18px]",
+                  hasCover
+                    ? "text-sky-300 drop-shadow-[0_1px_3px_rgba(0,0,0,0.45)]"
+                    : FOLION_ICON_TONES.questions
                 )}
                 aria-hidden="true"
               />
-              {questionCount}{" "}
-              {questionCount === 1 ? "question" : "questions"}
+              <span>{questionCount}</span>
+              <span className="sr-only">
+                {questionCount === 1 ? "question" : "questions"}
+              </span>
             </span>
           </div>
 
