@@ -47,7 +47,6 @@ const LANGUAGE_PRESETS = [
   "English",
   "Tagalog / Filipino",
   "Taglish (English + Filipino)",
-  "Spanish",
 ] as const;
 
 interface AiPromptGeneratorProps {
@@ -65,18 +64,19 @@ export function AiPromptGenerator({
   onLoadSample,
   onGoToPaste,
 }: AiPromptGeneratorProps) {
-  const [config, setConfig] = React.useState<AiPromptConfig>(() => ({
-    ...DEFAULT_AI_PROMPT_CONFIG,
-    ...initialConfig,
-    subjectHint: initialConfig?.subjectHint ?? defaultSubjectHint,
-  }));
-  const [customLanguage, setCustomLanguage] = React.useState(
-    () =>
-      Boolean(
-        initialConfig?.language &&
-          !(LANGUAGE_PRESETS as readonly string[]).includes(initialConfig.language)
-      )
-  );
+  const [config, setConfig] = React.useState<AiPromptConfig>(() => {
+    const initialLang = initialConfig?.language;
+    const safeLang =
+      initialLang && (LANGUAGE_PRESETS as readonly string[]).includes(initialLang)
+        ? initialLang
+        : DEFAULT_AI_PROMPT_CONFIG.language;
+    return {
+      ...DEFAULT_AI_PROMPT_CONFIG,
+      ...initialConfig,
+      language: safeLang,
+      subjectHint: initialConfig?.subjectHint ?? defaultSubjectHint,
+    };
+  });
   const [copied, setCopied] = React.useState(false);
   const [manualCopyHint, setManualCopyHint] = React.useState(false);
   const copyTimerRef = React.useRef<number | null>(null);
@@ -318,58 +318,27 @@ export function AiPromptGenerator({
             {/* Reviewer language */}
             <div className="space-y-2">
               <Label htmlFor="ai-prompt-language">Reviewer language</Label>
-              {!customLanguage ? (
-                <Select
-                  value={
-                    (LANGUAGE_PRESETS as readonly string[]).includes(config.language)
-                      ? config.language
-                      : "__custom__"
-                  }
-                  onValueChange={(val) => {
-                    if (val === "__custom__") {
-                      setCustomLanguage(true);
-                      return;
-                    }
-                    updateConfig((prev) => ({ ...prev, language: val }));
-                  }}
-                >
-                  <SelectTrigger id="ai-prompt-language" className="h-11 sm:h-10 text-base sm:text-sm">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {LANGUAGE_PRESETS.map((lang) => (
-                      <SelectItem key={lang} value={lang}>
-                        {lang}
-                      </SelectItem>
-                    ))}
-                    <SelectItem value="__custom__">Other language...</SelectItem>
-                  </SelectContent>
-                </Select>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <Input
-                    id="ai-prompt-language"
-                    value={config.language}
-                    onChange={(e) =>
-                      updateConfig((prev) => ({ ...prev, language: e.target.value }))
-                    }
-                    placeholder="e.g., Japanese, French, Cebuano..."
-                    className="h-11 sm:h-10 text-base sm:text-sm"
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setCustomLanguage(false);
-                      updateConfig((prev) => ({ ...prev, language: "English" }));
-                    }}
-                    className="min-h-[44px] sm:min-h-[36px] shrink-0"
-                  >
-                    Presets
-                  </Button>
-                </div>
-              )}
+              <Select
+                value={
+                  (LANGUAGE_PRESETS as readonly string[]).includes(config.language)
+                    ? config.language
+                    : LANGUAGE_PRESETS[0]
+                }
+                onValueChange={(val) =>
+                  updateConfig((prev) => ({ ...prev, language: val }))
+                }
+              >
+                <SelectTrigger id="ai-prompt-language" className="h-11 sm:h-10 text-base sm:text-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {LANGUAGE_PRESETS.map((lang) => (
+                    <SelectItem key={lang} value={lang}>
+                      {lang}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             {/* Source coverage */}
