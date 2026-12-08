@@ -314,8 +314,8 @@ export function SubjectColorField({
         >
           <DialogHeader className="min-w-0 pr-8">
             <DialogTitle>Subject color</DialogTitle>
-            <DialogDescription>
-              Drag to pick any shade or tap a quick accent. Optional.
+            <DialogDescription className="sr-only">
+              Choose an optional color for this subject.
             </DialogDescription>
           </DialogHeader>
 
