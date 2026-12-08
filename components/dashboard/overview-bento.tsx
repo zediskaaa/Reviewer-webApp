@@ -490,9 +490,9 @@ export function OverviewBento() {
       {/* Row 3: Subject Overview (max 3, recency-prioritized) + Recently Opened (max 3) */}
       <section aria-label="Subjects and recent notes" className={cn("grid grid-cols-1 lg:grid-cols-12", CARD_GRID_GAP_CLASS)}>
         <Card className="lg:col-span-7 flex flex-col">
-          <CardHeader className="flex-row items-center justify-between gap-2 space-y-0 pb-3.5">
+          <CardHeader className="flex-row flex-wrap items-center justify-between gap-x-2 gap-y-1.5 space-y-0 pb-3.5">
             <div className="flex items-center gap-2 min-w-0">
-              <CardTitle className="truncate text-lg font-semibold">
+              <CardTitle className="whitespace-nowrap text-base sm:text-lg font-semibold">
                 Subject overview
               </CardTitle>
               {subjectOverviewPreview.remainingCount > 0 ? (
@@ -502,9 +502,16 @@ export function OverviewBento() {
                 </span>
               ) : null}
             </div>
-            <Button asChild variant="ghost" size="sm" className="shrink-0">
-              <Link href="/subjects" prefetch={false}>
-                Manage subjects
+            <Button
+              asChild
+              variant="ghost"
+              size="sm"
+              className="shrink-0 px-2.5 text-xs sm:px-3 sm:text-sm"
+            >
+              <Link href="/subjects" prefetch={false} aria-label="Manage subjects">
+                <span>
+                  Manage<span className="hidden sm:inline"> subjects</span>
+                </span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </Button>
@@ -599,9 +606,9 @@ export function OverviewBento() {
         </Card>
 
         <Card className="lg:col-span-5 flex flex-col">
-          <CardHeader className="flex-row items-center justify-between gap-2 space-y-0 pb-3.5">
+          <CardHeader className="flex-row flex-wrap items-center justify-between gap-x-2 gap-y-1.5 space-y-0 pb-3.5">
             <div className="flex items-center gap-2 min-w-0">
-              <CardTitle className="truncate text-lg font-semibold">
+              <CardTitle className="whitespace-nowrap text-base sm:text-lg font-semibold">
                 Recently opened
               </CardTitle>
               {recentReviewersPreview.remainingCount > 0 ? (
@@ -611,7 +618,12 @@ export function OverviewBento() {
                 </span>
               ) : null}
             </div>
-            <Button asChild variant="ghost" size="sm" className="shrink-0">
+            <Button
+              asChild
+              variant="ghost"
+              size="sm"
+              className="shrink-0 px-2.5 text-xs sm:px-3 sm:text-sm"
+            >
               <Link href="/reviewers" prefetch={false}>
                 All notes
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
