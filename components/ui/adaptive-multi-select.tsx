@@ -5,6 +5,7 @@ import { Dialog as DialogPrimitive } from "radix-ui";
 import { Check, ChevronDown, ChevronRight, Minus, X } from "lucide-react";
 import { SearchIcon } from "@/components/icons/folion-icons";
 import { useBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
+import { useSheetDragDismiss } from "@/hooks/use-sheet-drag-dismiss";
 import { useSuppressFloatingDock } from "@/components/providers/workspace-provider";
 import { notifyFloatingLayerOpened } from "@/lib/ui/floating-dismiss";
 import {
@@ -123,6 +124,11 @@ export function AdaptiveMultiSelect({
   }, [value]);
 
   useBackNavigationLayer(open, handleCloseCancel);
+
+  const { sheetRef, overlayRef, isDragging, handleProps } = useSheetDragDismiss({
+    open,
+    onDismiss: handleCloseCancel,
+  });
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (nextOpen) {
@@ -397,21 +403,37 @@ export function AdaptiveMultiSelect({
         </DialogPrimitive.Trigger>
 
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="folio-sheet-overlay fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]" />
+          <DialogPrimitive.Overlay
+            ref={overlayRef}
+            className="folio-sheet-overlay fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]"
+          />
 
           <DialogPrimitive.Content
+            ref={sheetRef}
             aria-describedby={undefined}
             className="folio-adaptive-sheet fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-[24px] border-t border-border bg-card text-card-foreground shadow-2xl md:inset-x-auto md:bottom-auto md:left-1/2 md:top-1/2 md:max-h-[min(78dvh,620px)] md:w-[min(92vw,520px)] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[22px] md:border"
           >
-            {/* Mobile Grab Handle */}
+            {/* Mobile Interactive Grab Handle (hold & drag down to dismiss) */}
             <div
+              data-sheet-handle="true"
               aria-hidden="true"
-              className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-border-strong/70 md:hidden"
-            />
+              {...handleProps}
+              className="flex w-full shrink-0 cursor-grab touch-none select-none items-center justify-center pt-3 pb-1.5 active:cursor-grabbing md:hidden"
+            >
+              <span
+                className={cn(
+                  "h-1.5 rounded-full transition-[width,background-color] duration-150",
+                  isDragging ? "w-12 bg-brand/70" : "w-10 bg-border-strong/75"
+                )}
+              />
+            </div>
 
             {/* Sticky Header: Title + Close + Local Search + Bulk Actions */}
-            <div className="shrink-0 space-y-3 border-b border-border px-4 pt-3 pb-3.5 sm:px-5 sm:pt-4">
-              <div className="flex items-center justify-between gap-2">
+            <div className="shrink-0 space-y-3 border-b border-border px-4 pt-1.5 pb-3.5 sm:px-5 sm:pt-4">
+              <div
+                {...handleProps}
+                className="flex items-center justify-between gap-2 touch-none md:touch-auto"
+              >
                 <DialogPrimitive.Title className="text-base font-semibold tracking-tight text-foreground">
                   {sheetTitle}
                 </DialogPrimitive.Title>

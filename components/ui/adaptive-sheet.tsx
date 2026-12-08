@@ -4,6 +4,7 @@ import * as React from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { X } from "lucide-react";
 import { useBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
+import { useSheetDragDismiss } from "@/hooks/use-sheet-drag-dismiss";
 import { useSuppressFloatingDock } from "@/components/providers/workspace-provider";
 import { notifyFloatingLayerOpened } from "@/lib/ui/floating-dismiss";
 import { cn } from "@/lib/utils";
@@ -61,6 +62,10 @@ export function AdaptiveSheet({
     }
   }, [open, sheetLayerId]);
 
+  const handleDismiss = React.useCallback(() => {
+    onOpenChange(false);
+  }, [onOpenChange]);
+
   const handleBackClose = React.useCallback(() => {
     onOpenChange(false);
     return "close" as const;
@@ -68,11 +73,20 @@ export function AdaptiveSheet({
 
   useBackNavigationLayer(open, handleBackClose);
 
+  const { sheetRef, overlayRef, isDragging, handleProps } = useSheetDragDismiss({
+    open,
+    onDismiss: handleDismiss,
+  });
+
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="folio-sheet-overlay fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]" />
+        <DialogPrimitive.Overlay
+          ref={overlayRef}
+          className="folio-sheet-overlay fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]"
+        />
         <DialogPrimitive.Content
+          ref={sheetRef}
           className={cn(
             "folio-adaptive-sheet fixed z-50 flex flex-col overflow-hidden border border-border bg-card shadow-2xl focus:outline-none",
             // Mobile: bottom sheet
@@ -83,17 +97,27 @@ export function AdaptiveSheet({
             className
           )}
         >
-          {/* Mobile drag affordance pill */}
+          {/* Mobile interactive drag handle (hold & drag down to dismiss) */}
           <div
+            data-sheet-handle="true"
             aria-hidden="true"
-            className="flex justify-center pt-2.5 pb-0.5 md:hidden"
+            {...handleProps}
+            className="flex w-full shrink-0 cursor-grab touch-none select-none items-center justify-center pt-3 pb-2 active:cursor-grabbing md:hidden"
           >
-            <span className="h-1 w-10 rounded-full bg-border-strong/75" />
+            <span
+              className={cn(
+                "h-1.5 rounded-full transition-[width,background-color] duration-150",
+                isDragging ? "w-12 bg-brand/70" : "w-10 bg-border-strong/80"
+              )}
+            />
           </div>
 
-          {/* Sticky header */}
-          <div className="shrink-0 space-y-2.5 border-b border-border px-4 pb-3 pt-2.5 md:px-5 md:pt-4">
-            <div className="flex items-start justify-between gap-3">
+          {/* Sticky header (header title row also supports drag-down on mobile) */}
+          <div className="shrink-0 space-y-2.5 border-b border-border px-4 pb-3 pt-1.5 md:px-5 md:pt-4">
+            <div
+              {...handleProps}
+              className="flex items-start justify-between gap-3 touch-none md:touch-auto"
+            >
               <div className="min-w-0">
                 <DialogPrimitive.Title className="text-base font-semibold tracking-tight text-foreground">
                   {title}

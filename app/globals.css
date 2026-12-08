@@ -660,6 +660,19 @@
   animation: folio-bottom-sheet-out 210ms cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 
+.folio-adaptive-sheet[data-sheet-gesture="dragging"],
+.folio-adaptive-sheet[data-sheet-gesture="settling"],
+.folio-adaptive-sheet[data-sheet-gesture="dismissing"] {
+  animation: none !important;
+  will-change: transform;
+}
+
+.folio-sheet-overlay[data-sheet-gesture="dragging"],
+.folio-sheet-overlay[data-sheet-gesture="settling"],
+.folio-sheet-overlay[data-sheet-gesture="dismissing"] {
+  animation: none !important;
+}
+
 @media (min-width: 768px) {
   .folio-adaptive-sheet[data-state="open"] {
     animation: folio-dialog-in 200ms var(--ease-standard) both;
