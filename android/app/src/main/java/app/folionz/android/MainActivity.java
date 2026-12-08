@@ -17,6 +17,7 @@ import android.graphics.Matrix;
 import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Shader;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -78,6 +79,9 @@ public class MainActivity extends BridgeActivity {
     private AnimatorSet introPresentationAnimator;
     private long launchOverlayShownAtMs = 0L;
     private boolean launchOverlayDismissed = false;
+    // Holds the OS splash on screen until the native logo overlay has actually drawn,
+    // so there is never a gap (black/blank frame) between the two.
+    private volatile boolean nativeIntroDrawn = false;
     private boolean isWarmProcessLaunch = false;
     private boolean currentDarkMode = false;
     private volatile int lastTopSafeInsetPx = 0;
@@ -90,7 +94,15 @@ public class MainActivity extends BridgeActivity {
         // Install Android 12+ SplashScreen before super.onCreate so the system splash
         // hands off directly to MainActivity with zero intermediate black/blank frame.
         SplashScreen splashScreen = SplashScreen.installSplashScreen(this);
-        splashScreen.setOnExitAnimationListener(splashScreenView -> splashScreenView.remove());
+        splashScreen.setKeepOnScreenCondition(() -> !nativeIntroDrawn);
+        splashScreen.setOnExitAnimationListener(splashScreenView -> {
+            splashScreenView.remove();
+            WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+            applySurfaceTheme(this.currentDarkMode);
+            if (this.webContainerView != null) {
+                ViewCompat.requestApplyInsets(this.webContainerView);
+            }
+        });
 
         // Seed the first-party app-shell cookie before WebView loads so the server
         // routes directly to Sign In / Workspace without flashing the landing page.
@@ -312,12 +324,20 @@ public class MainActivity extends BridgeActivity {
      * Synchronizes Window, WebView, host container, launch overlay, and system bar icon
      * luminance atomically so the WebView never exposes an unintended dark or white flash.
      */
+    @SuppressWarnings("deprecation")
     private void applySurfaceTheme(boolean isDark) {
         this.currentDarkMode = isDark;
         int bgColor = isDark ? DARK_SURFACE_BG : LIGHT_SURFACE_BG;
 
         View decorView = getWindow().getDecorView();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            decorView.setForceDarkAllowed(false);
+        }
         decorView.setBackgroundColor(bgColor);
+        if (Build.VERSION.SDK_INT < 35) {
+            getWindow().setStatusBarColor(bgColor);
+            getWindow().setNavigationBarColor(bgColor);
+        }
 
         View contentRoot = findViewById(android.R.id.content);
         if (contentRoot != null) {
@@ -327,6 +347,9 @@ public class MainActivity extends BridgeActivity {
             this.webContainerView.setBackgroundColor(bgColor);
         }
         if (this.appWebView != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                this.appWebView.setForceDarkAllowed(false);
+            }
             this.appWebView.setBackgroundColor(bgColor);
         }
         if (this.launchOverlay != null && !this.launchOverlayDismissed) {
@@ -388,6 +411,7 @@ public class MainActivity extends BridgeActivity {
     private void attachNativeBrandIntro(boolean isDark) {
         ViewGroup root = findViewById(android.R.id.content);
         if (root == null) {
+            nativeIntroDrawn = true;
             return;
         }
 
@@ -458,6 +482,24 @@ public class MainActivity extends BridgeActivity {
 
         root.addView(overlay);
         this.launchOverlay = overlay;
+
+        // Release the OS splash on the very next vsync once the overlay is laid out.
+        overlay.getViewTreeObserver().addOnPreDrawListener(
+            new android.view.ViewTreeObserver.OnPreDrawListener() {
+                @Override
+                public boolean onPreDraw() {
+                    overlay.getViewTreeObserver().removeOnPreDrawListener(this);
+                    nativeIntroDrawn = true;
+                    overlay.postInvalidateOnAnimation();
+                    return true;
+                }
+            }
+        );
+        // Safety: never keep the OS splash longer than 600ms even if pre-draw is skipped.
+        mainHandler.postDelayed(() -> {
+            nativeIntroDrawn = true;
+            overlay.postInvalidateOnAnimation();
+        }, 600L);
         this.logoCardFrame = logoCard;
         this.logoSweepView = sweepView;
         this.launchHaloView = halo;

@@ -274,6 +274,21 @@ describe("Android Capacitor project hardening & Play Store compliance invariants
     expect(splashDrawableXml).toContain("@drawable/folionz_splash_logo");
     expect(splashDrawableXml).not.toContain("<vector");
 
+    const splashWindowBgXml = readRepoFile(
+      "android/app/src/main/res/drawable/splash_window_background.xml"
+    );
+    expect(splashWindowBgXml).toContain("@color/folion_splash_bg");
+    expect(splashWindowBgXml).toContain("@drawable/folionz_splash_logo");
+
+    const stylesXml = readRepoFile("android/app/src/main/res/values/styles.xml");
+    expect(stylesXml).toContain("@drawable/splash_window_background");
+    expect(stylesXml).toContain("android:forceDarkAllowed");
+    expect(mainActivity).toContain("setKeepOnScreenCondition");
+    expect(mainActivity).toContain("setForceDarkAllowed(false)");
+
+    const proguardRules = readRepoFile("android/app/proguard-rules.pro");
+    expect(proguardRules).toContain("MainActivity$LogoLightingSweepView");
+
     const pwaSplashSrc = readRepoFile("components/mobile/app-launch-splash.tsx");
     expect(pwaSplashSrc).toContain("/icons/folionz-splash-logo.png");
     expect(pwaSplashSrc).not.toContain("PAGE_1_BACK_PATH");

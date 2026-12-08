@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Starting-window background: theme surface + centered official Folionz logo.
+     Painted by the OS from the very first frame (before any app code runs), so the
+     logo is visible immediately even on OEMs that skip the Android 12+ splash icon. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/folion_splash_bg" />
+    <item
+        android:width="120dp"
+        android:height="120dp"
+        android:gravity="center"
+        android:drawable="@drawable/folionz_splash_logo" />
+</layer-list>

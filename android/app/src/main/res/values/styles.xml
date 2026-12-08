@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Base application theme -->
     <style name="AppTheme" parent="Theme.AppCompat.DayNight.DarkActionBar">
         <item name="colorPrimary">@color/colorPrimary</item>
         <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
         <item name="colorAccent">@color/colorAccent</item>
+        <item name="android:forceDarkAllowed" tools:targetApi="29">false</item>
     </style>
 
     <!-- Main borderless app theme matching Folion's light & dark surfaces -->
@@ -15,6 +16,7 @@
         <item name="android:windowBackground">@color/folion_window_bg</item>
         <item name="android:statusBarColor">@color/folion_window_bg</item>
         <item name="android:navigationBarColor">@color/folion_window_bg</item>
+        <item name="android:forceDarkAllowed" tools:targetApi="29">false</item>
     </style>
 
     <!-- Android 12+ SplashScreen API with official Folion emblem -->
@@ -22,5 +24,10 @@
         <item name="windowSplashScreenBackground">@color/folion_splash_bg</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+        <!-- Fallback starting window (OEMs that bypass the SplashScreen icon) still shows the logo -->
+        <item name="android:windowBackground">@drawable/splash_window_background</item>
+        <item name="android:statusBarColor">@color/folion_splash_bg</item>
+        <item name="android:navigationBarColor">@color/folion_splash_bg</item>
+        <item name="android:forceDarkAllowed" tools:targetApi="29">false</item>
     </style>
 </resources>

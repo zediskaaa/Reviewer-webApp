@@ -1,9 +1,9 @@
 {
-  "versionName": "1.0.5",
-  "versionCode": 6,
-  "sizeBytes": 1232170,
-  "sha256": "64c0e4631e51a7afdb1b9e1af39ae7d4a44dbd68571ec8ab2b52ccb21d8e56c2",
-  "updatedAt": "2026-12-04T15:08:02.162Z",
-  "commitSha": "b68b3f2",
+  "versionName": "1.0.6",
+  "versionCode": 7,
+  "sizeBytes": 1233541,
+  "sha256": "9b0ec74999a1953f1c00ef8bd913b308dc84ccde8f1b253dc57ed9457e27048c",
+  "updatedAt": "2026-12-08T12:28:27.220Z",
+  "commitSha": "4f9a587",
   "fileName": "folion-android-latest.apk"
 }
