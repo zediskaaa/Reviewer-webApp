@@ -566,13 +566,24 @@ export function MemorizeWorkspace() {
 
       {/* Unfinished Session Resume Banner */}
       {activeSession ? (
-        <div className="rounded-[20px] border border-brand/30 bg-brand-soft/50 p-4 sm:p-5">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0 space-y-1">
+        <div className="relative rounded-[20px] border border-brand/30 bg-brand-soft/50 p-4 sm:p-5">
+          <Button
+            type="button"
+            variant="ghost"
+            size="iconSm"
+            aria-label="Discard active session"
+            title="Discard session"
+            onClick={() => handleUpdateSession(null)}
+            className="absolute right-2.5 top-2.5 h-8 w-8 rounded-full text-muted-foreground hover:bg-card/60 hover:text-foreground sm:right-3 sm:top-3"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </Button>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+            <div className="min-w-0 flex-1 space-y-1 pr-9 sm:pr-0">
               <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-brand-text">
                 Active session
               </p>
-              <p className="truncate text-base font-semibold text-foreground">
+              <p className="truncate text-base font-semibold text-foreground sm:pr-8">
                 {activeSession.sourceLabel}
               </p>
               <p className="text-xs text-muted-foreground tabular-nums">
@@ -589,25 +600,15 @@ export function MemorizeWorkspace() {
                   : ""}
               </p>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex shrink-0 justify-end sm:pt-7">
               <Button
                 type="button"
                 size="sm"
                 onClick={() => void handleResumeActiveSession()}
-                className="rounded-full px-4"
+                className="min-h-[38px] rounded-full px-4 sm:min-h-0"
               >
                 <Play className="h-3.5 w-3.5" aria-hidden="true" />
                 Resume
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="iconSm"
-                aria-label="Discard active session"
-                onClick={() => handleUpdateSession(null)}
-                className="h-9 w-9 rounded-full text-muted-foreground hover:text-foreground"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
               </Button>
             </div>
           </div>
