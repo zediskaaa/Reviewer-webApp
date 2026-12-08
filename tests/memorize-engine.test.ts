@@ -1108,6 +1108,7 @@ describe("Adaptive First Letter, Focused Mistake Practice, Assisted Bank & Sessi
       maskStrategy: "keywords",
       adaptiveFirstLetter: false,
       guidedAutoAdjust: true,
+      contentScope: "answer_only",
     });
     expect(getMemorizePreferences(userB)).toEqual(DEFAULT_MEMORIZE_PREFERENCES);
 

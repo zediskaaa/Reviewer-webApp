@@ -758,6 +758,13 @@ export function sanitizeMemorizePreferences(
       ? src.maskStrategy
       : DEFAULT_MEMORIZE_PREFERENCES.maskStrategy;
 
+  const validContentScope =
+    src.contentScope === "answer_only" ||
+    src.contentScope === "explanation_only" ||
+    src.contentScope === "answer_and_explanation"
+      ? src.contentScope
+      : DEFAULT_MEMORIZE_PREFERENCES.contentScope;
+
   return {
     smartShuffle:
       typeof src.smartShuffle === "boolean"
@@ -772,6 +779,7 @@ export function sanitizeMemorizePreferences(
       typeof src.guidedAutoAdjust === "boolean"
         ? src.guidedAutoAdjust
         : DEFAULT_MEMORIZE_PREFERENCES.guidedAutoAdjust,
+    contentScope: validContentScope,
   };
 }
 

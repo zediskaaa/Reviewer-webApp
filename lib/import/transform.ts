@@ -4,8 +4,13 @@ import {
   MAX_EXPLANATION_TEXT_LEN,
   MAX_TAGS_COUNT,
   REQUIRED_MC_DISTRACTORS,
+  cleanEducationalText,
+  sanitizeAcceptedAnswers,
+  sanitizeImportSequenceData,
   sanitizeImportedTags,
+  type ImportAnswerType,
   type ImportDifficulty,
+  type ImportSequenceData,
 } from "@/lib/import/schema";
 
 export interface NormalizedImportQuestion {
@@ -16,6 +21,9 @@ export interface NormalizedImportQuestion {
   difficulty: ImportDifficulty | "";
   sourceReference: string;
   tags: string[];
+  answerType?: ImportAnswerType | "";
+  acceptedAnswers?: string[];
+  sequence?: ImportSequenceData | null;
 }
 
 export interface UnifiedQuestionDbRow {
@@ -164,20 +172,54 @@ export function transformUniversalQuestionToDbRow(
   };
 }
 
-function escapeMarkdownText(text: string): string {
-  return text.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const ANSWER_TYPE_DISPLAY_LABELS: Record<ImportAnswerType, string> = {
+  single_word: "Single word",
+  short_phrase: "Short phrase",
+  numerical: "Numerical",
+  definition: "Definition",
+  long_explanation: "Long explanation",
+  enumeration: "Enumeration",
+  ordered_sequence: "Ordered sequence",
+  procedure: "Step-by-step procedure",
+  unordered_list: "Unordered list",
+};
+
+function safeMarkdownBodyText(text: string): string {
+  // Preserve math/scientific inequalities (`4°C <= 5°C`, `x < y`) intact while
+  // stripping any stray HTML tag fragments; MarkdownReader also enforces `skipHtml`.
+  return cleanEducationalText(text);
 }
 
 function headingSafeTitle(question: string, index: number): string {
-  const singleLine = question.replace(/\s*\n+\s*/g, " ").trim();
-  const safe = escapeMarkdownText(singleLine);
-  return `${index}. ${safe.slice(0, 180)}`;
+  const singleLine = safeMarkdownBodyText(question)
+    .replace(/\s*\n+\s*/g, " ")
+    .trim();
+  return `${index}. ${singleLine.slice(0, 180)}`;
+}
+
+function formatQuestionMetaLine(q: NormalizedImportQuestion): string {
+  const metaParts: string[] = [];
+  if (q.answerType && ANSWER_TYPE_DISPLAY_LABELS[q.answerType]) {
+    metaParts.push(`Type: ${ANSWER_TYPE_DISPLAY_LABELS[q.answerType]}`);
+  }
+  if (q.difficulty) {
+    metaParts.push(
+      `Difficulty: ${q.difficulty.charAt(0).toUpperCase()}${q.difficulty.slice(1)}`
+    );
+  }
+  if (q.sourceReference.trim()) {
+    metaParts.push(`Source: ${safeMarkdownBodyText(q.sourceReference.trim())}`);
+  }
+  return metaParts.join(" · ");
 }
 
 /**
- * Generates clean, XSS-safe Markdown study notes formatted with `###` question
- * headings so both the Reviewer Reader and Memorize (`extractMemorizeItemsFromReviewer`)
- * turn every imported Q&A item into an immediately study-ready section.
+ * Generates clean, XSS-safe, structurally separated Markdown study notes:
+ * - Reviewer description is rendered in a blockquote preamble separated by `---`
+ *   so Memorize NEVER treats reviewer metadata as an independent study question.
+ * - Each question cleanly separates `**Answer:**`, optional structured list items
+ *   (ordered `1.` or unordered `-`), optional `**Accepted variants:**`, explicit
+ *   `**Explanation:**`, and `*Difficulty / Source*` supplementary metadata.
  */
 export function buildImportedReviewerMarkdown(params: {
   title: string;
@@ -186,10 +228,16 @@ export function buildImportedReviewerMarkdown(params: {
   startNumber?: number;
 }): string {
   const lines: string[] = [];
-  const cleanDesc = params.description?.trim() ?? "";
+  const cleanDesc = safeMarkdownBodyText(params.description ?? "");
 
   if (cleanDesc) {
-    lines.push(escapeMarkdownText(cleanDesc));
+    const quotedDesc = cleanDesc
+      .split("\n")
+      .map((l) => `> ${l}`.trimEnd())
+      .join("\n");
+    lines.push(quotedDesc);
+    lines.push("");
+    lines.push("---");
     lines.push("");
   }
 
@@ -197,27 +245,36 @@ export function buildImportedReviewerMarkdown(params: {
 
   params.questions.forEach((q, idx) => {
     const number = startNum + idx;
+    const cleanAnswer = cleanEducationalText(q.answer, "answer");
+    const cleanExplanation = cleanEducationalText(q.explanation, "explanation");
+    const cleanSequence = sanitizeImportSequenceData(q.sequence);
+    const cleanVariants = sanitizeAcceptedAnswers(q.acceptedAnswers, cleanAnswer);
+    const metaLine = formatQuestionMetaLine(q);
+
     lines.push(`### ${headingSafeTitle(q.question, number)}`);
     lines.push("");
-    lines.push(`**Answer:** ${escapeMarkdownText(q.answer.trim())}`);
+    lines.push(`**Answer:** ${cleanAnswer}`);
 
-    if (q.explanation.trim()) {
+    if (cleanSequence && cleanSequence.items.length >= 2) {
       lines.push("");
-      lines.push(escapeMarkdownText(q.explanation.trim()));
+      cleanSequence.items.forEach((step, stepIdx) => {
+        lines.push(cleanSequence.ordered ? `${stepIdx + 1}. ${step}` : `- ${step}`);
+      });
     }
 
-    const metaParts: string[] = [];
-    if (q.difficulty) {
-      metaParts.push(
-        `Difficulty: ${q.difficulty.charAt(0).toUpperCase()}${q.difficulty.slice(1)}`
-      );
-    }
-    if (q.sourceReference.trim()) {
-      metaParts.push(`Source: ${escapeMarkdownText(q.sourceReference.trim())}`);
-    }
-    if (metaParts.length > 0) {
+    if (cleanVariants.length > 0) {
       lines.push("");
-      lines.push(`*${metaParts.join(" · ")}*`);
+      lines.push(`**Accepted variants:** ${cleanVariants.join(" | ")}`);
+    }
+
+    if (cleanExplanation) {
+      lines.push("");
+      lines.push(`**Explanation:** ${cleanExplanation}`);
+    }
+
+    if (metaLine) {
+      lines.push("");
+      lines.push(`*${metaLine}*`);
     }
 
     lines.push("");
@@ -240,7 +297,13 @@ function buildAppendedRichTextNodes(
   ];
 
   questions.forEach((q, idx) => {
-    const headingText = `${idx + 1}. ${q.question.replace(/\s*\n+\s*/g, " ").trim().slice(0, 180)}`;
+    const cleanAnswer = cleanEducationalText(q.answer, "answer");
+    const cleanExplanation = cleanEducationalText(q.explanation, "explanation");
+    const cleanSequence = sanitizeImportSequenceData(q.sequence);
+    const cleanVariants = sanitizeAcceptedAnswers(q.acceptedAnswers, cleanAnswer);
+    const metaLine = formatQuestionMetaLine(q);
+
+    const headingText = `${idx + 1}. ${safeMarkdownBodyText(q.question).replace(/\s*\n+\s*/g, " ").trim().slice(0, 180)}`;
     nodes.push({
       type: "heading",
       attrs: { level: 3 },
@@ -250,22 +313,48 @@ function buildAppendedRichTextNodes(
       type: "paragraph",
       content: [
         { type: "text", text: "Answer: ", marks: [{ type: "bold" }] },
-        { type: "text", text: q.answer.trim() },
+        { type: "text", text: cleanAnswer },
       ],
     });
-    if (q.explanation.trim()) {
+    if (cleanSequence && cleanSequence.items.length >= 2) {
       nodes.push({
-        type: "paragraph",
-        content: [{ type: "text", text: q.explanation.trim() }],
+        type: cleanSequence.ordered ? "orderedList" : "bulletList",
+        content: cleanSequence.items.map((step) => ({
+          type: "listItem",
+          content: [
+            {
+              type: "paragraph",
+              content: [{ type: "text", text: step }],
+            },
+          ],
+        })),
       });
     }
-    if (q.sourceReference.trim()) {
+    if (cleanVariants.length > 0) {
+      nodes.push({
+        type: "paragraph",
+        content: [
+          { type: "text", text: "Accepted variants: ", marks: [{ type: "bold" }] },
+          { type: "text", text: cleanVariants.join(" | ") },
+        ],
+      });
+    }
+    if (cleanExplanation) {
+      nodes.push({
+        type: "paragraph",
+        content: [
+          { type: "text", text: "Explanation: ", marks: [{ type: "bold" }] },
+          { type: "text", text: cleanExplanation },
+        ],
+      });
+    }
+    if (metaLine) {
       nodes.push({
         type: "paragraph",
         content: [
           {
             type: "text",
-            text: `Source: ${q.sourceReference.trim()}`,
+            text: metaLine,
             marks: [{ type: "italic" }],
           },
         ],
@@ -286,7 +375,7 @@ export function appendImportedContentToReviewer(params: {
   sectionTitle: string;
   questions: readonly NormalizedImportQuestion[];
 }): { content: string; content_json: RichTextDoc | null } {
-  const heading = params.sectionTitle.trim() || "Imported Question Bank";
+  const heading = safeMarkdownBodyText(params.sectionTitle) || "Imported Question Bank";
   const appendedMd = buildImportedReviewerMarkdown({
     title: heading,
     questions: params.questions,
@@ -294,8 +383,8 @@ export function appendImportedContentToReviewer(params: {
 
   const baseContent = params.existingContent.trimEnd();
   const nextContent = baseContent
-    ? `${baseContent}\n\n---\n\n## ${escapeMarkdownText(heading)}\n\n${appendedMd}`
-    : `## ${escapeMarkdownText(heading)}\n\n${appendedMd}`;
+    ? `${baseContent}\n\n---\n\n## ${heading}\n\n${appendedMd}`
+    : `## ${heading}\n\n${appendedMd}`;
 
   let nextJson: RichTextDoc | null = params.existingContentJson;
   if (

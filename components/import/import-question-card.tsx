@@ -147,6 +147,18 @@ export const ImportQuestionCard = React.memo(function ImportQuestionCard({
               {draft.difficulty}
             </Badge>
           ) : null}
+
+          {draft.answerType ? (
+            <Badge variant="outline" className="capitalize">
+              {draft.answerType.replace(/_/g, " ")}
+            </Badge>
+          ) : null}
+
+          {draft.sequence && draft.sequence.items.length >= 2 ? (
+            <Badge variant="brand">
+              {draft.sequence.ordered ? "Ordered" : "Any-order"} ({draft.sequence.items.length})
+            </Badge>
+          ) : null}
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 shrink-0">
@@ -235,6 +247,38 @@ export const ImportQuestionCard = React.memo(function ImportQuestionCard({
               )}
             </span>
           </div>
+
+          {draft.sequence && draft.sequence.items.length >= 2 ? (
+            <div className="rounded-[12px] border border-brand/25 bg-brand-soft/30 px-3 py-2 text-xs space-y-1">
+              <p className="font-semibold text-brand-text">
+                {draft.sequence.ordered
+                  ? "Sequence steps (order required):"
+                  : "Enumeration items (any order):"}
+              </p>
+              {draft.sequence.ordered ? (
+                <ol className="list-decimal pl-4 space-y-0.5 text-foreground/90">
+                  {draft.sequence.items.map((seqItem, idx) => (
+                    <li key={`seq-${idx}`}>{seqItem}</li>
+                  ))}
+                </ol>
+              ) : (
+                <ul className="list-disc pl-4 space-y-0.5 text-foreground/90">
+                  {draft.sequence.items.map((seqItem, idx) => (
+                    <li key={`seq-${idx}`}>{seqItem}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ) : null}
+
+          {draft.acceptedAnswers && draft.acceptedAnswers.length > 0 ? (
+            <p className="text-[11px] text-muted-foreground break-words">
+              <span className="font-semibold text-foreground/80">
+                Accepted variants:{" "}
+              </span>
+              {draft.acceptedAnswers.join(" · ")}
+            </p>
+          ) : null}
 
           {draft.distractors.some((d) => d.trim().length > 0) ? (
             <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">

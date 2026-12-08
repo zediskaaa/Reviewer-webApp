@@ -40,6 +40,8 @@ export interface TypeMemoryEvaluationResult {
   keywordDetails?: KeywordCheckDetail[];
   /** Explicit honesty note when using keyword-only checking */
   disclaimer?: string;
+  /** Present when an accepted answer variant matched better than the primary wording */
+  matchedVariant?: string;
   passed: boolean;
 }
 
@@ -78,15 +80,77 @@ function damerauLevenshtein(a: string, b: string): number {
   return dp[m]![n]!;
 }
 
+const SUBSCRIPT_SUPERSCRIPT_MAP: Record<string, string> = {
+  "₀": "0",
+  "₁": "1",
+  "₂": "2",
+  "₃": "3",
+  "₄": "4",
+  "₅": "5",
+  "₆": "6",
+  "₇": "7",
+  "₈": "8",
+  "₉": "9",
+  "⁰": "0",
+  "¹": "1",
+  "²": "2",
+  "³": "3",
+  "⁴": "4",
+  "⁵": "5",
+  "⁶": "6",
+  "⁷": "7",
+  "⁸": "8",
+  "⁹": "9",
+  "⁺": "+",
+  "⁻": "-",
+};
+
+const MATH_OPERATOR_RAW_RE = /^(?:<=|>=|!=|[<>=±])$/;
+
+/**
+ * Normalizes equivalent scientific, temperature, inequality, and formula formatting
+ * strictly for comparison while preserving unit distinctions (°C vs °F, mg vs g),
+ * numerical values, mathematical signs/inequalities (< vs >, <= vs >=), and terminology.
+ */
+export function normalizeEquivalentScientificFormatting(text: string): string {
+  let out = text
+    .replace(/[’`]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/[−]/g, "-")
+    .replace(/≤/g, " <= ")
+    .replace(/≥/g, " >= ")
+    .replace(/≠/g, " != ")
+    .replace(/<=/g, " <= ")
+    .replace(/>=/g, " >= ")
+    .replace(/!=/g, " != ");
+
+  // Convert Unicode subscript/superscript digits & ion signs (H₂O -> H2O, Na⁺ -> Na+)
+  out = out.replace(/[₀-₉⁰-⁹⁺⁻]/g, (ch) => SUBSCRIPT_SUPERSCRIPT_MAP[ch] ?? ch);
+
+  // Normalize temperature unit formatting while strictly distinguishing °C vs °F vs K
+  out = out
+    .replace(/(\d+(?:\.\d+)?)\s*(?:°\s*c\b|degrees?\s+celsius\b|degrees?\s+c\b|deg\.?\s*c\b)/gi, "$1°C")
+    .replace(/(\d+(?:\.\d+)?)\s*(?:°\s*f\b|degrees?\s+fahrenheit\b|degrees?\s+f\b|deg\.?\s*f\b)/gi, "$1°F")
+    .replace(/(\d+(?:\.\d+)?)\s*°\s*(?![CFcf])/g, "$1°");
+
+  // Pad standalone comparison/equation operators so `<` / `>` / `=` become distinct comparable tokens
+  out = out.replace(/(?<![<>!=])([<>=±])(?!=)/g, " $1 ");
+
+  return out.replace(/[ \t]{2,}/g, " ").trim();
+}
+
 function prepareComparableToken(
   token: MemorizeToken,
   opts: MemorizeTypeCheckOptions
 ): string {
+  if (MATH_OPERATOR_RAW_RE.test(token.raw)) {
+    return token.raw;
+  }
   const base = opts.ignorePunctuation
     ? token.raw
         .normalize("NFKC")
         .replace(/[’`]/g, "'")
-        .replace(/^[^\p{L}\p{N}/]+|[^\p{L}\p{N}%+]+$/gu, "")
+        .replace(/^[^\p{L}\p{N}/+-]+|[^\p{L}\p{N}%°+-]+$/gu, "")
     : token.raw.normalize("NFKC").replace(/[’`]/g, "'");
   return opts.ignoreCase ? base.toLowerCase() : base;
 }
@@ -102,8 +166,13 @@ function compareTokens(
   if (!expStr && !actStr) return "exact";
   if (expStr === actStr) return "exact";
 
-  // STRICT RULE: Never fuzzy-forgive numbers, formulas, acronyms, scientific notation, or negations
-  if (expected.protectedTerm || actual.protectedTerm) {
+  // STRICT RULE: Never fuzzy-forgive numbers, formulas, operators, acronyms, scientific notation, or negations
+  if (
+    expected.protectedTerm ||
+    actual.protectedTerm ||
+    MATH_OPERATOR_RAW_RE.test(expected.raw) ||
+    MATH_OPERATOR_RAW_RE.test(actual.raw)
+  ) {
     // Allow case-insensitive match ONLY if ignoreCase is on and it's NOT mixed-case scientific notation
     if (opts.ignoreCase && expStr.toLowerCase() === actStr.toLowerCase()) {
       return "exact";
@@ -125,11 +194,55 @@ function compareTokens(
   return "mismatch";
 }
 
+function mergeMathOperatorTokens(tokens: readonly MemorizeToken[]): MemorizeToken[] {
+  const merged: MemorizeToken[] = [];
+  for (let i = 0; i < tokens.length; i += 1) {
+    const cur = tokens[i]!;
+    const next = tokens[i + 1];
+    if (
+      cur.kind === "punctuation" &&
+      next &&
+      next.kind === "punctuation" &&
+      next.raw === "=" &&
+      (cur.raw === "<" || cur.raw === ">" || cur.raw === "!")
+    ) {
+      const combined = `${cur.raw}=`;
+      merged.push({
+        ...cur,
+        kind: "word",
+        raw: combined,
+        normalized: combined,
+        eligible: true,
+        protectedTerm: true,
+        isKeyword: true,
+        importance: 10,
+      });
+      i += 1;
+      continue;
+    }
+    if (cur.kind === "punctuation" && MATH_OPERATOR_RAW_RE.test(cur.raw)) {
+      merged.push({
+        ...cur,
+        kind: "word",
+        normalized: cur.raw,
+        eligible: true,
+        protectedTerm: true,
+        isKeyword: true,
+        importance: 10,
+      });
+      continue;
+    }
+    merged.push(cur);
+  }
+  return merged;
+}
+
 function extractComparableWords(
   text: string,
   ignorePunctuation: boolean
 ): MemorizeToken[] {
-  const all = tokenizeMemorizeText(text);
+  const normalizedInput = normalizeEquivalentScientificFormatting(text);
+  const all = mergeMathOperatorTokens(tokenizeMemorizeText(normalizedInput));
   if (ignorePunctuation) {
     return all.filter((t) => t.eligible && t.kind === "word");
   }
@@ -435,6 +548,37 @@ export function evaluateTypeFromMemory(
     return evaluateKeywordsOnly(originalText, userInput, opts);
   }
   return evaluateExactWording(originalText, userInput, opts);
+}
+
+/**
+ * Evaluates written recall against the primary canonical answer and any configured
+ * acceptable answer variants (e.g. `["<= 4°C", "4°C or below"]`), returning the
+ * highest-accuracy valid match without ever relaxing strict numerical/unit checks.
+ */
+export function evaluateTypeFromMemoryWithVariants(
+  originalText: string,
+  userInput: string,
+  opts: MemorizeTypeCheckOptions,
+  acceptedAnswers?: readonly string[]
+): TypeMemoryEvaluationResult {
+  const primary = evaluateTypeFromMemory(originalText, userInput, opts);
+  if (!acceptedAnswers || acceptedAnswers.length === 0 || primary.accuracy === 100) {
+    return primary;
+  }
+
+  let best = primary;
+  for (const variant of acceptedAnswers) {
+    const trimmed = variant.trim();
+    if (!trimmed) continue;
+    const candidate = evaluateTypeFromMemory(trimmed, userInput, opts);
+    if (
+      candidate.accuracy > best.accuracy ||
+      (candidate.accuracy === best.accuracy && candidate.passed && !best.passed)
+    ) {
+      best = { ...candidate, matchedVariant: trimmed };
+    }
+  }
+  return best;
 }
 
 export interface FocusedMistakeSegment {

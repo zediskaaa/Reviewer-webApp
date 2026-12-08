@@ -13,6 +13,7 @@ import {
   getNextProgressiveLevel,
   getPreviousProgressiveLevel,
 } from "@/lib/memorize/progressive";
+import { evaluateMemorizeModeCompatibility } from "@/lib/memorize/compatibility";
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -48,7 +49,7 @@ export function createInitialMemorizeProgress(
     contentHash: item.contentHash,
     contentChanged: false,
     state: "new",
-    lastMode: item.kind === "sequence" ? "sequence" : "progressive",
+    lastMode: evaluateMemorizeModeCompatibility(item).recommendedMode,
     recommendedHideLevel: 25,
     attempts: 0,
     independentRecalls: 0,

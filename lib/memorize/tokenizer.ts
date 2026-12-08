@@ -54,13 +54,13 @@ const NEGATION_TERMS = new Set([
 //    numbers/percentages (99.9%, 2^6, 3.14), Unicode words with internal hyphens/apostrophes/slashes
 // 4. Single punctuation / symbol characters
 const TOKEN_REGEX =
-  /(\r?\n)|([ \t]+)|(\/[0-9]+|[A-Za-z0-9\p{L}\p{N}][A-Za-z0-9\p{L}\p{N}₀-₉⁰-⁹]*(?:(?:[’'`-][A-Za-z0-9\p{L}\p{N}₀-₉⁰-⁹]+)|(?:\.[0-9]+)|(?:\/[0-9]+))*(?:[⁺⁻%°+]+)?)|([^\s])/gu;
+  /(\r?\n)|([ \t]+)|(\/[0-9]+|[A-Za-z0-9\p{L}\p{N}][A-Za-z0-9\p{L}\p{N}₀-₉⁰-⁹]*(?:(?:[’'`-][A-Za-z0-9\p{L}\p{N}₀-₉⁰-⁹]+)|(?:\.[0-9]+)|(?:\/[0-9]+)|(?:°[A-Za-z]?))*(?:[⁺⁻%°+]+)?)|([^\s])/gu;
 
 export function normalizeWordForCompare(raw: string): string {
   return raw
     .normalize("NFKC")
     .replace(/[’`]/g, "'")
-    .replace(/^[^A-Za-z0-9\p{L}\p{N}/]+|[^A-Za-z0-9\p{L}\p{N}%+]+$/gu, "")
+    .replace(/^[^A-Za-z0-9\p{L}\p{N}/]+|[^A-Za-z0-9\p{L}\p{N}%°+]+$/gu, "")
     .toLowerCase();
 }
 

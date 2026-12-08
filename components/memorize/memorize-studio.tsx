@@ -4,13 +4,18 @@ import * as React from "react";
 import {
   ArrowLeft,
   ArrowRight,
+  BookOpen,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Eye,
   EyeOff,
+  Info,
   Keyboard,
   Lightbulb,
   ListOrdered,
+  Lock,
   Maximize2,
   Minimize2,
   Plus,
@@ -33,7 +38,16 @@ import {
   useSmartAutoScroll,
   useVirtualKeyboardScroll,
 } from "@/hooks/use-smart-scroll";
-import { tokenizeMemorizeText, type MemorizeToken } from "@/lib/memorize/tokenizer";
+import {
+  extractKeywordsFromText,
+  tokenizeMemorizeText,
+  type MemorizeToken,
+} from "@/lib/memorize/tokenizer";
+import {
+  evaluateMemorizeModeCompatibility,
+  resolveModeForItemCompatibility,
+  type ItemCompatibilityReport,
+} from "@/lib/memorize/compatibility";
 import {
   PROGRESSIVE_LEVELS,
   canReshuffleProgressivePattern,
@@ -48,6 +62,7 @@ import {
 import {
   buildFocusedMistakePractice,
   evaluateTypeFromMemory,
+  evaluateTypeFromMemoryWithVariants,
   extractStruggledAndRecalledWordKeys,
   type FocusedMistakeExercise,
   type TypeMemoryEvaluationResult,
@@ -95,10 +110,12 @@ const SEGMENTED_ITEM_INACTIVE_CLASS =
   "text-muted-foreground font-medium hover:text-foreground hover:bg-card/65 dark:hover:bg-surface-subtle/70";
 import {
   DEFAULT_MEMORIZE_PREFERENCES,
+  MEMORIZE_CONTENT_SCOPE_LABELS,
   MEMORIZE_STATE_LABELS,
   type FirstLetterClueLevel,
   type GuidedStage,
   type MemorizeConcreteMode,
+  type MemorizeContentScope,
   type MemorizeEvaluationKind,
   type MemorizeItem,
   type MemorizeMaskStrategy,
@@ -237,21 +254,41 @@ function createSeededRandom(seedStr: string): () => number {
   };
 }
 
-function deriveSequenceParts(item: MemorizeItem): string[] {
-  if (item.sequenceItems && item.sequenceItems.length >= 2) {
-    return item.sequenceItems;
-  }
-  const lines = item.text
-    .split(/\r?\n/)
-    .map((l) => l.replace(/^(?:\d+[.)]\s+|[-*•]\s+)/, "").trim())
-    .filter((l) => l.length > 0 && !/^\|?(?:\s*:?-{2,}:?\s*\|?)+$/.test(l));
-  if (lines.length >= 2) return lines;
-  const sentences = item.text
-    .split(/(?<=[.!?])\s+/)
-    .map((s) => s.trim())
-    .filter((s) => s.length >= 4);
-  return sentences.length >= 2 ? sentences : [];
-}
+type TypeUiGradingMode = TypeCheckMethod | "self_assess";
+
+const CONTENT_SCOPE_OPTIONS: Array<{
+  id: MemorizeContentScope;
+  label: string;
+  description: string;
+  defaultTag?: boolean;
+}> = [
+  {
+    id: "answer_only",
+    label: "Answer only",
+    description:
+      "Focus strictly on the core answer. Explanations stay hidden until after reveal or evaluation.",
+    defaultTag: true,
+  },
+  {
+    id: "explanation_only",
+    label: "Explanation only",
+    description:
+      "Practice memorizing the explanation text directly when an explanation is available.",
+  },
+  {
+    id: "answer_and_explanation",
+    label: "Answer and explanation",
+    description:
+      "Memorize both the answer and its explanation together as a single exercise.",
+  },
+];
+
+const MODE_LABELS: Record<MemorizeConcreteMode, string> = {
+  progressive: "Progressive",
+  first_letter: "First letter",
+  type_memory: "Type",
+  sequence: "Sequence",
+};
 
 function splitTokensIntoParagraphs<T>(
   list: readonly T[],
@@ -332,44 +369,130 @@ export function MemorizeStudio({
   const normalizedGuidedStage = normalizeGuidedStage(session.guidedStage);
   const restoredLive = getValidLiveState(session, currentItem);
 
-  const [overrideMode, setOverrideMode] =
-    React.useState<MemorizeConcreteMode | null>(() =>
-      !isGuided && restoredLive ? restoredLive.activeMode : null
-    );
+  const [contentScope, setContentScope] = React.useState<MemorizeContentScope>(
+    () =>
+      restoredLive?.contentScope ??
+      session.config.contentScope ??
+      memorizePreferences.contentScope ??
+      "answer_only"
+  );
 
-  const effectiveMode: MemorizeConcreteMode = React.useMemo(() => {
+  const compatibility = React.useMemo<ItemCompatibilityReport | null>(
+    () =>
+      currentItem
+        ? evaluateMemorizeModeCompatibility(currentItem, contentScope)
+        : null,
+    [currentItem, contentScope]
+  );
+
+  const effectiveText = compatibility?.effectiveText ?? currentItem?.text ?? "";
+  const effectiveContentScope: MemorizeContentScope =
+    compatibility?.effectiveContentScope ?? "answer_only";
+
+  const [preferredMode, setPreferredMode] = React.useState<MemorizeConcreteMode>(
+    () => {
+      if (restoredLive?.preferredMode) return restoredLive.preferredMode;
+      if (!isGuided && restoredLive?.activeMode) return restoredLive.activeMode;
+      return session.config.mode === "guided"
+        ? "progressive"
+        : session.config.mode;
+    }
+  );
+
+  const [unavailableModeNotice, setUnavailableModeNotice] = React.useState<{
+    mode: MemorizeConcreteMode;
+    reason: string;
+    recommendedMode: MemorizeConcreteMode;
+  } | null>(null);
+
+  const [explanationOpen, setExplanationOpen] = React.useState(false);
+
+  const modeResolution = React.useMemo(() => {
+    if (!compatibility) {
+      const fallback: MemorizeConcreteMode =
+        session.config.mode === "guided" ? "progressive" : session.config.mode;
+      return {
+        mode: fallback,
+        fellBack: false,
+        fallbackMessage: undefined as string | undefined,
+      };
+    }
+
     if (isGuided) {
-      if (normalizedGuidedStage === "first_letter") return "first_letter";
+      if (normalizedGuidedStage === "study") {
+        return {
+          mode: compatibility.recommendedMode,
+          fellBack: false,
+          fallbackMessage: undefined as string | undefined,
+        };
+      }
+      if (normalizedGuidedStage === "first_letter") {
+        if (compatibility.modes.first_letter.compatible) {
+          return {
+            mode: "first_letter" as MemorizeConcreteMode,
+            fellBack: false,
+            fallbackMessage: undefined as string | undefined,
+          };
+        }
+        return {
+          mode: compatibility.recommendedMode,
+          fellBack: true,
+          fallbackMessage: compatibility.modes.first_letter.reason,
+        };
+      }
       if (
         normalizedGuidedStage === "type_memory" ||
         normalizedGuidedStage === "review_mistakes"
       ) {
         if (
           normalizedGuidedStage === "type_memory" &&
-          currentItem?.sequenceItems &&
-          currentItem.sequenceItems.length >= 2
+          compatibility.modes.sequence.compatible
         ) {
-          return "sequence";
+          return {
+            mode: "sequence" as MemorizeConcreteMode,
+            fellBack: false,
+            fallbackMessage: undefined as string | undefined,
+          };
         }
-        return "type_memory";
+        return {
+          mode: "type_memory" as MemorizeConcreteMode,
+          fellBack: false,
+          fallbackMessage: undefined as string | undefined,
+        };
       }
-      return "progressive";
+      if (compatibility.modes.progressive.compatible) {
+        return {
+          mode: "progressive" as MemorizeConcreteMode,
+          fellBack: false,
+          fallbackMessage: undefined as string | undefined,
+        };
+      }
+      return {
+        mode: compatibility.recommendedMode,
+        fellBack: true,
+        fallbackMessage: compatibility.modes.progressive.reason,
+      };
     }
-    if (overrideMode) return overrideMode;
-    return session.config.mode === "guided"
-      ? "progressive"
-      : session.config.mode;
+
+    return resolveModeForItemCompatibility(compatibility, preferredMode);
   }, [
+    compatibility,
     isGuided,
     normalizedGuidedStage,
+    preferredMode,
     session.config.mode,
-    overrideMode,
-    currentItem,
   ]);
 
+  const effectiveMode: MemorizeConcreteMode = modeResolution.mode;
+
   const tokens = React.useMemo(
-    () => (currentItem ? tokenizeMemorizeText(currentItem.text) : []),
-    [currentItem]
+    () => (effectiveText ? tokenizeMemorizeText(effectiveText) : []),
+    [effectiveText]
+  );
+
+  const eligibleWordCount = React.useMemo(
+    () => tokens.filter((t) => t.eligible && t.kind === "word").length,
+    [tokens]
   );
 
   // Intelligent masking preferences (persisted per-user + restored from liveState)
@@ -434,9 +557,9 @@ export function MemorizeStudio({
     );
     return Array.from(
       selectProgressiveHiddenIndices({
-        tokens: tokenizeMemorizeText(currentItem.text),
+        tokens: tokenizeMemorizeText(effectiveText),
         level: initLvl,
-        seed: currentItem.contentHash,
+        seed: `${currentItem.contentHash}:${effectiveContentScope}`,
         smartShuffle: initSmart,
         strategy: initStrategy,
         shuffleNonce: 0,
@@ -484,7 +607,7 @@ export function MemorizeStudio({
     () => new Set(restoredLive?.firstLetterHints ?? [])
   );
 
-  // Type from memory + Focused Mistake Practice state
+  // Type from memory + Focused Mistake Practice + Transparent Long-form Self-Assessment state
   const [typePhase, setTypePhase] = React.useState<
     "study" | "recall" | "result" | "focused_practice"
   >(() => {
@@ -493,6 +616,7 @@ export function MemorizeStudio({
     if (isGuided && normalizedGuidedStage === "review_mistakes") {
       return "focused_practice";
     }
+    if (compatibility?.startTypeInRecall) return "recall";
     return "study";
   });
   const [typedInput, setTypedInput] = React.useState(
@@ -501,6 +625,15 @@ export function MemorizeStudio({
   const [typeCheckMethod, setTypeCheckMethod] = React.useState<TypeCheckMethod>(
     () => restoredLive?.typeCheckMethod ?? session.config.checking.method
   );
+  const [typeGradingMode, setTypeGradingMode] =
+    React.useState<TypeUiGradingMode>(() => {
+      if (compatibility?.preferTypeSelfAssessment) return "self_assess";
+      const base = restoredLive?.typeCheckMethod ?? session.config.checking.method;
+      if (base === "keywords" && eligibleWordCount <= 2) return "exact";
+      return base;
+    });
+  const [selfAssessRevealed, setSelfAssessRevealed] = React.useState(false);
+  const [selfAssessSubmitted, setSelfAssessSubmitted] = React.useState(false);
   const [peekOriginal, setPeekOriginal] = React.useState(false);
   const [usedPeek, setUsedPeek] = React.useState(false);
   const [typeResult, setTypeResult] =
@@ -516,17 +649,19 @@ export function MemorizeStudio({
   const [focusedResult, setFocusedResult] =
     React.useState<TypeMemoryEvaluationResult | null>(null);
   const textareaRef = React.useRef<HTMLTextAreaElement | null>(null);
+  const compactInputRef = React.useRef<HTMLInputElement | null>(null);
   const focusedTextareaRef = React.useRef<HTMLTextAreaElement | null>(null);
 
   // Sequence state (Order required: Drag/Tap; Any order: Independent typing OR Assisted bank)
   const sequenceParts = React.useMemo(
-    () => (currentItem ? deriveSequenceParts(currentItem) : []),
-    [currentItem]
+    () => compatibility?.effectiveSequenceItems ?? [],
+    [compatibility]
   );
   const [orderRequired, setOrderRequired] = React.useState<boolean>(() =>
     restoredLive
       ? restoredLive.orderRequired
-      : currentItem?.orderRequired !== false
+      : (compatibility?.effectiveOrderRequired ??
+        currentItem?.orderRequired !== false)
   );
   const [sequenceInputStyle, setSequenceInputStyle] = React.useState<
     "drag" | "tap"
@@ -641,113 +776,196 @@ export function MemorizeStudio({
     return "close";
   });
 
-  // Reset per-item interactive state ONLY when item, index, mode, or guided stage transitions
+  // Reset per-item interactive state cleanly on item/scope change while preserving
+  // user drafts & responses during manual mode transitions on the same item & scope!
   const currentItemId = currentItem?.id ?? "";
   const currentItemHash = currentItem?.contentHash ?? "";
   const currentIndex = session.currentIndex;
-  const stageResetKey = `${currentItemId}|${currentItemHash}|${currentIndex}|${effectiveMode}|${isGuided ? normalizedGuidedStage : "free"}`;
+  const stageResetKey = `${currentItemId}|${currentItemHash}|${currentIndex}|${effectiveContentScope}|${effectiveMode}|${isGuided ? normalizedGuidedStage : "free"}`;
   const [appliedStageKey, setAppliedStageKey] = React.useState(stageResetKey);
 
-  if (stageResetKey !== appliedStageKey && currentItem) {
+  if (stageResetKey !== appliedStageKey && currentItem && compatibility) {
     const prevKeyParts = appliedStageKey.split("|");
     const sameItemAndHash =
-      prevKeyParts[0] === currentItemId && prevKeyParts[1] === currentItemHash;
+      prevKeyParts[0] === currentItemId &&
+      prevKeyParts[1] === currentItemHash &&
+      prevKeyParts[2] === String(currentIndex);
+    const sameScope = prevKeyParts[3] === effectiveContentScope;
+    const prevGuidedPart = prevKeyParts[5] ?? "free";
+    const nextGuidedPart = isGuided ? normalizedGuidedStage : "free";
+    const guidedStageChanged = isGuided && prevGuidedPart !== nextGuidedPart;
 
     setAppliedStageKey(stageResetKey);
+    setUnavailableModeNotice(null);
+
     const rec = progressMap[currentItem.id];
-    const nextTokens = tokenizeMemorizeText(currentItem.text);
+    const nextTokens = tokenizeMemorizeText(compatibility.effectiveText);
+    const nextEligibleCount = nextTokens.filter(
+      (t) => t.eligible && t.kind === "word"
+    ).length;
     const nextKeywords =
       session.config.checking.customKeywords?.length
         ? session.config.checking.customKeywords
-        : currentItem.keywords;
+        : effectiveContentScope === "answer_only"
+          ? currentItem.keywords
+          : extractKeywordsFromText(compatibility.effectiveText, 12);
 
-    const startLevel: ProgressiveHideLevel = isGuided
-      ? getGuidedStageHideLevel(normalizedGuidedStage)
-      : resolveEffectiveHideLevel(session.config, rec);
+    if (!sameItemAndHash || !sameScope) {
+      // Switching to a new item OR changing Memorization Content scope -> fresh exercise state
+      const startLevel: ProgressiveHideLevel = isGuided
+        ? getGuidedStageHideLevel(normalizedGuidedStage)
+        : resolveEffectiveHideLevel(session.config, rec);
 
-    const prevHiddenForSmart =
-      sameItemAndHash && smartShuffle ? new Set(hiddenIndices) : undefined;
-    const nextNonce = sameItemAndHash && smartShuffle ? shuffleNonce + 1 : 0;
-
-    setHideLevel(startLevel);
-    setShuffleNonce(nextNonce);
-    setHiddenIndices(
-      Array.from(
-        selectProgressiveHiddenIndices({
-          tokens: nextTokens,
-          level: startLevel,
-          seed: currentItem.contentHash,
-          smartShuffle,
-          strategy: maskStrategy,
-          shuffleNonce: nextNonce,
-          previousHidden: prevHiddenForSmart,
-          customKeywords: nextKeywords,
-          struggledWords: rec?.struggledWords,
-        })
-      )
-    );
-    setPatternEpoch((e) => e + 1);
-    setRevealedWordHints(new Set());
-    setRevealAll(false);
-    setUsedRevealAll(false);
-    setHintsUsed(0);
-
-    const resolvedClue = resolveAdaptiveFirstLetterClueLevel(
-      session.config.firstLetterClueLevel,
-      adaptiveFirstLetter,
-      rec
-    );
-    setClueLevel(resolvedClue.level);
-    setClueManuallyOverridden(false);
-    setFirstLetterHints(new Set());
-
-    if (isGuided && normalizedGuidedStage === "review_mistakes") {
-      setTypePhase("focused_practice");
-      setFocusedSubPhase("study");
-      setFocusedDraft("");
-      setFocusedResult(null);
-    } else {
-      setTypePhase(
-        isGuided && normalizedGuidedStage === "type_memory" ? "recall" : "study"
+      setHideLevel(startLevel);
+      setShuffleNonce(0);
+      setHiddenIndices(
+        Array.from(
+          selectProgressiveHiddenIndices({
+            tokens: nextTokens,
+            level: startLevel,
+            seed: `${currentItem.contentHash}:${effectiveContentScope}`,
+            smartShuffle,
+            strategy: maskStrategy,
+            shuffleNonce: 0,
+            customKeywords: nextKeywords,
+            struggledWords: rec?.struggledWords,
+          })
+        )
       );
-      setTypedInput("");
-      setTypeCheckMethod(session.config.checking.method);
+      setPatternEpoch((e) => e + 1);
+      setRevealedWordHints(new Set());
+      setRevealAll(false);
+      setUsedRevealAll(false);
+      setHintsUsed(0);
+      setExplanationOpen(false);
+
+      const resolvedClue = resolveAdaptiveFirstLetterClueLevel(
+        session.config.firstLetterClueLevel,
+        adaptiveFirstLetter,
+        rec
+      );
+      setClueLevel(resolvedClue.level);
+      setClueManuallyOverridden(false);
+      setFirstLetterHints(new Set());
+
+      const nextDefaultGrading: TypeUiGradingMode =
+        compatibility.preferTypeSelfAssessment
+          ? "self_assess"
+          : session.config.checking.method === "keywords" && nextEligibleCount <= 2
+            ? "exact"
+            : session.config.checking.method;
+
+      setTypeCheckMethod(
+        nextDefaultGrading === "keywords" ? "keywords" : "exact"
+      );
+      setTypeGradingMode(nextDefaultGrading);
+      setSelfAssessRevealed(false);
+      setSelfAssessSubmitted(false);
       setEditableKeywords(nextKeywords);
       setNewKeywordDraft("");
-      setPeekOriginal(false);
-      setUsedPeek(false);
-      setTypeResult(null);
-      if (!sameItemAndHash) {
+
+      if (isGuided && normalizedGuidedStage === "review_mistakes") {
+        setTypePhase("focused_practice");
+        setFocusedSubPhase("study");
+        setFocusedDraft("");
+        setFocusedResult(null);
+      } else {
+        setTypePhase(
+          (isGuided && normalizedGuidedStage === "type_memory") ||
+            compatibility.startTypeInRecall
+            ? "recall"
+            : "study"
+        );
+        setTypedInput("");
+        setPeekOriginal(false);
+        setUsedPeek(false);
+        setTypeResult(null);
         setFocusedExercise(null);
         setFocusedDraft("");
         setFocusedResult(null);
       }
-    }
 
-    const parts = deriveSequenceParts(currentItem);
-    const nextShuffled = buildShuffledSequenceOrder(
-      parts.length,
-      createSeededRandom(
-        `${currentItem.contentHash}:${currentIndex}:${stageResetKey}`
-      )
-    );
-    setOrderRequired(currentItem.orderRequired !== false);
-    setSequenceInputStyle("drag");
-    setInitialSequenceOrder(nextShuffled);
-    setSequenceOrder(nextShuffled);
-    setTapPlacedSlots(new Array<number | null>(parts.length).fill(null));
-    setSequenceResult(null);
+      const parts = compatibility.effectiveSequenceItems;
+      const nextShuffled = buildShuffledSequenceOrder(
+        parts.length,
+        createSeededRandom(
+          `${currentItem.contentHash}:${currentIndex}:${effectiveContentScope}`
+        )
+      );
+      setOrderRequired(compatibility.effectiveOrderRequired);
+      setSequenceInputStyle("drag");
+      setInitialSequenceOrder(nextShuffled);
+      setSequenceOrder(nextShuffled);
+      setTapPlacedSlots(new Array<number | null>(parts.length).fill(null));
+      setSequenceResult(null);
 
-    setEnumRecallMode("independent");
-    setEnumEntries([]);
-    setEnumDraft("");
-    setEnumRevealedHints([]);
-    setEnumResult(null);
-    setEnumBankSelected([]);
-    setEnumBankResult(null);
-    if (!sameItemAndHash || normalizedGuidedStage !== "complete") {
+      setEnumRecallMode("independent");
+      setEnumEntries([]);
+      setEnumDraft("");
+      setEnumRevealedHints([]);
+      setEnumResult(null);
+      setEnumBankSelected([]);
+      setEnumBankResult(null);
       setLatestFeedback(null);
+    } else if (guidedStageChanged) {
+      // Guided stage transition on the SAME item: advance stage mechanics cleanly
+      const startLevel = getGuidedStageHideLevel(normalizedGuidedStage);
+      const prevHiddenForSmart = smartShuffle
+        ? new Set(hiddenIndices)
+        : undefined;
+      const nextNonce = smartShuffle ? shuffleNonce + 1 : shuffleNonce;
+
+      if (
+        normalizedGuidedStage === "progressive_25" ||
+        normalizedGuidedStage === "progressive_50" ||
+        normalizedGuidedStage === "progressive_75"
+      ) {
+        setHideLevel(startLevel);
+        setShuffleNonce(nextNonce);
+        setHiddenIndices(
+          Array.from(
+            selectProgressiveHiddenIndices({
+              tokens: nextTokens,
+              level: startLevel,
+              seed: `${currentItem.contentHash}:${effectiveContentScope}`,
+              smartShuffle,
+              strategy: maskStrategy,
+              shuffleNonce: nextNonce,
+              previousHidden: prevHiddenForSmart,
+              customKeywords: editableKeywords,
+              struggledWords: rec?.struggledWords,
+            })
+          )
+        );
+        setPatternEpoch((e) => e + 1);
+        setRevealedWordHints(new Set());
+        setRevealAll(false);
+        setUsedRevealAll(false);
+      }
+
+      if (normalizedGuidedStage === "first_letter") {
+        setRevealAll(false);
+        setUsedRevealAll(false);
+        setFirstLetterHints(new Set());
+      }
+
+      if (normalizedGuidedStage === "review_mistakes") {
+        setTypePhase("focused_practice");
+        setFocusedSubPhase("study");
+        setFocusedDraft("");
+        setFocusedResult(null);
+      } else if (normalizedGuidedStage === "type_memory") {
+        setTypePhase("recall");
+        setSelfAssessRevealed(false);
+        setSelfAssessSubmitted(false);
+      }
+
+      if (normalizedGuidedStage !== "complete") {
+        setLatestFeedback(null);
+      }
     }
+    // Note: Free-mode tab switches on the SAME item & SAME scope intentionally
+    // preserve typed drafts, sequence placements, hints, and progress!
   }
 
   const hiddenWordIndices = React.useMemo(
@@ -818,6 +1036,8 @@ export function MemorizeStudio({
       itemId: currentItem.id,
       itemContentHash: currentItem.contentHash,
       activeMode: effectiveMode,
+      preferredMode,
+      contentScope,
       hideLevel,
       smartShuffle,
       maskStrategy,
@@ -848,6 +1068,8 @@ export function MemorizeStudio({
   }, [
     currentItem,
     effectiveMode,
+    preferredMode,
+    contentScope,
     hideLevel,
     smartShuffle,
     maskStrategy,
@@ -1111,7 +1333,7 @@ export function MemorizeStudio({
     const nextSet = selectProgressiveHiddenIndices({
       tokens,
       level: opts.nextLevel,
-      seed: currentItem.contentHash,
+      seed: `${currentItem.contentHash}:${effectiveContentScope}`,
       smartShuffle: useSmart,
       strategy: useStrategy,
       shuffleNonce: opts.nextNonce,
@@ -1121,6 +1343,41 @@ export function MemorizeStudio({
     });
     setHiddenIndices(Array.from(nextSet));
     setPatternEpoch((e) => e + 1);
+  };
+
+  const handleSelectContentScope = (nextScope: MemorizeContentScope) => {
+    if (nextScope === contentScope) return;
+    if (
+      nextScope !== "answer_only" &&
+      !(currentItem.explanation && currentItem.explanation.trim().length > 0)
+    ) {
+      return;
+    }
+    playSound("navTap");
+    setContentScope(nextScope);
+    setUnavailableModeNotice(null);
+    setExplanationOpen(false);
+    setMemorizePreferences(userId, { contentScope: nextScope });
+  };
+
+  const handleSelectModeTab = (mode: MemorizeConcreteMode) => {
+    const entry = compatibility?.modes[mode];
+    if (entry && !entry.compatible) {
+      playSound("navTap");
+      setUnavailableModeNotice({
+        mode,
+        reason:
+          entry.reason ??
+          `${MODE_LABELS[mode]} mode isn't suited for this item.`,
+        recommendedMode: compatibility?.recommendedMode ?? "type_memory",
+      });
+      return;
+    }
+    setUnavailableModeNotice(null);
+    if (preferredMode !== mode || effectiveMode !== mode) {
+      playSound("navTap");
+      setPreferredMode(mode);
+    }
   };
 
   const recordOutcomeAndAdvance = (
@@ -1421,31 +1678,55 @@ export function MemorizeStudio({
     });
   };
 
-  // Type from memory + Focused Mistake Practice handlers
+  // Type from memory + Focused Mistake Practice + Transparent Self-Assessment handlers
+  const focusTypeInput = () => {
+    window.requestAnimationFrame(() => {
+      if (compatibility?.isCompactAnswer && typeGradingMode !== "self_assess") {
+        compactInputRef.current?.focus();
+      } else {
+        textareaRef.current?.focus();
+      }
+    });
+  };
+
   const handleStartTyping = () => {
     playSound("navTap");
     setTypePhase("recall");
     setTypeResult(null);
+    setSelfAssessRevealed(false);
+    setSelfAssessSubmitted(false);
     setPeekOriginal(false);
-    window.requestAnimationFrame(() => {
-      textareaRef.current?.focus();
-    });
+    focusTypeInput();
   };
 
   const handleCheckTypedAnswer = () => {
     if (!typedInput.trim()) return;
-    const evaluation = evaluateTypeFromMemory(currentItem.text, typedInput, {
-      ...session.config.checking,
-      method: typeCheckMethod,
-      customKeywords:
-        typeCheckMethod === "keywords" ? editableKeywords : undefined,
-    });
+
+    if (typeGradingMode === "self_assess") {
+      playSound("navTap");
+      setSelfAssessRevealed(true);
+      setSelfAssessSubmitted(false);
+      return;
+    }
+
+    const activeMethod: TypeCheckMethod =
+      typeGradingMode === "keywords" ? "keywords" : "exact";
+    const evaluation = evaluateTypeFromMemoryWithVariants(
+      effectiveText,
+      typedInput,
+      {
+        ...session.config.checking,
+        method: activeMethod,
+        customKeywords:
+          activeMethod === "keywords" ? editableKeywords : undefined,
+      },
+      effectiveContentScope === "answer_only"
+        ? currentItem.acceptedAnswers
+        : undefined
+    );
     const { struggled, recalled } =
       extractStruggledAndRecalledWordKeys(evaluation);
-    const builtFocus = buildFocusedMistakePractice(
-      currentItem.text,
-      evaluation
-    );
+    const builtFocus = buildFocusedMistakePractice(effectiveText, evaluation);
 
     setTypeResult(evaluation);
     setFocusedExercise(builtFocus);
@@ -1469,10 +1750,39 @@ export function MemorizeStudio({
     );
   };
 
+  const handleRecordSelfAssessment = (
+    rating: "missed" | "partial" | "recalled"
+  ) => {
+    const effectiveHints = hintsUsed + (usedPeek ? 1 : 0);
+    const accuracy =
+      rating === "missed"
+        ? 50
+        : rating === "partial"
+          ? 78
+          : effectiveHints === 0
+            ? 96
+            : 85;
+    const wasIndependent = rating === "recalled" && effectiveHints === 0;
+    setSelfAssessSubmitted(true);
+    recordOutcomeAndAdvance(
+      {
+        mode: "type_memory",
+        accuracy,
+        hintsUsed: rating === "missed" ? Math.max(1, effectiveHints) : effectiveHints,
+        wasIndependent,
+        wasPassiveReveal: false,
+        evaluationKind: "self_reported",
+      },
+      false
+    );
+  };
+
   const handleRetryEverything = () => {
     playSound("navTap");
     setTypedInput("");
     setTypeResult(null);
+    setSelfAssessRevealed(false);
+    setSelfAssessSubmitted(false);
     setFocusedResult(null);
     setPeekOriginal(false);
     setUsedPeek(false);
@@ -1484,7 +1794,7 @@ export function MemorizeStudio({
         updatedAt: Date.now(),
       });
     }
-    window.requestAnimationFrame(() => textareaRef.current?.focus());
+    focusTypeInput();
   };
 
   const handleStartFocusedPractice = () => {
@@ -1859,9 +2169,41 @@ export function MemorizeStudio({
   const currentGuidedBucketIdx = GUIDED_VISUAL_STEPS.findIndex(
     (s) => s.bucket === currentGuidedBucket
   );
-  const hasItemSequence = Boolean(
-    currentItem.sequenceItems && currentItem.sequenceItems.length >= 2
+  const hasItemSequence = Boolean(compatibility?.modes.sequence.compatible);
+  const hasItemExplanation = Boolean(currentItem.explanation?.trim());
+  const isCurrentItemRevealedOrEvaluated = Boolean(
+    (isGuided && normalizedGuidedStage === "complete") ||
+      (effectiveMode === "progressive" && revealAll) ||
+      (effectiveMode === "first_letter" && revealAll) ||
+      (effectiveMode === "type_memory" &&
+        (typePhase === "result" ||
+          (typePhase === "recall" &&
+            typeGradingMode === "self_assess" &&
+            selfAssessRevealed))) ||
+      (effectiveMode === "sequence" &&
+        Boolean(sequenceResult || enumResult || enumBankResult))
   );
+  const showPostRevealExplanation =
+    hasItemExplanation &&
+    effectiveContentScope === "answer_only" &&
+    isCurrentItemRevealedOrEvaluated;
+
+  const nextGuidedFromStudy: GuidedStage = compatibility?.modes.sequence.compatible
+    ? "type_memory"
+    : compatibility?.modes.progressive.compatible
+      ? "progressive_25"
+      : compatibility?.modes.first_letter.compatible
+        ? "first_letter"
+        : "type_memory";
+
+  const nextGuidedFromStudyLabel =
+    compatibility?.modes.sequence.compatible
+      ? "Practice Sequence"
+      : compatibility?.modes.progressive.compatible
+        ? "Start 25% hiding"
+        : compatibility?.modes.first_letter.compatible
+          ? "Start First letter"
+          : "Start Type recall";
 
   const strategyBadgeLabel =
     maskStrategy === "adaptive"
@@ -1965,82 +2307,192 @@ export function MemorizeStudio({
 
         {/* Guided Learning Flow Stepper OR Free Mode Tabs */}
         {isGuided ? (
-          <nav
-            aria-label="Guided memorization stages"
-            className="grid grid-cols-3 gap-1.5 sm:grid-cols-6 sm:gap-2"
-          >
-            {GUIDED_VISUAL_STEPS.map((step, idx) => {
-              const isCurrent = step.bucket === currentGuidedBucket;
-              const isPast = idx < currentGuidedBucketIdx;
-              const dynamicLabel =
-                step.bucket === "p50_75" &&
-                normalizedGuidedStage === "progressive_75"
-                  ? "75%"
-                  : step.bucket === "p50_75" &&
-                      normalizedGuidedStage === "progressive_50"
-                    ? "50%"
-                    : step.bucket === "review" &&
-                        normalizedGuidedStage === "review_mistakes"
-                      ? "Mistakes"
-                      : step.label;
-              return (
-                <button
-                  key={step.bucket}
-                  type="button"
-                  disabled={step.bucket === "review" && !latestFeedback && !focusedExercise}
-                  onClick={() => advanceGuidedStage(step.targetStage)}
-                  className={cn(
-                    "flex flex-col items-center rounded-[13px] border px-1.5 py-1.5 sm:py-2 text-center transition-colors cursor-pointer disabled:cursor-default disabled:opacity-60",
-                    isCurrent
-                      ? "border-brand bg-brand-soft/65 text-brand-text"
-                      : isPast
-                        ? "border-border bg-surface-subtle/65 text-foreground"
-                        : "border-border/70 bg-card text-subtle-foreground hover:text-foreground"
-                  )}
-                >
-                  <span className="text-[10px] font-semibold tabular-nums opacity-75">
-                    {step.num}
-                  </span>
-                  <span className="text-[11px] font-medium truncate max-w-full">
-                    {dynamicLabel}
-                  </span>
-                </button>
-              );
-            })}
-          </nav>
-        ) : (
-          <div
-            role="tablist"
-            aria-label="Memorization mode"
-            className="grid grid-cols-2 gap-1.5 min-[480px]:grid-cols-4 min-[480px]:gap-2"
-          >
-            {CONCRETE_MODES.map((m) => {
-              const Icon = m.icon;
-              const active = effectiveMode === m.id;
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => {
-                    if (effectiveMode !== m.id) {
-                      playSound("navTap");
-                      setOverrideMode(m.id);
+          <div className="space-y-2">
+            <nav
+              aria-label="Guided memorization stages"
+              className="grid grid-cols-3 gap-1.5 sm:grid-cols-6 sm:gap-2"
+            >
+              {GUIDED_VISUAL_STEPS.map((step, idx) => {
+                const isCurrent = step.bucket === currentGuidedBucket;
+                const isPast = idx < currentGuidedBucketIdx;
+                const stepIncompatible =
+                  ((step.bucket === "p25" || step.bucket === "p50_75") &&
+                    !(compatibility?.modes.progressive.compatible ?? true)) ||
+                  (step.bucket === "first_letter" &&
+                    !(compatibility?.modes.first_letter.compatible ?? true));
+                const stepDisabled =
+                  stepIncompatible ||
+                  (step.bucket === "review" &&
+                    !latestFeedback &&
+                    !focusedExercise);
+                const dynamicLabel =
+                  step.bucket === "p50_75" &&
+                  normalizedGuidedStage === "progressive_75"
+                    ? "75%"
+                    : step.bucket === "p50_75" &&
+                        normalizedGuidedStage === "progressive_50"
+                      ? "50%"
+                      : step.bucket === "recall" && hasItemSequence
+                        ? "Sequence"
+                        : step.bucket === "review" &&
+                            normalizedGuidedStage === "review_mistakes"
+                          ? "Mistakes"
+                          : step.label;
+                return (
+                  <button
+                    key={step.bucket}
+                    type="button"
+                    disabled={stepDisabled}
+                    title={
+                      stepIncompatible
+                        ? step.bucket === "first_letter"
+                          ? compatibility?.modes.first_letter.reason
+                          : compatibility?.modes.progressive.reason
+                        : undefined
                     }
-                  }}
-                  className={cn(
-                    "flex min-h-[42px] min-w-0 items-center justify-center gap-1.5 rounded-[13px] border px-2.5 text-xs font-medium transition-colors cursor-pointer",
-                    active
-                      ? "border-brand bg-brand-soft/65 text-brand-text shadow-2xs"
-                      : "border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground"
-                  )}
-                >
-                  <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span className="truncate">{m.label}</span>
-                </button>
-              );
-            })}
+                    onClick={() => advanceGuidedStage(step.targetStage)}
+                    className={cn(
+                      "flex flex-col items-center rounded-[13px] border px-1.5 py-1.5 sm:py-2 text-center transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45",
+                      isCurrent
+                        ? "border-brand bg-brand-soft/65 text-brand-text"
+                        : isPast && !stepIncompatible
+                          ? "border-border bg-surface-subtle/65 text-foreground"
+                          : "border-border/70 bg-card text-subtle-foreground hover:text-foreground"
+                    )}
+                  >
+                    <span className="text-[10px] font-semibold tabular-nums opacity-75">
+                      {step.num}
+                    </span>
+                    <span className="text-[11px] font-medium truncate max-w-full">
+                      {dynamicLabel}
+                    </span>
+                  </button>
+                );
+              })}
+            </nav>
+            {modeResolution.fellBack && modeResolution.fallbackMessage ? (
+              <p className="flex items-center gap-1.5 px-1 text-[11.5px] text-muted-foreground">
+                <Info className="h-3.5 w-3.5 shrink-0 text-brand-text" aria-hidden="true" />
+                <span>{modeResolution.fallbackMessage}</span>
+              </p>
+            ) : null}
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <div
+              role="tablist"
+              aria-label="Memorization mode"
+              className="grid grid-cols-2 gap-1.5 min-[480px]:grid-cols-4 min-[480px]:gap-2"
+            >
+              {CONCRETE_MODES.map((m) => {
+                const Icon = m.icon;
+                const entry = compatibility?.modes[m.id];
+                const isCompatible = entry?.compatible ?? true;
+                const isRecommended = entry?.recommended ?? false;
+                const active = effectiveMode === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    aria-disabled={!isCompatible}
+                    title={
+                      !isCompatible
+                        ? entry?.reason
+                        : isRecommended
+                          ? compatibility?.recommendationReason
+                          : undefined
+                    }
+                    onClick={() => handleSelectModeTab(m.id)}
+                    className={cn(
+                      "flex min-h-[44px] min-w-0 items-center justify-center gap-1.5 rounded-[13px] border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      !isCompatible
+                        ? "border-border/60 bg-surface-subtle/40 text-subtle-foreground/80 opacity-70 hover:opacity-95 cursor-not-allowed"
+                        : active
+                          ? "border-brand bg-brand-soft/65 text-brand-text shadow-2xs cursor-pointer"
+                          : "border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground cursor-pointer"
+                    )}
+                  >
+                    {!isCompatible ? (
+                      <Lock
+                        className="h-3 w-3 shrink-0 opacity-75"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    )}
+                    <span className="truncate">{m.label}</span>
+                    {isCompatible && isRecommended && !active ? (
+                      <span className="hidden sm:inline-flex shrink-0 rounded-full bg-brand-soft/80 px-1.5 py-0.5 text-[9.5px] font-semibold leading-none text-brand-text">
+                        Best
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+
+            {unavailableModeNotice ? (
+              <div
+                role="status"
+                aria-live="polite"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-[13px] border border-border bg-surface-subtle/70 px-3 py-2 text-xs text-muted-foreground"
+              >
+                <div className="flex min-w-0 flex-1 items-start gap-2">
+                  <Info
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-text"
+                    aria-hidden="true"
+                  />
+                  <span className="leading-snug">
+                    <span className="font-medium text-foreground">
+                      {MODE_LABELS[unavailableModeNotice.mode]} unavailable:{" "}
+                    </span>
+                    {unavailableModeNotice.reason}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  {effectiveMode !== unavailableModeNotice.recommendedMode ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        handleSelectModeTab(unavailableModeNotice.recommendedMode)
+                      }
+                      className="h-7 rounded-full px-2.5 text-[11px]"
+                    >
+                      Use {MODE_LABELS[unavailableModeNotice.recommendedMode]}
+                    </Button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => setUnavailableModeNotice(null)}
+                    aria-label="Dismiss mode note"
+                    className="rounded-full p-1 text-subtle-foreground hover:bg-card hover:text-foreground cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            ) : modeResolution.fellBack && modeResolution.fallbackMessage ? (
+              <p
+                role="status"
+                className="flex items-center gap-1.5 px-1 text-[11.5px] text-muted-foreground"
+              >
+                <Info
+                  className="h-3.5 w-3.5 shrink-0 text-brand-text"
+                  aria-hidden="true"
+                />
+                <span>
+                  {modeResolution.fallbackMessage}{" "}
+                  <span className="text-subtle-foreground">
+                    ({MODE_LABELS[preferredMode]} returns automatically on
+                    compatible items.)
+                  </span>
+                </span>
+              </p>
+            ) : null}
           </div>
         )}
 
@@ -2061,6 +2513,30 @@ export function MemorizeStudio({
                   <p className="text-xs text-muted-foreground">
                     Columns: {currentItem.tableHeaders.join(" · ")}
                   </p>
+                ) : null}
+                {currentItem.difficulty ||
+                currentItem.sourceReference ||
+                effectiveContentScope !== "answer_only" ? (
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5 text-[11px] text-subtle-foreground">
+                    {currentItem.difficulty ? (
+                      <span className="inline-flex items-center rounded-full border border-border/80 bg-surface-subtle/60 px-2 py-0.5 text-[10.5px] font-medium capitalize text-muted-foreground">
+                        {currentItem.difficulty}
+                      </span>
+                    ) : null}
+                    {effectiveContentScope !== "answer_only" ? (
+                      <span className="inline-flex items-center rounded-full border border-brand/25 bg-brand-soft/45 px-2 py-0.5 text-[10.5px] font-medium text-brand-text">
+                        {MEMORIZE_CONTENT_SCOPE_LABELS[effectiveContentScope]}
+                      </span>
+                    ) : null}
+                    {currentItem.sourceReference ? (
+                      <span
+                        className="min-w-0 truncate max-w-full"
+                        title={currentItem.sourceReference}
+                      >
+                        Source: {currentItem.sourceReference}
+                      </span>
+                    ) : null}
+                  </div>
                 ) : null}
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
@@ -2092,36 +2568,33 @@ export function MemorizeStudio({
               <div className="space-y-4">
                 <div className="rounded-[18px] border border-border bg-surface-subtle/45 p-4 sm:p-6">
                   <p className="whitespace-pre-wrap text-[15.5px] sm:text-[16.5px] leading-[1.85] text-foreground">
-                    {currentItem.text}
+                    {effectiveText}
                   </p>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  {hasItemSequence
-                    ? "Review the items and their relationship, then practice progressive hiding or jump straight into Sequence."
-                    : "Read carefully and note key terms before beginning Progressive 25%."}
+                  {compatibility?.recommendationReason ??
+                    "Read carefully and note key terms before beginning recall."}
                 </p>
                 <div className="flex flex-wrap items-center justify-between gap-2">
+                  {nextGuidedFromStudy !== "type_memory" ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => advanceGuidedStage("type_memory")}
+                      className="rounded-full text-xs text-muted-foreground"
+                    >
+                      {hasItemSequence ? "Jump to Sequence" : "Skip to Recall"}
+                    </Button>
+                  ) : (
+                    <span />
+                  )}
                   <Button
                     type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => advanceGuidedStage("type_memory")}
-                    className="rounded-full text-xs text-muted-foreground"
-                  >
-                    {hasItemSequence ? "Jump to Sequence" : "Skip to Recall"}
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={() =>
-                      advanceGuidedStage(
-                        hasItemSequence ? "type_memory" : "progressive_25"
-                      )
-                    }
+                    onClick={() => advanceGuidedStage(nextGuidedFromStudy)}
                     className="rounded-full"
                   >
-                    {hasItemSequence
-                      ? "Practice Sequence"
-                      : "Start 25% hiding"}
+                    {nextGuidedFromStudyLabel}
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Button>
                 </div>
@@ -2458,8 +2931,12 @@ export function MemorizeStudio({
                               normalizedGuidedStage === "progressive_50"
                             ) {
                               advanceGuidedStage("progressive_75");
-                            } else {
+                            } else if (
+                              compatibility?.modes.first_letter.compatible
+                            ) {
                               advanceGuidedStage("first_letter");
+                            } else {
+                              advanceGuidedStage("type_memory");
                             }
                           }}
                         >
@@ -2467,7 +2944,9 @@ export function MemorizeStudio({
                             ? "Next: 50%"
                             : normalizedGuidedStage === "progressive_50"
                               ? "Next: 75%"
-                              : "Continue to First letter"}
+                              : compatibility?.modes.first_letter.compatible
+                                ? "Continue to First letter"
+                                : "Continue to Recall"}
                           <ArrowRight className="h-4 w-4" aria-hidden="true" />
                         </Button>
                       )}
@@ -2492,7 +2971,7 @@ export function MemorizeStudio({
                           variant="outline"
                           size="sm"
                           className="rounded-full"
-                          onClick={() => setOverrideMode("type_memory")}
+                          onClick={() => handleSelectModeTab("type_memory")}
                         >
                           <Keyboard
                             className="h-3.5 w-3.5"
@@ -2748,11 +3227,19 @@ export function MemorizeStudio({
                       type="button"
                       variant="ghost"
                       size="sm"
-                      onClick={() => advanceGuidedStage("progressive_75")}
+                      onClick={() =>
+                        advanceGuidedStage(
+                          compatibility?.modes.progressive.compatible
+                            ? "progressive_75"
+                            : "study"
+                        )
+                      }
                       className="rounded-full text-xs text-muted-foreground"
                     >
                       <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                      Back to 75%
+                      {compatibility?.modes.progressive.compatible
+                        ? "Back to 75%"
+                        : "Back to Study"}
                     </Button>
                     <Button
                       type="button"
@@ -3102,57 +3589,103 @@ export function MemorizeStudio({
                   /* STANDARD TYPE FROM MEMORY FLOW */
                   <>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div
-                        role="group"
-                        aria-label="Recall check method"
-                        className={SEGMENTED_TRACK_CLASS}
-                      >
-                        <button
-                          type="button"
-                          aria-pressed={typeCheckMethod === "exact"}
-                          onClick={() => {
-                            setTypeCheckMethod("exact");
-                            setTypeResult(null);
-                          }}
-                          className={cn(
-                            SEGMENTED_ITEM_BASE_CLASS,
-                            "px-3 py-1 text-xs",
-                            typeCheckMethod === "exact"
-                              ? SEGMENTED_ITEM_ACTIVE_CLASS
-                              : SEGMENTED_ITEM_INACTIVE_CLASS
-                          )}
+                      {compatibility?.preferTypeSelfAssessment ||
+                      eligibleWordCount > 2 ? (
+                        <div
+                          role="group"
+                          aria-label="Recall check method"
+                          className={SEGMENTED_TRACK_CLASS}
                         >
-                          Exact wording
-                        </button>
-                        <button
-                          type="button"
-                          aria-pressed={typeCheckMethod === "keywords"}
-                          onClick={() => {
-                            setTypeCheckMethod("keywords");
-                            setTypeResult(null);
-                          }}
-                          className={cn(
-                            SEGMENTED_ITEM_BASE_CLASS,
-                            "px-3 py-1 text-xs",
-                            typeCheckMethod === "keywords"
-                              ? SEGMENTED_ITEM_ACTIVE_CLASS
-                              : SEGMENTED_ITEM_INACTIVE_CLASS
-                          )}
-                        >
-                          Keywords only
-                        </button>
-                      </div>
+                          {compatibility?.preferTypeSelfAssessment ||
+                          eligibleWordCount >= 8 ? (
+                            <button
+                              type="button"
+                              aria-pressed={typeGradingMode === "self_assess"}
+                              onClick={() => {
+                                playSound("navTap");
+                                setTypeGradingMode("self_assess");
+                                setTypeResult(null);
+                                setSelfAssessRevealed(false);
+                                setSelfAssessSubmitted(false);
+                                if (typePhase === "result") {
+                                  setTypePhase("recall");
+                                }
+                              }}
+                              className={cn(
+                                SEGMENTED_ITEM_BASE_CLASS,
+                                "px-3 py-1 text-xs",
+                                typeGradingMode === "self_assess"
+                                  ? SEGMENTED_ITEM_ACTIVE_CLASS
+                                  : SEGMENTED_ITEM_INACTIVE_CLASS
+                              )}
+                            >
+                              Self-assess
+                            </button>
+                          ) : null}
+                          <button
+                            type="button"
+                            aria-pressed={typeGradingMode === "exact"}
+                            onClick={() => {
+                              playSound("navTap");
+                              setTypeGradingMode("exact");
+                              setTypeCheckMethod("exact");
+                              setTypeResult(null);
+                              setSelfAssessRevealed(false);
+                              setSelfAssessSubmitted(false);
+                            }}
+                            className={cn(
+                              SEGMENTED_ITEM_BASE_CLASS,
+                              "px-3 py-1 text-xs",
+                              typeGradingMode === "exact"
+                                ? SEGMENTED_ITEM_ACTIVE_CLASS
+                                : SEGMENTED_ITEM_INACTIVE_CLASS
+                            )}
+                          >
+                            Exact wording
+                          </button>
+                          {eligibleWordCount > 2 ? (
+                            <button
+                              type="button"
+                              aria-pressed={typeGradingMode === "keywords"}
+                              onClick={() => {
+                                playSound("navTap");
+                                setTypeGradingMode("keywords");
+                                setTypeCheckMethod("keywords");
+                                setTypeResult(null);
+                                setSelfAssessRevealed(false);
+                                setSelfAssessSubmitted(false);
+                              }}
+                              className={cn(
+                                SEGMENTED_ITEM_BASE_CLASS,
+                                "px-3 py-1 text-xs",
+                                typeGradingMode === "keywords"
+                                  ? SEGMENTED_ITEM_ACTIVE_CLASS
+                                  : SEGMENTED_ITEM_INACTIVE_CLASS
+                              )}
+                            >
+                              Keywords only
+                            </button>
+                          ) : null}
+                        </div>
+                      ) : (
+                        <span className="text-xs font-medium text-muted-foreground">
+                          Direct answer check
+                        </span>
+                      )}
 
                       <span className="text-xs font-medium text-subtle-foreground">
                         {typePhase === "study"
                           ? "Study"
                           : typePhase === "recall"
-                            ? "Independent recall"
+                            ? typeGradingMode === "self_assess" &&
+                              selfAssessRevealed
+                              ? "Self-assessment"
+                              : "Independent recall"
                             : "Evaluated result"}
                       </span>
                     </div>
 
-                    {typeCheckMethod === "keywords" && typePhase !== "result" ? (
+                    {typeGradingMode === "keywords" && typePhase !== "result" ? (
                       <div className="space-y-2 rounded-[14px] border border-border bg-surface-subtle/40 p-3">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-subtle-foreground">
@@ -3212,7 +3745,7 @@ export function MemorizeStudio({
                       <div className="space-y-4">
                         <div className="rounded-[18px] border border-border bg-surface-subtle/45 p-4 sm:p-6">
                           <p className="whitespace-pre-wrap text-[15.5px] sm:text-[16.5px] leading-[1.85] text-foreground">
-                            {currentItem.text}
+                            {effectiveText}
                           </p>
                         </div>
                         <Button
@@ -3224,73 +3757,254 @@ export function MemorizeStudio({
                         </Button>
                       </div>
                     ) : typePhase === "recall" ? (
-                      <div className="space-y-3">
-                        {peekOriginal ? (
-                          <div className="rounded-[14px] border border-brand/30 bg-brand-soft/35 p-3.5 text-xs leading-relaxed text-foreground">
-                            <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-brand-text">
-                              Original text (counts as assisted)
-                            </p>
-                            <p className="whitespace-pre-wrap">
-                              {currentItem.text}
-                            </p>
+                      typeGradingMode === "self_assess" &&
+                      selfAssessRevealed ? (
+                        <div ref={typeResultRef} className="space-y-4">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge variant="default">Self-assessment</Badge>
+                            {selfAssessSubmitted ? (
+                              <Badge
+                                variant={
+                                  latestFeedback?.wasIndependent
+                                    ? "success"
+                                    : "brand"
+                                }
+                              >
+                                {latestFeedback?.wasIndependent
+                                  ? "Independent"
+                                  : "Assisted"}
+                              </Badge>
+                            ) : null}
                           </div>
-                        ) : null}
 
-                        <textarea
-                          ref={textareaRef}
-                          rows={5}
-                          value={typedInput}
-                          onChange={(e) => setTypedInput(e.target.value)}
-                          onKeyDown={(e) => {
-                            if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-                              e.preventDefault();
-                              handleCheckTypedAnswer();
-                            }
-                          }}
-                          placeholder={
-                            typeCheckMethod === "keywords"
-                              ? "Write what you remember, making sure to include the required key terms..."
-                              : "Type what you remember from memory..."
-                          }
-                          aria-label="Type your recalled answer"
-                          className="w-full rounded-[16px] border border-border bg-background px-4 py-3 text-[15px] leading-relaxed text-foreground placeholder:text-subtle-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
-                        />
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            <div className="space-y-1.5 rounded-[16px] border border-border bg-card p-3.5">
+                              <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-subtle-foreground">
+                                Your response
+                              </p>
+                              <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
+                                {typedInput}
+                              </p>
+                            </div>
+                            <div className="space-y-1.5 rounded-[16px] border border-brand/25 bg-brand-soft/25 p-3.5">
+                              <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-brand-text">
+                                Reference answer
+                              </p>
+                              <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
+                                {effectiveText}
+                              </p>
+                            </div>
+                          </div>
 
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              setPeekOriginal((p) => {
-                                const next = !p;
-                                if (next) setUsedPeek(true);
-                                return next;
-                              });
-                            }}
-                            className="rounded-full text-xs text-muted-foreground"
-                          >
-                            {peekOriginal ? (
-                              <EyeOff
-                                className="h-3.5 w-3.5"
-                                aria-hidden="true"
-                              />
-                            ) : (
-                              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                            )}
-                            {peekOriginal ? "Hide original" : "Peek original"}
-                          </Button>
+                          <p className="text-[11.5px] leading-relaxed text-muted-foreground">
+                            Long-form answers aren&apos;t automatically graded
+                            for semantic meaning. Compare key ideas against the
+                            reference and rate your recall honestly.
+                          </p>
 
-                          <Button
-                            type="button"
-                            onClick={handleCheckTypedAnswer}
-                            disabled={!typedInput.trim()}
-                            className="rounded-full px-5"
-                          >
-                            Check answer
-                          </Button>
+                          {!selfAssessSubmitted ? (
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="min-h-[42px] rounded-full"
+                                onClick={() =>
+                                  handleRecordSelfAssessment("missed")
+                                }
+                              >
+                                Need to review
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="min-h-[42px] rounded-full"
+                                onClick={() =>
+                                  handleRecordSelfAssessment("partial")
+                                }
+                              >
+                                Partially recalled
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                className="min-h-[42px] rounded-full"
+                                onClick={() =>
+                                  handleRecordSelfAssessment("recalled")
+                                }
+                              >
+                                <Check
+                                  className="h-3.5 w-3.5"
+                                  aria-hidden="true"
+                                />
+                                Recalled well
+                              </Button>
+                            </div>
+                          ) : (
+                            <div className="space-y-3">
+                              {latestFeedback ? (
+                                <p className="text-xs text-muted-foreground">
+                                  {latestFeedback.accuracy}% self-rated ·{" "}
+                                  {latestFeedback.recommendation} · Next:{" "}
+                                  <span className="font-medium text-brand-text">
+                                    {latestFeedback.nextReviewLabel}
+                                  </span>
+                                </p>
+                              ) : null}
+                              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  className="rounded-full"
+                                  onClick={handleRetryEverything}
+                                >
+                                  <RotateCcw
+                                    className="h-3.5 w-3.5"
+                                    aria-hidden="true"
+                                  />
+                                  Try again
+                                </Button>
+                                <Button
+                                  type="button"
+                                  className="rounded-full"
+                                  onClick={() => {
+                                    if (isGuided) {
+                                      advanceGuidedStage("complete");
+                                    } else {
+                                      goToNextItem();
+                                    }
+                                  }}
+                                >
+                                  {isGuided
+                                    ? "View schedule"
+                                    : session.currentIndex + 1 <
+                                        session.items.length
+                                      ? "Next item"
+                                      : "Finish session"}
+                                  <ArrowRight
+                                    className="h-4 w-4"
+                                    aria-hidden="true"
+                                  />
+                                </Button>
+                              </div>
+                            </div>
+                          )}
                         </div>
-                      </div>
+                      ) : (
+                        <div className="space-y-3">
+                          {peekOriginal ? (
+                            <div className="rounded-[14px] border border-brand/30 bg-brand-soft/35 p-3.5 text-xs leading-relaxed text-foreground">
+                              <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-brand-text">
+                                Reference answer (counts as assisted)
+                              </p>
+                              <p className="whitespace-pre-wrap">
+                                {effectiveText}
+                              </p>
+                            </div>
+                          ) : null}
+
+                          {compatibility?.isCompactAnswer &&
+                          typeGradingMode !== "self_assess" ? (
+                            <div className="space-y-1.5">
+                              <Input
+                                ref={compactInputRef}
+                                value={typedInput}
+                                onChange={(e) => setTypedInput(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    handleCheckTypedAnswer();
+                                  }
+                                }}
+                                placeholder={
+                                  compatibility.answerType === "numerical"
+                                    ? "Type the value or formula (e.g., units & signs)..."
+                                    : "Type your answer..."
+                                }
+                                aria-label="Type your recalled answer"
+                                className="h-12 rounded-[14px] px-4 text-[15.5px] font-medium"
+                              />
+                              <p className="px-1 text-[11px] text-subtle-foreground">
+                                Press Enter to check
+                                {currentItem.acceptedAnswers &&
+                                currentItem.acceptedAnswers.length > 0 &&
+                                effectiveContentScope === "answer_only"
+                                  ? " · Equivalent phrasing and units accepted"
+                                  : ""}
+                              </p>
+                            </div>
+                          ) : (
+                            <textarea
+                              ref={textareaRef}
+                              rows={
+                                compatibility?.preferTypeSelfAssessment ? 6 : 4
+                              }
+                              value={typedInput}
+                              onChange={(e) => setTypedInput(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (
+                                  (e.metaKey || e.ctrlKey) &&
+                                  e.key === "Enter"
+                                ) {
+                                  e.preventDefault();
+                                  handleCheckTypedAnswer();
+                                }
+                              }}
+                              placeholder={
+                                typeGradingMode === "self_assess"
+                                  ? "Write your explanation from memory, then compare it against the reference..."
+                                  : typeGradingMode === "keywords"
+                                    ? "Write what you remember, making sure to include the required key terms..."
+                                    : "Type what you remember from memory..."
+                              }
+                              aria-label="Type your recalled answer"
+                              className="w-full rounded-[16px] border border-border bg-background px-4 py-3 text-[15px] leading-relaxed text-foreground placeholder:text-subtle-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
+                            />
+                          )}
+
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setPeekOriginal((p) => {
+                                  const next = !p;
+                                  if (next) setUsedPeek(true);
+                                  return next;
+                                });
+                              }}
+                              className="rounded-full text-xs text-muted-foreground"
+                            >
+                              {peekOriginal ? (
+                                <EyeOff
+                                  className="h-3.5 w-3.5"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <Eye
+                                  className="h-3.5 w-3.5"
+                                  aria-hidden="true"
+                                />
+                              )}
+                              {peekOriginal ? "Hide answer" : "Peek answer"}
+                            </Button>
+
+                            <Button
+                              type="button"
+                              onClick={handleCheckTypedAnswer}
+                              disabled={!typedInput.trim()}
+                              className="rounded-full px-5"
+                            >
+                              {typeGradingMode === "self_assess"
+                                ? "Compare & self-assess"
+                                : "Check answer"}
+                            </Button>
+                          </div>
+                        </div>
+                      )
                     ) : typeResult ? (
                       <div ref={typeResultRef} className="space-y-4">
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -3306,6 +4020,11 @@ export function MemorizeStudio({
                               ? "Independent"
                               : "Assisted"}
                           </Badge>
+                          {typeResult.matchedVariant ? (
+                            <Badge variant="success">
+                              Accepted variant matched
+                            </Badge>
+                          ) : null}
                         </div>
 
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 tabular-nums">
@@ -3547,30 +4266,31 @@ export function MemorizeStudio({
                 {sequenceParts.length < 2 ? (
                   <div className="space-y-3 rounded-[16px] border border-dashed border-border p-5 text-center">
                     <p className="text-sm font-medium text-foreground">
-                      This item is a single passage rather than a multi-step
-                      list.
+                      Sequence is available only for enumerations and ordered
+                      procedures.
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      Switch to Progressive Hiding or Type from Memory to study
-                      this text cleanly.
+                      {compatibility?.recommendationReason ??
+                        "This answer is best practiced using Type mode."}
                     </p>
                     <div className="flex flex-wrap justify-center gap-2 pt-1">
                       <Button
                         type="button"
                         size="sm"
                         className="rounded-full"
-                        onClick={() => setOverrideMode("progressive")}
+                        onClick={() =>
+                          handleSelectModeTab(
+                            compatibility?.recommendedMode ?? "type_memory"
+                          )
+                        }
                       >
-                        Progressive hiding
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="rounded-full"
-                        onClick={() => setOverrideMode("type_memory")}
-                      >
-                        Type from memory
+                        Use{" "}
+                        {
+                          MODE_LABELS[
+                            compatibility?.recommendedMode ?? "type_memory"
+                          ]
+                        }{" "}
+                        mode
                       </Button>
                     </div>
                   </div>
@@ -4337,6 +5057,49 @@ export function MemorizeStudio({
                 )}
               </div>
             )}
+
+            {/* Collapsible Supplementary Explanation (strictly post-reveal / post-evaluation) */}
+            {showPostRevealExplanation && currentItem.explanation ? (
+              <div className="border-t border-border/75 pt-3.5">
+                <button
+                  type="button"
+                  aria-expanded={explanationOpen}
+                  onClick={() => {
+                    playSound("navTap");
+                    setExplanationOpen((open) => !open);
+                  }}
+                  className="flex min-h-[40px] w-full items-center justify-between gap-2 rounded-[13px] border border-border/80 bg-surface-subtle/45 px-3.5 py-2 text-left text-xs font-medium text-foreground transition-colors hover:bg-surface-subtle cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span className="flex items-center gap-2">
+                    <BookOpen
+                      className="h-3.5 w-3.5 shrink-0 text-brand-text"
+                      aria-hidden="true"
+                    />
+                    <span>Explanation</span>
+                  </span>
+                  <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                    <span>{explanationOpen ? "Hide" : "Show"}</span>
+                    {explanationOpen ? (
+                      <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                  </span>
+                </button>
+                {explanationOpen ? (
+                  <div className="mt-2 rounded-[14px] border border-border/70 bg-card px-4 py-3 text-xs sm:text-[13.5px] leading-relaxed text-foreground/90 space-y-1.5">
+                    <p className="whitespace-pre-wrap">
+                      {currentItem.explanation}
+                    </p>
+                    {currentItem.sourceReference ? (
+                      <p className="pt-1 text-[11px] text-subtle-foreground">
+                        Source: {currentItem.sourceReference}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
           </CardContent>
         </Card>
 
@@ -4386,6 +5149,64 @@ export function MemorizeStudio({
         }
       >
         <div className="space-y-5">
+          {/* Memorization Content Scope selector */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold uppercase tracking-[0.06em] text-subtle-foreground">
+                Memorization content
+              </p>
+              {!hasItemExplanation ? (
+                <span className="text-[11px] text-subtle-foreground">
+                  No explanation on this item
+                </span>
+              ) : null}
+            </div>
+            <div className="space-y-2">
+              {CONTENT_SCOPE_OPTIONS.map((opt) => {
+                const isAvailable =
+                  opt.id === "answer_only" || hasItemExplanation;
+                const active = effectiveContentScope === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    disabled={!isAvailable}
+                    aria-pressed={active}
+                    onClick={() => handleSelectContentScope(opt.id)}
+                    className={cn(
+                      "flex w-full items-start justify-between gap-3 rounded-[14px] border p-3 text-left transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50",
+                      active
+                        ? "border-brand bg-brand-soft/45"
+                        : "border-border bg-card hover:bg-surface-subtle/60"
+                    )}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <p className="text-xs font-semibold text-foreground">
+                          {opt.label}
+                        </p>
+                        {opt.defaultTag ? (
+                          <span className="rounded-full bg-surface-subtle px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                            Default
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+                        {opt.description}
+                      </p>
+                    </div>
+                    {active ? (
+                      <Check
+                        className="mt-0.5 h-4 w-4 shrink-0 text-brand-text"
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Masking strategy selector */}
           <div className="space-y-2">
             <p className="text-xs font-semibold uppercase tracking-[0.06em] text-subtle-foreground">
@@ -4566,10 +5387,13 @@ export function MemorizeStudio({
                 size="sm"
                 className="w-full rounded-full"
                 onClick={() => {
+                  const targetFreeMode =
+                    compatibility?.recommendedMode ?? "type_memory";
+                  setPreferredMode(targetFreeMode);
                   setOptionsOpen(false);
                   onUpdateSession({
                     ...session,
-                    config: { ...session.config, mode: "progressive" },
+                    config: { ...session.config, mode: targetFreeMode },
                     updatedAt: Date.now(),
                   });
                 }}

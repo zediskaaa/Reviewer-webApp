@@ -13,6 +13,7 @@ import {
   Sparkles,
   Type,
   Layers,
+  Wrench,
 } from "lucide-react";
 import {
   MemorizeIcon,
@@ -26,6 +27,15 @@ import {
   customItemToMemorizeItem,
   extractMemorizeItemsFromReviewer,
 } from "@/lib/memorize/extractor";
+import { evaluateMemorizeModeCompatibility } from "@/lib/memorize/compatibility";
+import { analyzeReviewerForRepair } from "@/lib/import/repair";
+import { updateReviewerAction } from "@/features/study/actions";
+import {
+  invalidateCachedReviewer,
+  invalidateCatalogCache,
+  type CachedReviewerRecord,
+} from "@/lib/cache/indexed-db";
+import { ReviewerRepairSheet } from "@/components/reviewers/reviewer-repair-sheet";
 import { PROGRESSIVE_LEVELS } from "@/lib/memorize/progressive";
 import { selectMemorizeSessionItems } from "@/lib/memorize/scheduler";
 import {
@@ -39,7 +49,7 @@ import {
   type MultiSelectionState,
 } from "@/lib/ui/multi-select";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
-import { notifyError, notifyInfo } from "@/lib/ui/toast";
+import { notifyError, notifyInfo, notifySuccess } from "@/lib/ui/toast";
 import { AdaptiveSheet } from "@/components/ui/adaptive-sheet";
 import { AdaptiveMultiSelect } from "@/components/ui/adaptive-multi-select";
 import { ConfigRow, ConfigRowGroup } from "@/components/ui/config-row";
@@ -52,9 +62,11 @@ import { cn } from "@/lib/utils";
 import {
   DEFAULT_MEMORIZE_CONFIG,
   DEFAULT_MEMORIZE_PREFERENCES,
+  MEMORIZE_CONTENT_SCOPE_LABELS,
   MEMORIZE_MODE_LABELS,
   type FirstLetterClueLevel,
   type MemorizeConfig,
+  type MemorizeContentScope,
   type MemorizeCustomItem,
   type MemorizeDifficultySetting,
   type MemorizeItem,
@@ -171,7 +183,8 @@ export function MemorizeConfigSheet({
   memorizePreferences = DEFAULT_MEMORIZE_PREFERENCES,
   onStartSession,
 }: MemorizeConfigSheetProps) {
-  const { userId, catalog, subjectById, topicById, reviewerById } = useCatalog();
+  const { userId, catalog, refreshCatalog, subjectById, topicById, reviewerById } =
+    useCatalog();
 
   const [subView, setSubView] = React.useState<ConfigSubView>("main");
   const [config, setConfig] = React.useState<MemorizeConfig>(() => ({
@@ -181,6 +194,7 @@ export function MemorizeConfigSheet({
     keywordPriorityHiding: memorizePreferences.maskStrategy === "keywords",
     adaptiveFirstLetter: memorizePreferences.adaptiveFirstLetter,
     guidedAutoAdjust: memorizePreferences.guidedAutoAdjust,
+    contentScope: memorizePreferences.contentScope ?? "answer_only",
   }));
 
   // Source state
@@ -200,12 +214,16 @@ export function MemorizeConfigSheet({
   // Single reviewer + section picker state
   const [singleReviewerId, setSingleReviewerId] = React.useState<string>("");
   const [loadedSectionsKey, setLoadedSectionsKey] = React.useState<string>("");
+  const [loadedSingleReviewer, setLoadedSingleReviewer] =
+    React.useState<CachedReviewerRecord | null>(null);
   const [singleReviewerItems, setSingleReviewerItems] = React.useState<
     MemorizeItem[]
   >([]);
   const [selectedSectionIds, setSelectedSectionIds] = React.useState<string[]>(
     []
   );
+  const [repairOpen, setRepairOpen] = React.useState(false);
+  const [repairApplying, setRepairApplying] = React.useState(false);
 
   // Multi-select library state (Subjects -> Topics -> Reviewers)
   const [subjectSelection, setSubjectSelection] =
@@ -257,6 +275,7 @@ export function MemorizeConfigSheet({
       keywordPriorityHiding: memorizePreferences.maskStrategy === "keywords",
       adaptiveFirstLetter: memorizePreferences.adaptiveFirstLetter,
       guidedAutoAdjust: memorizePreferences.guidedAutoAdjust,
+      contentScope: memorizePreferences.contentScope ?? "answer_only",
       ...(preset?.preferredMode ? { mode: preset.preferredMode } : {}),
       ...(preset?.strategy ? { strategy: preset.strategy } : {}),
     }));
@@ -312,11 +331,13 @@ export function MemorizeConfigSheet({
       .then((res) => {
         if (cancelled) return;
         if (!res.reviewer) {
+          setLoadedSingleReviewer(null);
           setSingleReviewerItems([]);
           setSelectedSectionIds([]);
           setLoadedSectionsKey(targetSectionKey);
           return;
         }
+        setLoadedSingleReviewer(res.reviewer);
         const topic = topicById.get(res.reviewer.topic_id);
         const subject = topic ? subjectById.get(topic.subject_id) : undefined;
         const extracted = extractMemorizeItemsFromReviewer({
@@ -492,10 +513,87 @@ export function MemorizeConfigSheet({
   const checkingSummary =
     config.checking.method === "exact" ? "Exact wording" : "Keywords only";
 
+  const singleReviewerRepairPlan = React.useMemo(
+    () =>
+      loadedSingleReviewer
+        ? analyzeReviewerForRepair({
+            content: loadedSingleReviewer.content,
+            content_json: loadedSingleReviewer.content_json,
+          })
+        : null,
+    [loadedSingleReviewer]
+  );
+
+  const handleConfirmSingleReviewerRepair = async (repaired: {
+    content: string;
+    content_json: CachedReviewerRecord["content_json"];
+    appliedCount: number;
+  }) => {
+    if (!loadedSingleReviewer || repaired.appliedCount === 0) {
+      setRepairOpen(false);
+      return;
+    }
+    setRepairApplying(true);
+    try {
+      const res = await updateReviewerAction(loadedSingleReviewer.id, {
+        topic_id: loadedSingleReviewer.topic_id,
+        title: loadedSingleReviewer.title,
+        content: repaired.content,
+        content_json: repaired.content_json ?? null,
+        tags: loadedSingleReviewer.tags ?? [],
+      });
+      if (!res.ok) {
+        notifyError("Unable to apply repair", res.error);
+        return;
+      }
+      await invalidateCachedReviewer(userId, loadedSingleReviewer.id);
+      await invalidateCatalogCache(userId);
+      await refreshCatalog();
+      const updatedRec: CachedReviewerRecord = {
+        ...loadedSingleReviewer,
+        content: repaired.content,
+        content_json: repaired.content_json ?? null,
+        updated_at: new Date().toISOString(),
+      };
+      setLoadedSingleReviewer(updatedRec);
+      const topic = topicById.get(updatedRec.topic_id);
+      const subject = topic ? subjectById.get(topic.subject_id) : undefined;
+      const freshItems = extractMemorizeItemsFromReviewer({
+        reviewerId: updatedRec.id,
+        reviewerTitle: updatedRec.title,
+        topicId: updatedRec.topic_id,
+        topicName: topic?.name,
+        subjectId: subject?.id,
+        subjectName: subject?.name,
+        content: updatedRec.content,
+        content_json: updatedRec.content_json,
+      });
+      setSingleReviewerItems(freshItems);
+      setSelectedSectionIds(freshItems.map((i) => i.id));
+      setRepairOpen(false);
+      notifySuccess(
+        `Repaired ${repaired.appliedCount} ${
+          repaired.appliedCount === 1 ? "section" : "sections"
+        }`
+      );
+    } catch (err) {
+      notifyError(
+        "Unable to apply repair",
+        getFriendlyErrorMessage(err, "Check your connection and try again.")
+      );
+    } finally {
+      setRepairApplying(false);
+    }
+  };
+
   const sessionSummary =
     sourceTab === "selection" || sourceTab === "manual"
       ? "1 item"
-      : `${config.sessionSize} items · ${STRATEGY_LABELS[config.strategy]}`;
+      : `${config.sessionSize} items · ${STRATEGY_LABELS[config.strategy]}${
+          config.contentScope && config.contentScope !== "answer_only"
+            ? ` · ${MEMORIZE_CONTENT_SCOPE_LABELS[config.contentScope]}`
+            : ""
+        }`;
 
   const toggleSectionSelection = (id: string) => {
     setSelectedSectionIds((prev) =>
@@ -524,6 +622,8 @@ export function MemorizeConfigSheet({
           config.adaptiveFirstLetter ?? memorizePreferences.adaptiveFirstLetter,
         guidedAutoAdjust:
           config.guidedAutoAdjust ?? memorizePreferences.guidedAutoAdjust,
+        contentScope:
+          config.contentScope ?? memorizePreferences.contentScope ?? "answer_only",
         checking: {
           ...config.checking,
           customKeywords:
@@ -536,6 +636,7 @@ export function MemorizeConfigSheet({
         maskStrategy: finalConfig.maskStrategy,
         adaptiveFirstLetter: finalConfig.adaptiveFirstLetter,
         guidedAutoAdjust: finalConfig.guidedAutoAdjust,
+        contentScope: finalConfig.contentScope,
       });
 
       let candidateItems: MemorizeItem[] = [];
@@ -695,28 +796,23 @@ export function MemorizeConfigSheet({
         return;
       }
 
-      // If Sequence mode was explicitly selected, prefer genuine sequence/enumeration lists first
-      // and never pull table headers or unrelated tables ahead of real lists unless explicitly selected
+      // If Sequence mode was explicitly selected, prefer genuinely sequence-compatible items ONLY
+      // (never fabricate sequences from prose paragraphs, explanations, or metadata!)
       if (finalConfig.mode === "sequence") {
-        const explicitSequences = candidateItems.filter(
-          (item) => item.sequenceItems && item.sequenceItems.length >= 2
+        const sequenceCompatible = candidateItems.filter(
+          (item) =>
+            evaluateMemorizeModeCompatibility(
+              item,
+              finalConfig.contentScope ?? "answer_only"
+            ).modes.sequence.compatible
         );
-        if (explicitSequences.length > 0) {
-          candidateItems = explicitSequences;
+        if (sequenceCompatible.length > 0) {
+          candidateItems = sequenceCompatible;
         } else {
-          const multiLineCandidates = candidateItems.filter(
-            (item) =>
-              (!item.tableHeaders || sourceTab === "reviewer") &&
-              item.text.split(/\r?\n/).filter((l) => l.trim().length > 0).length >= 2
-          );
-          if (multiLineCandidates.length > 0) {
-            candidateItems = multiLineCandidates;
-          } else {
-            notifyInfo("No multi-step lists in this source", {
-              description:
-                "You can practice sequences from ordered lists, enumerations, or Manual entry.",
-            });
-          }
+          notifyInfo("No ordered lists or enumerations in this source", {
+            description:
+              "Each item will automatically open in its best compatible mode (such as Type or Progressive).",
+          });
         }
       }
 
@@ -771,6 +867,7 @@ export function MemorizeConfigSheet({
             (includeCustomItems && customItems.length > 0));
 
   return (
+    <>
     <AdaptiveSheet
       open={open}
       onOpenChange={onOpenChange}
@@ -977,10 +1074,31 @@ export function MemorizeConfigSheet({
                         </select>
                       </div>
 
+                      {singleReviewerRepairPlan?.hasIssues ? (
+                        <div className="flex items-center justify-between gap-2.5 rounded-[12px] border border-brand/30 bg-brand-soft/35 px-3 py-2 text-xs">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <Wrench
+                              className="h-3.5 w-3.5 shrink-0 text-brand-text"
+                              aria-hidden="true"
+                            />
+                            <span className="truncate text-foreground">
+                              Structure cleanup available ({singleReviewerRepairPlan.changes.length})
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setRepairOpen(true)}
+                            className="shrink-0 font-semibold text-brand-text hover:underline cursor-pointer"
+                          >
+                            Preview repair
+                          </button>
+                        </div>
+                      ) : null}
+
                       <div className="space-y-2">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-medium text-muted-foreground">
-                            Sections &amp; paragraphs (
+                            Study items (
                             {selectedSectionIds.length}/
                             {singleReviewerItems.length})
                           </span>
@@ -1026,6 +1144,10 @@ export function MemorizeConfigSheet({
                               const checked = selectedSectionIds.includes(
                                 item.id
                               );
+                              const itemCompat = evaluateMemorizeModeCompatibility(
+                                item,
+                                config.contentScope ?? "answer_only"
+                              );
                               return (
                                 <li key={item.id}>
                                   <button
@@ -1060,20 +1182,26 @@ export function MemorizeConfigSheet({
                                         <span className="truncate text-xs font-semibold text-foreground">
                                           {item.title}
                                         </span>
-                                        {item.kind === "sequence" ||
-                                        item.kind === "enumeration" ? (
+                                        {itemCompat.modes.sequence.compatible ? (
                                           <Badge
                                             variant="brand"
-                                            className="px-1.5 py-0 text-[10px]"
+                                            className="px-1.5 py-0 text-[10px] shrink-0"
                                           >
-                                            {item.kind === "sequence"
+                                            {itemCompat.effectiveOrderRequired
                                               ? "Sequence"
                                               : "List"}
+                                          </Badge>
+                                        ) : itemCompat.isCompactAnswer ? (
+                                          <Badge
+                                            variant="outline"
+                                            className="px-1.5 py-0 text-[10px] shrink-0"
+                                          >
+                                            Type
                                           </Badge>
                                         ) : null}
                                       </span>
                                       <span className="mt-0.5 line-clamp-2 block text-[11px] text-muted-foreground">
-                                        {item.text}
+                                        {itemCompat.effectiveText}
                                       </span>
                                     </span>
                                   </button>
@@ -1599,6 +1727,73 @@ export function MemorizeConfigSheet({
 
               <div className="space-y-2">
                 <p className="text-xs font-medium text-muted-foreground">
+                  Memorization content
+                </p>
+                <div className="space-y-1.5">
+                  {(
+                    [
+                      {
+                        id: "answer_only",
+                        label: "Answer only",
+                        desc: "Recommended — focus strictly on the verified answer. Explanations appear after reveal.",
+                      },
+                      {
+                        id: "explanation_only",
+                        label: "Explanation only",
+                        desc: "Practice memorizing explanations when available (falls back to answer otherwise).",
+                      },
+                      {
+                        id: "answer_and_explanation",
+                        label: "Answer and explanation",
+                        desc: "Combine the answer and explanation together for deeper conceptual recall.",
+                      },
+                    ] as Array<{
+                      id: MemorizeContentScope;
+                      label: string;
+                      desc: string;
+                    }>
+                  ).map((opt) => {
+                    const active =
+                      (config.contentScope ?? "answer_only") === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            contentScope: opt.id,
+                          }))
+                        }
+                        className={cn(
+                          "flex w-full items-start justify-between gap-2.5 rounded-[12px] border p-2.5 text-left transition-colors cursor-pointer",
+                          active
+                            ? "border-brand bg-brand-soft/45"
+                            : "border-border bg-card hover:bg-surface-subtle/60"
+                        )}
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-foreground">
+                            {opt.label}
+                          </p>
+                          <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                            {opt.desc}
+                          </p>
+                        </div>
+                        {active ? (
+                          <Check
+                            className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-text"
+                            aria-hidden="true"
+                          />
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-muted-foreground">
                   Items per session
                 </p>
                 <div className="grid grid-cols-5 gap-1.5">
@@ -1629,5 +1824,16 @@ export function MemorizeConfigSheet({
         </div>
       )}
     </AdaptiveSheet>
+    {loadedSingleReviewer && singleReviewerRepairPlan?.hasIssues ? (
+      <ReviewerRepairSheet
+        open={repairOpen}
+        onOpenChange={setRepairOpen}
+        reviewerTitle={loadedSingleReviewer.title}
+        plan={singleReviewerRepairPlan}
+        applying={repairApplying}
+        onConfirmRepair={handleConfirmSingleReviewerRepair}
+      />
+    ) : null}
+    </>
   );
 }

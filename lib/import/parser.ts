@@ -3,11 +3,19 @@ import {
   MAX_IMPORT_QUESTIONS,
   SUPPORTED_SCHEMA_VERSIONS,
   UNIVERSAL_REVIEWER_SCHEMA_VERSION,
+  cleanEducationalText,
   normalizeDifficulty,
+  normalizeImportAnswerType,
+  sanitizeAcceptedAnswers,
+  sanitizeImportSequenceData,
   sanitizeImportedSingleLine,
   sanitizeImportedTags,
   sanitizeImportedText,
+  separateEmbeddedQuestionMetadata,
+  stripDecorativeMarkdown,
+  type ImportAnswerType,
   type ImportFormat,
+  type ImportSequenceData,
   type ParseImportResult,
   type UniversalQuestionDraft,
   type UniversalReviewerDraft,
@@ -239,6 +247,9 @@ function normalizeJsonQuestionObject(
     difficulty: "",
     sourceReference: "",
     tags: [],
+    answerType: "",
+    acceptedAnswers: [],
+    sequence: null,
   };
 
   if (!rawItem || typeof rawItem !== "object" || Array.isArray(rawItem)) {
@@ -247,17 +258,34 @@ function normalizeJsonQuestionObject(
 
   const obj = rawItem as Record<string, unknown>;
 
-  const question = sanitizeImportedText(
-    obj.question ?? obj.prompt ?? obj.front ?? ""
+  const question = cleanEducationalText(
+    obj.question ?? obj.prompt ?? obj.front ?? "",
+    "question"
   );
-  const explanation = sanitizeImportedText(
-    obj.explanation ?? obj.rationale ?? obj.notes ?? ""
+  const rawExplanation = cleanEducationalText(
+    obj.explanation ?? obj.rationale ?? obj.notes ?? "",
+    "explanation"
   );
-  const difficulty = normalizeDifficulty(obj.difficulty ?? obj.level);
-  const sourceReference = sanitizeImportedSingleLine(
-    obj.sourceReference ?? obj.source_reference ?? obj.source ?? obj.reference ?? ""
+  const rawDifficulty = normalizeDifficulty(obj.difficulty ?? obj.level);
+  const rawSourceReference = sanitizeImportedSingleLine(
+    cleanEducationalText(
+      obj.sourceReference ?? obj.source_reference ?? obj.source ?? obj.reference ?? "",
+      "source"
+    )
+  );
+  const rawAnswerType = normalizeImportAnswerType(
+    obj.answerType ?? obj.answer_type
   );
   const tags = sanitizeImportedTags(obj.tags);
+  let sequence: ImportSequenceData | null = sanitizeImportSequenceData(
+    obj.sequence ??
+      (Array.isArray(obj.sequenceItems ?? obj.sequence_items)
+        ? {
+            items: obj.sequenceItems ?? obj.sequence_items,
+            ordered: obj.ordered ?? obj.orderRequired ?? obj.order_required ?? true,
+          }
+        : null)
+  );
 
   // Support legacy Folionz native question objects (`type` + `choices` + `answer: { ... }`)
   if (obj.answer && typeof obj.answer === "object" && !Array.isArray(obj.answer)) {
@@ -272,7 +300,7 @@ function normalizeJsonQuestionObject(
       for (const ch of obj.choices) {
         if (!ch || typeof ch !== "object") continue;
         const c = ch as Record<string, unknown>;
-        const text = sanitizeImportedText(c.text);
+        const text = cleanEducationalText(c.text);
         if (!text) continue;
         if (String(c.id ?? "") === correctChoiceId) {
           resolvedAnswer = text;
@@ -280,65 +308,157 @@ function normalizeJsonQuestionObject(
           distractors.push(text);
         }
       }
+      const separated = separateEmbeddedQuestionMetadata({
+        answer: resolvedAnswer,
+        explanation: rawExplanation,
+        difficulty: rawDifficulty,
+        sourceReference: rawSourceReference,
+        answerType: rawAnswerType,
+      });
       return {
         ...base,
         question,
-        answer: resolvedAnswer,
+        answer: separated.answer,
         distractors,
-        explanation,
-        difficulty,
-        sourceReference,
+        explanation: separated.explanation,
+        difficulty: separated.difficulty,
+        sourceReference: separated.sourceReference,
+        answerType: separated.answerType,
+        acceptedAnswers: sanitizeAcceptedAnswers(
+          obj.acceptedAnswers ?? obj.accepted_answers,
+          separated.answer
+        ),
+        sequence,
         tags,
       };
     }
 
     if (legacyType === "identification" && Array.isArray(ansObj.acceptedAnswers)) {
-      const first = ansObj.acceptedAnswers.find(
-        (v): v is string => typeof v === "string" && v.trim().length > 0
-      );
+      const allAccepted = ansObj.acceptedAnswers
+        .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+        .map((v) => cleanEducationalText(v, "answer"))
+        .filter(Boolean);
+      const first = allAccepted[0] ?? "";
+      const separated = separateEmbeddedQuestionMetadata({
+        answer: first,
+        explanation: rawExplanation,
+        difficulty: rawDifficulty,
+        sourceReference: rawSourceReference,
+        answerType: rawAnswerType,
+      });
       return {
         ...base,
         question,
-        answer: sanitizeImportedText(first ?? ""),
-        explanation,
-        difficulty,
-        sourceReference,
+        answer: separated.answer,
+        explanation: separated.explanation,
+        difficulty: separated.difficulty,
+        sourceReference: separated.sourceReference,
+        answerType: separated.answerType,
+        acceptedAnswers: sanitizeAcceptedAnswers(
+          allAccepted.slice(1),
+          separated.answer
+        ),
+        sequence,
+        tags,
+      };
+    }
+
+    if (legacyType === "enumeration" && Array.isArray(ansObj.items)) {
+      const enumItems = ansObj.items
+        .map((entry) => {
+          if (typeof entry === "string") return cleanEducationalText(entry);
+          if (
+            entry &&
+            typeof entry === "object" &&
+            Array.isArray((entry as { accepted?: unknown }).accepted)
+          ) {
+            const first = (entry as { accepted: unknown[] }).accepted.find(
+              (v): v is string => typeof v === "string" && v.trim().length > 0
+            );
+            return first ? cleanEducationalText(first) : "";
+          }
+          return "";
+        })
+        .filter(Boolean);
+      const ordered = ansObj.ordered === true;
+      const seqData = sanitizeImportSequenceData({ items: enumItems, ordered });
+      const answerText = enumItems.join(ordered ? " → " : ", ");
+      const separated = separateEmbeddedQuestionMetadata({
+        answer: answerText,
+        explanation: rawExplanation,
+        difficulty: rawDifficulty,
+        sourceReference: rawSourceReference,
+        answerType: rawAnswerType || (ordered ? "ordered_sequence" : "enumeration"),
+      });
+      return {
+        ...base,
+        question,
+        answer: separated.answer,
+        explanation: separated.explanation,
+        difficulty: separated.difficulty,
+        sourceReference: separated.sourceReference,
+        answerType: separated.answerType,
+        sequence: seqData,
         tags,
       };
     }
 
     if (legacyType === "true_or_false" && typeof ansObj.correct === "boolean") {
+      const separated = separateEmbeddedQuestionMetadata({
+        answer: ansObj.correct ? "True" : "False",
+        explanation: rawExplanation,
+        difficulty: rawDifficulty,
+        sourceReference: rawSourceReference,
+        answerType: rawAnswerType || "single_word",
+      });
       return {
         ...base,
         question,
-        answer: ansObj.correct ? "True" : "False",
-        explanation,
-        difficulty,
-        sourceReference,
+        answer: separated.answer,
+        explanation: separated.explanation,
+        difficulty: separated.difficulty,
+        sourceReference: separated.sourceReference,
+        answerType: separated.answerType,
         tags,
       };
     }
 
     if (legacyType === "flashcard_basic" && typeof ansObj.backText === "string") {
+      const separated = separateEmbeddedQuestionMetadata({
+        answer: ansObj.backText,
+        explanation: rawExplanation,
+        difficulty: rawDifficulty,
+        sourceReference: rawSourceReference,
+        answerType: rawAnswerType,
+      });
       return {
         ...base,
         question,
-        answer: sanitizeImportedText(ansObj.backText),
-        explanation,
-        difficulty,
-        sourceReference,
+        answer: separated.answer,
+        explanation: separated.explanation,
+        difficulty: separated.difficulty,
+        sourceReference: separated.sourceReference,
+        answerType: separated.answerType,
+        acceptedAnswers: sanitizeAcceptedAnswers(
+          obj.acceptedAnswers ?? obj.accepted_answers,
+          separated.answer
+        ),
+        sequence,
         tags,
       };
     }
   }
 
   // Universal schema question object
-  let answer = sanitizeImportedText(
-    obj.answer ?? obj.correctAnswer ?? obj.correct_answer ?? obj.back ?? ""
+  let rawAnswer = cleanEducationalText(
+    obj.answer ?? obj.correctAnswer ?? obj.correct_answer ?? obj.back ?? "",
+    "answer"
   );
   let distractors = extractStringArray(
     obj.distractors ?? obj.wrongAnswers ?? obj.wrong_answers ?? obj.incorrectAnswers
-  );
+  )
+    .map((d) => cleanEducationalText(d))
+    .filter(Boolean);
 
   // Also support AI outputs that returned `options`/`choices` array + `answer` (letter or text)
   if (distractors.length === 0 && Array.isArray(obj.options ?? obj.choices)) {
@@ -346,33 +466,33 @@ function normalizeJsonQuestionObject(
     const parsedOptions = rawOptions
       .map((opt, idx) => {
         if (typeof opt === "string") {
-          const cleaned = sanitizeImportedText(opt).replace(/^[A-Ha-h][).:-]\s+/, "");
+          const cleaned = cleanEducationalText(opt).replace(/^[A-Ha-h][).:-]\s+/, "");
           return { letter: String.fromCharCode(65 + idx), text: cleaned };
         }
         if (opt && typeof opt === "object") {
           const rec = opt as Record<string, unknown>;
           return {
             letter: String(rec.id ?? String.fromCharCode(65 + idx)).trim().toUpperCase(),
-            text: sanitizeImportedText(rec.text ?? rec.label ?? ""),
+            text: cleanEducationalText(rec.text ?? rec.label ?? ""),
           };
         }
         return null;
       })
       .filter((x): x is { letter: string; text: string } => Boolean(x && x.text));
 
-    if (parsedOptions.length >= 2 && answer) {
-      const letterMatch = answer.match(/^([A-Ha-h])(?:[).:\s-]+(.*))?$/);
+    if (parsedOptions.length >= 2 && rawAnswer) {
+      const letterMatch = rawAnswer.match(/^([A-Ha-h])(?:[).:\s-]+(.*))?$/);
       let matchedIndex = -1;
 
       if (letterMatch) {
         const targetLetter = letterMatch[1]!.toUpperCase();
         matchedIndex = parsedOptions.findIndex((o) => o.letter === targetLetter);
         if (matchedIndex >= 0) {
-          answer = parsedOptions[matchedIndex]!.text;
+          rawAnswer = parsedOptions[matchedIndex]!.text;
         }
       }
       if (matchedIndex === -1) {
-        const lowerAns = answer.toLowerCase();
+        const lowerAns = rawAnswer.toLowerCase();
         matchedIndex = parsedOptions.findIndex(
           (o) => o.text.toLowerCase() === lowerAns
         );
@@ -386,16 +506,65 @@ function normalizeJsonQuestionObject(
     }
   }
 
+  const separated = separateEmbeddedQuestionMetadata({
+    answer: rawAnswer,
+    explanation: rawExplanation,
+    difficulty: rawDifficulty,
+    sourceReference: rawSourceReference,
+    answerType: rawAnswerType,
+  });
+
+  // If no explicit `sequence` was provided but `answer` itself is an explicit multiline list, extract it conservatively
+  if (!sequence) {
+    sequence = extractExplicitListFromAnswerLines(separated.answer);
+  }
+
   return {
     ...base,
     question,
-    answer,
+    answer: separated.answer,
     distractors,
-    explanation,
-    difficulty,
-    sourceReference,
+    explanation: separated.explanation,
+    difficulty: separated.difficulty,
+    sourceReference: separated.sourceReference,
+    answerType: separated.answerType,
+    acceptedAnswers: sanitizeAcceptedAnswers(
+      obj.acceptedAnswers ?? obj.accepted_answers,
+      separated.answer
+    ),
+    sequence,
     tags,
   };
+}
+
+function extractExplicitListFromAnswerLines(
+  answerText: string
+): ImportSequenceData | null {
+  const lines = answerText
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (lines.length < 2) return null;
+
+  const numbered = lines.filter((l) =>
+    /^(?:\d+[.)]\s+|step\s+\d+[:.)-]?\s+)/i.test(l)
+  );
+  if (numbered.length === lines.length) {
+    return sanitizeImportSequenceData({
+      items: lines,
+      ordered: true,
+    });
+  }
+
+  const bulleted = lines.filter((l) => /^[-*•▪▸]\s+/.test(l));
+  if (bulleted.length === lines.length) {
+    return sanitizeImportSequenceData({
+      items: lines,
+      ordered: false,
+    });
+  }
+
+  return null;
 }
 
 function parseJsonImport(rawText: string, fileName?: string): ParseImportResult {
@@ -792,52 +961,123 @@ function parseCsvImport(rawText: string, fileName?: string): ParseImportResult {
 // STRUCTURED TEXT PARSER (HONEST, DETERMINISTIC — NEVER INVENTS ANSWERS)
 // ============================================================================
 
-const HEADER_TITLE_RE = /^(?:\*{0,2})title(?:\*{0,2})\s*:\s*(.+)$/i;
-const HEADER_SUBJECT_RE = /^(?:\*{0,2})(?:subject|course)(?:\*{0,2})\s*:\s*(.+)$/i;
-const HEADER_DESC_RE = /^(?:\*{0,2})(?:description|summary)(?:\*{0,2})\s*:\s*(.+)$/i;
-const HEADER_TAGS_RE = /^(?:\*{0,2})tags?(?:\*{0,2})\s*:\s*(.+)$/i;
+const HEADER_TITLE_RE = /^(?:\*{0,2})(?:reviewer\s+)?title(?:\*{0,2})\s*:\*{0,2}\s*(.+)$/i;
+const HEADER_SUBJECT_RE = /^(?:\*{0,2})(?:subject|course|category|topic)(?:\*{0,2})\s*:\*{0,2}\s*(.+)$/i;
+const HEADER_DESC_RE = /^(?:\*{0,2})(?:description|summary|overview)(?:\*{0,2})\s*:\*{0,2}\s*(.+)$/i;
+const HEADER_TAGS_RE = /^(?:\*{0,2})tags?(?:\*{0,2})\s*:\*{0,2}\s*(.+)$/i;
 
 const QUESTION_START_RE =
-  /^(?:(?:#{1,4}\s+)?(?:\*{0,2})(?:(?:question|q)\s*\d*\s*[:.)-]|\d+\s*[.):])\s*(?:\*{0,2}))(.*)$/i;
+  /^(?:(?:#{1,4}\s+)?(?:\*{0,2})(?:(?:question|q)\s*\d*\s*[:.)-]|\d+\s*[.):])\*{0,2}\s*)(.*)$/i;
 const OPTION_LINE_RE =
-  /^(?:[-*•]\s*)?(\*?)\s*(?:\*{0,2})([A-Ha-h])(?:\*{0,2})\s*[).:-]\s+(.+)$/;
+  /^(?:[-*•]\s*)?(\*?)\s*(?:\*{0,2})([A-Ha-h])(?:\*{0,2})\s*[).:-]\*{0,2}\s+(.+)$/;
 const ANSWER_LINE_RE =
-  /^(?:[-*•]\s*)?(?:\*{0,2})(?:correct\s+answer|answer|ans|key|a)(?:\*{0,2})\s*:\s*(.*)$/i;
+  /^(?:[-*•]\s*)?(?:\*{0,2})(?:correct\s+answer|answer|ans|key|a)(?:\*{0,2})\s*:\*{0,2}\s*(.*)$/i;
+const ANSWER_TYPE_LINE_RE =
+  /^(?:[-*•]\s*)?(?:\*{0,2})(?:answer\s+type|type)(?:\*{0,2})\s*:\*{0,2}\s*(.*)$/i;
+const ACCEPTED_ANSWERS_LINE_RE =
+  /^(?:[-*•]\s*)?(?:\*{0,2})(?:accepted\s+(?:answers?|variants?)|variants?)(?:\*{0,2})\s*:\*{0,2}\s*(.*)$/i;
+const SEQUENCE_LINE_RE =
+  /^(?:[-*•]\s*)?(?:\*{0,2})(?:sequence(?:\s+items)?|steps|enumeration(?:\s+items)?)(?:\s*\((ordered|order\s+required|any\s+order|unordered)\))?(?:\*{0,2})\s*:\*{0,2}\s*(.*)$/i;
+const ORDER_LINE_RE =
+  /^(?:[-*•]\s*)?(?:\*{0,2})(?:order(?:\s+required)?|ordered)(?:\*{0,2})\s*:\*{0,2}\s*(.*)$/i;
+const DISTRACTORS_LINE_RE =
+  /^(?:[-*•]\s*)?(?:\*{0,2})(?:distractors?|wrong\s+(?:answers?|choices?|options?)|incorrect\s+(?:answers?|choices?|options?))(?:\*{0,2})\s*:\*{0,2}\s*(.*)$/i;
+const DISTRACTOR_SINGLE_LINE_RE =
+  /^(?:[-*•]\s*)?(?:\*{0,2})distractor\s*\d+(?:\*{0,2})\s*:\*{0,2}\s*(.+)$/i;
 const EXPLANATION_LINE_RE =
-  /^(?:[-*•]\s*)?(?:\*{0,2})(?:explanation|rationale|note|notes|why)(?:\*{0,2})\s*:\s*(.*)$/i;
+  /^(?:[-*•]\s*)?(?:\*{0,2})(?:explanation|rationale|note|notes|why)(?:\*{0,2})\s*:\*{0,2}\s*(.*)$/i;
 const DIFFICULTY_LINE_RE =
-  /^(?:[-*•]\s*)?(?:\*{0,2})(?:difficulty|level)(?:\*{0,2})\s*:\s*(.*)$/i;
+  /^(?:[-*•]\s*)?(?:\*{0,2})(?:difficulty|level)(?:\*{0,2})\s*:\*{0,2}\s*(.*)$/i;
 const SOURCE_LINE_RE =
-  /^(?:[-*•]\s*)?(?:\*{0,2})(?:source(?:\s+reference)?|reference|ref)(?:\*{0,2})\s*:\s*(.*)$/i;
+  /^(?:[-*•]\s*)?(?:\*{0,2})(?:source(?:\s+reference)?|reference|ref)(?:\*{0,2})\s*:\*{0,2}\s*(.*)$/i;
 
 interface MutableTextBlock {
   questionLines: string[];
   options: Array<{ letter: string; text: string; starred: boolean }>;
+  explicitDistractors: string[];
   answerLines: string[];
+  sequenceLines: string[];
+  sequenceOrdered: boolean | null;
+  acceptedAnswersRaw: string[];
+  answerTypeRaw: string;
   explanationLines: string[];
   difficulty: string;
   sourceReference: string;
-  activeField: "question" | "option" | "answer" | "explanation";
+  activeField:
+    | "question"
+    | "option"
+    | "answer"
+    | "distractors"
+    | "sequence"
+    | "explanation";
+  hadBlankSinceFieldStart: boolean;
+}
+
+function tryParseCombinedMetaSegments(
+  line: string,
+  target: MutableTextBlock
+): boolean {
+  const unwrapped = stripDecorativeMarkdown(line).trim();
+  if (!unwrapped) return false;
+  if (!/(?:difficulty|level|source|reference|type)\s*:/i.test(unwrapped)) {
+    return false;
+  }
+  const parts = unwrapped.split(/\s*(?:·|\||•)\s*/);
+  if (parts.length < 2) return false;
+
+  let matched = 0;
+  for (const part of parts) {
+    const s = part.trim();
+    const diffM = s.match(/^(?:difficulty|level)\s*:\s*(.+)$/i);
+    if (diffM?.[1]) {
+      target.difficulty = diffM[1].trim();
+      matched += 1;
+      continue;
+    }
+    const srcM = s.match(/^(?:source(?:\s+reference)?|reference|ref)\s*:\s*(.+)$/i);
+    if (srcM?.[1]) {
+      target.sourceReference = srcM[1].trim();
+      matched += 1;
+      continue;
+    }
+    const typeM = s.match(/^(?:answer\s+type|type)\s*:\s*(.+)$/i);
+    if (typeM?.[1]) {
+      target.answerTypeRaw = typeM[1].trim();
+      matched += 1;
+      continue;
+    }
+  }
+  return matched > 0;
 }
 
 function finalizeTextBlock(
   block: MutableTextBlock,
   sourceIndex: number
 ): UniversalQuestionDraft {
-  const question = sanitizeImportedText(block.questionLines.join("\n"));
-  const rawAnswer = sanitizeImportedText(block.answerLines.join("\n"));
-  const explanation = sanitizeImportedText(block.explanationLines.join("\n"));
-  const difficulty = normalizeDifficulty(block.difficulty);
-  const sourceReference = sanitizeImportedSingleLine(block.sourceReference);
+  const question = cleanEducationalText(block.questionLines.join("\n"), "question");
+  const rawAnswerJoined = cleanEducationalText(block.answerLines.join("\n"), "answer");
+  const rawExplanation = cleanEducationalText(
+    block.explanationLines.join("\n"),
+    "explanation"
+  );
+  const rawDifficulty = normalizeDifficulty(block.difficulty);
+  const rawSourceReference = sanitizeImportedSingleLine(
+    cleanEducationalText(block.sourceReference, "source")
+  );
+  const rawAnswerType: ImportAnswerType | "" = normalizeImportAnswerType(
+    block.answerTypeRaw
+  );
 
-  let resolvedAnswer = rawAnswer;
-  let distractors: string[] = [];
+  let resolvedAnswer = rawAnswerJoined;
+  let distractors: string[] = block.explicitDistractors
+    .map((d) => cleanEducationalText(d))
+    .filter(Boolean);
 
   if (block.options.length > 0) {
     const cleanOptions = block.options
       .map((opt) => ({
         letter: opt.letter.toUpperCase(),
-        text: sanitizeImportedText(opt.text),
+        text: cleanEducationalText(opt.text),
         starred: opt.starred,
       }))
       .filter((o) => o.text.length > 0);
@@ -845,8 +1085,8 @@ function finalizeTextBlock(
     let matchedIdx = -1;
 
     // 1. Explicit Answer line matching option letter (e.g., "B", "B)", "B) Mitochondrion")
-    if (rawAnswer) {
-      const letterMatch = rawAnswer.match(
+    if (rawAnswerJoined) {
+      const letterMatch = rawAnswerJoined.match(
         /^(?:option\s+)?([A-Ha-h])(?:\s*[).:-]\s*(.*))?$/i
       );
       if (letterMatch) {
@@ -858,7 +1098,7 @@ function finalizeTextBlock(
       }
       // 2. Exact case-insensitive text match with an option
       if (matchedIdx === -1) {
-        const lowerAns = rawAnswer.toLowerCase();
+        const lowerAns = rawAnswerJoined.toLowerCase();
         matchedIdx = cleanOptions.findIndex(
           (o) => o.text.toLowerCase() === lowerAns
         );
@@ -869,7 +1109,7 @@ function finalizeTextBlock(
     }
 
     // 3. Starred option marker (e.g., "*B) Mitochondrion") when explicit Answer line absent
-    if (matchedIdx === -1 && !rawAnswer) {
+    if (matchedIdx === -1 && !rawAnswerJoined) {
       const starredIndices = cleanOptions
         .map((o, idx) => (o.starred ? idx : -1))
         .filter((idx) => idx >= 0);
@@ -883,40 +1123,72 @@ function finalizeTextBlock(
       distractors = cleanOptions
         .filter((_, idx) => idx !== matchedIdx)
         .map((o) => o.text);
-    } else if (rawAnswer) {
-      // Explicit answer did not match any option text; preserve options as distractors
-      // so the validator surfaces any mismatch clearly instead of silently dropping data.
+    } else if (rawAnswerJoined) {
       distractors = cleanOptions.map((o) => o.text);
     } else {
-      // Missing answer — NEVER invent or pick a random option!
       distractors = cleanOptions.map((o) => o.text);
       resolvedAnswer = "";
     }
   }
 
+  let sequence: ImportSequenceData | null = null;
+  if (block.sequenceLines.length >= 2) {
+    const inferredOrdered =
+      block.sequenceOrdered !== null
+        ? block.sequenceOrdered
+        : block.sequenceLines.every((l) =>
+            /^(?:\d+[.)]\s+|step\s+\d+[:.)-]?\s+)/i.test(l.trim())
+          );
+    sequence = sanitizeImportSequenceData({
+      items: block.sequenceLines,
+      ordered: inferredOrdered,
+    });
+  } else {
+    sequence = extractExplicitListFromAnswerLines(resolvedAnswer);
+    if (sequence && block.sequenceOrdered !== null) {
+      sequence = { ...sequence, ordered: block.sequenceOrdered };
+    }
+  }
+
+  const separated = separateEmbeddedQuestionMetadata({
+    answer:
+      resolvedAnswer ||
+      (sequence ? sequence.items.join(sequence.ordered ? " → " : ", ") : ""),
+    explanation: rawExplanation,
+    difficulty: rawDifficulty,
+    sourceReference: rawSourceReference,
+    answerType: rawAnswerType,
+  });
+
+  const acceptedAnswers = sanitizeAcceptedAnswers(
+    block.acceptedAnswersRaw,
+    separated.answer
+  );
+
   return {
     draftId: createDraftId("txt"),
     sourceIndex,
     question,
-    answer: resolvedAnswer,
+    answer: separated.answer,
     distractors,
-    explanation,
-    difficulty,
-    sourceReference,
+    explanation: separated.explanation,
+    difficulty: separated.difficulty,
+    sourceReference: separated.sourceReference,
+    answerType: separated.answerType,
+    acceptedAnswers,
+    sequence,
     tags: [],
   };
 }
 
 function unwrapStructuredTextFence(normalized: string): string {
   const trimmed = normalized.trim();
-  // Exact single fenced code block wrapping the entire text reviewer
   const exactFence = trimmed.match(
     /^```(?:text|txt|plain|plaintext|markdown|md)?\s*\n([\s\S]*?)\n?```$/i
   );
   if (exactFence?.[1]) {
     return exactFence[1].trim();
   }
-  // Fenced text block embedded inside short AI intro/outro commentary
   const embeddedFence = trimmed.match(
     /```(?:text|txt|plain|plaintext|markdown|md)?\s*\n([\s\S]*?)```/i
   );
@@ -938,12 +1210,20 @@ function parseStructuredTextImport(
 
   let title = "";
   let subject = "";
-  let description = "";
+  const descriptionLines: string[] = [];
   let tags: string[] = [];
+
+  // Detect whether this document uses explicit numbered/Q-labeled question boundaries.
+  // When true, ANY pre-question heading, summary, or intro paragraph stays strictly
+  // in document metadata (title/description) and NEVER becomes Question #1.
+  const hasExplicitQuestionMarkers = lines.some((l) =>
+    QUESTION_START_RE.test(l.trim())
+  );
 
   const blocks: MutableTextBlock[] = [];
   let current: MutableTextBlock | null = null;
   let seenAnyQuestion = false;
+  let inHeaderDescription = false;
 
   const pushCurrent = () => {
     if (!current) return;
@@ -957,44 +1237,190 @@ function parseStructuredTextImport(
     current = null;
   };
 
+  const startNewBlock = (initialQuestionLine: string): MutableTextBlock => ({
+    questionLines: initialQuestionLine ? [initialQuestionLine] : [],
+    options: [],
+    explicitDistractors: [],
+    answerLines: [],
+    sequenceLines: [],
+    sequenceOrdered: null,
+    acceptedAnswersRaw: [],
+    answerTypeRaw: "",
+    explanationLines: [],
+    difficulty: "",
+    sourceReference: "",
+    activeField: "question",
+    hadBlankSinceFieldStart: false,
+  });
+
   for (let i = 0; i < lines.length; i += 1) {
     const rawLine = lines[i]!;
     const trimmed = rawLine.trim();
 
     if (!trimmed) {
-      // Blank line terminates continuation into answer/explanation cleanly
+      inHeaderDescription = false;
+      if (current) {
+        current.hadBlankSinceFieldStart = true;
+      }
       continue;
     }
 
-    // Top-of-file metadata before first question
+    // Top-of-file metadata & introductory preamble before first question
     if (!seenAnyQuestion) {
+      if (/^[-=*_]{3,}$/.test(trimmed)) {
+        inHeaderDescription = false;
+        continue;
+      }
       const tMatch = trimmed.match(HEADER_TITLE_RE);
       if (tMatch?.[1]) {
-        title = sanitizeImportedSingleLine(tMatch[1]);
+        title = sanitizeImportedSingleLine(cleanEducationalText(tMatch[1]));
+        inHeaderDescription = false;
         continue;
       }
       const sMatch = trimmed.match(HEADER_SUBJECT_RE);
       if (sMatch?.[1]) {
-        subject = sanitizeImportedSingleLine(sMatch[1]);
+        if (!subject) {
+          subject = sanitizeImportedSingleLine(cleanEducationalText(sMatch[1]));
+        }
+        inHeaderDescription = false;
         continue;
       }
       const dMatch = trimmed.match(HEADER_DESC_RE);
       if (dMatch?.[1]) {
-        description = sanitizeImportedText(dMatch[1]);
+        descriptionLines.push(cleanEducationalText(dMatch[1]));
+        inHeaderDescription = true;
         continue;
       }
       const tagMatch = trimmed.match(HEADER_TAGS_RE);
       if (tagMatch?.[1]) {
-        tags = sanitizeImportedTags(tagMatch[1]);
+        tags = sanitizeImportedTags(cleanEducationalText(tagMatch[1]));
+        inHeaderDescription = false;
+        continue;
+      }
+      // Markdown H1 title or blockquote description preamble
+      const h1 = trimmed.match(/^#\s+(.+)$/);
+      if (h1?.[1] && !title) {
+        title = sanitizeImportedSingleLine(cleanEducationalText(h1[1]));
+        inHeaderDescription = false;
+        continue;
+      }
+      if (trimmed.startsWith(">")) {
+        const quoted = cleanEducationalText(trimmed.replace(/^>\s*/, ""));
+        if (quoted) descriptionLines.push(quoted);
+        continue;
+      }
+      if (inHeaderDescription && !QUESTION_START_RE.test(trimmed)) {
+        descriptionLines.push(cleanEducationalText(trimmed));
+        continue;
+      }
+      // If explicit numbered/labeled questions exist later in the file, treat pre-question
+      // headings/intro paragraphs strictly as reviewer preamble — NEVER as Question #1!
+      if (hasExplicitQuestionMarkers && !QUESTION_START_RE.test(trimmed)) {
+        if (/^#{2,6}\s+/.test(trimmed)) {
+          if (!title) {
+            title = sanitizeImportedSingleLine(
+              cleanEducationalText(trimmed.replace(/^#{2,6}\s+/, ""))
+            );
+          }
+          continue;
+        }
+        const introLine = cleanEducationalText(trimmed);
+        if (introLine) descriptionLines.push(introLine);
         continue;
       }
     }
 
     // Check explicit field markers inside an active question first
     if (current) {
+      if (tryParseCombinedMetaSegments(trimmed, current)) {
+        continue;
+      }
+
+      const ansTypeMatch = trimmed.match(ANSWER_TYPE_LINE_RE);
+      if (ansTypeMatch) {
+        current.answerTypeRaw = (ansTypeMatch[1] ?? "").trim();
+        continue;
+      }
+
+      const accMatch = trimmed.match(ACCEPTED_ANSWERS_LINE_RE);
+      if (accMatch) {
+        const val = (accMatch[1] ?? "").trim();
+        if (val) {
+          current.acceptedAnswersRaw.push(
+            ...val
+              .split(/\s*[|;]\s*/)
+              .map((s) => s.trim())
+              .filter(Boolean)
+          );
+        }
+        continue;
+      }
+
+      const orderMatch = trimmed.match(ORDER_LINE_RE);
+      if (orderMatch) {
+        const val = (orderMatch[1] ?? "").trim().toLowerCase();
+        if (val === "true" || val === "yes" || val === "required" || val === "ordered") {
+          current.sequenceOrdered = true;
+        } else if (val === "false" || val === "no" || val === "any" || val === "unordered") {
+          current.sequenceOrdered = false;
+        }
+        continue;
+      }
+
+      const seqMatch = trimmed.match(SEQUENCE_LINE_RE);
+      if (seqMatch) {
+        current.activeField = "sequence";
+        current.hadBlankSinceFieldStart = false;
+        const parenOrder = (seqMatch[1] ?? "").trim().toLowerCase();
+        if (parenOrder === "ordered" || parenOrder === "order required") {
+          current.sequenceOrdered = true;
+        } else if (parenOrder === "any order" || parenOrder === "unordered") {
+          current.sequenceOrdered = false;
+        }
+        const val = (seqMatch[2] ?? "").trim();
+        if (val) {
+          const inlineParts = val.includes("|")
+            ? val.split("|")
+            : val.includes(";")
+              ? val.split(";")
+              : [val];
+          for (const p of inlineParts) {
+            if (p.trim()) current.sequenceLines.push(p.trim());
+          }
+        }
+        continue;
+      }
+
+      const distSingleMatch = trimmed.match(DISTRACTOR_SINGLE_LINE_RE);
+      if (distSingleMatch?.[1]) {
+        current.activeField = "distractors";
+        current.hadBlankSinceFieldStart = false;
+        current.explicitDistractors.push(distSingleMatch[1].trim());
+        continue;
+      }
+
+      const distHeaderMatch = trimmed.match(DISTRACTORS_LINE_RE);
+      if (distHeaderMatch) {
+        current.activeField = "distractors";
+        current.hadBlankSinceFieldStart = false;
+        const val = (distHeaderMatch[1] ?? "").trim();
+        if (val) {
+          const parts = val.includes("|")
+            ? val.split("|")
+            : val.includes(";")
+              ? val.split(";")
+              : [val];
+          for (const p of parts) {
+            if (p.trim()) current.explicitDistractors.push(p.trim());
+          }
+        }
+        continue;
+      }
+
       const ansMatch = trimmed.match(ANSWER_LINE_RE);
       if (ansMatch) {
         current.activeField = "answer";
+        current.hadBlankSinceFieldStart = false;
         const val = (ansMatch[1] ?? "").trim();
         if (val) current.answerLines.push(val);
         continue;
@@ -1003,6 +1429,7 @@ function parseStructuredTextImport(
       const expMatch = trimmed.match(EXPLANATION_LINE_RE);
       if (expMatch) {
         current.activeField = "explanation";
+        current.hadBlankSinceFieldStart = false;
         const val = (expMatch[1] ?? "").trim();
         if (val) current.explanationLines.push(val);
         continue;
@@ -1024,22 +1451,53 @@ function parseStructuredTextImport(
       if (current.activeField === "question" || current.activeField === "option") {
         const optMatch = trimmed.match(OPTION_LINE_RE);
         if (optMatch && optMatch[2] && optMatch[3]) {
-          // Guard against "A: ..." which is Answer, already matched above
           current.options.push({
             starred: optMatch[1] === "*",
             letter: optMatch[2].toUpperCase(),
             text: optMatch[3].trim(),
           });
           current.activeField = "option";
+          current.hadBlankSinceFieldStart = false;
           continue;
         }
+      }
+    }
+
+    // Check bulleted/numbered distractor items when inside a `Distractors:` section
+    if (current && current.activeField === "distractors") {
+      const distBullet = trimmed.match(/^(?:[-*•▪▸]|\d+[.)])\s+(.+)$/);
+      if (distBullet?.[1] && !current.hadBlankSinceFieldStart) {
+        current.explicitDistractors.push(distBullet[1].trim());
+        continue;
+      }
+    }
+
+    // Check numbered/bulleted sub-list items belonging to an active Answer or Sequence block
+    if (
+      current &&
+      (current.activeField === "sequence" ||
+        (current.activeField === "answer" &&
+          !current.hadBlankSinceFieldStart &&
+          (current.answerLines.length === 0 || current.sequenceLines.length > 0)))
+    ) {
+      const isBulletItem = /^[-*•▪▸]\s+\S/.test(trimmed);
+      const isNumberedSubItem =
+        /^(?:\d+[.)]\s+|step\s+\d+[:.)-]?\s+)\S/i.test(trimmed) &&
+        !current.hadBlankSinceFieldStart;
+      if (isBulletItem || isNumberedSubItem) {
+        current.sequenceLines.push(trimmed);
+        if (isNumberedSubItem && current.sequenceOrdered === null) {
+          current.sequenceOrdered = true;
+        } else if (isBulletItem && current.sequenceOrdered === null) {
+          current.sequenceOrdered = false;
+        }
+        continue;
       }
     }
 
     // Check new numbered or Q-labeled question start
     const qStart = trimmed.match(QUESTION_START_RE);
     if (qStart) {
-      // Avoid splitting a single question if "1." appeared inside an explanation list right after "Explanation:"
       const startText = (qStart[1] ?? "").trim();
       const isExplicitQPrefix = /^(?:#{1,4}\s+)?(?:\*{0,2})(?:question|q)\s*\d*\s*[:.)-]/i.test(
         trimmed
@@ -1048,44 +1506,30 @@ function parseStructuredTextImport(
         !current ||
         isExplicitQPrefix ||
         current.answerLines.length > 0 ||
+        current.sequenceLines.length > 0 ||
         current.options.length > 0 ||
         (lines[i - 1]?.trim() === "" && current.questionLines.length > 0)
       ) {
         pushCurrent();
         seenAnyQuestion = true;
-        current = {
-          questionLines: startText ? [startText] : [],
-          options: [],
-          answerLines: [],
-          explanationLines: [],
-          difficulty: "",
-          sourceReference: "",
-          activeField: "question",
-        };
+        current = startNewBlock(startText);
         continue;
       }
     }
 
     // Handle bare "Question ...?" followed later by "Answer: ..." without numbering
     if (!current) {
-      // Ignore horizontal rule dividers (---, ===)
       if (/^[-=*_]{3,}$/.test(trimmed)) continue;
-      // Ignore top markdown heading if no title yet and followed by numbered questions
-      const h1 = trimmed.match(/^#\s+(.+)$/);
-      if (h1?.[1] && !title && !seenAnyQuestion) {
-        title = sanitizeImportedSingleLine(h1[1]);
+      if (/^#{1,6}\s+/.test(trimmed)) {
+        if (!title) {
+          title = sanitizeImportedSingleLine(
+            cleanEducationalText(trimmed.replace(/^#{1,6}\s+/, ""))
+          );
+        }
         continue;
       }
       seenAnyQuestion = true;
-      current = {
-        questionLines: [trimmed],
-        options: [],
-        answerLines: [],
-        explanationLines: [],
-        difficulty: "",
-        sourceReference: "",
-        activeField: "question",
-      };
+      current = startNewBlock(trimmed);
       continue;
     }
 
@@ -1102,6 +1546,8 @@ function parseStructuredTextImport(
       lastOpt.text = `${lastOpt.text} ${trimmed}`.trim();
     } else if (current.activeField === "answer") {
       current.answerLines.push(trimmed);
+    } else if (current.activeField === "sequence") {
+      current.sequenceLines.push(trimmed);
     } else if (current.activeField === "explanation") {
       current.explanationLines.push(trimmed);
     }
@@ -1109,12 +1555,19 @@ function parseStructuredTextImport(
 
   pushCurrent();
 
-  // Require at least one block with a clear Q&A structure (answer line, options, or explicit numbering)
-  const hasStructuredSignal = blocks.some(
-    (b) => b.answerLines.length > 0 || b.options.length >= 2
+  // Filter out stray non-question prose/metadata blocks when real Q&A blocks were detected
+  const structuredBlocks = blocks.filter(
+    (b) =>
+      b.answerLines.length > 0 ||
+      b.sequenceLines.length >= 2 ||
+      b.options.length >= 2
   );
+  const effectiveBlocks =
+    structuredBlocks.length > 0 ? structuredBlocks : blocks;
 
-  if (blocks.length === 0 || !hasStructuredSignal) {
+  const hasStructuredSignal = structuredBlocks.length > 0;
+
+  if (effectiveBlocks.length === 0 || !hasStructuredSignal) {
     return {
       ok: false,
       detectedFormat: "text",
@@ -1128,7 +1581,10 @@ function parseStructuredTextImport(
     };
   }
 
-  const questions = blocks.map((block, idx) => finalizeTextBlock(block, idx + 1));
+  const questions = effectiveBlocks.map((block, idx) =>
+    finalizeTextBlock(block, idx + 1)
+  );
+  const description = descriptionLines.join("\n\n").trim();
   const warnings: string[] = [];
   if (questions.length > MAX_IMPORT_QUESTIONS) {
     warnings.push(

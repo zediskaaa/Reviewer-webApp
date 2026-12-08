@@ -26,6 +26,25 @@ export const SUPPORTED_IMPORT_EXTENSIONS = [".json", ".csv", ".txt"] as const;
 export type ImportFormat = "json" | "csv" | "text" | "unknown";
 export type ImportDifficulty = "easy" | "medium" | "hard";
 
+export const IMPORT_ANSWER_TYPES = [
+  "single_word",
+  "short_phrase",
+  "numerical",
+  "definition",
+  "long_explanation",
+  "enumeration",
+  "ordered_sequence",
+  "procedure",
+  "unordered_list",
+] as const;
+
+export type ImportAnswerType = (typeof IMPORT_ANSWER_TYPES)[number];
+
+export interface ImportSequenceData {
+  items: string[];
+  ordered: boolean;
+}
+
 export interface UniversalQuestionDraft {
   draftId: string;
   sourceIndex: number;
@@ -36,6 +55,12 @@ export interface UniversalQuestionDraft {
   difficulty: ImportDifficulty | "";
   sourceReference: string;
   tags: string[];
+  /** Optional explicit answer structure hint for Memorize mode compatibility. */
+  answerType?: ImportAnswerType | "";
+  /** Optional acceptable answer variants for deterministic Type checking. */
+  acceptedAnswers?: string[];
+  /** Optional structured enumeration/sequence data — present ONLY when supported by source material. */
+  sequence?: ImportSequenceData | null;
   /** When true on a duplicate item, it is excluded from import without deleting it from preview. */
   skipDuplicate?: boolean;
 }
@@ -186,6 +211,353 @@ export function sanitizeImportedSingleLine(raw: unknown): string {
     .replace(/\s*\n+\s*/g, " ")
     .replace(/\s{2,}/g, " ")
     .trim();
+}
+
+/**
+ * Decodes harmless text entities (`&lt;`, `&gt;`, `&amp;`, `&quot;`, `&#39;`)
+ * that legacy Markdown escaping introduced around math/scientific inequalities
+ * (e.g., `x &lt;= 4°C` -> `x <= 4°C`) without ever re-introducing executable HTML.
+ */
+export function decodeSafeTextEntities(text: string): string {
+  return text
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&nbsp;/gi, " ");
+}
+
+/**
+ * Strips unnecessary decorative Markdown markers (`**bold**`, `*italic*`, `__bold__`,
+ * `` `code` ``, leading `> ` quotes) while carefully preserving math multiplication
+ * (`2 * 3`), snake_case / subscripts (`x_1`), formulas (`H₂O`, `CO2`, `4°C <= 5°C`),
+ * and scientific notation.
+ */
+export function stripDecorativeMarkdown(raw: string): string {
+  let text = decodeSafeTextEntities(raw);
+  text = text
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/\*\*([^\n*](?:[^\n]*?[^\s*])?)\*\*/g, "$1")
+    .replace(/(^|[\s([{"'])__([^\s_](?:[^\n_]*?[^\s_])?)__(?=[\s.,;:!?)\]}"']|$)/gm, "$1$2")
+    .replace(/(^|[\s([{"'])\*([^\s*](?:[^\n*]*?[^\s*])?)\*(?=[\s.,;:!?)\]}"']|$)/gm, "$1$2")
+    .replace(/`([^`\n]+)`/g, "$1")
+    .replace(/^>\s?/gm, "");
+
+  // Clean stray unbalanced leading/trailing emphasis wrappers (e.g., "*Difficulty: Easy")
+  text = text
+    .split("\n")
+    .map((line) => {
+      const trimmed = line.trim();
+      if (/^\*{1,2}[^*]+\*{1,2}$/.test(trimmed)) {
+        return trimmed.replace(/^\*{1,2}|\*{1,2}$/g, "").trim();
+      }
+      return line.replace(/[ \t]+$/g, "");
+    })
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
+  return text;
+}
+
+const LEADING_FIELD_LABEL_RES: Record<
+  "question" | "answer" | "explanation" | "difficulty" | "source",
+  RegExp
+> = {
+  question: /^(?:\*{0,2})(?:question|q)\s*\d*(?:\*{0,2})\s*[:.)-]\*{0,2}\s*/i,
+  answer: /^(?:\*{0,2})(?:correct\s+answer|answer|ans|key)(?:\*{0,2})\s*:\*{0,2}\s*/i,
+  explanation: /^(?:\*{0,2})(?:explanation|rationale|why|notes?)(?:\*{0,2})\s*:\*{0,2}\s*/i,
+  difficulty: /^(?:\*{0,2})(?:difficulty|level)(?:\*{0,2})\s*:\*{0,2}\s*/i,
+  source: /^(?:\*{0,2})(?:source(?:\s+reference)?|reference|ref)(?:\*{0,2})\s*:\*{0,2}\s*/i,
+};
+
+/**
+ * Strips redundant structural prefixes ONLY at the start of their respective field
+ * (including duplicated wrappers like `"Answer: Answer: 4°C"`), while keeping every
+ * legitimate occurrence inside educational prose completely intact.
+ */
+export function stripLeadingStructuralLabel(
+  raw: string,
+  field: "question" | "answer" | "explanation" | "difficulty" | "source"
+): string {
+  let text = raw.trim();
+  const re = LEADING_FIELD_LABEL_RES[field];
+  for (let pass = 0; pass < 3; pass += 1) {
+    const next = text.replace(re, "").trim();
+    if (next === text) break;
+    text = next;
+  }
+  return text;
+}
+
+export function cleanEducationalText(
+  raw: unknown,
+  field?: "question" | "answer" | "explanation" | "difficulty" | "source"
+): string {
+  const sanitized = sanitizeImportedText(raw);
+  if (!sanitized) return "";
+  const cleaned = stripDecorativeMarkdown(sanitized);
+  return field ? stripLeadingStructuralLabel(cleaned, field) : cleaned;
+}
+
+export function normalizeImportAnswerType(raw: unknown): ImportAnswerType | "" {
+  if (typeof raw !== "string") return "";
+  const key = raw
+    .trim()
+    .toLowerCase()
+    .replace(/[\s/-]+/g, "_");
+  if ((IMPORT_ANSWER_TYPES as readonly string[]).includes(key)) {
+    return key as ImportAnswerType;
+  }
+  if (key === "word" || key === "term" || key === "one_word") return "single_word";
+  if (key === "short" || key === "phrase" || key === "short_answer") return "short_phrase";
+  if (
+    key === "number" ||
+    key === "numeric" ||
+    key === "measurement" ||
+    key === "value" ||
+    key === "formula" ||
+    key === "equation"
+  ) {
+    return "numerical";
+  }
+  if (key === "def" || key === "concept") return "definition";
+  if (
+    key === "long" ||
+    key === "long_form" ||
+    key === "paragraph" ||
+    key === "explanation" ||
+    key === "essay"
+  ) {
+    return "long_explanation";
+  }
+  if (key === "enum" || key === "items") return "enumeration";
+  if (
+    key === "sequence" ||
+    key === "ordered" ||
+    key === "chronological" ||
+    key === "stages" ||
+    key === "timeline"
+  ) {
+    return "ordered_sequence";
+  }
+  if (
+    key === "step_by_step" ||
+    key === "steps" ||
+    key === "process" ||
+    key === "workflow" ||
+    key === "step_by_step_procedure"
+  ) {
+    return "procedure";
+  }
+  if (key === "unordered" || key === "list" || key === "bullet_list" || key === "classification") {
+    return "unordered_list";
+  }
+  return "";
+}
+
+export function sanitizeImportSequenceData(
+  raw: unknown
+): ImportSequenceData | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  const rawItems = Array.isArray(obj.items) ? obj.items : null;
+  if (!rawItems) return null;
+
+  const seen = new Set<string>();
+  const items: string[] = [];
+  for (const entry of rawItems) {
+    if (typeof entry !== "string") continue;
+    const cleaned = cleanEducationalText(entry)
+      .replace(/^(?:\d+[.)]\s+|step\s+\d+[:.)-]?\s+|[-*•▪▸]\s+)/i, "")
+      .trim();
+    if (!cleaned) continue;
+    // Never accept raw metadata lines as sequence items
+    if (/^(?:difficulty|source(?:\s+reference)?|reference|explanation|answer)\s*:/i.test(cleaned)) {
+      continue;
+    }
+    const key = cleaned.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    items.push(cleaned);
+    if (items.length >= 25) break;
+  }
+
+  if (items.length < 2) return null;
+
+  const ordered =
+    typeof obj.ordered === "boolean"
+      ? obj.ordered
+      : typeof obj.orderRequired === "boolean"
+        ? obj.orderRequired
+        : typeof obj.order_required === "boolean"
+          ? obj.order_required
+          : true;
+
+  return { items, ordered };
+}
+
+export function sanitizeAcceptedAnswers(
+  raw: unknown,
+  primaryAnswer?: string
+): string[] {
+  const rawList: string[] = [];
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (typeof item === "string") rawList.push(item);
+    }
+  } else if (typeof raw === "string" && raw.trim()) {
+    rawList.push(...raw.split(/[|;]/));
+  }
+
+  const primaryKey = (primaryAnswer ?? "").trim().toLowerCase();
+  const seen = new Set<string>(primaryKey ? [primaryKey] : []);
+  const out: string[] = [];
+
+  for (const item of rawList) {
+    const cleaned = cleanEducationalText(item, "answer").slice(0, MAX_ANSWER_TEXT_LEN);
+    if (!cleaned) continue;
+    const key = cleaned.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(cleaned);
+    if (out.length >= 8) break;
+  }
+
+  return out;
+}
+
+const COMBINED_META_LINE_RE =
+  /^(?:difficulty|level|source(?:\s+reference)?|reference|type|answer\s+type)\s*:/i;
+
+/**
+ * Separates accidental embedded metadata or explanation sections glued onto an
+ * answer or explanation field (e.g., `"4°C or below\n\nExplanation: ...\nDifficulty: Easy · Source: Slide 4"`),
+ * without altering legitimate educational prose.
+ */
+export function separateEmbeddedQuestionMetadata(raw: {
+  answer: string;
+  explanation?: string;
+  difficulty?: ImportDifficulty | "";
+  sourceReference?: string;
+  answerType?: ImportAnswerType | "";
+}): {
+  answer: string;
+  explanation: string;
+  difficulty: ImportDifficulty | "";
+  sourceReference: string;
+  answerType: ImportAnswerType | "";
+} {
+  let difficulty: ImportDifficulty | "" = raw.difficulty ?? "";
+  let sourceReference = (raw.sourceReference ?? "").trim();
+  let answerType: ImportAnswerType | "" = raw.answerType ?? "";
+  const explanationParts: string[] = [];
+
+  const parseMetaLine = (line: string): boolean => {
+    const cleanedLine = stripDecorativeMarkdown(line).trim();
+    if (!cleanedLine || !COMBINED_META_LINE_RE.test(cleanedLine)) return false;
+
+    const segments = cleanedLine.split(/\s*(?:·|\||•)\s*/);
+    let matchedAny = false;
+
+    for (const seg of segments) {
+      const s = seg.trim();
+      const diffM = s.match(/^(?:difficulty|level)\s*:\s*(.+)$/i);
+      if (diffM?.[1]) {
+        const norm = normalizeDifficulty(diffM[1]);
+        if (norm) {
+          if (!difficulty) difficulty = norm;
+          matchedAny = true;
+          continue;
+        }
+      }
+      const srcM = s.match(/^(?:source(?:\s+reference)?|reference|ref)\s*:\s*(.+)$/i);
+      if (srcM?.[1]) {
+        if (!sourceReference) sourceReference = sanitizeImportedSingleLine(srcM[1]);
+        matchedAny = true;
+        continue;
+      }
+      const typeM = s.match(/^(?:answer\s+type|type)\s*:\s*(.+)$/i);
+      if (typeM?.[1]) {
+        const normType = normalizeImportAnswerType(typeM[1]);
+        if (normType) {
+          if (!answerType) answerType = normType;
+          matchedAny = true;
+          continue;
+        }
+      }
+    }
+
+    return matchedAny;
+  };
+
+  // Scan answer lines for accidentally embedded Explanation / Difficulty / Source lines
+  const answerLines = cleanEducationalText(raw.answer, "answer").split("\n");
+  const keptAnswerLines: string[] = [];
+  let inEmbeddedExplanation = false;
+
+  for (const line of answerLines) {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      if (inEmbeddedExplanation) {
+        explanationParts.push("");
+      } else if (keptAnswerLines.length > 0) {
+        keptAnswerLines.push("");
+      }
+      continue;
+    }
+
+    if (parseMetaLine(trimmed)) {
+      continue;
+    }
+
+    const expMatch = trimmed.match(
+      /^(?:\*{0,2})(?:explanation|rationale)\s*:\s*(?:\*{0,2})(.*)$/i
+    );
+    if (expMatch) {
+      inEmbeddedExplanation = true;
+      const body = stripDecorativeMarkdown(expMatch[1] ?? "").trim();
+      if (body) explanationParts.push(body);
+      continue;
+    }
+
+    if (inEmbeddedExplanation) {
+      explanationParts.push(trimmed);
+    } else {
+      keptAnswerLines.push(line);
+    }
+  }
+
+  // Also strip trailing Difficulty / Source metadata lines from explanation if present
+  const rawExp = cleanEducationalText(raw.explanation ?? "", "explanation");
+  const keptExpLines: string[] = [];
+  if (rawExp) {
+    for (const line of rawExp.split("\n")) {
+      const trimmed = line.trim();
+      if (trimmed && parseMetaLine(trimmed)) continue;
+      keptExpLines.push(line);
+    }
+  }
+
+  const finalAnswer = keptAnswerLines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  const combinedExp = [
+    keptExpLines.join("\n").trim(),
+    explanationParts.join("\n").trim(),
+  ]
+    .filter(Boolean)
+    .join("\n\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
+  return {
+    answer: finalAnswer,
+    explanation: combinedExp,
+    difficulty,
+    sourceReference,
+    answerType,
+  };
 }
 
 export function normalizeDifficulty(raw: unknown): ImportDifficulty | "" {
@@ -545,6 +917,25 @@ export const universalImportQuestionSubmitSchema = z.object({
     .optional()
     .default([])
     .transform((arr) => sanitizeImportedTags(arr)),
+  answerType: z
+    .string()
+    .optional()
+    .default("")
+    .transform((v) => normalizeImportAnswerType(v)),
+  acceptedAnswers: z
+    .array(z.string())
+    .optional()
+    .default([])
+    .transform((arr) => sanitizeAcceptedAnswers(arr)),
+  sequence: z
+    .object({
+      items: z.array(z.string()),
+      ordered: z.boolean(),
+    })
+    .nullable()
+    .optional()
+    .default(null)
+    .transform((val) => sanitizeImportSequenceData(val)),
 });
 
 export const universalImportSubmitSchema = z.discriminatedUnion("mode", [

@@ -17,6 +17,7 @@ import {
   MoreHorizontal,
   RefreshCw,
   Sparkles,
+  Wrench,
   X,
 } from "lucide-react";
 import {
@@ -57,7 +58,12 @@ import {
   setPendingMemorizeLaunch,
   toggleReviewerBookmark,
 } from "@/lib/storage/local-store";
-import { deleteReviewerAction } from "@/features/study/actions";
+import {
+  deleteReviewerAction,
+  updateReviewerAction,
+} from "@/features/study/actions";
+import { analyzeReviewerForRepair } from "@/lib/import/repair";
+import { ReviewerRepairSheet } from "@/components/reviewers/reviewer-repair-sheet";
 import {
   invalidateCachedReviewer,
   invalidateCatalogCache,
@@ -152,6 +158,19 @@ export default function ReviewerDetailPage() {
 
   const [editOpen, setEditOpen] = React.useState(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
+  const [repairOpen, setRepairOpen] = React.useState(false);
+  const [repairApplying, setRepairApplying] = React.useState(false);
+
+  const repairPlan = React.useMemo(
+    () =>
+      reviewer
+        ? analyzeReviewerForRepair({
+            content: reviewer.content,
+            content_json: reviewer.content_json,
+          })
+        : null,
+    [reviewer]
+  );
 
   // Convert Reviewer Notes -> Flashcard contextual selection state
   const articleRef = React.useRef<HTMLDivElement | null>(null);
@@ -226,6 +245,55 @@ export default function ReviewerDetailPage() {
       }
     },
     [userId, params.reviewerId, expectedUpdatedAt, reviewer]
+  );
+
+  const handleConfirmRepair = React.useCallback(
+    async (repaired: {
+      content: string;
+      content_json: CachedReviewerRecord["content_json"];
+      appliedCount: number;
+    }) => {
+      if (!reviewer || repaired.appliedCount === 0) {
+        setRepairOpen(false);
+        return;
+      }
+      setRepairApplying(true);
+      try {
+        const res = await updateReviewerAction(reviewer.id, {
+          topic_id: reviewer.topic_id,
+          title: reviewer.title,
+          content: repaired.content,
+          content_json: repaired.content_json ?? null,
+          tags: reviewer.tags ?? [],
+        });
+        if (!res.ok) {
+          notifyError("Unable to apply repair", res.error);
+          return;
+        }
+        await invalidateCachedReviewer(userId, reviewer.id);
+        await invalidateCatalogCache(userId);
+        await refreshCatalog();
+        await fetchContent(true, false);
+        setRepairOpen(false);
+        notifySuccess(
+          `Repaired ${repaired.appliedCount} ${
+            repaired.appliedCount === 1 ? "section" : "sections"
+          }`,
+          {
+            description:
+              "Answers, explanations, and metadata are now cleanly separated for Memorize.",
+          }
+        );
+      } catch (err) {
+        notifyError(
+          "Unable to apply repair",
+          getFriendlyErrorMessage(err, "Check your connection and try again.")
+        );
+      } finally {
+        setRepairApplying(false);
+      }
+    },
+    [reviewer, userId, refreshCatalog, fetchContent]
   );
 
   React.useEffect(() => {
@@ -745,6 +813,35 @@ export default function ReviewerDetailPage() {
         </div>
       ) : (
         <>
+          {repairPlan?.hasIssues ? (
+            <div className="flex flex-col gap-2.5 rounded-[18px] border border-brand/30 bg-brand-soft/40 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <Wrench
+                  className="mt-0.5 h-4 w-4 shrink-0 text-brand-text"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-foreground">
+                    Structure cleanup available for Memorize ({repairPlan.changes.length}{" "}
+                    {repairPlan.changes.length === 1 ? "section" : "sections"})
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+                    Separate reviewer descriptions, explanations, and metadata cleanly without removing notes or study progress.
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                variant="brand"
+                size="sm"
+                onClick={() => setRepairOpen(true)}
+                className="h-9 shrink-0 rounded-full px-4 text-xs"
+              >
+                Preview repair
+              </Button>
+            </div>
+          ) : null}
+
           <Card>
             <CardContent className="space-y-3.5 p-4 sm:p-5">
               {/* Header Metadata Row (Desktop integrates right-aligned borderless utility controls here) */}
@@ -1338,6 +1435,17 @@ export default function ReviewerDetailPage() {
           onSaved={() => {
             void refreshCatalog();
           }}
+        />
+      ) : null}
+
+      {repairPlan && repairPlan.hasIssues ? (
+        <ReviewerRepairSheet
+          open={repairOpen}
+          onOpenChange={setRepairOpen}
+          reviewerTitle={reviewer.title}
+          plan={repairPlan}
+          applying={repairApplying}
+          onConfirmRepair={handleConfirmRepair}
         />
       ) : null}
 

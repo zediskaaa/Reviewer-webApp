@@ -283,10 +283,11 @@ function buildJsonSpecBlock(
     ? [
         "    {",
         '      "question": "Clear, self-contained question strictly based on the material?",',
-        '      "answer": "Exact verified correct answer",',
+        '      "answer": "Exact verified correct answer (clean answer ONLY — no Answer: prefix, no explanation, no metadata)",',
+        '      "answerType": "short_phrase",',
         '      "distractors": ["Plausible wrong choice 1", "Plausible wrong choice 2", "Plausible wrong choice 3"],',
         ...(config.includeExplanations
-          ? ['      "explanation": "Concise source-grounded explanation.",']
+          ? ['      "explanation": "Concise source-grounded explanation (separate from answer).",']
           : []),
         '      "difficulty": "medium",',
         '      "sourceReference": "Section / Slide / Page reference"',
@@ -295,10 +296,11 @@ function buildJsonSpecBlock(
     : [
         "    {",
         '      "question": "Clear, self-contained active-recall question strictly based on the material?",',
-        '      "answer": "Exact verified correct answer",',
+        '      "answer": "Exact verified correct answer (clean answer ONLY — no Answer: prefix, no explanation, no metadata)",',
+        '      "answerType": "short_phrase",',
         '      "distractors": [],',
         ...(config.includeExplanations
-          ? ['      "explanation": "Concise source-grounded explanation.",']
+          ? ['      "explanation": "Concise source-grounded explanation (separate from answer).",']
           : []),
         '      "difficulty": "medium",',
         '      "sourceReference": "Section / Slide / Page reference"',
@@ -333,6 +335,10 @@ function buildJsonSpecBlock(
     "  ]",
     "}",
     "```",
+    'Optional structured fields (include ONLY when genuinely supported by the source material):',
+    '- `"answerType"`: one of `"single_word"`, `"short_phrase"`, `"numerical"`, `"definition"`, `"long_explanation"`, `"enumeration"`, `"ordered_sequence"`, `"procedure"`, `"unordered_list"`.',
+    '- `"acceptedAnswers"`: array of equivalent acceptable short variants (e.g., `["<= 4°C", "4°C or below"]`).',
+    '- `"sequence"`: `{ "items": ["Step 1", "Step 2", "..."], "ordered": true }` — ONLY for genuine ordered procedures, stages, timelines (`ordered: true`) or unordered enumerations/classifications (`ordered: false`). NEVER add `sequence` to single answers, numerical values, definitions, or prose explanations.',
   ].join("\n");
 }
 
@@ -381,6 +387,8 @@ function buildPlainTextSpecBlock(config: AiPromptConfig): string {
     config.includeExplanations
       ? "- Include `Explanation:`, `Difficulty:` (`easy`, `medium`, or `hard`), and `Source:` lines after `Answer:`."
       : "- Include `Difficulty:` (`easy`, `medium`, or `hard`) and `Source:` lines after `Answer:` (omit `Explanation:`).",
+    "- Optional: Include `Answer Type:` (`single_word`, `short_phrase`, `numerical`, `definition`, `long_explanation`, `enumeration`, `ordered_sequence`, `procedure`, or `unordered_list`). For genuine ordered procedures or enumerations ONLY, add `Sequence: Item 1 | Item 2 | Item 3` and `Ordered: true` (or `false`). Never invent sequence data for normal questions.",
+    "- Keep `Answer:` strictly to the clean correct answer with no raw Markdown markers (`**`, `*`), no repeated labels, and no merged explanation/metadata.",
     "Required Plain Text template:",
     "```text",
     ...exampleLines,
@@ -436,10 +444,12 @@ export function generateExternalAiPrompt(config: AiPromptConfig): string {
     "- Ground every question, answer, and explanation strictly in the provided source materials. Never invent unsupported facts.",
     "- Every question must be unique and self-contained (no duplicate prompts or trivial rewordings).",
     "- Every question must have a verified, unambiguous correct answer.",
+    "- Keep fields strictly separated: NEVER combine the correct answer, explanation, difficulty, or source reference into one field, and NEVER prepend labels like `Answer:` inside JSON values.",
+    "- Only attach structured `sequence` items when the source genuinely establishes an enumeration, classification list, or ordered procedure — never fabricate steps from paragraphs or single answers.",
     distractorRules,
     explanationRule,
     "- Include a concise source reference (heading, slide, or page) whenever identifiable from the material; otherwise leave it blank.",
-    "- Plain text values only — never output raw HTML tags or script snippets.",
+    "- Clean plain text values only — avoid raw Markdown formatting symbols (`**`, `*`, `#`) and never output HTML tags or script snippets, while preserving exact scientific notation, formulas, units, and inequalities (e.g., `4°C or below`, `CO2`, `H2O`, `<=`).",
   ];
 
   // Unified Question Bank (only when both JSON and Plain Text are selected)

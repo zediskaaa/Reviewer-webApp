@@ -26,6 +26,7 @@ import {
   customItemToMemorizeItem,
   extractMemorizeItemsFromReviewer,
 } from "@/lib/memorize/extractor";
+import { evaluateMemorizeModeCompatibility } from "@/lib/memorize/compatibility";
 import {
   computeMemorizeProgressPercent,
   formatNextReviewLabel,
@@ -388,6 +389,8 @@ export function MemorizeWorkspace() {
               study.memorizePreferences.maskStrategy === "keywords",
             adaptiveFirstLetter: study.memorizePreferences.adaptiveFirstLetter,
             guidedAutoAdjust: study.memorizePreferences.guidedAutoAdjust,
+            contentScope:
+              study.memorizePreferences.contentScope ?? "answer_only",
             mode: rec.lastMode,
           },
           sourceLabel: item.title,
@@ -431,6 +434,8 @@ export function MemorizeWorkspace() {
                 adaptiveFirstLetter:
                   study.memorizePreferences.adaptiveFirstLetter,
                 guidedAutoAdjust: study.memorizePreferences.guidedAutoAdjust,
+                contentScope:
+                  study.memorizePreferences.contentScope ?? "answer_only",
                 mode: rec.lastMode,
               },
               sourceLabel: matched.title,
@@ -485,7 +490,11 @@ export function MemorizeWorkspace() {
           study.memorizePreferences.maskStrategy === "keywords",
         adaptiveFirstLetter: study.memorizePreferences.adaptiveFirstLetter,
         guidedAutoAdjust: study.memorizePreferences.guidedAutoAdjust,
-        mode: item.kind === "sequence" ? "sequence" : "progressive",
+        contentScope: study.memorizePreferences.contentScope ?? "answer_only",
+        mode: evaluateMemorizeModeCompatibility(
+          item,
+          study.memorizePreferences.contentScope ?? "answer_only"
+        ).recommendedMode,
       },
       sourceLabel: item.title,
     });

@@ -777,6 +777,9 @@ export function UniversalImportStudio() {
         difficulty: item.draft.difficulty,
         sourceReference: item.draft.sourceReference,
         tags: item.draft.tags,
+        answerType: item.draft.answerType ?? "",
+        acceptedAnswers: item.draft.acceptedAnswers ?? [],
+        sequence: item.draft.sequence ?? null,
       }));
 
     if (readyQuestions.length === 0) {

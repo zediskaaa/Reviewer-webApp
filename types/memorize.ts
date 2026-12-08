@@ -23,11 +23,32 @@ export type FirstLetterClueLevel = "full" | "keywords" | "minimal";
 
 export type TypeCheckMethod = "exact" | "keywords";
 
+export type MemorizeAnswerType =
+  | "single_word"
+  | "short_phrase"
+  | "numerical"
+  | "definition"
+  | "long_explanation"
+  | "enumeration"
+  | "ordered_sequence"
+  | "procedure"
+  | "unordered_list"
+  | "passage";
+
+export type MemorizeContentScope =
+  | "answer_only"
+  | "explanation_only"
+  | "answer_and_explanation";
+
+export type MemorizeDifficultyBadge = "easy" | "medium" | "hard";
+
 export interface MemorizePreferences {
   smartShuffle: boolean;
   maskStrategy: MemorizeMaskStrategy;
   adaptiveFirstLetter: boolean;
   guidedAutoAdjust: boolean;
+  /** Which field(s) to memorize when studying structured Q&A reviewers (default: "answer_only") */
+  contentScope?: MemorizeContentScope;
 }
 
 export type MemorizeLearningState =
@@ -76,12 +97,28 @@ export interface MemorizeItem {
   /** Stable deterministic ID derived from source + section/index or custom UUID */
   id: string;
   title: string;
-  /** Clean plain text preserving paragraph & list line breaks */
+  /** Clean primary memorization text ONLY (never includes metadata, Answer: prefixes, or explanations by default) */
   text: string;
   /** Deterministic content fingerprint used to detect reviewer edits */
   contentHash: string;
   kind: MemorizeItemKind;
-  /** Populated for sequence/enumeration items */
+  /** True when extracted from a structured Q&A reviewer item (question prompt + separated answer) */
+  isQuestionItem?: boolean;
+  /** Separated clean answer text (mirrors `text` for Q&A items) */
+  answer?: string;
+  /** Optional acceptable equivalent answer variants for deterministic Type checking */
+  acceptedAnswers?: string[];
+  /** Supplementary explanation (displayed after reveal/evaluation unless opted into Memorization Content) */
+  explanation?: string;
+  /** Supplementary difficulty label (never part of recall exercises) */
+  difficulty?: MemorizeDifficultyBadge;
+  /** Supplementary source reference (never part of recall exercises) */
+  sourceReference?: string;
+  /** Explicit structured answer classification when provided or detected from authentic list structure */
+  answerType?: MemorizeAnswerType;
+  /** True ONLY when `sequenceItems` came from an authentic structured list/enumeration/procedure */
+  hasExplicitSequence?: boolean;
+  /** Populated ONLY for genuine sequence/enumeration items */
   sequenceItems?: string[];
   /** True for ordered steps/layers/timelines; false for unordered enumerations */
   orderRequired?: boolean;
@@ -130,6 +167,8 @@ export interface MemorizeConfig {
   maskStrategy?: MemorizeMaskStrategy;
   adaptiveFirstLetter?: boolean;
   guidedAutoAdjust?: boolean;
+  /** Defaults to `"answer_only"` so Memorize focuses cleanly on the answer unless opted in */
+  contentScope?: MemorizeContentScope;
   firstLetterClueLevel: FirstLetterClueLevel;
   checking: MemorizeTypeCheckOptions;
   strategy: MemorizeSessionStrategy;
@@ -197,6 +236,8 @@ export interface MemorizeSessionLiveState {
   itemId: string;
   itemContentHash: string;
   activeMode: MemorizeConcreteMode;
+  preferredMode?: MemorizeConcreteMode;
+  contentScope?: MemorizeContentScope;
   hideLevel: ProgressiveHideLevel;
   smartShuffle: boolean;
   maskStrategy: MemorizeMaskStrategy;
@@ -271,11 +312,21 @@ export const MEMORIZE_STATE_LABELS: Record<MemorizeLearningState, string> = {
   mastered: "Mastered",
 };
 
+export const MEMORIZE_CONTENT_SCOPE_LABELS: Record<
+  MemorizeContentScope,
+  string
+> = {
+  answer_only: "Answer only",
+  explanation_only: "Explanation only",
+  answer_and_explanation: "Answer and explanation",
+};
+
 export const DEFAULT_MEMORIZE_PREFERENCES: MemorizePreferences = {
   smartShuffle: true,
   maskStrategy: "adaptive",
   adaptiveFirstLetter: true,
   guidedAutoAdjust: true,
+  contentScope: "answer_only",
 };
 
 export const DEFAULT_MEMORIZE_CONFIG: MemorizeConfig = {
@@ -286,6 +337,7 @@ export const DEFAULT_MEMORIZE_CONFIG: MemorizeConfig = {
   maskStrategy: "adaptive",
   adaptiveFirstLetter: true,
   guidedAutoAdjust: true,
+  contentScope: "answer_only",
   firstLetterClueLevel: "full",
   checking: {
     method: "exact",
