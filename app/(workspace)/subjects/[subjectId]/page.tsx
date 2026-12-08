@@ -526,58 +526,19 @@ function SubjectDetailContent() {
                   highlighted ? "border-brand ring-1 ring-brand/25" : undefined
                 }
               >
-                <CardHeader className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <CardTitle className="text-lg font-semibold break-words">
-                        {topic.name}
-                      </CardTitle>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="iconSm"
-                            aria-label={`More actions for ${topic.name}`}
-                            className="rounded-full text-muted-foreground hover:text-foreground"
-                          >
-                            <MoreHorizontal
-                              className="h-4 w-4"
-                              aria-hidden="true"
-                            />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="start" className="w-40">
-                          <DropdownMenuItem
-                            onSelect={() => openEditTopic(topic)}
-                          >
-                            <EditIcon
-                              className="h-4 w-4 text-muted-foreground"
-                              aria-hidden="true"
-                            />
-                            Edit topic
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            destructive
-                            onSelect={() => setDeleteTarget(topic)}
-                          >
-                            <DeleteIcon
-                              className="h-4 w-4"
-                              aria-hidden="true"
-                            />
-                            Delete topic
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </div>
+                <CardHeader className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-3 lg:flex lg:flex-row lg:items-start lg:justify-between lg:gap-4">
+                  <div className="order-1 min-w-0 flex-1 space-y-1">
+                    <CardTitle className="line-clamp-2 text-base sm:text-lg font-semibold leading-snug break-words">
+                      {topic.name}
+                    </CardTitle>
                     {topic.description ? (
-                      <p className="text-sm text-muted-foreground">
+                      <p className="line-clamp-2 text-xs sm:text-sm text-muted-foreground leading-relaxed">
                         {topic.description}
                       </p>
                     ) : null}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div className="col-span-2 order-3 flex flex-wrap items-center gap-2 lg:order-2 lg:shrink-0">
                     <Button
                       variant="outline"
                       size="sm"
@@ -636,6 +597,46 @@ function SubjectDetailContent() {
                         </Button>
                       </>
                     ) : null}
+                  </div>
+
+                  <div className="order-2 shrink-0 lg:order-3">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="iconSm"
+                          aria-label={`More actions for ${topic.name}`}
+                          className="-mr-1.5 -mt-1 h-8 w-8 shrink-0 rounded-full text-muted-foreground hover:text-foreground"
+                        >
+                          <MoreHorizontal
+                            className="h-4 w-4"
+                            aria-hidden="true"
+                          />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-40">
+                        <DropdownMenuItem
+                          onSelect={() => openEditTopic(topic)}
+                        >
+                          <EditIcon
+                            className="h-4 w-4 text-muted-foreground"
+                            aria-hidden="true"
+                          />
+                          Edit topic
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          destructive
+                          onSelect={() => setDeleteTarget(topic)}
+                        >
+                          <DeleteIcon
+                            className="h-4 w-4"
+                            aria-hidden="true"
+                          />
+                          Delete topic
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                 </CardHeader>
 
