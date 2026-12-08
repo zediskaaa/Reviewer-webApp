@@ -894,17 +894,7 @@ export function UniversalImportStudio() {
       <PageHeader
         title="Smart Import"
         actions={
-          stage === "source" && sourceTab !== "prompt" ? (
-            <Button
-              type="button"
-              variant="soft"
-              onClick={() => setSourceTab("prompt")}
-              className={cn(PRIMARY_ACTION_BUTTON_CLASS, "rounded-full px-4")}
-            >
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
-              Copy AI Prompt
-            </Button>
-          ) : stage === "complete" ? (
+          stage === "complete" ? (
             <Button
               type="button"
               variant="outline"
