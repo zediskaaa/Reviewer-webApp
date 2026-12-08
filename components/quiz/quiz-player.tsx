@@ -484,9 +484,10 @@ export function QuizPlayer({
               <button
                 type="button"
                 onClick={() => setDiscardConfirmOpen(true)}
-                className="inline-flex h-12 shrink-0 items-center justify-center rounded-[12px] px-[18px] text-[15px] font-semibold text-destructive-text transition-[background-color,transform] duration-150 hover:bg-destructive-soft active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
+                className="inline-flex h-12 shrink-0 items-center justify-center gap-1.5 rounded-full border border-destructive/30 bg-destructive-soft/65 px-5 text-[15px] font-semibold text-destructive-text transition-[background-color,border-color,transform] duration-150 hover:border-destructive/45 hover:bg-destructive-soft active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
               >
-                Exit
+                <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Exit</span>
               </button>
 
               <button
@@ -574,9 +575,10 @@ export function QuizPlayer({
                 <button
                   type="button"
                   onClick={() => setDiscardConfirmOpen(true)}
-                  className="inline-flex h-10 items-center justify-center rounded-[12px] px-3.5 text-sm font-semibold text-destructive-text transition-[background-color,transform] duration-150 hover:bg-destructive-soft active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
+                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-destructive/30 bg-destructive-soft/65 px-4 text-sm font-semibold text-destructive-text transition-[background-color,border-color,transform] duration-150 hover:border-destructive/45 hover:bg-destructive-soft active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
                 >
-                  Exit
+                  <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Exit</span>
                 </button>
 
                 <button
