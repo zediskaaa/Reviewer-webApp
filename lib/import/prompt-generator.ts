@@ -37,6 +37,78 @@ export interface AiPromptConfig {
   outputFormats?: PromptOutputFormatsConfig;
 }
 
+export const MIN_PROMPT_QUESTION_COUNT = 1;
+export const MAX_PROMPT_QUESTION_COUNT = 200;
+export const MAX_PROMPT_QUESTION_DIGITS = 3;
+
+export interface CustomQuestionCountValidationResult {
+  displayValue: string;
+  committedCount: number | null;
+  warning: string | null;
+}
+
+/**
+ * Enforces custom question count bounds (1–200) and a strict 3-digit ceiling:
+ * - Allows typing up to 3 digits (so users can freely enter 100–200 or finish a 3-digit value).
+ * - Blocks 4th-digit input completely (never allows 4+ digits).
+ * - Shows a clear inline validation warning when a 3-digit entry exceeds 200 while keeping
+ *   the committed prompt count safely capped at 200.
+ * - Rejects zero and non-numeric characters.
+ */
+export function validateCustomQuestionCountInput(
+  rawInput: string,
+  previousText: string
+): CustomQuestionCountValidationResult {
+  const digitsOnly = rawInput.replace(/\D/g, "");
+
+  if (digitsOnly.length === 0) {
+    return {
+      displayValue: "",
+      committedCount: null,
+      warning:
+        rawInput.length > 0 && rawInput !== previousText
+          ? `Enter numbers only (${MIN_PROMPT_QUESTION_COUNT}–${MAX_PROMPT_QUESTION_COUNT}).`
+          : null,
+    };
+  }
+
+  const stripped = digitsOnly.replace(/^0+/, "");
+  if (stripped.length === 0) {
+    return {
+      displayValue: "",
+      committedCount: null,
+      warning: `Minimum is ${MIN_PROMPT_QUESTION_COUNT} question.`,
+    };
+  }
+
+  let boundedDigits = stripped;
+  let blockedFourthDigit = false;
+  if (boundedDigits.length > MAX_PROMPT_QUESTION_DIGITS) {
+    blockedFourthDigit = true;
+    boundedDigits =
+      previousText.length === MAX_PROMPT_QUESTION_DIGITS
+        ? previousText
+        : boundedDigits.slice(0, MAX_PROMPT_QUESTION_DIGITS);
+  }
+
+  const parsed = Number.parseInt(boundedDigits, 10);
+  if (parsed > MAX_PROMPT_QUESTION_COUNT) {
+    return {
+      displayValue: boundedDigits,
+      committedCount: MAX_PROMPT_QUESTION_COUNT,
+      warning: `Maximum is ${MAX_PROMPT_QUESTION_COUNT} questions.`,
+    };
+  }
+
+  return {
+    displayValue: boundedDigits,
+    committedCount: parsed,
+    warning: blockedFourthDigit
+      ? `Maximum is ${MAX_PROMPT_QUESTION_COUNT} questions.`
+      : null,
+  };
+}
+
 export const DEFAULT_OUTPUT_FORMATS: PromptOutputFormatsConfig = {
   json: { enabled: true, delivery: "file" },
   plainText: { enabled: false },
@@ -50,7 +122,7 @@ export const SELECT_ALL_OUTPUT_FORMATS: PromptOutputFormatsConfig = {
 export const DEFAULT_AI_PROMPT_CONFIG: AiPromptConfig & {
   outputFormats: PromptOutputFormatsConfig;
 } = {
-  questionCount: 20,
+  questionCount: 25,
   difficulty: "mixed",
   language: "English",
   coverage: "exam_high_yield",
@@ -328,7 +400,7 @@ export function generateExternalAiPrompt(config: AiPromptConfig): string {
     return "";
   }
 
-  const safeCount = Math.min(200, Math.max(1, Math.round(config.questionCount || 20)));
+  const safeCount = Math.min(200, Math.max(1, Math.round(config.questionCount || 25)));
   const language = config.language.trim() || "English";
   const subjectHint = config.subjectHint.trim();
 

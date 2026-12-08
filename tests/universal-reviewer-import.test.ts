@@ -34,6 +34,7 @@ import {
   getSelectedOutputFormats,
   hasAnySelectedOutputFormat,
   sanitizeOutputFormats,
+  validateCustomQuestionCountInput,
 } from "@/lib/import/prompt-generator";
 import {
   DEFAULT_IMPORT_PROMPT_PREFERENCES,
@@ -831,6 +832,65 @@ describe("Universal Reviewer Import System — Simplified JSON & Plain Text Outp
     );
     expect(studioUi).not.toContain("SAMPLE_UNIVERSAL_REVIEWER_CSV");
     expect(studioUi).not.toContain("<span>CSV</span>");
+  });
+
+  it("allows up to 3 digits, blocks 4+ digits, and validates custom question counts against 1–200", () => {
+    // Valid 1-to-3 digit entries up to 200 pass cleanly
+    expect(validateCustomQuestionCountInput("82", "8")).toEqual({
+      displayValue: "82",
+      committedCount: 82,
+      warning: null,
+    });
+    expect(validateCustomQuestionCountInput("200", "20")).toEqual({
+      displayValue: "200",
+      committedCount: 200,
+      warning: null,
+    });
+
+    // 3rd digit is still allowed (e.g. 82 -> 825), triggers max-200 warning, and keeps prompt count capped at 200
+    expect(validateCustomQuestionCountInput("825", "82")).toEqual({
+      displayValue: "825",
+      committedCount: 200,
+      warning: "Maximum is 200 questions.",
+    });
+
+    // 4th digit is strictly blocked (cannot enter 4 digits)
+    expect(validateCustomQuestionCountInput("8250", "825")).toEqual({
+      displayValue: "825",
+      committedCount: 200,
+      warning: "Maximum is 200 questions.",
+    });
+    expect(validateCustomQuestionCountInput("2005", "200")).toEqual({
+      displayValue: "200",
+      committedCount: 200,
+      warning: "Maximum is 200 questions.",
+    });
+
+    // Pasting 4+ digits is capped to 3 digits max with max-200 validation warning
+    expect(validateCustomQuestionCountInput("9999", "")).toEqual({
+      displayValue: "999",
+      committedCount: 200,
+      warning: "Maximum is 200 questions.",
+    });
+
+    // Zero and non-digit characters are rejected cleanly
+    expect(validateCustomQuestionCountInput("0", "")).toEqual({
+      displayValue: "",
+      committedCount: null,
+      warning: "Minimum is 1 question.",
+    });
+    expect(validateCustomQuestionCountInput("abc", "")).toEqual({
+      displayValue: "",
+      committedCount: null,
+      warning: "Enter numbers only (1–200).",
+    });
+
+    // Clearing the field is allowed so users can retype
+    expect(validateCustomQuestionCountInput("", "25")).toEqual({
+      displayValue: "",
+      committedCount: null,
+      warning: null,
+    });
   });
 });
 

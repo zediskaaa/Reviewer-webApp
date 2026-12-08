@@ -14,6 +14,8 @@ import {
 import {
   DEFAULT_AI_PROMPT_CONFIG,
   DEFAULT_OUTPUT_FORMATS,
+  MAX_PROMPT_QUESTION_COUNT,
+  MIN_PROMPT_QUESTION_COUNT,
   SAMPLE_UNIVERSAL_REVIEWER_JSON,
   SAMPLE_UNIVERSAL_REVIEWER_TXT,
   SELECT_ALL_OUTPUT_FORMATS,
@@ -23,6 +25,7 @@ import {
   getSelectedOutputFormats,
   hasAnySelectedOutputFormat,
   sanitizeOutputFormats,
+  validateCustomQuestionCountInput,
   type AiPromptConfig,
   type OutputDeliveryMode,
   type PromptCoverage,
@@ -51,7 +54,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
-const QUICK_QUESTION_COUNTS = [10, 15, 20, 30, 50] as const;
+const QUICK_QUESTION_COUNTS = [25, 50, 100, 150, 200] as const;
 
 const LANGUAGE_PRESETS = [
   "English",
@@ -207,6 +210,9 @@ export function AiPromptGenerator({
   const [customCountDraft, setCustomCountDraft] = React.useState<string | null>(
     null
   );
+  const [customCountWarning, setCustomCountWarning] = React.useState<
+    string | null
+  >(null);
   const copyTimerRef = React.useRef<number | null>(null);
   const promptPreRef = React.useRef<HTMLPreElement>(null);
 
@@ -490,13 +496,14 @@ export function AiPromptGenerator({
                       type="button"
                       onClick={() => {
                         setCustomCountDraft(null);
+                        setCustomCountWarning(null);
                         updateConfig((prev) => ({
                           ...prev,
                           questionCount: count,
                         }));
                       }}
                       className={cn(
-                        "min-h-[42px] sm:min-h-[38px] w-full rounded-full border px-2 text-sm font-medium transition-colors cursor-pointer tabular-nums",
+                        "min-h-[42px] sm:min-h-[38px] w-full rounded-full border px-1.5 sm:px-2 text-sm font-medium transition-colors cursor-pointer tabular-nums",
                         active
                           ? "border-brand bg-brand-soft text-brand-text font-semibold"
                           : "border-border bg-card text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
@@ -509,10 +516,12 @@ export function AiPromptGenerator({
               </div>
               <div
                 className={cn(
-                  "flex h-11 sm:h-[38px] w-full sm:w-[210px] shrink-0 items-center gap-2 rounded-[12px] border px-3 transition-colors focus-within:border-brand focus-within:ring-2 focus-within:ring-ring/30",
-                  !isPresetCount
-                    ? "border-brand bg-brand-soft/25"
-                    : "border-border bg-surface-subtle/60 hover:border-border-strong"
+                  "flex h-11 sm:h-[38px] w-full sm:w-[210px] shrink-0 items-center gap-2 rounded-[12px] border px-3 transition-colors focus-within:ring-2 focus-within:ring-ring/30",
+                  customCountWarning
+                    ? "border-destructive/75 bg-destructive-soft/20 focus-within:border-destructive"
+                    : !isPresetCount
+                      ? "border-brand bg-brand-soft/25 focus-within:border-brand"
+                      : "border-border bg-surface-subtle/60 hover:border-border-strong focus-within:border-brand"
                 )}
               >
                 <span className="text-xs font-medium text-muted-foreground shrink-0 select-none">
@@ -524,25 +533,48 @@ export function AiPromptGenerator({
                 />
                 <input
                   id="ai-prompt-count"
-                  type="number"
+                  type="text"
                   inputMode="numeric"
-                  min={1}
-                  max={200}
+                  pattern="[0-9]*"
+                  autoComplete="off"
                   value={displayedCustomCount}
+                  onKeyDown={(e) => {
+                    if (
+                      e.ctrlKey ||
+                      e.metaKey ||
+                      e.altKey ||
+                      e.key.length > 1
+                    ) {
+                      return;
+                    }
+                    if (!/^\d$/.test(e.key)) {
+                      e.preventDefault();
+                    }
+                  }}
                   onChange={(e) => {
-                    const raw = e.target.value;
-                    setCustomCountDraft(raw);
-                    const val = parseInt(raw, 10);
-                    if (!Number.isNaN(val)) {
+                    const result = validateCustomQuestionCountInput(
+                      e.target.value,
+                      displayedCustomCount
+                    );
+                    setCustomCountDraft(result.displayValue);
+                    setCustomCountWarning(result.warning);
+                    if (result.committedCount !== null) {
                       updateConfig((prev) => ({
                         ...prev,
-                        questionCount: Math.min(200, Math.max(1, val)),
+                        questionCount: result.committedCount!,
                       }));
                     }
                   }}
-                  onBlur={() => setCustomCountDraft(null)}
-                  aria-label="Custom number of questions (1 to 200)"
-                  placeholder="1–200"
+                  onBlur={() => {
+                    setCustomCountDraft(null);
+                    setCustomCountWarning(null);
+                  }}
+                  aria-label={`Custom number of questions (${MIN_PROMPT_QUESTION_COUNT} to ${MAX_PROMPT_QUESTION_COUNT})`}
+                  aria-invalid={Boolean(customCountWarning)}
+                  aria-describedby={
+                    customCountWarning ? "ai-prompt-count-warning" : undefined
+                  }
+                  placeholder={`${MIN_PROMPT_QUESTION_COUNT}–${MAX_PROMPT_QUESTION_COUNT}`}
                   className="h-full w-full min-w-0 bg-transparent text-base sm:text-sm font-medium text-foreground placeholder:text-subtle-foreground tabular-nums focus:outline-none"
                 />
                 <span className="text-[11px] text-subtle-foreground shrink-0 select-none">
@@ -550,6 +582,16 @@ export function AiPromptGenerator({
                 </span>
               </div>
             </div>
+            {customCountWarning ? (
+              <p
+                id="ai-prompt-count-warning"
+                role="status"
+                aria-live="polite"
+                className="text-xs text-destructive-text"
+              >
+                {customCountWarning}
+              </p>
+            ) : null}
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
