@@ -6,7 +6,25 @@ import type {
   MemorizeSession,
 } from "@/types/memorize";
 
+import type {
+  PromptCoverage,
+  PromptDifficulty,
+  PromptOutputFormatsConfig,
+  PromptQuestionStyle,
+} from "@/lib/import/prompt-generator";
+
 export type ThemePreference = "light" | "dark" | "system";
+
+export interface ImportPromptPreferences {
+  questionCount: number;
+  difficulty: PromptDifficulty;
+  language: string;
+  coverage: PromptCoverage;
+  questionStyle: PromptQuestionStyle;
+  includeExplanations: boolean;
+  includeDistractors: boolean;
+  outputFormats: PromptOutputFormatsConfig;
+}
 
 export interface QuizPreferences {
   defaultMode: QuizMode;
@@ -101,6 +119,7 @@ export interface LocalStudyExportPayload {
   quizPreferences: QuizPreferences;
   soundPreferences?: SoundPreferences;
   memorizePreferences?: MemorizePreferences;
+  importPromptPreferences?: ImportPromptPreferences;
   bookmarkedReviewers: BookmarkReviewerEntry[];
   bookmarkedQuestions: BookmarkQuestionEntry[];
   mistakes: MistakeEntry[];

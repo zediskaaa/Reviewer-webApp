@@ -103,6 +103,58 @@ function looksLikeCsv(text: string): boolean {
   );
 }
 
+/**
+ * Extracts CSV content from raw CSV or Markdown code fences (e.g. ```csv ... ```).
+ * Supports partial head slices during fast format detection when `allowUnclosedFence` is true.
+ */
+export function extractCsvCandidate(
+  rawText: string,
+  allowUnclosedFence = false
+): {
+  csvText: string;
+  extractedFromFence: boolean;
+} | null {
+  const normalized = stripBomAndNormalizeNewlines(rawText).trim();
+  if (!normalized) return null;
+
+  // 1. Explicit ```csv ... ``` fenced block
+  const csvFenceRegex = /```(?:csv|CSV)\s*\n([\s\S]*?)```/g;
+  let match: RegExpExecArray | null;
+  while ((match = csvFenceRegex.exec(normalized)) !== null) {
+    const inner = (match[1] ?? "").trim();
+    if (looksLikeCsv(inner)) {
+      return { csvText: inner, extractedFromFence: true };
+    }
+  }
+
+  // 2. Bare ``` ... ``` fenced block whose inner text looks like Folionz CSV
+  const bareFenceRegex = /```\s*\n([\s\S]*?)```/g;
+  while ((match = bareFenceRegex.exec(normalized)) !== null) {
+    const inner = (match[1] ?? "").trim();
+    if (looksLikeCsv(inner)) {
+      return { csvText: inner, extractedFromFence: true };
+    }
+  }
+
+  // 3. Fast head-window detection for large fenced CSV where closing ``` is past 16KB
+  if (allowUnclosedFence) {
+    const openCsvMatch = normalized.match(/```(?:csv|CSV)?\s*\n([\s\S]+)/);
+    if (openCsvMatch?.[1]) {
+      const inner = openCsvMatch[1].trim();
+      if (looksLikeCsv(inner)) {
+        return { csvText: inner, extractedFromFence: true };
+      }
+    }
+  }
+
+  // 4. Direct raw CSV
+  if (looksLikeCsv(normalized)) {
+    return { csvText: normalized, extractedFromFence: false };
+  }
+
+  return null;
+}
+
 export function detectImportFormat(
   rawText: string,
   fileName?: string
@@ -131,7 +183,7 @@ export function detectImportFormat(
     return "json";
   }
 
-  if (looksLikeCsv(head)) return "csv";
+  if (extractCsvCandidate(head, true)) return "csv";
 
   const jsonCandidate = extractJsonCandidate(head);
   if (jsonCandidate) return "json";
@@ -530,7 +582,10 @@ function parseJsonImport(rawText: string, fileName?: string): ParseImportResult 
 }
 
 function parseCsvImport(rawText: string, fileName?: string): ParseImportResult {
-  const normalized = stripBomAndNormalizeNewlines(rawText);
+  const normalizedRaw = stripBomAndNormalizeNewlines(rawText);
+  const csvCandidate = extractCsvCandidate(normalizedRaw);
+  const normalized = csvCandidate ? csvCandidate.csvText : normalizedRaw;
+  const extractedFromFence = csvCandidate?.extractedFromFence ?? false;
   const table = parseCsv(normalized);
   if (table.length < 2) {
     return {
@@ -706,6 +761,9 @@ function parseCsvImport(rawText: string, fileName?: string): ParseImportResult {
   }
 
   const warnings: string[] = [];
+  if (extractedFromFence) {
+    warnings.push("Extracted CSV cleanly from surrounding Markdown code block.");
+  }
   if (questions.length > MAX_IMPORT_QUESTIONS) {
     warnings.push(
       `Detected ${questions.length} rows — maximum ${MAX_IMPORT_QUESTIONS} questions can be imported per batch.`
@@ -849,11 +907,33 @@ function finalizeTextBlock(
   };
 }
 
+function unwrapStructuredTextFence(normalized: string): string {
+  const trimmed = normalized.trim();
+  // Exact single fenced code block wrapping the entire text reviewer
+  const exactFence = trimmed.match(
+    /^```(?:text|txt|plain|plaintext|markdown|md)?\s*\n([\s\S]*?)\n?```$/i
+  );
+  if (exactFence?.[1]) {
+    return exactFence[1].trim();
+  }
+  // Fenced text block embedded inside short AI intro/outro commentary
+  const embeddedFence = trimmed.match(
+    /```(?:text|txt|plain|plaintext|markdown|md)?\s*\n([\s\S]*?)```/i
+  );
+  if (
+    embeddedFence?.[1] &&
+    /(?:answer|ans|key)\s*:/i.test(embeddedFence[1])
+  ) {
+    return embeddedFence[1].trim();
+  }
+  return normalized;
+}
+
 function parseStructuredTextImport(
   rawText: string,
   fileName?: string
 ): ParseImportResult {
-  const normalized = stripBomAndNormalizeNewlines(rawText);
+  const normalized = unwrapStructuredTextFence(stripBomAndNormalizeNewlines(rawText));
   const lines = normalized.split("\n");
 
   let title = "";

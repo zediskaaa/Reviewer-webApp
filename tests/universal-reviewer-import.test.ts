@@ -24,11 +24,24 @@ import {
 } from "@/lib/import/validator";
 import {
   DEFAULT_AI_PROMPT_CONFIG,
+  DEFAULT_OUTPUT_FORMATS,
   SAMPLE_UNIVERSAL_REVIEWER_CSV,
   SAMPLE_UNIVERSAL_REVIEWER_JSON,
   SAMPLE_UNIVERSAL_REVIEWER_TXT,
+  SELECT_ALL_OUTPUT_FORMATS,
+  areAllOutputFormatsSelected,
+  formatOutputSelectionSummary,
   generateExternalAiPrompt,
+  getSelectedOutputFormats,
+  hasAnySelectedOutputFormat,
 } from "@/lib/import/prompt-generator";
+import {
+  DEFAULT_IMPORT_PROMPT_PREFERENCES,
+  exportLocalStudyData,
+  getImportPromptPreferences,
+  importLocalStudyData,
+  setImportPromptPreferences,
+} from "@/lib/storage/local-store";
 import {
   appendImportedContentToReviewer,
   buildImportedReviewerMarkdown,
@@ -472,7 +485,7 @@ describe("Universal Reviewer Import System — Study Mode Integration & AI Promp
     expect(promptWithMc).toContain(`"schemaVersion": "${UNIVERSAL_REVIEWER_SCHEMA_VERSION}"`);
     expect(promptWithMc).toContain("25 unique questions");
     expect(promptWithMc).toContain("Taglish (English + Filipino)");
-    expect(promptWithMc).toContain("EXACTLY 3 distinct, plausible incorrect answers");
+    expect(promptWithMc).toContain("EXACTLY 3 distinct, plausible incorrect distractors");
     expect(promptWithMc).toContain("Pharmacology");
 
     const promptFlashcardsOnly = generateExternalAiPrompt({
@@ -481,6 +494,375 @@ describe("Universal Reviewer Import System — Study Mode Integration & AI Promp
       includeExplanations: false,
     });
     expect(promptFlashcardsOnly).toContain('"distractors": []');
+  });
+});
+
+describe("Universal Reviewer Import System — Dynamic Output Format Configuration", () => {
+  it("defaults to JSON downloadable file only with zero unselected format bloat", () => {
+    expect(DEFAULT_OUTPUT_FORMATS).toEqual({
+      json: { enabled: true, delivery: "file" },
+      csv: { enabled: false, delivery: "file" },
+      plainText: { enabled: false },
+    });
+    expect(formatOutputSelectionSummary(DEFAULT_OUTPUT_FORMATS)).toBe(
+      "JSON file (.json)"
+    );
+
+    const prompt = generateExternalAiPrompt(DEFAULT_AI_PROMPT_CONFIG);
+    expect(prompt).toContain("#### JSON Deliverable (Downloadable `.json` File)");
+    expect(prompt).toContain("Do NOT print the complete JSON content");
+    expect(prompt).toContain("File creation fallback:");
+    expect(prompt).toContain("Never fabricate download links");
+    expect(prompt).not.toContain("#### CSV Deliverable");
+    expect(prompt).not.toContain("#### Plain Text Deliverable");
+    expect(prompt).not.toContain("Single Source of Truth");
+    expect(prompt).not.toContain("Do NOT create a downloadable `.json` file.");
+  });
+
+  it("supports every single-format delivery mode without redundant or unselected instructions", () => {
+    // 1. JSON Text only
+    const jsonTextPrompt = generateExternalAiPrompt({
+      ...DEFAULT_AI_PROMPT_CONFIG,
+      outputFormats: {
+        json: { enabled: true, delivery: "text" },
+        csv: { enabled: false, delivery: "file" },
+        plainText: { enabled: false },
+      },
+    });
+    expect(jsonTextPrompt).toContain("#### JSON Deliverable (Copyable JSON Text)");
+    expect(jsonTextPrompt).toContain("Do NOT create a downloadable `.json` file.");
+    expect(jsonTextPrompt).toContain("no downloadable file");
+    expect(jsonTextPrompt).not.toContain("File creation fallback:");
+    expect(jsonTextPrompt).not.toContain("#### CSV Deliverable");
+    expect(jsonTextPrompt).not.toContain("#### Plain Text Deliverable");
+    expect(jsonTextPrompt).not.toContain("Single Source of Truth");
+
+    // 2. CSV File only
+    const csvFilePrompt = generateExternalAiPrompt({
+      ...DEFAULT_AI_PROMPT_CONFIG,
+      outputFormats: {
+        json: { enabled: false, delivery: "file" },
+        csv: { enabled: true, delivery: "file" },
+        plainText: { enabled: false },
+      },
+    });
+    expect(csvFilePrompt).toContain("#### CSV Deliverable (Downloadable `.csv` File)");
+    expect(csvFilePrompt).toContain(
+      "title,subject,description,question,answer,distractor_1,distractor_2,distractor_3,explanation,difficulty,source_reference,tags"
+    );
+    expect(csvFilePrompt).toContain("Do NOT print the complete CSV content");
+    expect(csvFilePrompt).toContain("File creation fallback:");
+    expect(csvFilePrompt).not.toContain("#### JSON Deliverable");
+    expect(csvFilePrompt).not.toContain('"schemaVersion"');
+    expect(csvFilePrompt).not.toContain("#### Plain Text Deliverable");
+    expect(csvFilePrompt).not.toContain("Single Source of Truth");
+
+    // 3. CSV Text only
+    const csvTextPrompt = generateExternalAiPrompt({
+      ...DEFAULT_AI_PROMPT_CONFIG,
+      outputFormats: {
+        json: { enabled: false, delivery: "file" },
+        csv: { enabled: true, delivery: "text" },
+        plainText: { enabled: false },
+      },
+    });
+    expect(csvTextPrompt).toContain("#### CSV Deliverable (Copyable CSV Text)");
+    expect(csvTextPrompt).toContain("single ```csv code block");
+    expect(csvTextPrompt).toContain("Do NOT create a downloadable `.csv` file.");
+    expect(csvTextPrompt).not.toContain("File creation fallback:");
+    expect(csvTextPrompt).not.toContain("#### JSON Deliverable");
+    expect(csvTextPrompt).not.toContain("#### Plain Text Deliverable");
+
+    // 4. Plain Text only
+    const plainTextPrompt = generateExternalAiPrompt({
+      ...DEFAULT_AI_PROMPT_CONFIG,
+      outputFormats: {
+        json: { enabled: false, delivery: "file" },
+        csv: { enabled: false, delivery: "file" },
+        plainText: { enabled: true },
+      },
+    });
+    expect(plainTextPrompt).toContain("#### Plain Text Deliverable (Copyable Structured Text)");
+    expect(plainTextPrompt).toContain("Title: Concise Reviewer Title");
+    expect(plainTextPrompt).toContain("Answer: B");
+    expect(plainTextPrompt).not.toContain("File creation fallback:");
+    expect(plainTextPrompt).not.toContain("#### JSON Deliverable");
+    expect(plainTextPrompt).not.toContain("#### CSV Deliverable");
+    expect(plainTextPrompt).not.toContain('"schemaVersion"');
+    expect(plainTextPrompt).not.toContain("distractor_1");
+    expect(plainTextPrompt).not.toContain("Single Source of Truth");
+  });
+
+  it("enforces Single Source of Truth across paired formats, Select All, and mixed delivery combinations", () => {
+    // Pair 1: JSON + CSV
+    const jsonCsv = generateExternalAiPrompt({
+      ...DEFAULT_AI_PROMPT_CONFIG,
+      questionCount: 40,
+      outputFormats: {
+        json: { enabled: true, delivery: "file" },
+        csv: { enabled: true, delivery: "file" },
+        plainText: { enabled: false },
+      },
+    });
+    expect(jsonCsv).toContain("Single Source of Truth");
+    expect(jsonCsv).toContain("All 2 outputs must share identical question counts (40)");
+    expect(jsonCsv).toContain("#### JSON Deliverable (Downloadable `.json` File)");
+    expect(jsonCsv).toContain("#### CSV Deliverable (Downloadable `.csv` File)");
+    expect(jsonCsv).not.toContain("#### Plain Text Deliverable");
+
+    // Pair 2: JSON + Plain Text
+    const jsonPlain = generateExternalAiPrompt({
+      ...DEFAULT_AI_PROMPT_CONFIG,
+      outputFormats: {
+        json: { enabled: true, delivery: "text" },
+        csv: { enabled: false, delivery: "file" },
+        plainText: { enabled: true },
+      },
+    });
+    expect(jsonPlain).toContain("Single Source of Truth");
+    expect(jsonPlain).toContain("#### JSON Deliverable (Copyable JSON Text)");
+    expect(jsonPlain).toContain("#### Plain Text Deliverable");
+    expect(jsonPlain).not.toContain("#### CSV Deliverable");
+    expect(jsonPlain).not.toContain("File creation fallback:");
+
+    // Pair 3: CSV + Plain Text
+    const csvPlain = generateExternalAiPrompt({
+      ...DEFAULT_AI_PROMPT_CONFIG,
+      outputFormats: {
+        json: { enabled: false, delivery: "file" },
+        csv: { enabled: true, delivery: "file" },
+        plainText: { enabled: true },
+      },
+    });
+    expect(csvPlain).toContain("Single Source of Truth");
+    expect(csvPlain).toContain("#### CSV Deliverable (Downloadable `.csv` File)");
+    expect(csvPlain).toContain("#### Plain Text Deliverable");
+    expect(csvPlain).not.toContain("#### JSON Deliverable");
+
+    // All three formats with Select All optimized defaults (JSON File + CSV File + Plain Text)
+    expect(SELECT_ALL_OUTPUT_FORMATS).toEqual({
+      json: { enabled: true, delivery: "file" },
+      csv: { enabled: true, delivery: "file" },
+      plainText: { enabled: true },
+    });
+    expect(areAllOutputFormatsSelected(SELECT_ALL_OUTPUT_FORMATS)).toBe(true);
+    expect(formatOutputSelectionSummary(SELECT_ALL_OUTPUT_FORMATS)).toBe(
+      "JSON file (.json) · CSV file (.csv) · Plain Text"
+    );
+
+    const allThree = generateExternalAiPrompt({
+      ...DEFAULT_AI_PROMPT_CONFIG,
+      questionCount: 150,
+      outputFormats: SELECT_ALL_OUTPUT_FORMATS,
+    });
+    expect(allThree).toContain("Generate ONE canonical question bank of exactly 150 unique questions first");
+    expect(allThree).toContain("All 3 outputs must share identical question counts (150)");
+    expect(allThree).toContain("1. One downloadable `.json` file (`folionz-reviewer.json`)");
+    expect(allThree).toContain("2. One downloadable `.csv` file (`folionz-reviewer.csv`)");
+    expect(allThree).toContain("3. One copyable structured Plain Text reviewer");
+    expect(allThree).toContain("Do NOT print the full contents of any downloadable file inline");
+    expect(allThree).toContain("File creation fallback:");
+
+    // Mixed delivery: JSON Text + CSV File + Plain Text
+    const mixed = generateExternalAiPrompt({
+      ...DEFAULT_AI_PROMPT_CONFIG,
+      outputFormats: {
+        json: { enabled: true, delivery: "text" },
+        csv: { enabled: true, delivery: "file" },
+        plainText: { enabled: true },
+      },
+    });
+    expect(mixed).toContain("#### JSON Deliverable (Copyable JSON Text)");
+    expect(mixed).toContain("Do NOT create a downloadable `.json` file.");
+    expect(mixed).not.toContain("Do NOT print the complete JSON content");
+    expect(mixed).toContain("#### CSV Deliverable (Downloadable `.csv` File)");
+    expect(mixed).toContain("Do NOT print the complete CSV content");
+    expect(mixed).toContain("#### Plain Text Deliverable");
+    expect(mixed).toContain("File creation fallback:");
+  });
+
+  it("handles Deselect All / empty format selection and adapts schema fields when distractors or explanations are disabled", () => {
+    const emptyFormats = {
+      json: { enabled: false, delivery: "file" as const },
+      csv: { enabled: false, delivery: "text" as const },
+      plainText: { enabled: false },
+    };
+    expect(hasAnySelectedOutputFormat(emptyFormats)).toBe(false);
+    expect(getSelectedOutputFormats(emptyFormats)).toHaveLength(0);
+    expect(formatOutputSelectionSummary(emptyFormats)).toBe("No output format selected");
+    expect(
+      generateExternalAiPrompt({
+        ...DEFAULT_AI_PROMPT_CONFIG,
+        outputFormats: emptyFormats,
+      })
+    ).toBe("");
+
+    // Flashcards-only + no explanations across all 3 formats
+    const minimalAll = generateExternalAiPrompt({
+      ...DEFAULT_AI_PROMPT_CONFIG,
+      includeDistractors: false,
+      includeExplanations: false,
+      outputFormats: SELECT_ALL_OUTPUT_FORMATS,
+    });
+    expect(minimalAll).toContain('"distractors": []');
+    expect(minimalAll).not.toContain('"explanation":');
+    expect(minimalAll).toContain(
+      "`title,subject,description,question,answer,difficulty,source_reference,tags`"
+    );
+    expect(minimalAll).not.toContain("distractor_1");
+    expect(minimalAll).toContain("omit `Explanation:`");
+    expect(minimalAll).not.toContain("Explanation: Concise source-grounded explanation.");
+    expect(minimalAll).not.toContain("A) Plausible wrong choice 1");
+  });
+
+  it("parses JSON, fenced CSV, and fenced Plain Text outputs following the generated prompt templates identically", () => {
+    const jsonOutput = JSON.stringify({
+      schemaVersion: "1.0",
+      title: "Cardiovascular Physiology",
+      description: "Core cardiac cycle and conduction principles.",
+      subject: "Anatomy & Physiology",
+      tags: ["cardio", "midterms"],
+      questions: [
+        {
+          question: "Which structure acts as the primary natural pacemaker of the heart?",
+          answer: "Sinoatrial (SA) node",
+          distractors: ["Atrioventricular (AV) node", "Purkinje fibers", "Bundle of His"],
+          explanation: "The SA node depolarizes fastest and sets normal sinus rhythm.",
+          difficulty: "easy",
+          sourceReference: "Lecture 4, Slide 12",
+        },
+      ],
+    });
+
+    const fencedCsvOutput = [
+      "```csv",
+      "title,subject,description,question,answer,distractor_1,distractor_2,distractor_3,explanation,difficulty,source_reference,tags",
+      '"Cardiovascular Physiology","Anatomy & Physiology","Core cardiac cycle and conduction principles.","Which structure acts as the primary natural pacemaker of the heart?","Sinoatrial (SA) node","Atrioventricular (AV) node","Purkinje fibers","Bundle of His","The SA node depolarizes fastest and sets normal sinus rhythm.","easy","Lecture 4, Slide 12","cardio|midterms"',
+      "```",
+    ].join("\n");
+
+    const fencedPlainTextOutput = [
+      "```text",
+      "Title: Cardiovascular Physiology",
+      "Subject: Anatomy & Physiology",
+      "Description: Core cardiac cycle and conduction principles.",
+      "Tags: cardio, midterms",
+      "",
+      "1. Which structure acts as the primary natural pacemaker of the heart?",
+      "A) Atrioventricular (AV) node",
+      "B) Sinoatrial (SA) node",
+      "C) Purkinje fibers",
+      "D) Bundle of His",
+      "Answer: B",
+      "Explanation: The SA node depolarizes fastest and sets normal sinus rhythm.",
+      "Difficulty: easy",
+      "Source: Lecture 4, Slide 12",
+      "```",
+    ].join("\n");
+
+    expect(detectImportFormat(jsonOutput)).toBe("json");
+    expect(detectImportFormat(fencedCsvOutput)).toBe("csv");
+    expect(detectImportFormat(fencedPlainTextOutput)).toBe("text");
+
+    const parsedJson = parseUniversalImport(jsonOutput);
+    const parsedCsv = parseUniversalImport(fencedCsvOutput);
+    const parsedTxt = parseUniversalImport(fencedPlainTextOutput);
+
+    expect(parsedJson.ok).toBe(true);
+    expect(parsedCsv.ok).toBe(true);
+    expect(parsedTxt.ok).toBe(true);
+
+    for (const parsed of [parsedJson, parsedCsv, parsedTxt]) {
+      const draft = parsed.draft!;
+      const report = validateUniversalDraft(draft);
+      expect(report.canImport).toBe(true);
+      expect(report.summary.multipleChoiceCompatibleCount).toBe(1);
+      expect(draft.title).toBe("Cardiovascular Physiology");
+      expect(draft.subject).toBe("Anatomy & Physiology");
+      expect(draft.description).toBe("Core cardiac cycle and conduction principles.");
+      expect(draft.tags).toEqual(["cardio", "midterms"]);
+      expect(draft.questions[0]?.question).toBe(
+        "Which structure acts as the primary natural pacemaker of the heart?"
+      );
+      expect(draft.questions[0]?.answer).toBe("Sinoatrial (SA) node");
+      expect([...(draft.questions[0]?.distractors ?? [])].sort()).toEqual([
+        "Atrioventricular (AV) node",
+        "Bundle of His",
+        "Purkinje fibers",
+      ]);
+      expect(draft.questions[0]?.explanation).toBe(
+        "The SA node depolarizes fastest and sets normal sinus rhythm."
+      );
+      expect(draft.questions[0]?.difficulty).toBe("easy");
+      expect(draft.questions[0]?.sourceReference).toBe("Lecture 4, Slide 12");
+    }
+  });
+
+  it("persists and restores user output format preferences across reloads and backup export/import", () => {
+    const store = new Map<string, string>();
+    const mockStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+      removeItem: (k: string) => {
+        store.delete(k);
+      },
+    };
+    const originalWindow = globalThis.window;
+    Object.defineProperty(globalThis, "window", {
+      value: {
+        localStorage: mockStorage,
+        dispatchEvent: () => true,
+      },
+      configurable: true,
+    });
+
+    try {
+      const userId = "user-format-prefs-1";
+      // New user gets JSON File default
+      expect(getImportPromptPreferences(userId)).toEqual(
+        DEFAULT_IMPORT_PROMPT_PREFERENCES
+      );
+
+      // Save customized multi-format preferences + verify invalid values sanitize safely
+      setImportPromptPreferences(userId, {
+        questionCount: 999,
+        language: "Spanish", // Disallowed language must fall back to English
+        difficulty: "hard",
+        includeExplanations: false,
+        outputFormats: {
+          json: { enabled: false, delivery: "text" },
+          csv: { enabled: true, delivery: "text" },
+          plainText: { enabled: true },
+        },
+      });
+
+      const saved = getImportPromptPreferences(userId);
+      expect(saved.questionCount).toBe(200);
+      expect(saved.language).toBe("English");
+      expect(saved.difficulty).toBe("hard");
+      expect(saved.includeExplanations).toBe(false);
+      expect(saved.outputFormats).toEqual({
+        json: { enabled: false, delivery: "text" },
+        csv: { enabled: true, delivery: "text" },
+        plainText: { enabled: true },
+      });
+
+      // Round-trip via local study export/import
+      const exported = exportLocalStudyData(userId);
+      expect(exported.importPromptPreferences).toEqual(saved);
+
+      const secondUserId = "user-format-prefs-2";
+      const imported = importLocalStudyData(secondUserId, JSON.stringify(exported));
+      expect(imported.ok).toBe(true);
+      expect(getImportPromptPreferences(secondUserId)).toEqual(saved);
+    } finally {
+      Object.defineProperty(globalThis, "window", {
+        value: originalWindow,
+        configurable: true,
+      });
+    }
   });
 });
 

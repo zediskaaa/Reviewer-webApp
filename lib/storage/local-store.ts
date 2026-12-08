@@ -15,6 +15,7 @@ import type {
   BookmarkReviewerEntry,
   FlashcardProgressEntry,
   FlashcardStatus,
+  ImportPromptPreferences,
   LocalStudyExportPayload,
   MistakeEntry,
   QuestionAnswerHistoryEntry,
@@ -28,6 +29,10 @@ import type {
 } from "@/types/storage";
 import { localStudyExportSchema } from "@/lib/validation/schemas";
 import { reviewSrsCard } from "@/lib/study/spaced-repetition";
+import {
+  DEFAULT_AI_PROMPT_CONFIG,
+  sanitizeOutputFormats,
+} from "@/lib/import/prompt-generator";
 
 const GLOBAL_PREFIX = "reviewer_app:v2:";
 
@@ -42,6 +47,7 @@ export function getUserStorageKeys(userId: string) {
     quizPreferences: `${p}quiz_preferences`,
     soundPreferences: `${p}sound_preferences`,
     memorizePreferences: `${p}memorize_preferences`,
+    importPromptPreferences: `${p}import_prompt_preferences`,
     bookmarkedReviewers: `${p}bookmarked_reviewers`,
     bookmarkedQuestions: `${p}bookmarked_questions`,
     mistakes: `${p}mistakes`,
@@ -79,6 +85,17 @@ export const DEFAULT_SOUND_PREFERENCES: SoundPreferences = {
   interfaceSounds: true,
   cardTransitions: true,
   timerWarnings: true,
+};
+
+export const DEFAULT_IMPORT_PROMPT_PREFERENCES: ImportPromptPreferences = {
+  questionCount: DEFAULT_AI_PROMPT_CONFIG.questionCount,
+  difficulty: DEFAULT_AI_PROMPT_CONFIG.difficulty,
+  language: DEFAULT_AI_PROMPT_CONFIG.language,
+  coverage: DEFAULT_AI_PROMPT_CONFIG.coverage,
+  questionStyle: DEFAULT_AI_PROMPT_CONFIG.questionStyle,
+  includeExplanations: DEFAULT_AI_PROMPT_CONFIG.includeExplanations,
+  includeDistractors: DEFAULT_AI_PROMPT_CONFIG.includeDistractors,
+  outputFormats: DEFAULT_AI_PROMPT_CONFIG.outputFormats,
 };
 
 const GLOBAL_SOUND_PREFS_KEY = "folionz:global_sound_prefs";
@@ -218,6 +235,93 @@ export function setQuizPreferences(
       // Ignore storage quota errors
     }
   }
+}
+
+// User-namespaced Smart Import AI Prompt & Output Format Preferences
+const ALLOWED_IMPORT_LANGUAGES = new Set([
+  "English",
+  "Tagalog / Filipino",
+  "Taglish (English + Filipino)",
+]);
+
+export function sanitizeImportPromptPreferences(
+  raw: Partial<ImportPromptPreferences> | null | undefined
+): ImportPromptPreferences {
+  const src = raw ?? {};
+  const questionCount =
+    typeof src.questionCount === "number" && Number.isFinite(src.questionCount)
+      ? Math.min(200, Math.max(1, Math.round(src.questionCount)))
+      : DEFAULT_IMPORT_PROMPT_PREFERENCES.questionCount;
+
+  const difficulty =
+    src.difficulty === "easy" ||
+    src.difficulty === "medium" ||
+    src.difficulty === "hard" ||
+    src.difficulty === "mixed"
+      ? src.difficulty
+      : DEFAULT_IMPORT_PROMPT_PREFERENCES.difficulty;
+
+  const language =
+    typeof src.language === "string" && ALLOWED_IMPORT_LANGUAGES.has(src.language)
+      ? src.language
+      : DEFAULT_IMPORT_PROMPT_PREFERENCES.language;
+
+  const coverage =
+    src.coverage === "balanced" ||
+    src.coverage === "key_concepts" ||
+    src.coverage === "exam_high_yield" ||
+    src.coverage === "comprehensive"
+      ? src.coverage
+      : DEFAULT_IMPORT_PROMPT_PREFERENCES.coverage;
+
+  const questionStyle =
+    src.questionStyle === "mixed" ||
+    src.questionStyle === "conceptual" ||
+    src.questionStyle === "recall" ||
+    src.questionStyle === "scenario"
+      ? src.questionStyle
+      : DEFAULT_IMPORT_PROMPT_PREFERENCES.questionStyle;
+
+  return {
+    questionCount,
+    difficulty,
+    language,
+    coverage,
+    questionStyle,
+    includeExplanations:
+      typeof src.includeExplanations === "boolean"
+        ? src.includeExplanations
+        : DEFAULT_IMPORT_PROMPT_PREFERENCES.includeExplanations,
+    includeDistractors:
+      typeof src.includeDistractors === "boolean"
+        ? src.includeDistractors
+        : DEFAULT_IMPORT_PROMPT_PREFERENCES.includeDistractors,
+    outputFormats: sanitizeOutputFormats(src.outputFormats),
+  };
+}
+
+export function getImportPromptPreferences(
+  userId: string
+): ImportPromptPreferences {
+  const stored = readStorageJson<Partial<ImportPromptPreferences>>(
+    getUserStorageKeys(userId).importPromptPreferences,
+    DEFAULT_IMPORT_PROMPT_PREFERENCES
+  );
+  return sanitizeImportPromptPreferences(stored);
+}
+
+export function setImportPromptPreferences(
+  userId: string,
+  prefs: Partial<ImportPromptPreferences>
+): void {
+  const sanitized = sanitizeImportPromptPreferences({
+    ...getImportPromptPreferences(userId),
+    ...prefs,
+  });
+  writeStorageJson(
+    getUserStorageKeys(userId).importPromptPreferences,
+    sanitized
+  );
 }
 
 // User-namespaced Sound & Feedback Preferences
@@ -832,6 +936,7 @@ export function exportLocalStudyData(userId: string): LocalStudyExportPayload {
     quizPreferences: getQuizPreferences(userId),
     soundPreferences: getSoundPreferences(userId),
     memorizePreferences: getMemorizePreferences(userId),
+    importPromptPreferences: getImportPromptPreferences(userId),
     bookmarkedReviewers: getBookmarkedReviewers(userId),
     bookmarkedQuestions: getBookmarkedQuestions(userId),
     mistakes: getMistakes(userId),
@@ -883,6 +988,9 @@ export function applyImportedLocalStudyData(
   }
   if (data.memorizePreferences) {
     setMemorizePreferences(userId, data.memorizePreferences);
+  }
+  if (data.importPromptPreferences) {
+    setImportPromptPreferences(userId, data.importPromptPreferences);
   }
   writeStorageJson(keys.bookmarkedReviewers, data.bookmarkedReviewers);
   writeStorageJson(keys.bookmarkedQuestions, data.bookmarkedQuestions);

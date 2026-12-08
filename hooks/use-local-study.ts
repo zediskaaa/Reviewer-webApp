@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import {
+  DEFAULT_IMPORT_PROMPT_PREFERENCES,
   DEFAULT_QUIZ_PREFERENCES,
   DEFAULT_SOUND_PREFERENCES,
   getActiveMemorizeSession,
@@ -9,6 +10,7 @@ import {
   getBookmarkedQuestions,
   getBookmarkedReviewers,
   getFlashcardProgress,
+  getImportPromptPreferences,
   getMemorizeCustomItems,
   getMemorizePreferences,
   getMemorizeProgress,
@@ -35,6 +37,7 @@ import type {
   BookmarkQuestionEntry,
   BookmarkReviewerEntry,
   FlashcardProgressEntry,
+  ImportPromptPreferences,
   MistakeEntry,
   QuestionAnswerHistoryEntry,
   QuizPreferences,
@@ -50,6 +53,7 @@ export interface LocalStudySnapshot {
   quizPreferences: QuizPreferences;
   soundPreferences: SoundPreferences;
   memorizePreferences: MemorizePreferences;
+  importPromptPreferences: ImportPromptPreferences;
   bookmarkedReviewers: BookmarkReviewerEntry[];
   bookmarkedQuestions: BookmarkQuestionEntry[];
   mistakes: MistakeEntry[];
@@ -71,6 +75,7 @@ const SERVER_SNAPSHOT: LocalStudySnapshot = {
   quizPreferences: DEFAULT_QUIZ_PREFERENCES,
   soundPreferences: DEFAULT_SOUND_PREFERENCES,
   memorizePreferences: DEFAULT_MEMORIZE_PREFERENCES,
+  importPromptPreferences: DEFAULT_IMPORT_PROMPT_PREFERENCES,
   bookmarkedReviewers: [],
   bookmarkedQuestions: [],
   mistakes: [],
@@ -95,6 +100,7 @@ function buildClientSnapshot(userId: string): LocalStudySnapshot {
     quizPreferences: getQuizPreferences(userId),
     soundPreferences: getSoundPreferences(userId),
     memorizePreferences: getMemorizePreferences(userId),
+    importPromptPreferences: getImportPromptPreferences(userId),
     bookmarkedReviewers: getBookmarkedReviewers(userId),
     bookmarkedQuestions: getBookmarkedQuestions(userId),
     mistakes: getMistakes(userId),

@@ -650,6 +650,29 @@ export const memorizePreferencesSchema = z.object({
   guidedAutoAdjust: z.boolean(),
 });
 
+export const importPromptPreferencesSchema = z.object({
+  questionCount: z.number().int().min(1).max(200),
+  difficulty: z.enum(["mixed", "easy", "medium", "hard"]),
+  language: z.string().min(1).max(80),
+  coverage: z.enum(["balanced", "key_concepts", "exam_high_yield", "comprehensive"]),
+  questionStyle: z.enum(["mixed", "conceptual", "recall", "scenario"]),
+  includeExplanations: z.boolean(),
+  includeDistractors: z.boolean(),
+  outputFormats: z.object({
+    json: z.object({
+      enabled: z.boolean(),
+      delivery: z.enum(["file", "text"]),
+    }),
+    csv: z.object({
+      enabled: z.boolean(),
+      delivery: z.enum(["file", "text"]),
+    }),
+    plainText: z.object({
+      enabled: z.boolean(),
+    }),
+  }),
+});
+
 export const questionAnswerHistoryEntrySchema = z.object({
   topicId: uuidSchema,
   subjectId: z.string(),
@@ -674,6 +697,7 @@ export const localStudyExportSchema = z.object({
   }),
   soundPreferences: soundPreferencesSchema.optional(),
   memorizePreferences: memorizePreferencesSchema.optional(),
+  importPromptPreferences: importPromptPreferencesSchema.optional(),
   bookmarkedReviewers: z.array(
     z.object({
       reviewerId: uuidSchema,

@@ -2897,3 +2897,29 @@ html[data-folion-shell="android"] .folio-app-header {
 .folio-import-scroll-row::-webkit-scrollbar {
   display: none;
 }
+
+/* Smooth collapsible container (CSS Grid 0fr -> 1fr) for dynamic option reveals */
+.folio-collapse-grid {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 210ms var(--ease-standard),
+    opacity 170ms var(--ease-standard);
+}
+
+.folio-collapse-grid[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.folio-collapse-grid > .folio-collapse-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .folio-collapse-grid {
+    transition: opacity 90ms ease-out;
+  }
+}

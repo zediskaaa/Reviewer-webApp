@@ -30,7 +30,9 @@ import {
   UploadIcon,
 } from "@/components/icons/folion-icons";
 import { useCatalog } from "@/components/providers/workspace-provider";
+import { useLocalStudy } from "@/hooks/use-local-study";
 import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
+import { setImportPromptPreferences } from "@/lib/storage/local-store";
 import {
   invalidateCachedReviewer,
   invalidateCachedTopicQuestions,
@@ -50,10 +52,10 @@ import {
 } from "@/lib/import/schema";
 import { validateUniversalDraft } from "@/lib/import/validator";
 import {
-  DEFAULT_AI_PROMPT_CONFIG,
   SAMPLE_UNIVERSAL_REVIEWER_CSV,
   SAMPLE_UNIVERSAL_REVIEWER_JSON,
   SAMPLE_UNIVERSAL_REVIEWER_TXT,
+  sanitizeOutputFormats,
   type AiPromptConfig,
 } from "@/lib/import/prompt-generator";
 import { readClipboardTextWithFallback } from "@/lib/import/clipboard";
@@ -173,6 +175,7 @@ export function UniversalImportStudio() {
     topicById,
     reviewerById,
   } = useCatalog();
+  const localStudy = useLocalStudy();
 
   const [sourceTab, setSourceTab] = React.useState<SourceTab>(() => {
     if (initialTabParam === "prompt") return "prompt";
@@ -196,9 +199,8 @@ export function UniversalImportStudio() {
   const [parseWarnings, setParseWarnings] = React.useState<string[]>([]);
   const [detectedFormat, setDetectedFormat] =
     React.useState<ImportFormat>("unknown");
-  const [promptConfig, setPromptConfig] = React.useState<AiPromptConfig>(
-    DEFAULT_AI_PROMPT_CONFIG
-  );
+  const [sessionPromptConfig, setSessionPromptConfig] =
+    React.useState<AiPromptConfig | null>(null);
   const pasteTextareaRef = React.useRef<HTMLTextAreaElement>(null);
 
   // Preview & destination state
@@ -254,7 +256,12 @@ export function UniversalImportStudio() {
       setDetectedFormat(saved.detectedFormat);
       setParseWarnings(saved.parseWarnings ?? []);
       if (saved.destination) setDestination(saved.destination);
-      if (saved.promptConfig) setPromptConfig(saved.promptConfig);
+      if (saved.promptConfig) {
+        setSessionPromptConfig({
+          ...saved.promptConfig,
+          outputFormats: sanitizeOutputFormats(saved.promptConfig.outputFormats),
+        });
+      }
       if (!initialTabParam) setSourceTab(saved.sourceTab);
       if (saved.stage === "preview" && saved.draft) {
         setStage("preview");
@@ -319,6 +326,50 @@ export function UniversalImportStudio() {
     topicById,
   ]);
 
+  const subjectHintForPrompt =
+    (effectiveDestination.subjectMode === "existing"
+      ? subjectById.get(effectiveDestination.subjectId)?.name
+      : effectiveDestination.newSubjectName) ?? "";
+
+  const effectivePromptConfig = React.useMemo<AiPromptConfig>(() => {
+    if (sessionPromptConfig) return sessionPromptConfig;
+    const prefs = localStudy.importPromptPreferences;
+    return {
+      questionCount: prefs.questionCount,
+      difficulty: prefs.difficulty,
+      language: prefs.language,
+      coverage: prefs.coverage,
+      questionStyle: prefs.questionStyle,
+      includeExplanations: prefs.includeExplanations,
+      includeDistractors: prefs.includeDistractors,
+      outputFormats: sanitizeOutputFormats(prefs.outputFormats),
+      subjectHint: subjectHintForPrompt,
+    };
+  }, [sessionPromptConfig, localStudy.importPromptPreferences, subjectHintForPrompt]);
+
+  const handlePromptConfigChange = React.useCallback(
+    (next: AiPromptConfig) => {
+      const normalizedNext: AiPromptConfig = {
+        ...next,
+        outputFormats: sanitizeOutputFormats(next.outputFormats),
+      };
+      setSessionPromptConfig(normalizedNext);
+      if (userId) {
+        setImportPromptPreferences(userId, {
+          questionCount: normalizedNext.questionCount,
+          difficulty: normalizedNext.difficulty,
+          language: normalizedNext.language,
+          coverage: normalizedNext.coverage,
+          questionStyle: normalizedNext.questionStyle,
+          includeExplanations: normalizedNext.includeExplanations,
+          includeDistractors: normalizedNext.includeDistractors,
+          outputFormats: normalizedNext.outputFormats,
+        });
+      }
+    },
+    [userId]
+  );
+
   // Keep latest draft snapshot ref for immediate visibilitychange/pagehide persistence
   const latestSnapshotRef = React.useRef<PersistedSmartImportDraft | null>(null);
   React.useEffect(() => {
@@ -336,7 +387,7 @@ export function UniversalImportStudio() {
       parseWarnings,
       draft,
       destination: effectiveDestination,
-      promptConfig,
+      promptConfig: effectivePromptConfig,
     };
   }, [
     stage,
@@ -346,7 +397,7 @@ export function UniversalImportStudio() {
     parseWarnings,
     draft,
     effectiveDestination,
-    promptConfig,
+    effectivePromptConfig,
   ]);
 
   // Debounced auto-save + immediate flush when switching apps / mobile tabs
@@ -368,7 +419,7 @@ export function UniversalImportStudio() {
     parseWarnings,
     draft,
     effectiveDestination,
-    promptConfig,
+    effectivePromptConfig,
   ]);
 
   React.useEffect(() => {
@@ -843,11 +894,6 @@ export function UniversalImportStudio() {
   const activeStepIndex =
     stage === "source" ? 0 : stage === "preview" ? 2 : 3;
 
-  const subjectHintForPrompt =
-    (effectiveDestination.subjectMode === "existing"
-      ? subjectById.get(effectiveDestination.subjectId)?.name
-      : effectiveDestination.newSubjectName) ?? "";
-
   const pastedByteSize = React.useMemo(
     () => (pasteText.length > 0 ? new Blob([pasteText]).size : 0),
     [pasteText]
@@ -1302,10 +1348,11 @@ export function UniversalImportStudio() {
           {sourceTab === "prompt" ? (
             <AiPromptGenerator
               defaultSubjectHint={subjectHintForPrompt}
-              initialConfig={promptConfig}
-              onConfigChange={setPromptConfig}
+              config={effectivePromptConfig}
+              onConfigChange={handlePromptConfigChange}
               onLoadSample={handleLoadSample}
               onGoToPaste={() => setSourceTab("paste")}
+              onGoToUpload={() => setSourceTab("upload")}
             />
           ) : null}
         </div>
