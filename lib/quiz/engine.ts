@@ -8,6 +8,7 @@ import type {
 } from "@/types/quiz";
 import type { MistakeEntry, QuestionAnswerHistoryEntry } from "@/types/storage";
 import { checkQuestionAnswer } from "@/lib/quiz/checker";
+import { resolveCompletedDurationSeconds } from "@/lib/quiz/duration";
 import {
   getDefaultSelectionMode,
   selectRotatedQuestions,
@@ -105,6 +106,7 @@ export function generateQuizSession(
   return {
     id,
     startedAt: Date.now(),
+    elapsedSeconds: 0,
     config,
     questions: selected,
     answers: {},
@@ -145,10 +147,7 @@ export function evaluateQuizSession(
   const totalQuestions = session.questions.length;
   const percentage =
     totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
-  const durationSeconds = Math.max(
-    1,
-    Math.round((Date.now() - session.startedAt) / 1000)
-  );
+  const durationSeconds = resolveCompletedDurationSeconds(session);
 
   return {
     summary: {

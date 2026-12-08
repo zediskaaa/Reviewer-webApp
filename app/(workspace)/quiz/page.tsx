@@ -95,7 +95,7 @@ import {
   PAGE_STACK_CLASS,
   PageHeader,
 } from "@/components/layout/page-header";
-import { cn, formatDuration, formatRelativeDate } from "@/lib/utils";
+import { cn, formatElapsedDuration, formatRelativeDate } from "@/lib/utils";
 
 const TIME_LIMIT_OPTIONS: Array<{ label: string; value: string }> = [
   { label: "No time limit", value: "none" },
@@ -854,6 +854,7 @@ function PracticeQuizContent() {
     const restarted: ActiveQuizSession = {
       ...activeSession,
       startedAt: Date.now(),
+      elapsedSeconds: 0,
       remainingSeconds:
         activeSession.config.timeLimitMinutes !== null
           ? activeSession.config.timeLimitMinutes * 60
@@ -1238,9 +1239,12 @@ function PracticeQuizContent() {
                             {item.correctCount}/{item.totalQuestions} ·{" "}
                             {item.mode === "exam" ? "Exam" : "Practice"}
                           </span>
-                          <span className="inline-flex items-center gap-1">
-                            <Clock className="h-3 w-3" aria-hidden="true" />
-                            {formatDuration(item.durationSeconds)} ·{" "}
+                          <span
+                            className="inline-flex items-center gap-1"
+                            title={`Time spent: ${formatElapsedDuration(item.durationSeconds)}`}
+                          >
+                            <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                            {formatElapsedDuration(item.durationSeconds)} ·{" "}
                             {formatRelativeDate(
                               new Date(item.completedAt).toISOString()
                             )}

@@ -25,7 +25,7 @@ import { IconTooltip } from "@/components/ui/tooltip";
 import { PAGE_STACK_CLASS } from "@/components/layout/page-header";
 import { notifySuccess } from "@/lib/ui/toast";
 import { MOTION_DURATIONS, prefersReducedMotion } from "@/lib/ui/motion";
-import { cn, formatDuration } from "@/lib/utils";
+import { cn, formatElapsedDuration } from "@/lib/utils";
 
 interface QuizResultsProps {
   report: CompletedQuizReport;
@@ -117,13 +117,16 @@ export function QuizResults({
         <CardContent className="p-6 sm:p-8 space-y-6">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1.5">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="brand">
                   {summary.mode === "exam" ? "Exam Mode" : "Practice Mode"}
                 </Badge>
-                <span className="text-xs text-muted-foreground inline-flex items-center gap-1 tabular-nums">
-                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                  {formatDuration(summary.durationSeconds)}
+                <span
+                  className="text-xs text-muted-foreground inline-flex items-center gap-1.5 tabular-nums"
+                  title="Active time spent taking this quiz"
+                >
+                  <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Time spent: {formatElapsedDuration(summary.durationSeconds)}</span>
                 </span>
               </div>
               <h1 className="text-[28px] sm:text-[34px] font-semibold tracking-tight text-foreground">

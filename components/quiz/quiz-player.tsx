@@ -29,9 +29,16 @@ import {
   useVirtualKeyboardScroll,
 } from "@/hooks/use-smart-scroll";
 import {
+  getActiveQuizSession,
   recordQuestionAnswers,
+  saveActiveQuizSession,
   toggleQuestionBookmark,
 } from "@/lib/storage/local-store";
+import {
+  ACTIVE_IDLE_THRESHOLD_MS,
+  advanceActiveElapsedMs,
+  resolveInitialElapsedSeconds,
+} from "@/lib/quiz/duration";
 import { playSound } from "@/lib/audio/sound-engine";
 import {
   notifyError,
@@ -49,7 +56,7 @@ import { Badge } from "@/components/ui/badge";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { IconTooltip } from "@/components/ui/tooltip";
 import { AdaptiveSheet } from "@/components/ui/adaptive-sheet";
-import { cn, formatDuration } from "@/lib/utils";
+import { cn, formatDuration, formatElapsedDuration } from "@/lib/utils";
 import { resolveDirectionalStep } from "@/lib/ui/motion";
 
 interface QuizPlayerProps {
@@ -103,6 +110,115 @@ export function QuizPlayer({
     sessionRef.current = session;
   }, [session]);
 
+  const sessionAttemptKey = `${session.id}:${session.startedAt}`;
+  const activeElapsedMsRef = React.useRef<number>(0);
+  const lastTickAtRef = React.useRef<number>(0);
+  const lastActivityAtRef = React.useRef<number>(0);
+  const sessionTerminatedRef = React.useRef<boolean>(false);
+
+  const captureActiveElapsed = React.useCallback((forceVisible?: boolean) => {
+    const now = Date.now();
+    if (lastTickAtRef.current === 0) {
+      lastTickAtRef.current = now;
+      lastActivityAtRef.current = now;
+      return Math.max(0, Math.round(activeElapsedMsRef.current / 1000));
+    }
+    const isVisible =
+      forceVisible ??
+      (typeof document === "undefined" || document.visibilityState === "visible");
+    const next = advanceActiveElapsedMs({
+      elapsedMs: activeElapsedMsRef.current,
+      lastTickAt: lastTickAtRef.current,
+      lastActivityAt: lastActivityAtRef.current,
+      now,
+      isVisible,
+    });
+    activeElapsedMsRef.current = next.elapsedMs;
+    lastTickAtRef.current = next.lastTickAt;
+    return Math.max(0, Math.round(activeElapsedMsRef.current / 1000));
+  }, []);
+
+  const persistElapsedCheckpoint = React.useCallback(
+    (forceVisible?: boolean) => {
+      if (sessionTerminatedRef.current) return;
+      const elapsedSeconds = captureActiveElapsed(forceVisible);
+      const current = sessionRef.current;
+      const stored = getActiveQuizSession(userId);
+      if (
+        !stored ||
+        stored.id !== current.id ||
+        stored.startedAt !== current.startedAt
+      ) {
+        return;
+      }
+      if (stored.elapsedSeconds === elapsedSeconds) return;
+      saveActiveQuizSession(userId, { ...current, elapsedSeconds });
+    },
+    [captureActiveElapsed, userId]
+  );
+
+  // Track active foreground study time (pauses when tab is hidden, device sleeps,
+  // app is closed, or user is idle beyond ACTIVE_IDLE_THRESHOLD_MS)
+  React.useEffect(() => {
+    const now = Date.now();
+    sessionTerminatedRef.current = false;
+    activeElapsedMsRef.current =
+      resolveInitialElapsedSeconds(sessionRef.current) * 1000;
+    lastTickAtRef.current = now;
+    lastActivityAtRef.current = now;
+
+    const markUserActivity = () => {
+      const activityNow = Date.now();
+      if (
+        lastActivityAtRef.current > 0 &&
+        activityNow - lastActivityAtRef.current > ACTIVE_IDLE_THRESHOLD_MS
+      ) {
+        lastTickAtRef.current = activityNow;
+      }
+      lastActivityAtRef.current = activityNow;
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        persistElapsedCheckpoint(true);
+      } else {
+        const resumeNow = Date.now();
+        lastTickAtRef.current = resumeNow;
+        lastActivityAtRef.current = resumeNow;
+      }
+    };
+
+    const handlePageHide = () => {
+      persistElapsedCheckpoint(true);
+    };
+
+    const interval = window.setInterval(() => {
+      captureActiveElapsed();
+    }, 1000);
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("pagehide", handlePageHide);
+    window.addEventListener("pointerdown", markUserActivity, { passive: true });
+    window.addEventListener("pointermove", markUserActivity, { passive: true });
+    window.addEventListener("keydown", markUserActivity, { passive: true });
+    window.addEventListener("touchstart", markUserActivity, { passive: true });
+    window.addEventListener("scroll", markUserActivity, { passive: true });
+    window.addEventListener("focus", markUserActivity, { passive: true });
+
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("pagehide", handlePageHide);
+      window.removeEventListener("pointerdown", markUserActivity);
+      window.removeEventListener("pointermove", markUserActivity);
+      window.removeEventListener("keydown", markUserActivity);
+      window.removeEventListener("touchstart", markUserActivity);
+      window.removeEventListener("scroll", markUserActivity);
+      window.removeEventListener("focus", markUserActivity);
+      persistElapsedCheckpoint();
+    };
+  }, [sessionAttemptKey, captureActiveElapsed, persistElapsedCheckpoint]);
+
   // Track final-minute warning per session attempt so it plays once (never on session restore or every tick)
   const warnedSessionIdRef = React.useRef<string | null>(null);
   React.useEffect(() => {
@@ -145,7 +261,16 @@ export function QuizPlayer({
 
       if (nextSeconds <= 0) {
         window.clearInterval(interval);
-        const expired = { ...current, remainingSeconds: 0 };
+        const elapsedSeconds =
+          current.config.timeLimitMinutes !== null
+            ? Math.max(1, Math.round(current.config.timeLimitMinutes * 60))
+            : captureActiveElapsed();
+        sessionTerminatedRef.current = true;
+        const expired = {
+          ...current,
+          remainingSeconds: 0,
+          elapsedSeconds,
+        };
         playSound("timeExpired", {
           dedupeKey: `quiz-timer-expired:${attemptKey}`,
           dedupeWindowMs: 60_000,
@@ -155,12 +280,16 @@ export function QuizPlayer({
         });
         onSubmitQuiz(expired, { reason: "timeout" });
       } else {
-        onUpdateSession({ ...current, remainingSeconds: nextSeconds });
+        onUpdateSession({
+          ...current,
+          remainingSeconds: nextSeconds,
+          elapsedSeconds: captureActiveElapsed(),
+        });
       }
     }, 1000);
 
     return () => window.clearInterval(interval);
-  }, [hasTimer, onSubmitQuiz, onUpdateSession]);
+  }, [hasTimer, onSubmitQuiz, onUpdateSession, captureActiveElapsed]);
 
   const currentQuestion = session.questions[session.currentIndex]!;
   const currentAnswer = session.answers[currentQuestion.id];
@@ -212,6 +341,7 @@ export function QuizPlayer({
     if (isCheckedInPractice) return;
     onUpdateSession({
       ...session,
+      elapsedSeconds: captureActiveElapsed(),
       answers: {
         ...session.answers,
         [currentQuestion.id]: answer,
@@ -260,6 +390,7 @@ export function QuizPlayer({
       justCheckedQuestionIdRef.current = currentQuestion.id;
       onUpdateSession({
         ...session,
+        elapsedSeconds: captureActiveElapsed(),
         checkedIds: [...session.checkedIds, currentQuestion.id],
         recordedHistoryIds: nextRecordedIds,
       });
@@ -273,7 +404,11 @@ export function QuizPlayer({
       pendingQuestionScrollRef.current = true;
     }
     setNavDirection(resolveDirectionalStep(session.currentIndex, clamped));
-    onUpdateSession({ ...session, currentIndex: clamped });
+    onUpdateSession({
+      ...session,
+      elapsedSeconds: captureActiveElapsed(),
+      currentIndex: clamped,
+    });
     setNavigatorOpen(false);
   };
 
@@ -422,6 +557,8 @@ export function QuizPlayer({
                 <span
                   role="timer"
                   aria-live="off"
+                  aria-label={`${formatElapsedDuration(session.remainingSeconds)} remaining`}
+                  title="Time remaining"
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-full px-3 py-[5px] text-[13.5px] font-semibold leading-none tabular-nums",
                     session.remainingSeconds <= 60
@@ -533,6 +670,8 @@ export function QuizPlayer({
                   <span
                     role="timer"
                     aria-live="off"
+                    aria-label={`${formatElapsedDuration(session.remainingSeconds)} remaining`}
+                    title="Time remaining"
                     className={cn(
                       "inline-flex h-10 items-center gap-1.5 rounded-[12px] px-3.5 text-sm font-semibold tabular-nums",
                       session.remainingSeconds <= 60
@@ -863,7 +1002,12 @@ export function QuizPlayer({
           if (!isPracticeMode) {
             playSound("quizSubmit");
           }
-          onSubmitQuiz(session, { reason: "manual" });
+          const elapsedSeconds = captureActiveElapsed();
+          sessionTerminatedRef.current = true;
+          onSubmitQuiz(
+            { ...sessionRef.current, elapsedSeconds },
+            { reason: "manual" }
+          );
         }}
       />
 
@@ -878,6 +1022,7 @@ export function QuizPlayer({
         cancelLabel="Keep going"
         confirmLabel={`Restart ${quizTypeLabel}`}
         onConfirm={() => {
+          sessionTerminatedRef.current = true;
           onRestartQuiz();
           setPracticeMistakesOnly(false);
         }}
@@ -893,7 +1038,10 @@ export function QuizPlayer({
         description="Leaving now discards this active session and its unsaved answers. Previously completed quiz history remains intact."
         cancelLabel={`Stay in ${quizTypeLabel}`}
         confirmLabel="Discard attempt"
-        onConfirm={onDiscardQuiz}
+        onConfirm={() => {
+          sessionTerminatedRef.current = true;
+          onDiscardQuiz();
+        }}
       />
     </div>
   );

@@ -41,6 +41,8 @@ export interface QuestionCheckResult {
 export interface ActiveQuizSession {
   id: string;
   startedAt: number;
+  /** Active foreground study seconds accumulated during this attempt (excludes away/closed/idle time). */
+  elapsedSeconds?: number;
   config: QuizConfig;
   questions: QuestionRecord[];
   answers: Record<string, QuizUserAnswer>;

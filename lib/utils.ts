@@ -25,10 +25,34 @@ export function formatRelativeDate(isoDate: string): string {
 }
 
 export function formatDuration(seconds: number): string {
-  const clamped = Math.max(0, Math.floor(seconds));
-  const mins = Math.floor(clamped / 60);
+  const clamped = Math.max(
+    0,
+    Math.floor(Number.isFinite(seconds) ? seconds : 0)
+  );
+  const hours = Math.floor(clamped / 3600);
+  const mins = Math.floor((clamped % 3600) / 60);
   const secs = clamped % 60;
+  if (hours > 0) {
+    return `${hours}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+  }
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+export function formatElapsedDuration(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return "0s";
+  const totalSeconds = Math.round(seconds);
+  if (totalSeconds < 60) {
+    return `${totalSeconds}s`;
+  }
+  const hours = Math.floor(totalSeconds / 3600);
+  const mins = Math.floor((totalSeconds % 3600) / 60);
+  const secs = totalSeconds % 60;
+  if (hours > 0) {
+    if (mins > 0) return `${hours}h ${mins}m`;
+    if (secs > 0) return `${hours}h ${secs}s`;
+    return `${hours}h`;
+  }
+  return secs > 0 ? `${mins}m ${secs}s` : `${mins}m`;
 }
 
 export function slugifyHeading(text: string): string {
