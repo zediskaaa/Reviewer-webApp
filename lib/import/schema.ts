@@ -240,35 +240,75 @@ export function sanitizeImportedTags(raw: unknown): string[] {
   return out;
 }
 
+const STUDY_DOCUMENT_EXTENSIONS = new Set([
+  ".pdf",
+  ".doc",
+  ".docx",
+  ".ppt",
+  ".pptx",
+  ".pages",
+  ".key",
+  ".odt",
+  ".rtf",
+]);
+
+const KNOWN_UNSUPPORTED_EXTENSIONS = new Set([
+  ...STUDY_DOCUMENT_EXTENSIONS,
+  ".xls",
+  ".xlsx",
+  ".numbers",
+  ".png",
+  ".jpg",
+  ".jpeg",
+  ".webp",
+  ".gif",
+  ".heic",
+  ".heif",
+  ".svg",
+  ".mp3",
+  ".wav",
+  ".m4a",
+  ".mp4",
+  ".mov",
+  ".zip",
+  ".rar",
+  ".7z",
+  ".apk",
+  ".exe",
+  ".dmg",
+]);
+
+const GENERIC_TEXT_MIME_ALLOWLIST = new Set([
+  "",
+  "application/json",
+  "text/json",
+  "text/csv",
+  "text/comma-separated-values",
+  "application/csv",
+  "application/vnd.ms-excel",
+  "text/plain",
+  "text/markdown",
+  "application/octet-stream",
+]);
+
 export function validateImportFileMeta(file: {
   name: string;
   size: number;
   type?: string;
-}): { ok: true; extension: ".json" | ".csv" | ".txt" } | { ok: false; error: string; suggestion: string } {
+}):
+  | { ok: true; extension: ".json" | ".csv" | ".txt" | "auto" }
+  | { ok: false; error: string; suggestion: string } {
   const lowerName = file.name.trim().toLowerCase();
   const matchedExt = SUPPORTED_IMPORT_EXTENSIONS.find((ext) =>
     lowerName.endsWith(ext)
   );
 
-  if (!matchedExt) {
-    const ext = lowerName.includes(".")
-      ? lowerName.slice(lowerName.lastIndexOf("."))
-      : "unknown";
-    const isStudyDoc = [".pdf", ".doc", ".docx", ".ppt", ".pptx"].includes(ext);
-    return {
-      ok: false,
-      error: `Unsupported file format (${ext}). Folionz Smart Import accepts .json, .csv, and .txt files.`,
-      suggestion: isStudyDoc
-        ? "Attach your PDF, slides, or document to ChatGPT, Gemini, or Claude using the Copy AI Prompt tab, then paste or upload the generated JSON here."
-        : "Export or save your reviewer as .json, .csv, or structured .txt and try again.",
-    };
-  }
-
   if (file.size <= 0) {
     return {
       ok: false,
       error: "The selected file is empty.",
-      suggestion: "Choose a file that contains JSON, CSV, or structured Q&A reviewer content.",
+      suggestion:
+        "Choose a file that contains JSON, CSV, or structured Q&A reviewer content.",
     };
   }
 
@@ -282,7 +322,160 @@ export function validateImportFileMeta(file: {
     };
   }
 
-  return { ok: true, extension: matchedExt };
+  if (matchedExt) {
+    return { ok: true, extension: matchedExt };
+  }
+
+  const dotIdx = lowerName.lastIndexOf(".");
+  const ext = dotIdx >= 0 ? lowerName.slice(dotIdx) : "";
+  const normalizedMime = (file.type ?? "").trim().toLowerCase();
+
+  // Explicit binary / document extensions always show a clear, actionable message
+  if (ext && KNOWN_UNSUPPORTED_EXTENSIONS.has(ext)) {
+    const isStudyDoc = STUDY_DOCUMENT_EXTENSIONS.has(ext);
+    return {
+      ok: false,
+      error: `Unsupported file format (${ext}). Folionz Smart Import accepts .json, .csv, and .txt files.`,
+      suggestion: isStudyDoc
+        ? "Attach your PDF, slides, or document to ChatGPT, Gemini, or Claude using the Copy AI Prompt tab, then paste or upload the generated JSON here."
+        : "Export or save your reviewer as .json, .csv, or structured .txt and try again.",
+    };
+  }
+
+  // Mobile providers (iCloud Drive, Android Downloads, Google Drive) sometimes omit
+  // file extensions or emit generic MIME types for plain-text/JSON/CSV exports.
+  if (
+    (!ext || ext === ".md") &&
+    (GENERIC_TEXT_MIME_ALLOWLIST.has(normalizedMime) ||
+      normalizedMime.startsWith("text/"))
+  ) {
+    return { ok: true, extension: "auto" };
+  }
+
+  return {
+    ok: false,
+    error: `Unsupported file format (${ext || normalizedMime || "unknown"}). Folionz Smart Import accepts .json, .csv, and .txt files.`,
+    suggestion:
+      "Save or export your reviewer as .json, .csv, or structured .txt, or paste the text directly into the Paste Text tab.",
+  };
+}
+
+/**
+ * Inspects the leading bytes of an uploaded file before full UTF-8 decoding to catch
+ * mislabeled binary files (PDF, DOCX/PPTX/ZIP, images, executables) from mobile pickers.
+ */
+export function inspectUploadedFileBytes(
+  bytes: Uint8Array,
+  fileName: string
+): { ok: true } | { ok: false; error: string; suggestion: string } {
+  if (bytes.length === 0) {
+    return {
+      ok: false,
+      error: "The selected file is empty.",
+      suggestion: "Select a non-empty .json, .csv, or .txt reviewer file.",
+    };
+  }
+
+  // %PDF-
+  if (
+    bytes.length >= 4 &&
+    bytes[0] === 0x25 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x44 &&
+    bytes[3] === 0x46
+  ) {
+    return {
+      ok: false,
+      error: `"${fileName}" is a PDF document, not a structured JSON/CSV/TXT reviewer.`,
+      suggestion:
+        "Attach this PDF to ChatGPT, Gemini, or Claude with Folionz's Copy AI Prompt, then paste or upload the generated JSON.",
+    };
+  }
+
+  // ZIP / DOCX / PPTX / XLSX (PK\x03\x04) or OLE2 legacy Office (\xD0\xCF\x11\xE0)
+  const isZip =
+    bytes.length >= 4 &&
+    bytes[0] === 0x50 &&
+    bytes[1] === 0x4b &&
+    bytes[2] === 0x03 &&
+    bytes[3] === 0x04;
+  const isOle2 =
+    bytes.length >= 4 &&
+    bytes[0] === 0xd0 &&
+    bytes[1] === 0xcf &&
+    bytes[2] === 0x11 &&
+    bytes[3] === 0xe0;
+
+  if (isZip || isOle2) {
+    return {
+      ok: false,
+      error: `"${fileName}" appears to be an Office document or archive rather than plain text.`,
+      suggestion:
+        "Attach documents or slide decks to ChatGPT, Gemini, or Claude with Copy AI Prompt, then import the generated JSON here.",
+    };
+  }
+
+  // PNG / JPEG / GIF / WebP magic headers
+  const isPng =
+    bytes.length >= 4 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47;
+  const isJpeg =
+    bytes.length >= 3 &&
+    bytes[0] === 0xff &&
+    bytes[1] === 0xd8 &&
+    bytes[2] === 0xff;
+  const isGif =
+    bytes.length >= 4 &&
+    bytes[0] === 0x47 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x38;
+
+  if (isPng || isJpeg || isGif) {
+    return {
+      ok: false,
+      error: `"${fileName}" is an image file, not a structured reviewer file.`,
+      suggestion:
+        "Upload a .json, .csv, or .txt reviewer file, or paste your study image into an external AI with Copy AI Prompt to extract questions.",
+    };
+  }
+
+  // Reject binary payloads containing NUL bytes (except valid UTF-16 BOM files)
+  const hasUtf16Bom =
+    bytes.length >= 2 &&
+    ((bytes[0] === 0xff && bytes[1] === 0xfe) ||
+      (bytes[0] === 0xfe && bytes[1] === 0xff));
+
+  if (!hasUtf16Bom) {
+    const sampleLen = Math.min(bytes.length, 4096);
+    let suspiciousControl = 0;
+    for (let i = 0; i < sampleLen; i += 1) {
+      const b = bytes[i]!;
+      if (b === 0x00) {
+        return {
+          ok: false,
+          error: `"${fileName}" contains binary data and cannot be parsed as text.`,
+          suggestion:
+            "Choose a plain-text .json, .csv, or .txt reviewer file.",
+        };
+      }
+      if (b < 0x09 || (b > 0x0d && b < 0x20)) {
+        suspiciousControl += 1;
+      }
+    }
+    if (sampleLen > 32 && suspiciousControl / sampleLen > 0.05) {
+      return {
+        ok: false,
+        error: `"${fileName}" does not appear to be readable UTF-8 text.`,
+        suggestion: "Export your reviewer as UTF-8 .json, .csv, or .txt.",
+      };
+    }
+  }
+
+  return { ok: true };
 }
 
 // ============================================================================

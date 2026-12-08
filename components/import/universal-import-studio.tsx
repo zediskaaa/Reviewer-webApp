@@ -7,12 +7,14 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  Clipboard,
   ClipboardPaste,
   FileCode2,
   FileSpreadsheet,
   FileText,
   FileUp,
   GraduationCap,
+  History,
   Loader2,
   RotateCcw,
   Sparkles,
@@ -35,22 +37,32 @@ import {
   invalidateCatalogCache,
 } from "@/lib/cache/indexed-db";
 import { playSound } from "@/lib/audio/sound-engine";
-import { notifyError, notifySuccess } from "@/lib/ui/toast";
+import { notifyError, notifyInfo, notifySuccess } from "@/lib/ui/toast";
 import {
   detectImportFormat,
-  parseUniversalImport,
+  parseUniversalImportAsync,
 } from "@/lib/import/parser";
 import {
+  inspectUploadedFileBytes,
   validateImportFileMeta,
   type ImportFormat,
   type UniversalReviewerDraft,
 } from "@/lib/import/schema";
 import { validateUniversalDraft } from "@/lib/import/validator";
 import {
+  DEFAULT_AI_PROMPT_CONFIG,
   SAMPLE_UNIVERSAL_REVIEWER_CSV,
   SAMPLE_UNIVERSAL_REVIEWER_JSON,
   SAMPLE_UNIVERSAL_REVIEWER_TXT,
+  type AiPromptConfig,
 } from "@/lib/import/prompt-generator";
+import { readClipboardTextWithFallback } from "@/lib/import/clipboard";
+import {
+  clearSmartImportDraft,
+  loadSmartImportDraft,
+  saveSmartImportDraft,
+  type PersistedSmartImportDraft,
+} from "@/lib/import/draft-persistence";
 import {
   importUniversalReviewerAction,
   loadExistingTopicQuestionKeysAction,
@@ -66,7 +78,7 @@ import {
   PageHeader,
 } from "@/components/layout/page-header";
 import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -84,6 +96,9 @@ interface UploadedFileInfo {
   statusMessage: string;
 }
 
+const DESKTOP_FILE_ACCEPT =
+  ".json,.csv,.txt,application/json,text/csv,text/comma-separated-values,text/plain";
+
 function formatByteSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -99,6 +114,30 @@ function createClientUuid(): string {
     const v = c === "x" ? r : (r & 0x3) | 0x8;
     return v.toString(16);
   });
+}
+
+function detectTouchOrMobileFilePicker(): boolean {
+  if (typeof window === "undefined" || typeof navigator === "undefined") {
+    return false;
+  }
+  const ua = navigator.userAgent || "";
+  const isMobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+  // iPadOS Safari in desktop mode identifies as Macintosh with touch points > 1
+  const isIpadDesktopMode =
+    /Macintosh/i.test(ua) && (navigator.maxTouchPoints ?? 0) > 1;
+  const isCoarsePointer =
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(pointer: coarse)").matches;
+  return isMobileUa || isIpadDesktopMode || isCoarsePointer;
+}
+
+const emptySubscribe = () => () => {};
+function useIsTouchPickerDevice(): boolean {
+  return React.useSyncExternalStore(
+    emptySubscribe,
+    detectTouchOrMobileFilePicker,
+    () => false
+  );
 }
 
 const FORMAT_DISPLAY: Record<ImportFormat, string> = {
@@ -121,6 +160,9 @@ export function UniversalImportStudio() {
   const initialSubjectParam = searchParams.get("subject") ?? "";
   const initialTopicParam = searchParams.get("topic") ?? "";
   const initialAppendReviewerParam = searchParams.get("appendReviewer") ?? "";
+  const fileInputId = React.useId();
+
+  const isTouchPicker = useIsTouchPickerDevice();
 
   const {
     userId,
@@ -140,6 +182,7 @@ export function UniversalImportStudio() {
 
   // Source step state
   const [pasteText, setPasteText] = React.useState("");
+  const [clipboardPasteHint, setClipboardPasteHint] = React.useState(false);
   const [isDragging, setIsDragging] = React.useState(false);
   const [uploadedFile, setUploadedFile] = React.useState<UploadedFileInfo | null>(
     null
@@ -152,7 +195,10 @@ export function UniversalImportStudio() {
   const [parseWarnings, setParseWarnings] = React.useState<string[]>([]);
   const [detectedFormat, setDetectedFormat] =
     React.useState<ImportFormat>("unknown");
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const [promptConfig, setPromptConfig] = React.useState<AiPromptConfig>(
+    DEFAULT_AI_PROMPT_CONFIG
+  );
+  const pasteTextareaRef = React.useRef<HTMLTextAreaElement>(null);
 
   // Preview & destination state
   const [draft, setDraft] = React.useState<UniversalReviewerDraft | null>(null);
@@ -162,7 +208,7 @@ export function UniversalImportStudio() {
   const [destination, setDestination] = React.useState<ImportDestinationState>(
     () => ({
       mode: initialAppendReviewerParam ? "append" : "create",
-      subjectMode: initialSubjectParam ? "existing" : "existing",
+      subjectMode: "existing",
       subjectId: initialSubjectParam,
       newSubjectName: "",
       topicMode: initialTopicParam ? "existing" : "new",
@@ -172,6 +218,10 @@ export function UniversalImportStudio() {
       appendSectionTitle: "",
     })
   );
+
+  // Cross-tab / app-switch recovery banner state
+  const [restoredDraftBanner, setRestoredDraftBanner] = React.useState(false);
+  const restoredCheckedUserRef = React.useRef<string | null>(null);
 
   const [existingKeysByTopic, setExistingKeysByTopic] = React.useState<
     Record<string, string[]>
@@ -183,6 +233,38 @@ export function UniversalImportStudio() {
   const hasUnsavedWork =
     stage === "preview" || (stage === "source" && pasteText.trim().length > 0);
   useBeforeUnloadWarning(hasUnsavedWork && !submitting);
+
+  // Restore saved import draft after returning from another app or mobile tab suspension
+  React.useEffect(() => {
+    if (!userId || restoredCheckedUserRef.current === userId) return;
+    restoredCheckedUserRef.current = userId;
+
+    // Respect explicit deep-link append intent without clobbering it
+    if (initialAppendReviewerParam) return;
+
+    const saved = loadSmartImportDraft(userId);
+    if (!saved) return;
+
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (cancelled) return;
+      if (saved.pasteText) setPasteText(saved.pasteText);
+      if (saved.draft) setDraft(saved.draft);
+      setDetectedFormat(saved.detectedFormat);
+      setParseWarnings(saved.parseWarnings ?? []);
+      if (saved.destination) setDestination(saved.destination);
+      if (saved.promptConfig) setPromptConfig(saved.promptConfig);
+      if (!initialTabParam) setSourceTab(saved.sourceTab);
+      if (saved.stage === "preview" && saved.draft) {
+        setStage("preview");
+      }
+      setRestoredDraftBanner(true);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, initialAppendReviewerParam, initialTabParam]);
 
   // Derive effective destination with catalog & URL fallbacks without setState-in-effect
   const effectiveDestination = React.useMemo<ImportDestinationState>(() => {
@@ -235,6 +317,81 @@ export function UniversalImportStudio() {
     subjectById,
     topicById,
   ]);
+
+  // Keep latest draft snapshot ref for immediate visibilitychange/pagehide persistence
+  const latestSnapshotRef = React.useRef<PersistedSmartImportDraft | null>(null);
+  React.useEffect(() => {
+    if (stage === "complete") {
+      latestSnapshotRef.current = null;
+      return;
+    }
+    latestSnapshotRef.current = {
+      version: 1,
+      savedAt: Date.now(),
+      sourceTab,
+      stage,
+      pasteText,
+      detectedFormat,
+      parseWarnings,
+      draft,
+      destination: effectiveDestination,
+      promptConfig,
+    };
+  }, [
+    stage,
+    sourceTab,
+    pasteText,
+    detectedFormat,
+    parseWarnings,
+    draft,
+    effectiveDestination,
+    promptConfig,
+  ]);
+
+  // Debounced auto-save + immediate flush when switching apps / mobile tabs
+  React.useEffect(() => {
+    if (!userId || stage === "complete") return;
+    const timer = window.setTimeout(() => {
+      if (latestSnapshotRef.current) {
+        saveSmartImportDraft(userId, latestSnapshotRef.current);
+      }
+    }, 450);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    userId,
+    stage,
+    sourceTab,
+    pasteText,
+    detectedFormat,
+    parseWarnings,
+    draft,
+    effectiveDestination,
+    promptConfig,
+  ]);
+
+  React.useEffect(() => {
+    if (!userId || typeof document === "undefined" || typeof window === "undefined") {
+      return;
+    }
+    const flushNow = () => {
+      if (latestSnapshotRef.current) {
+        saveSmartImportDraft(userId, {
+          ...latestSnapshotRef.current,
+          savedAt: Date.now(),
+        });
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") flushNow();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pagehide", flushNow);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pagehide", flushNow);
+    };
+  }, [userId]);
 
   // Resolve active existing topicId for live duplicate detection
   const activeExistingTopicId = React.useMemo(() => {
@@ -356,13 +513,17 @@ export function UniversalImportStudio() {
   );
 
   const runParse = React.useCallback(
-    (rawContent: string, fileName?: string, preferredFormat?: ImportFormat) => {
+    async (
+      rawContent: string,
+      fileName?: string,
+      preferredFormat?: ImportFormat
+    ) => {
       setParsing(true);
       setParseError(null);
       setParseSuggestion(null);
 
       try {
-        const result = parseUniversalImport(rawContent, {
+        const result = await parseUniversalImportAsync(rawContent, {
           fileName,
           preferredFormat,
         });
@@ -370,7 +531,9 @@ export function UniversalImportStudio() {
         setDetectedFormat(result.detectedFormat);
 
         if (!result.ok || !result.draft) {
-          setParseError(result.parseError ?? "Unable to parse the provided content.");
+          setParseError(
+            result.parseError ?? "Unable to parse the provided content."
+          );
           setParseSuggestion(result.parseSuggestion);
           setParseWarnings(result.parseWarnings);
           if (fileName) {
@@ -397,7 +560,9 @@ export function UniversalImportStudio() {
                   detectedFormat: result.detectedFormat,
                   status: "parsed",
                   statusMessage: `Parsed ${result.draft!.questions.length} ${
-                    result.draft!.questions.length === 1 ? "question" : "questions"
+                    result.draft!.questions.length === 1
+                      ? "question"
+                      : "questions"
                   }`,
                 }
               : null
@@ -445,20 +610,43 @@ export function UniversalImportStudio() {
         ? "json"
         : fileValidation.extension === ".csv"
           ? "csv"
-          : "text";
+          : fileValidation.extension === ".txt"
+            ? "text"
+            : "unknown";
 
     setUploadedFile({
       name: file.name,
       sizeBytes: file.size,
       detectedFormat: initialFormat,
       status: "parsing",
-      statusMessage: "Reading and parsing file...",
+      statusMessage: "Validating and parsing file...",
     });
 
     try {
+      // Sniff first 4KB bytes BEFORE full UTF-8 decode to catch mislabeled binary files
+      const headBuffer = await file.slice(0, 4096).arrayBuffer();
+      const sniff = inspectUploadedFileBytes(new Uint8Array(headBuffer), file.name);
+      if (!sniff.ok) {
+        setUploadedFile({
+          name: file.name,
+          sizeBytes: file.size,
+          detectedFormat: "unknown",
+          status: "error",
+          statusMessage: sniff.error,
+        });
+        setParseError(sniff.error);
+        setParseSuggestion(sniff.suggestion);
+        playSound("error");
+        return;
+      }
+
       const text = await file.text();
       setPasteText(text);
-      runParse(text, file.name);
+      setRestoredDraftBanner(false);
+      await runParse(
+        text,
+        fileValidation.extension === "auto" ? undefined : file.name
+      );
     } catch {
       const msg = "Could not read the selected file.";
       setUploadedFile({
@@ -469,7 +657,9 @@ export function UniversalImportStudio() {
         statusMessage: msg,
       });
       setParseError(msg);
-      setParseSuggestion("Verify the file is readable and try selecting it again.");
+      setParseSuggestion(
+        "Verify the file is downloaded locally (e.g., from iCloud Drive or Downloads) and try selecting it again."
+      );
       playSound("error");
     }
   };
@@ -491,10 +681,38 @@ export function UniversalImportStudio() {
     await handleSelectedFile(file);
   };
 
+  const handlePasteFromClipboard = async () => {
+    setClipboardPasteHint(false);
+    const res = await readClipboardTextWithFallback();
+    if (res.ok && res.text.trim().length > 0) {
+      setPasteText(res.text);
+      setParseError(null);
+      setParseSuggestion(null);
+      setRestoredDraftBanner(false);
+      playSound("success");
+      notifySuccess("Pasted from clipboard", {
+        description: "Review detected format and tap Parse & Preview.",
+      });
+      return;
+    }
+
+    if (res.ok && res.text.trim().length === 0) {
+      notifyInfo("Your clipboard is empty", {
+        description: "Copy the AI-generated JSON or text first, then paste here.",
+      });
+      return;
+    }
+
+    // Browser restricts navigator.clipboard.readText (e.g., iOS Safari) -> guide manual paste
+    setClipboardPasteHint(true);
+    pasteTextareaRef.current?.focus({ preventScroll: false });
+  };
+
   const handleLoadSample = (content: string, format: "json" | "csv" | "text") => {
     setPasteText(content);
     setSourceTab("paste");
-    runParse(content, undefined, format);
+    setRestoredDraftBanner(false);
+    void runParse(content, undefined, format);
   };
 
   const handleConfirmImport = async () => {
@@ -573,7 +791,10 @@ export function UniversalImportStudio() {
         return;
       }
 
-      // Synchronize client IndexedDB caches immediately so all study modes reflect saved data
+      // Clear persisted draft & sync IndexedDB caches immediately across all study modes
+      clearSmartImportDraft(userId);
+      setRestoredDraftBanner(false);
+
       await invalidateCatalogCache(userId);
       await invalidateCachedTopicQuestions(userId, res.data.topicId);
       await invalidateCachedReviewer(userId, res.data.reviewerId);
@@ -603,9 +824,12 @@ export function UniversalImportStudio() {
   };
 
   const handleResetAll = () => {
+    clearSmartImportDraft(userId);
+    setRestoredDraftBanner(false);
     setStage("source");
     setDraft(null);
     setPasteText("");
+    setClipboardPasteHint(false);
     setUploadedFile(null);
     setParseError(null);
     setParseSuggestion(null);
@@ -623,8 +847,16 @@ export function UniversalImportStudio() {
       ? subjectById.get(effectiveDestination.subjectId)?.name
       : effectiveDestination.newSubjectName) ?? "";
 
+  const pastedByteSize = React.useMemo(
+    () => (pasteText.length > 0 ? new Blob([pasteText]).size : 0),
+    [pasteText]
+  );
+
   return (
-    <div className={PAGE_STACK_CLASS}>
+    <div
+      data-folion-import-studio="true"
+      className={cn(PAGE_STACK_CLASS, "min-w-0 max-w-full")}
+    >
       <PageHeader
         title="Smart Import"
         actions={
@@ -633,7 +865,7 @@ export function UniversalImportStudio() {
               type="button"
               variant="soft"
               onClick={() => setSourceTab("prompt")}
-              className="min-h-[40px] rounded-full px-4"
+              className="min-h-[44px] sm:min-h-[40px] rounded-full px-4"
             >
               <Sparkles className="h-4 w-4" aria-hidden="true" />
               Copy AI Prompt
@@ -643,7 +875,7 @@ export function UniversalImportStudio() {
               type="button"
               variant="outline"
               onClick={handleResetAll}
-              className="min-h-[40px] rounded-full px-4"
+              className="min-h-[44px] sm:min-h-[40px] rounded-full px-4"
             >
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
               Import another
@@ -651,6 +883,28 @@ export function UniversalImportStudio() {
           ) : undefined
         }
       />
+
+      {/* Restored App-Switch Draft Notice */}
+      {restoredDraftBanner && stage !== "complete" ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-brand/25 bg-brand-soft/50 px-3.5 py-2.5 text-xs text-brand-text"
+        >
+          <span className="inline-flex items-center gap-2 min-w-0">
+            <History className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Your unsaved import draft was preserved across app/tab switches.</span>
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={handleResetAll}
+            className="h-8 rounded-full px-2.5 text-xs text-brand-text hover:bg-brand-soft"
+          >
+            Discard draft
+          </Button>
+        </div>
+      ) : null}
 
       {/* Workflow Stepper */}
       <nav aria-label="Import workflow progress">
@@ -663,7 +917,7 @@ export function UniversalImportStudio() {
                 key={step.id}
                 aria-current={current ? "step" : undefined}
                 className={cn(
-                  "flex items-center gap-2.5 rounded-[14px] border px-3 py-2.5 text-xs transition-colors",
+                  "flex items-center gap-2 rounded-[14px] border px-3 py-2.5 text-xs transition-colors min-w-0",
                   current
                     ? "border-brand bg-brand-soft/70 text-brand-text font-semibold"
                     : done
@@ -692,46 +946,47 @@ export function UniversalImportStudio() {
 
       {/* STAGE 1: IMPORT METHOD OR COPY AI PROMPT */}
       {stage === "source" ? (
-        <div className="space-y-5">
+        <div className="space-y-5 min-w-0">
           <Tabs
             value={sourceTab}
             onValueChange={(v) => {
               setSourceTab(v as SourceTab);
               setParseError(null);
               setParseSuggestion(null);
+              setClipboardPasteHint(false);
             }}
           >
             <TabsList className="grid w-full grid-cols-3 p-1 sm:inline-flex sm:w-auto">
               <TabsTrigger
                 value="upload"
-                className="min-h-[40px] sm:min-h-[36px] px-3 sm:px-4 gap-1.5 text-xs sm:text-sm"
+                className="min-h-[44px] sm:min-h-[36px] px-2.5 sm:px-4 gap-1.5 text-xs sm:text-sm"
               >
                 <FileUp className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Upload File</span>
+                <span className="truncate">Upload File</span>
               </TabsTrigger>
               <TabsTrigger
                 value="paste"
-                className="min-h-[40px] sm:min-h-[36px] px-3 sm:px-4 gap-1.5 text-xs sm:text-sm"
+                className="min-h-[44px] sm:min-h-[36px] px-2.5 sm:px-4 gap-1.5 text-xs sm:text-sm"
               >
                 <ClipboardPaste className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Paste Text</span>
+                <span className="truncate">Paste Text</span>
               </TabsTrigger>
               <TabsTrigger
                 value="prompt"
-                className="min-h-[40px] sm:min-h-[36px] px-3 sm:px-4 gap-1.5 text-xs sm:text-sm"
+                className="min-h-[44px] sm:min-h-[36px] px-2.5 sm:px-4 gap-1.5 text-xs sm:text-sm"
               >
                 <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Copy AI Prompt</span>
+                <span className="truncate">AI Prompt</span>
               </TabsTrigger>
             </TabsList>
           </Tabs>
 
           {sourceTab === "upload" ? (
             <Card>
-              <CardContent className="p-5 sm:p-6 space-y-5">
+              <CardContent className="p-4 sm:p-6 space-y-5">
                 <div
                   role="region"
-                  aria-label="File upload dropzone"
+                  aria-label="Reviewer file upload"
                   onDragOver={(e) => {
                     e.preventDefault();
                     setIsDragging(true);
@@ -739,7 +994,7 @@ export function UniversalImportStudio() {
                   onDragLeave={() => setIsDragging(false)}
                   onDrop={handleDrop}
                   className={cn(
-                    "flex flex-col items-center justify-center rounded-[20px] border-2 border-dashed px-5 py-10 text-center transition-colors",
+                    "flex flex-col items-center justify-center rounded-[20px] border-2 border-dashed px-4 py-8 sm:px-6 sm:py-10 text-center transition-colors",
                     isDragging
                       ? "border-brand bg-brand-soft/50"
                       : "border-border-strong bg-surface-subtle/50 hover:border-brand/50"
@@ -749,42 +1004,49 @@ export function UniversalImportStudio() {
                     <UploadIcon className="h-6 w-6" aria-hidden="true" />
                   </div>
                   <p className="text-base font-semibold text-foreground">
-                    Drop your reviewer file here
+                    {isTouchPicker
+                      ? "Choose a reviewer file from your device"
+                      : "Upload or drop your reviewer file"}
                   </p>
-                  <p className="mt-1 max-w-md text-xs sm:text-sm text-muted-foreground">
-                    Supports Folionz <strong>.json</strong>, <strong>.csv</strong>, and structured{" "}
-                    <strong>.txt</strong> files up to 2 MB (max 500 questions).
+                  <p className="mt-1.5 max-w-md text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                    Browse <strong>Downloads</strong>, <strong>Files</strong>,{" "}
+                    <strong>iCloud Drive</strong>, or cloud storage for{" "}
+                    <strong>.json</strong>, <strong>.csv</strong>, or{" "}
+                    <strong>.txt</strong> files (up to 2 MB / 500 questions).
                   </p>
 
-                  <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-                    <Button
-                      type="button"
-                      variant="brand"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="min-h-[44px] rounded-full px-5"
+                  {/* Native <label htmlFor> guarantees reliable iOS Safari / Android WebView file chooser activation */}
+                  <div className="mt-5 flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:items-center sm:justify-center">
+                    <label
+                      htmlFor={fileInputId}
+                      className={cn(
+                        buttonVariants({ variant: "brand" }),
+                        "min-h-[48px] sm:min-h-[44px] w-full sm:w-auto rounded-full px-6 cursor-pointer"
+                      )}
                     >
-                      <FileUp className="h-4 w-4" aria-hidden="true" />
-                      Choose file
-                    </Button>
+                      <FileUp className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>Browse Files</span>
+                    </label>
                     <Button
                       type="button"
                       variant="outline"
                       onClick={() =>
                         handleLoadSample(SAMPLE_UNIVERSAL_REVIEWER_JSON, "json")
                       }
-                      className="min-h-[44px] rounded-full px-4"
+                      className="min-h-[44px] w-full sm:w-auto rounded-full px-4"
                     >
                       Try sample JSON
                     </Button>
                   </div>
 
+                  {/* Omit restrictive MIME filter on iOS/iPadOS/Android so Downloads & iCloud Drive never gray out .json/.csv */}
                   <input
-                    ref={fileInputRef}
+                    id={fileInputId}
                     type="file"
-                    accept=".json,.csv,.txt,application/json,text/csv,text/plain"
+                    accept={isTouchPicker ? undefined : DESKTOP_FILE_ACCEPT}
                     onChange={handleFileInputChange}
                     className="sr-only"
-                    aria-label="Upload JSON, CSV, or TXT reviewer file"
+                    aria-label="Choose JSON, CSV, or TXT reviewer file"
                   />
                 </div>
 
@@ -802,7 +1064,7 @@ export function UniversalImportStudio() {
                       <p className="font-medium text-foreground truncate">
                         {uploadedFile.name}
                       </p>
-                      <p className="text-xs text-muted-foreground mt-0.5">
+                      <p className="text-xs text-muted-foreground mt-0.5 break-words">
                         {formatByteSize(uploadedFile.sizeBytes)} ·{" "}
                         {FORMAT_DISPLAY[uploadedFile.detectedFormat]} ·{" "}
                         {uploadedFile.statusMessage}
@@ -834,9 +1096,11 @@ export function UniversalImportStudio() {
                     role="alert"
                     className="rounded-[14px] border border-destructive/30 bg-destructive-soft p-4 text-sm text-destructive-text space-y-1.5"
                   >
-                    <p className="font-semibold">{parseError}</p>
+                    <p className="font-semibold break-words">{parseError}</p>
                     {parseSuggestion ? (
-                      <p className="text-xs opacity-90">{parseSuggestion}</p>
+                      <p className="text-xs opacity-90 leading-relaxed">
+                        {parseSuggestion}
+                      </p>
                     ) : null}
                   </div>
                 ) : null}
@@ -847,7 +1111,7 @@ export function UniversalImportStudio() {
                     <p className="text-sm font-medium text-foreground">
                       Have a PDF, PowerPoint, or lecture notes instead?
                     </p>
-                    <p className="text-xs text-muted-foreground mt-0.5">
+                    <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
                       Copy Folionz&apos;s AI prompt, attach your files in ChatGPT, Gemini, or Claude, and import the JSON here — zero API costs.
                     </p>
                   </div>
@@ -856,7 +1120,7 @@ export function UniversalImportStudio() {
                     variant="outline"
                     size="sm"
                     onClick={() => setSourceTab("prompt")}
-                    className="min-h-[40px] rounded-full shrink-0"
+                    className="min-h-[44px] sm:min-h-[40px] w-full sm:w-auto rounded-full shrink-0"
                   >
                     <Sparkles className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
                     Open AI Prompt Generator
@@ -868,35 +1132,69 @@ export function UniversalImportStudio() {
 
           {sourceTab === "paste" ? (
             <Card>
-              <CardContent className="p-5 sm:p-6 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="space-y-0.5">
-                    <Label htmlFor="universal-paste-input" className="text-sm font-semibold">
+              <CardContent className="p-4 sm:p-6 space-y-4">
+                <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="space-y-0.5 min-w-0">
+                    <Label
+                      htmlFor="universal-paste-input"
+                      className="text-sm font-semibold"
+                    >
                       Paste AI-generated reviewer content
                     </Label>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-xs text-muted-foreground leading-relaxed">
                       Accepts raw JSON, Markdown <code className="font-mono">```json</code> blocks, CSV, or numbered Q&amp;A text.
                     </p>
                   </div>
 
-                  {livePasteFormat !== "unknown" ? (
-                    <Badge variant="brand">
-                      Detected: {FORMAT_DISPLAY[livePasteFormat]}
-                    </Badge>
-                  ) : null}
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    {livePasteFormat !== "unknown" ? (
+                      <Badge variant="brand">
+                        Detected: {FORMAT_DISPLAY[livePasteFormat]}
+                      </Badge>
+                    ) : null}
+                    {pastedByteSize > 0 ? (
+                      <Badge variant="outline" className="tabular-nums">
+                        {formatByteSize(pastedByteSize)}
+                      </Badge>
+                    ) : null}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void handlePasteFromClipboard()}
+                      className="min-h-[40px] sm:min-h-[34px] rounded-full px-3 text-xs"
+                    >
+                      <Clipboard className="h-3.5 w-3.5" aria-hidden="true" />
+                      Paste from clipboard
+                    </Button>
+                  </div>
                 </div>
 
+                {clipboardPasteHint ? (
+                  <div
+                    role="status"
+                    className="rounded-[12px] border border-brand/25 bg-brand-soft/50 px-3.5 py-2.5 text-xs text-brand-text"
+                  >
+                    Your browser requires manual pasting for privacy. Tap and hold inside the box below, then tap <strong>Paste</strong>.
+                  </div>
+                ) : null}
+
                 <Textarea
+                  ref={pasteTextareaRef}
                   id="universal-paste-input"
-                  rows={12}
+                  rows={11}
                   value={pasteText}
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
                   onChange={(e) => {
                     setPasteText(e.target.value);
                     setParseError(null);
                     setParseSuggestion(null);
+                    setClipboardPasteHint(false);
                   }}
                   placeholder={`Paste ChatGPT / Gemini / Claude JSON output here...\n\nOr paste structured text:\n1. Which organelle produces most cellular ATP?\nA) Golgi apparatus\nB) Mitochondrion\nC) Lysosome\nD) Peroxisome\nAnswer: B`}
-                  className="font-mono text-xs sm:text-[13px] leading-relaxed"
+                  className="font-mono text-base sm:text-[13px] leading-relaxed"
                 />
 
                 {parseError ? (
@@ -904,9 +1202,11 @@ export function UniversalImportStudio() {
                     role="alert"
                     className="rounded-[14px] border border-destructive/30 bg-destructive-soft p-4 text-sm text-destructive-text space-y-1.5"
                   >
-                    <p className="font-semibold">{parseError}</p>
+                    <p className="font-semibold break-words">{parseError}</p>
                     {parseSuggestion ? (
-                      <p className="text-xs opacity-90">{parseSuggestion}</p>
+                      <p className="text-xs opacity-90 leading-relaxed">
+                        {parseSuggestion}
+                      </p>
                     ) : null}
                   </div>
                 ) : null}
@@ -921,7 +1221,7 @@ export function UniversalImportStudio() {
                       variant="outline"
                       size="sm"
                       onClick={() => setPasteText(SAMPLE_UNIVERSAL_REVIEWER_JSON)}
-                      className="rounded-full text-xs"
+                      className="min-h-[38px] sm:min-h-[32px] rounded-full text-xs"
                     >
                       <FileCode2 className="h-3.5 w-3.5" aria-hidden="true" />
                       JSON
@@ -931,7 +1231,7 @@ export function UniversalImportStudio() {
                       variant="outline"
                       size="sm"
                       onClick={() => setPasteText(SAMPLE_UNIVERSAL_REVIEWER_CSV)}
-                      className="rounded-full text-xs"
+                      className="min-h-[38px] sm:min-h-[32px] rounded-full text-xs"
                     >
                       <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
                       CSV
@@ -941,7 +1241,7 @@ export function UniversalImportStudio() {
                       variant="outline"
                       size="sm"
                       onClick={() => setPasteText(SAMPLE_UNIVERSAL_REVIEWER_TXT)}
-                      className="rounded-full text-xs"
+                      className="min-h-[38px] sm:min-h-[32px] rounded-full text-xs"
                     >
                       <FileText className="h-3.5 w-3.5" aria-hidden="true" />
                       Text
@@ -955,8 +1255,11 @@ export function UniversalImportStudio() {
                           setPasteText("");
                           setParseError(null);
                           setParseSuggestion(null);
+                          setClipboardPasteHint(false);
+                          clearSmartImportDraft(userId);
+                          setRestoredDraftBanner(false);
                         }}
-                        className="rounded-full text-xs text-muted-foreground"
+                        className="min-h-[38px] sm:min-h-[32px] rounded-full text-xs text-muted-foreground"
                       >
                         <X className="h-3.5 w-3.5" aria-hidden="true" />
                         Clear
@@ -968,8 +1271,8 @@ export function UniversalImportStudio() {
                     type="button"
                     variant="brand"
                     disabled={!pasteText.trim() || parsing}
-                    onClick={() => runParse(pasteText)}
-                    className="min-h-[44px] rounded-full px-6"
+                    onClick={() => void runParse(pasteText)}
+                    className="min-h-[48px] sm:min-h-[44px] w-full sm:w-auto rounded-full px-6"
                   >
                     {parsing ? (
                       <>
@@ -991,6 +1294,8 @@ export function UniversalImportStudio() {
           {sourceTab === "prompt" ? (
             <AiPromptGenerator
               defaultSubjectHint={subjectHintForPrompt}
+              initialConfig={promptConfig}
+              onConfigChange={setPromptConfig}
               onLoadSample={handleLoadSample}
               onGoToPaste={() => setSourceTab("paste")}
             />
@@ -1024,20 +1329,20 @@ export function UniversalImportStudio() {
       {stage === "complete" && completedImport ? (
         <div className="space-y-5">
           <Card className="border-success/35 bg-card">
-            <CardContent className="p-6 sm:p-7 space-y-5">
+            <CardContent className="p-5 sm:p-7 space-y-5">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div className="flex items-start gap-3.5">
+                <div className="flex items-start gap-3.5 min-w-0">
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-success-soft text-success-text">
                     <SuccessIcon className="h-6 w-6" aria-hidden="true" />
                   </div>
-                  <div className="space-y-1">
+                  <div className="space-y-1 min-w-0">
                     <Badge variant="success">
                       <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                       {completedImport.mode === "append"
                         ? "Appended & synced"
                         : "Saved & synced"}
                     </Badge>
-                    <h2 className="text-xl font-semibold text-foreground tracking-tight">
+                    <h2 className="text-xl font-semibold text-foreground tracking-tight break-words">
                       {completedImport.reviewerTitle}
                     </h2>
                     <p className="text-sm text-muted-foreground">
@@ -1062,7 +1367,7 @@ export function UniversalImportStudio() {
                 <Button
                   asChild
                   variant="outline"
-                  className="min-h-[40px] rounded-full shrink-0"
+                  className="min-h-[44px] sm:min-h-[40px] w-full sm:w-auto rounded-full shrink-0"
                 >
                   <Link href={`/reviewers/${completedImport.reviewerId}`}>
                     <ReviewersIcon className="h-4 w-4" aria-hidden="true" />

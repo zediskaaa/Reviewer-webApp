@@ -42,7 +42,7 @@ interface ImportQuestionCardProps {
   onRemove: (draftId: string) => void;
 }
 
-export function ImportQuestionCard({
+export const ImportQuestionCard = React.memo(function ImportQuestionCard({
   item,
   displayIndex,
   onUpdate,
@@ -71,7 +71,6 @@ export function ImportQuestionCard({
   const handleDistractorChange = (slotIdx: number, value: string) => {
     const next = [...distractorSlots];
     next[slotIdx] = value;
-    // Trim trailing empty slots past the 3 standard slots while preserving edited order
     onUpdate(draft.draftId, {
       ...draft,
       distractors: next,
@@ -97,7 +96,7 @@ export function ImportQuestionCard({
   return (
     <div
       className={cn(
-        "rounded-[18px] border bg-card p-4 transition-colors",
+        "min-w-0 max-w-full rounded-[18px] border bg-card p-4 transition-colors",
         item.status === "invalid" && !isSkipped
           ? "border-destructive/45 bg-destructive-soft/20"
           : isSkipped
@@ -107,8 +106,8 @@ export function ImportQuestionCard({
               : "border-border"
       )}
     >
-      {/* Top Row: Number + Status Badges + Quick Actions */}
-      <div className="flex flex-wrap items-start justify-between gap-2">
+      {/* Top Row: Number + Status Badges + Touch-Friendly Quick Actions */}
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-wrap items-center gap-1.5 min-w-0">
           <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-surface-subtle border border-border px-2 text-[11px] font-semibold text-muted-foreground tabular-nums">
             #{displayIndex}
@@ -157,9 +156,9 @@ export function ImportQuestionCard({
               variant="outline"
               size="sm"
               onClick={handleCleanConflicts}
-              className="h-8 rounded-full px-2.5 text-xs"
+              className="min-h-[40px] sm:min-h-[32px] rounded-full px-3 text-xs"
             >
-              <Wand2 className="h-3 w-3" aria-hidden="true" />
+              <Wand2 className="h-3.5 w-3.5 sm:h-3 sm:w-3" aria-hidden="true" />
               Clean choices
             </Button>
           ) : null}
@@ -170,7 +169,7 @@ export function ImportQuestionCard({
               variant={isSkipped ? "outline" : "soft"}
               size="sm"
               onClick={handleToggleSkipDuplicate}
-              className="h-8 rounded-full px-2.5 text-xs"
+              className="min-h-[40px] sm:min-h-[32px] rounded-full px-3 text-xs"
             >
               {isSkipped ? "Include again" : "Skip duplicate"}
             </Button>
@@ -184,17 +183,17 @@ export function ImportQuestionCard({
               setFocusDistractors(false);
               setEditing((prev) => !prev);
             }}
-            className="h-8 rounded-full px-2.5 text-xs"
+            className="min-h-[40px] sm:min-h-[32px] rounded-full px-3 text-xs"
             aria-expanded={editing}
           >
             {editing ? (
               <>
-                <Check className="h-3 w-3" aria-hidden="true" />
+                <Check className="h-3.5 w-3.5 sm:h-3 sm:w-3" aria-hidden="true" />
                 Done
               </>
             ) : (
               <>
-                <Pencil className="h-3 w-3" aria-hidden="true" />
+                <Pencil className="h-3.5 w-3.5 sm:h-3 sm:w-3" aria-hidden="true" />
                 Edit
               </>
             )}
@@ -206,20 +205,20 @@ export function ImportQuestionCard({
             size="sm"
             onClick={() => onRemove(draft.draftId)}
             aria-label={`Remove question #${displayIndex}`}
-            className="h-8 w-8 rounded-full p-0 text-muted-foreground hover:text-destructive-text hover:bg-destructive-soft"
+            className="h-10 w-10 sm:h-8 sm:w-8 rounded-full p-0 text-muted-foreground hover:text-destructive-text hover:bg-destructive-soft"
           >
-            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <Trash2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
           </Button>
         </div>
       </div>
 
       {/* Inline View Mode vs Edit Mode */}
       {!editing ? (
-        <div className="mt-3 space-y-2.5">
+        <div className="mt-3 space-y-2.5 min-w-0">
           <p className="text-sm font-medium text-foreground leading-relaxed whitespace-pre-wrap break-words">
             {draft.question.trim() || (
               <span className="italic text-destructive-text">
-                (Missing question text — click Edit to add)
+                (Missing question text — tap Edit to add)
               </span>
             )}
           </p>
@@ -249,7 +248,7 @@ export function ImportQuestionCard({
                     <div
                       key={`${draft.draftId}-d-${idx}`}
                       className={cn(
-                        "rounded-[10px] border px-2.5 py-1.5 text-xs break-words",
+                        "rounded-[10px] border px-2.5 py-2 sm:py-1.5 text-xs break-words",
                         hasErr
                           ? "border-destructive/40 bg-destructive-soft/50 text-destructive-text"
                           : "border-border bg-surface-subtle/70 text-muted-foreground"
@@ -266,8 +265,8 @@ export function ImportQuestionCard({
           ) : null}
 
           {!item.isMultipleChoiceCompatible && item.status !== "invalid" && !isSkipped ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-highlight/30 bg-highlight-soft/45 px-3 py-2 text-xs">
-              <span className="text-highlight-text">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-[12px] border border-highlight/30 bg-highlight-soft/45 px-3 py-2.5 text-xs">
+              <span className="text-highlight-text leading-relaxed">
                 {item.validDistractors.length === 0
                   ? "Available for Flashcards & Memorize. Add 3 distractors to unlock Practice Quiz & Exam."
                   : `Has ${item.validDistractors.length}/3 valid distractors. Add ${
@@ -279,9 +278,9 @@ export function ImportQuestionCard({
                 variant="outline"
                 size="sm"
                 onClick={openEditorForDistractors}
-                className="h-7 rounded-full px-2.5 text-[11px] bg-card"
+                className="min-h-[38px] sm:min-h-[30px] w-full sm:w-auto rounded-full px-3 text-xs bg-card shrink-0"
               >
-                <Plus className="h-3 w-3" aria-hidden="true" />
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 Add choices
               </Button>
             </div>
@@ -295,13 +294,13 @@ export function ImportQuestionCard({
           ) : null}
 
           {draft.sourceReference.trim() ? (
-            <p className="text-[11px] text-subtle-foreground">
+            <p className="text-[11px] text-subtle-foreground break-words">
               Source: {draft.sourceReference}
             </p>
           ) : null}
         </div>
       ) : (
-        <div className="mt-3.5 space-y-3 border-t border-border pt-3.5">
+        <div className="mt-3.5 space-y-3.5 border-t border-border pt-3.5">
           <div className="space-y-1.5">
             <Label htmlFor={`${draft.draftId}-question`} className="text-xs">
               Question
@@ -314,7 +313,7 @@ export function ImportQuestionCard({
                 onUpdate(draft.draftId, { ...draft, question: e.target.value })
               }
               placeholder="Enter question prompt..."
-              className="text-sm"
+              className="text-base sm:text-sm"
             />
           </div>
 
@@ -329,7 +328,7 @@ export function ImportQuestionCard({
                 onUpdate(draft.draftId, { ...draft, answer: e.target.value })
               }
               placeholder="Enter the verified correct answer..."
-              className="text-sm"
+              className="h-11 sm:h-10 text-base sm:text-sm"
             />
           </div>
 
@@ -347,9 +346,9 @@ export function ImportQuestionCard({
                   onClick={() =>
                     onUpdate(draft.draftId, { ...draft, distractors: [] })
                   }
-                  className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
+                  className="inline-flex min-h-[36px] items-center gap-1 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
                 >
-                  <X className="h-3 w-3" aria-hidden="true" />
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
                   Clear distractors (Flashcards only)
                 </button>
               ) : null}
@@ -363,7 +362,7 @@ export function ImportQuestionCard({
                   onChange={(e) => handleDistractorChange(idx, e.target.value)}
                   placeholder={`Distractor ${idx + 1}`}
                   aria-label={`Question ${displayIndex} distractor ${idx + 1}`}
-                  className="text-xs sm:text-sm"
+                  className="h-11 sm:h-10 text-base sm:text-sm"
                 />
               ))}
             </div>
@@ -381,7 +380,7 @@ export function ImportQuestionCard({
                 onUpdate(draft.draftId, { ...draft, explanation: e.target.value })
               }
               placeholder="Explain why the answer is correct..."
-              className="text-xs sm:text-sm"
+              className="text-base sm:text-sm"
             />
           </div>
 
@@ -399,7 +398,7 @@ export function ImportQuestionCard({
                   })
                 }
               >
-                <SelectTrigger id={`${draft.draftId}-diff`} className="h-9 text-xs">
+                <SelectTrigger id={`${draft.draftId}-diff`} className="h-11 sm:h-9 text-base sm:text-xs">
                   <SelectValue placeholder="Unspecified" />
                 </SelectTrigger>
                 <SelectContent>
@@ -425,7 +424,7 @@ export function ImportQuestionCard({
                   })
                 }
                 placeholder="e.g., Chapter 4, Slide 12"
-                className="h-9 text-xs"
+                className="h-11 sm:h-9 text-base sm:text-xs"
               />
             </div>
           </div>
@@ -456,10 +455,10 @@ export function ImportQuestionCard({
               : `This question duplicates Question #${item.duplicateOfIndex} in this import.`}
           </p>
           <p className="opacity-85 mt-0.5">
-            Click <strong>Skip duplicate</strong>, remove it, or edit the question prompt to make it unique before confirming.
+            Tap <strong>Skip duplicate</strong>, remove it, or edit the question prompt to make it unique before confirming.
           </p>
         </div>
       ) : null}
     </div>
   );
-}
+});

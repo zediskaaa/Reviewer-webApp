@@ -104,6 +104,7 @@ export function ImportPreviewEditor({
 }: ImportPreviewEditorProps) {
   const { catalog, subjectById, topicById, topicsBySubject } = useCatalog();
   const [searchQuery, setSearchQuery] = React.useState("");
+  const deferredSearchQuery = React.useDeferredValue(searchQuery);
   const [filter, setFilter] = React.useState<PreviewFilter>("all");
   const [confirmOpen, setConfirmOpen] = React.useState(false);
 
@@ -168,7 +169,7 @@ export function ImportPreviewEditor({
   );
 
   const filteredItems = React.useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = deferredSearchQuery.trim().toLowerCase();
     return report.items
       .map((item, idx) => ({ item, displayIndex: idx + 1 }))
       .filter(({ item }) => {
@@ -201,11 +202,11 @@ export function ImportPreviewEditor({
           d.sourceReference.toLowerCase().includes(q)
         );
       });
-  }, [report.items, filter, searchQuery]);
+  }, [report.items, filter, deferredSearchQuery]);
 
   const listState = useIncrementalList(filteredItems, {
     pageSize: 20,
-    resetKey: `${filter}|${searchQuery}|${draft.questions.length}`,
+    resetKey: `${filter}|${deferredSearchQuery}|${draft.questions.length}`,
   });
 
   const handleUpdateQuestion = React.useCallback(
@@ -344,7 +345,7 @@ export function ImportPreviewEditor({
             <div
               role="radiogroup"
               aria-label="Import destination mode"
-              className="inline-flex rounded-full border border-border bg-surface-subtle p-1"
+              className="grid w-full grid-cols-2 rounded-full border border-border bg-surface-subtle p-1 sm:inline-flex sm:w-auto"
             >
               <button
                 type="button"
@@ -354,7 +355,7 @@ export function ImportPreviewEditor({
                   onChangeDestination((prev) => ({ ...prev, mode: "create" }))
                 }
                 className={cn(
-                  "rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer min-h-[34px]",
+                  "rounded-full px-3.5 py-2 sm:py-1.5 text-xs font-medium transition-colors cursor-pointer min-h-[40px] sm:min-h-[34px]",
                   destination.mode === "create"
                     ? "bg-card text-foreground shadow-xs"
                     : "text-muted-foreground hover:text-foreground"
@@ -376,7 +377,7 @@ export function ImportPreviewEditor({
                   }))
                 }
                 className={cn(
-                  "rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer min-h-[34px] disabled:opacity-45 disabled:cursor-not-allowed",
+                  "rounded-full px-3.5 py-2 sm:py-1.5 text-xs font-medium transition-colors cursor-pointer min-h-[40px] sm:min-h-[34px] disabled:opacity-45 disabled:cursor-not-allowed",
                   destination.mode === "append"
                     ? "bg-card text-foreground shadow-xs"
                     : "text-muted-foreground hover:text-foreground"
@@ -833,8 +834,8 @@ export function ImportPreviewEditor({
             </div>
           </div>
 
-          {/* Filter Pills */}
-          <div className="flex flex-wrap items-center gap-1.5">
+          {/* Filter Pills — thumb-scrollable on narrow mobile viewports */}
+          <div className="folio-import-scroll-row flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
             {(
               [
                 { id: "all", label: "All", count: summary.totalDetected },
@@ -864,7 +865,7 @@ export function ImportPreviewEditor({
                   type="button"
                   onClick={() => setFilter(pill.id)}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer min-h-[34px]",
+                    "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer min-h-[40px] sm:min-h-[34px]",
                     active
                       ? "border-brand bg-brand-soft text-brand-text"
                       : "border-border bg-surface-subtle/60 text-muted-foreground hover:text-foreground"
@@ -954,7 +955,7 @@ export function ImportPreviewEditor({
             variant="brand"
             disabled={!canProceed}
             onClick={() => setConfirmOpen(true)}
-            className="min-h-[44px] rounded-full px-6 shrink-0"
+            className="min-h-[48px] sm:min-h-[44px] w-full sm:w-auto rounded-full px-6 shrink-0"
           >
             {submitting ? (
               <>

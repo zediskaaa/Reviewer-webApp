@@ -25,8 +25,12 @@ import {
   type PromptQuestionStyle,
 } from "@/lib/import/prompt-generator";
 import { UNIVERSAL_REVIEWER_SCHEMA_VERSION } from "@/lib/import/schema";
+import {
+  copyTextWithFallback,
+  exportTextFileWithFallback,
+} from "@/lib/import/clipboard";
 import { playSound } from "@/lib/audio/sound-engine";
-import { notifyError, notifySuccess } from "@/lib/ui/toast";
+import { notifyInfo, notifySuccess } from "@/lib/ui/toast";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -53,35 +57,36 @@ const LANGUAGE_PRESETS = [
 
 interface AiPromptGeneratorProps {
   defaultSubjectHint?: string;
+  initialConfig?: AiPromptConfig;
+  onConfigChange?: (config: AiPromptConfig) => void;
   onLoadSample?: (content: string, format: "json" | "csv" | "text") => void;
   onGoToPaste?: () => void;
 }
 
-function downloadTextFile(filename: string, content: string, mimeType: string): void {
-  const blob = new Blob([content], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-
 export function AiPromptGenerator({
   defaultSubjectHint = "",
+  initialConfig,
+  onConfigChange,
   onLoadSample,
   onGoToPaste,
 }: AiPromptGeneratorProps) {
   const [config, setConfig] = React.useState<AiPromptConfig>(() => ({
     ...DEFAULT_AI_PROMPT_CONFIG,
-    subjectHint: defaultSubjectHint,
+    ...initialConfig,
+    subjectHint: initialConfig?.subjectHint ?? defaultSubjectHint,
   }));
-  const [customLanguage, setCustomLanguage] = React.useState(false);
+  const [customLanguage, setCustomLanguage] = React.useState(
+    () =>
+      Boolean(
+        initialConfig?.language &&
+          !(LANGUAGE_PRESETS as readonly string[]).includes(initialConfig.language)
+      )
+  );
   const [copied, setCopied] = React.useState(false);
+  const [manualCopyHint, setManualCopyHint] = React.useState(false);
   const [docsOpen, setDocsOpen] = React.useState(false);
   const copyTimerRef = React.useRef<number | null>(null);
+  const promptPreRef = React.useRef<HTMLPreElement>(null);
 
   React.useEffect(() => {
     return () => {
@@ -91,55 +96,116 @@ export function AiPromptGenerator({
     };
   }, []);
 
+  const updateConfig = React.useCallback(
+    (updater: (prev: AiPromptConfig) => AiPromptConfig) => {
+      setConfig((prev) => {
+        const next = updater(prev);
+        onConfigChange?.(next);
+        return next;
+      });
+    },
+    [onConfigChange]
+  );
+
   const promptText = React.useMemo(
     () => generateExternalAiPrompt(config),
     [config]
   );
 
-  const handleCopyPrompt = async () => {
+  const selectPromptText = () => {
+    const el = promptPreRef.current;
+    if (!el || typeof window === "undefined") return;
     try {
-      await navigator.clipboard.writeText(promptText);
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+      el.focus({ preventScroll: false });
+    } catch {
+      // Ignore selection restrictions
+    }
+  };
+
+  const handleCopyPrompt = async () => {
+    setManualCopyHint(false);
+    const result = await copyTextWithFallback(promptText);
+    if (result.ok) {
       setCopied(true);
       playSound("success");
       notifySuccess("AI prompt copied", {
         description:
-          "Paste it into ChatGPT, Gemini, or Claude alongside your slides, PDF, or notes.",
+          "Switch to ChatGPT, Gemini, or Claude and paste it alongside your slides, PDF, or notes.",
       });
       if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
       copyTimerRef.current = window.setTimeout(() => setCopied(false), 2600);
-    } catch (err) {
-      notifyError("Could not copy prompt", err);
+      return;
     }
+
+    // Graceful browser-restriction fallback: highlight the prompt for manual copy
+    selectPromptText();
+    setManualCopyHint(true);
+    notifyInfo("Prompt selected for manual copy", {
+      description: "Tap Copy from your device's selection menu.",
+    });
   };
 
-  const handleDownloadSampleJson = () => {
-    downloadTextFile(
+  const handleDownloadSampleJson = async () => {
+    const res = await exportTextFileWithFallback(
       "folionz-sample-reviewer.json",
       SAMPLE_UNIVERSAL_REVIEWER_JSON,
       "application/json;charset=utf-8"
     );
-    notifySuccess("Sample JSON downloaded");
+    if (res.ok) {
+      notifySuccess(
+        res.method === "copy-fallback"
+          ? "Sample JSON copied to clipboard"
+          : res.method === "share"
+            ? "Sample JSON ready to save or share"
+            : "Sample JSON downloaded"
+      );
+    }
   };
 
-  const handleDownloadSampleCsv = () => {
-    downloadTextFile(
+  const handleCopySampleJson = async () => {
+    const res = await copyTextWithFallback(SAMPLE_UNIVERSAL_REVIEWER_JSON);
+    if (res.ok) {
+      playSound("success");
+      notifySuccess("Sample JSON copied", {
+        description: "Paste it into Paste Text or save it as a .json file.",
+      });
+    } else {
+      notifyInfo("Tap 'Try sample now' to load it directly into the importer.");
+    }
+  };
+
+  const handleDownloadSampleCsv = async () => {
+    const res = await exportTextFileWithFallback(
       "folionz-sample-reviewer.csv",
       SAMPLE_UNIVERSAL_REVIEWER_CSV,
       "text/csv;charset=utf-8"
     );
-    notifySuccess("Sample CSV downloaded");
+    if (res.ok) {
+      notifySuccess(
+        res.method === "copy-fallback"
+          ? "Sample CSV copied to clipboard"
+          : res.method === "share"
+            ? "Sample CSV ready to save or share"
+            : "Sample CSV downloaded"
+      );
+    }
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 min-w-0 max-w-full">
       {/* Guided 3-step external AI workflow */}
       <Card>
         <CardContent className="p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 min-w-0">
               <Sparkles className="h-4 w-4 text-brand shrink-0" aria-hidden="true" />
-              <h2 className="text-sm font-semibold text-foreground">
-                How to generate a reviewer with any AI — free, no API key needed
+              <h2 className="text-sm font-semibold text-foreground leading-snug">
+                Generate a reviewer with any AI — free, no API key needed
               </h2>
             </div>
             <Badge variant="brand">Schema v{UNIVERSAL_REVIEWER_SCHEMA_VERSION}</Badge>
@@ -195,10 +261,10 @@ export function AiPromptGenerator({
                     key={count}
                     type="button"
                     onClick={() =>
-                      setConfig((prev) => ({ ...prev, questionCount: count }))
+                      updateConfig((prev) => ({ ...prev, questionCount: count }))
                     }
                     className={cn(
-                      "min-h-[40px] sm:min-h-[36px] rounded-full border px-3.5 text-xs sm:text-sm font-medium transition-colors cursor-pointer",
+                      "min-h-[44px] sm:min-h-[36px] min-w-[44px] rounded-full border px-3.5 text-sm font-medium transition-colors cursor-pointer",
                       active
                         ? "border-brand bg-brand-soft text-brand-text"
                         : "border-border bg-card text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
@@ -211,20 +277,21 @@ export function AiPromptGenerator({
               <Input
                 id="ai-prompt-count"
                 type="number"
+                inputMode="numeric"
                 min={1}
                 max={200}
                 value={config.questionCount}
                 onChange={(e) => {
                   const val = parseInt(e.target.value, 10);
                   if (!Number.isNaN(val)) {
-                    setConfig((prev) => ({
+                    updateConfig((prev) => ({
                       ...prev,
                       questionCount: Math.min(200, Math.max(1, val)),
                     }));
                   }
                 }}
                 aria-label="Custom question count"
-                className="h-10 sm:h-9 w-24 rounded-full text-center tabular-nums"
+                className="h-11 sm:h-9 w-24 rounded-full text-center text-base sm:text-sm tabular-nums"
               />
             </div>
           </div>
@@ -236,13 +303,13 @@ export function AiPromptGenerator({
               <Select
                 value={config.difficulty}
                 onValueChange={(val) =>
-                  setConfig((prev) => ({
+                  updateConfig((prev) => ({
                     ...prev,
                     difficulty: val as PromptDifficulty,
                   }))
                 }
               >
-                <SelectTrigger id="ai-prompt-difficulty" className="h-10">
+                <SelectTrigger id="ai-prompt-difficulty" className="h-11 sm:h-10 text-base sm:text-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -269,10 +336,10 @@ export function AiPromptGenerator({
                       setCustomLanguage(true);
                       return;
                     }
-                    setConfig((prev) => ({ ...prev, language: val }));
+                    updateConfig((prev) => ({ ...prev, language: val }));
                   }}
                 >
-                  <SelectTrigger id="ai-prompt-language" className="h-10">
+                  <SelectTrigger id="ai-prompt-language" className="h-11 sm:h-10 text-base sm:text-sm">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -290,10 +357,10 @@ export function AiPromptGenerator({
                     id="ai-prompt-language"
                     value={config.language}
                     onChange={(e) =>
-                      setConfig((prev) => ({ ...prev, language: e.target.value }))
+                      updateConfig((prev) => ({ ...prev, language: e.target.value }))
                     }
                     placeholder="e.g., Japanese, French, Cebuano..."
-                    className="h-10"
+                    className="h-11 sm:h-10 text-base sm:text-sm"
                   />
                   <Button
                     type="button"
@@ -301,8 +368,9 @@ export function AiPromptGenerator({
                     size="sm"
                     onClick={() => {
                       setCustomLanguage(false);
-                      setConfig((prev) => ({ ...prev, language: "English" }));
+                      updateConfig((prev) => ({ ...prev, language: "English" }));
                     }}
+                    className="min-h-[44px] sm:min-h-[36px] shrink-0"
                   >
                     Presets
                   </Button>
@@ -316,13 +384,13 @@ export function AiPromptGenerator({
               <Select
                 value={config.coverage}
                 onValueChange={(val) =>
-                  setConfig((prev) => ({
+                  updateConfig((prev) => ({
                     ...prev,
                     coverage: val as PromptCoverage,
                   }))
                 }
               >
-                <SelectTrigger id="ai-prompt-coverage" className="h-10">
+                <SelectTrigger id="ai-prompt-coverage" className="h-11 sm:h-10 text-base sm:text-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -340,13 +408,13 @@ export function AiPromptGenerator({
               <Select
                 value={config.questionStyle}
                 onValueChange={(val) =>
-                  setConfig((prev) => ({
+                  updateConfig((prev) => ({
                     ...prev,
                     questionStyle: val as PromptQuestionStyle,
                   }))
                 }
               >
-                <SelectTrigger id="ai-prompt-style" className="h-10">
+                <SelectTrigger id="ai-prompt-style" className="h-11 sm:h-10 text-base sm:text-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -368,16 +436,17 @@ export function AiPromptGenerator({
               id="ai-prompt-subject"
               value={config.subjectHint}
               onChange={(e) =>
-                setConfig((prev) => ({ ...prev, subjectHint: e.target.value }))
+                updateConfig((prev) => ({ ...prev, subjectHint: e.target.value }))
               }
               placeholder="e.g., Anatomy — Cardiovascular System, Operating Systems..."
               maxLength={120}
+              className="h-11 sm:h-10 text-base sm:text-sm"
             />
           </div>
 
           {/* Toggles */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="flex items-center justify-between gap-3 rounded-[14px] border border-border bg-surface-subtle/60 px-3.5 py-3">
+            <div className="flex items-center justify-between gap-3 rounded-[14px] border border-border bg-surface-subtle/60 px-3.5 py-3 min-h-[56px]">
               <div className="min-w-0">
                 <Label
                   htmlFor="ai-toggle-distractors"
@@ -393,12 +462,12 @@ export function AiPromptGenerator({
                 id="ai-toggle-distractors"
                 checked={config.includeDistractors}
                 onCheckedChange={(checked) =>
-                  setConfig((prev) => ({ ...prev, includeDistractors: checked }))
+                  updateConfig((prev) => ({ ...prev, includeDistractors: checked }))
                 }
               />
             </div>
 
-            <div className="flex items-center justify-between gap-3 rounded-[14px] border border-border bg-surface-subtle/60 px-3.5 py-3">
+            <div className="flex items-center justify-between gap-3 rounded-[14px] border border-border bg-surface-subtle/60 px-3.5 py-3 min-h-[56px]">
               <div className="min-w-0">
                 <Label
                   htmlFor="ai-toggle-explanations"
@@ -414,7 +483,7 @@ export function AiPromptGenerator({
                 id="ai-toggle-explanations"
                 checked={config.includeExplanations}
                 onCheckedChange={(checked) =>
-                  setConfig((prev) => ({ ...prev, includeExplanations: checked }))
+                  updateConfig((prev) => ({ ...prev, includeExplanations: checked }))
                 }
               />
             </div>
@@ -425,7 +494,7 @@ export function AiPromptGenerator({
       {/* Copy-Ready Prompt Output */}
       <Card>
         <CardHeader className="pb-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle className="text-base font-semibold">
                 Ready-to-paste AI prompt
@@ -434,12 +503,12 @@ export function AiPromptGenerator({
                 Works with ChatGPT, Gemini, Claude, DeepSeek, or Perplexity.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center">
               <Button
                 type="button"
                 variant="brand"
-                onClick={handleCopyPrompt}
-                className="min-h-[40px] rounded-full px-4"
+                onClick={() => void handleCopyPrompt()}
+                className="min-h-[44px] sm:min-h-[40px] w-full sm:w-auto rounded-full px-5"
               >
                 {copied ? (
                   <>
@@ -458,7 +527,7 @@ export function AiPromptGenerator({
                   type="button"
                   variant="outline"
                   onClick={onGoToPaste}
-                  className="min-h-[40px] rounded-full px-4"
+                  className="min-h-[44px] sm:min-h-[40px] w-full sm:w-auto rounded-full px-4"
                 >
                   Paste AI output
                 </Button>
@@ -467,44 +536,75 @@ export function AiPromptGenerator({
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
+          {manualCopyHint ? (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-brand/30 bg-brand-soft/60 px-3.5 py-2.5 text-xs text-brand-text"
+            >
+              <span>
+                Automatic copy was restricted by your browser. Tap <strong>Copy</strong> from the selected text below.
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={selectPromptText}
+                className="h-8 rounded-full bg-card text-xs"
+              >
+                Select all
+              </Button>
+            </div>
+          ) : null}
+
           <pre
+            ref={promptPreRef}
             tabIndex={0}
             aria-label="Generated external AI prompt"
-            className="max-h-72 overflow-auto rounded-[16px] border border-border bg-surface-subtle p-4 text-xs leading-relaxed text-foreground whitespace-pre-wrap break-words font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="max-h-72 overflow-auto rounded-[16px] border border-border bg-surface-subtle p-4 text-xs leading-relaxed text-foreground whitespace-pre-wrap break-words font-mono select-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {promptText}
           </pre>
 
           {/* Sample files & quick try */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-[14px] border border-border bg-card px-3.5 py-3">
+          <div className="flex flex-col gap-3 rounded-[14px] border border-border bg-card p-3.5 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <p className="text-xs font-semibold text-foreground">
                 Sample files &amp; format templates
               </p>
               <p className="text-xs text-muted-foreground">
-                Download a valid template or load a sample directly to test the import flow.
+                Download, copy, or load a verified sample directly to test the import flow.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={handleDownloadSampleJson}
-                className="rounded-full"
+                onClick={() => void handleDownloadSampleJson()}
+                className="min-h-[40px] sm:min-h-[34px] rounded-full text-xs justify-center"
               >
-                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 Sample JSON
               </Button>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={handleDownloadSampleCsv}
-                className="rounded-full"
+                onClick={() => void handleDownloadSampleCsv()}
+                className="min-h-[40px] sm:min-h-[34px] rounded-full text-xs justify-center"
               >
-                <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
+                <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 Sample CSV
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void handleCopySampleJson()}
+                className="min-h-[40px] sm:min-h-[34px] rounded-full text-xs justify-center"
+              >
+                <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                Copy JSON
               </Button>
               {onLoadSample ? (
                 <Button
@@ -512,10 +612,10 @@ export function AiPromptGenerator({
                   variant="soft"
                   size="sm"
                   onClick={() => onLoadSample(SAMPLE_UNIVERSAL_REVIEWER_JSON, "json")}
-                  className="rounded-full"
+                  className="min-h-[40px] sm:min-h-[34px] rounded-full text-xs justify-center"
                 >
-                  <FileCode2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Try sample now
+                  <FileCode2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  Try sample
                 </Button>
               ) : null}
             </div>
@@ -527,11 +627,13 @@ export function AiPromptGenerator({
               type="button"
               onClick={() => setDocsOpen((prev) => !prev)}
               aria-expanded={docsOpen}
-              className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm font-medium text-foreground hover:bg-surface-subtle transition-colors cursor-pointer min-h-[44px]"
+              className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm font-medium text-foreground hover:bg-surface-subtle transition-colors cursor-pointer min-h-[48px]"
             >
-              <span className="inline-flex items-center gap-2">
+              <span className="inline-flex items-center gap-2 min-w-0">
                 <BookOpen className="h-4 w-4 text-brand shrink-0" aria-hidden="true" />
-                Supported Import Format Documentation (JSON v{UNIVERSAL_REVIEWER_SCHEMA_VERSION}, CSV, TXT)
+                <span className="break-words">
+                  Format Documentation (JSON v{UNIVERSAL_REVIEWER_SCHEMA_VERSION}, CSV, TXT)
+                </span>
               </span>
               {docsOpen ? (
                 <ChevronUp className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />
@@ -582,7 +684,7 @@ export function AiPromptGenerator({
                     <p className="font-semibold text-foreground">
                       2. CSV Format
                     </p>
-                    <p className="text-muted-foreground">
+                    <p className="text-muted-foreground leading-relaxed">
                       Include <code className="font-mono text-foreground">question</code> and{" "}
                       <code className="font-mono text-foreground">answer</code> headers, plus optional{" "}
                       <code className="font-mono text-foreground">distractor_1</code>,{" "}
@@ -594,11 +696,11 @@ export function AiPromptGenerator({
                     </p>
                   </div>
 
-                  <div className="space-y-1.5">
+                  <div className="space-y-1.5 min-w-0">
                     <p className="font-semibold text-foreground">
                       3. Structured Text (.txt or pasted Q&amp;A)
                     </p>
-                    <pre className="rounded-[12px] border border-border bg-card p-3 font-mono text-[11px] leading-relaxed text-muted-foreground overflow-x-auto whitespace-pre-wrap">
+                    <pre className="rounded-[12px] border border-border bg-card p-3 font-mono text-[11px] leading-relaxed text-muted-foreground overflow-x-auto whitespace-pre-wrap break-words">
                       {SAMPLE_UNIVERSAL_REVIEWER_TXT}
                     </pre>
                   </div>

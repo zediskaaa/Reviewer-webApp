@@ -107,10 +107,12 @@ export function detectImportFormat(
   rawText: string,
   fileName?: string
 ): ImportFormat {
-  const normalized = stripBomAndNormalizeNewlines(rawText).trim();
+  // Inspect only a bounded leading slice so live detection while typing/pasting
+  // multi-megabyte files on mobile remains O(1) with zero input lag.
+  const head = stripBomAndNormalizeNewlines(rawText.slice(0, 16_384)).trim();
   const ext = fileName?.trim().toLowerCase() ?? "";
 
-  if (!normalized) {
+  if (!head) {
     if (ext.endsWith(".json")) return "json";
     if (ext.endsWith(".csv")) return "csv";
     if (ext.endsWith(".txt")) return "text";
@@ -120,10 +122,19 @@ export function detectImportFormat(
   if (ext.endsWith(".json")) return "json";
   if (ext.endsWith(".csv")) return "csv";
 
-  const jsonCandidate = extractJsonCandidate(normalized);
-  if (jsonCandidate) return "json";
+  // Check fenced JSON or direct JSON start within the fast head window
+  if (
+    head.startsWith("{") ||
+    head.startsWith("[") ||
+    /```(?:json|JSON)?\s*\n?\s*[{[]/.test(head)
+  ) {
+    return "json";
+  }
 
-  if (looksLikeCsv(normalized)) return "csv";
+  if (looksLikeCsv(head)) return "csv";
+
+  const jsonCandidate = extractJsonCandidate(head);
+  if (jsonCandidate) return "json";
 
   return "text";
 }
@@ -1100,4 +1111,31 @@ export function parseUniversalImport(
     return parseCsvImport(trimmed, options?.fileName);
   }
   return parseStructuredTextImport(trimmed, options?.fileName);
+}
+
+function yieldToMainThread(): Promise<void> {
+  if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+    return new Promise((resolve) => {
+      window.requestAnimationFrame(() => {
+        window.setTimeout(resolve, 0);
+      });
+    });
+  }
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+/**
+ * Non-blocking async wrapper around `parseUniversalImport` that yields a paint
+ * frame before heavy parsing so mobile browsers render the loading state smoothly
+ * without freezing touch/scroll responsiveness on large 200–500 question files.
+ */
+export async function parseUniversalImportAsync(
+  rawText: string,
+  options?: {
+    fileName?: string;
+    preferredFormat?: ImportFormat;
+  }
+): Promise<ParseImportResult> {
+  await yieldToMainThread();
+  return parseUniversalImport(rawText, options);
 }

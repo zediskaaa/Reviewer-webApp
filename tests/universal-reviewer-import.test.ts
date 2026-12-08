@@ -1,14 +1,23 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   detectImportFormat,
   parseUniversalImport,
+  parseUniversalImportAsync,
 } from "@/lib/import/parser";
 import {
   MAX_IMPORT_FILE_BYTES,
   UNIVERSAL_REVIEWER_SCHEMA_VERSION,
+  inspectUploadedFileBytes,
   sanitizeImportedText,
   validateImportFileMeta,
 } from "@/lib/import/schema";
+import {
+  clearSmartImportDraft,
+  loadSmartImportDraft,
+  saveSmartImportDraft,
+} from "@/lib/import/draft-persistence";
 import {
   cleanQuestionDistractors,
   validateUniversalDraft,
@@ -472,5 +481,166 @@ describe("Universal Reviewer Import System — Study Mode Integration & AI Promp
       includeExplanations: false,
     });
     expect(promptFlashcardsOnly).toContain('"distractors": []');
+  });
+});
+
+describe("Universal Reviewer Import System — Mobile Reliability, Large Batches & Draft Persistence", () => {
+  it("handles extensionless iCloud Drive / Android Downloads exports while rejecting mislabeled binary files", () => {
+    // Cloud provider export without file extension and generic MIME type
+    const cloudMeta = validateImportFileMeta({
+      name: "BiologyReviewerExport",
+      size: 4200,
+      type: "application/octet-stream",
+    });
+    expect(cloudMeta.ok).toBe(true);
+    if (cloudMeta.ok) {
+      expect(cloudMeta.extension).toBe("auto");
+    }
+
+    // Valid UTF-8 JSON bytes pass magic-byte sniffing
+    const validUtf8 = new TextEncoder().encode(SAMPLE_UNIVERSAL_REVIEWER_JSON);
+    expect(inspectUploadedFileBytes(validUtf8, "BiologyReviewerExport").ok).toBe(
+      true
+    );
+
+    // Mislabeled PDF renamed to .txt or extensionless is blocked with actionable advice
+    const fakePdfBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37]);
+    const pdfSniff = inspectUploadedFileBytes(fakePdfBytes, "notes.txt");
+    expect(pdfSniff.ok).toBe(false);
+    if (!pdfSniff.ok) {
+      expect(pdfSniff.error).toContain("PDF");
+      expect(pdfSniff.suggestion).toContain("Copy AI Prompt");
+    }
+
+    // Mislabeled DOCX/ZIP archive (PK\x03\x04) is blocked
+    const fakeDocxBytes = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00]);
+    expect(inspectUploadedFileBytes(fakeDocxBytes, "slides").ok).toBe(false);
+
+    // Binary file containing NUL bytes is blocked
+    const binaryBytes = new Uint8Array([0x41, 0x42, 0x00, 0x43, 0x44]);
+    expect(inspectUploadedFileBytes(binaryBytes, "corrupt.txt").ok).toBe(false);
+  });
+
+  it("parses and validates a 500-question large import asynchronously without errors", async () => {
+    const questions = Array.from({ length: 500 }, (_, i) => ({
+      question: `Question ${i + 1}: Which metabolic pathway step corresponds to marker #${i + 1}?`,
+      answer: `Verified Correct Pathway Step ${i + 1}`,
+      distractors: [
+        `Alternative Step A-${i + 1}`,
+        `Alternative Step B-${i + 1}`,
+        `Alternative Step C-${i + 1}`,
+      ],
+      explanation: `Detailed source-grounded explanation for question #${i + 1}.`,
+      difficulty: i % 3 === 0 ? "easy" : i % 3 === 1 ? "medium" : "hard",
+      sourceReference: `Chapter ${Math.floor(i / 50) + 1}, Slide ${(i % 50) + 1}`,
+    }));
+
+    const payload = JSON.stringify({
+      schemaVersion: "1.0",
+      title: "Comprehensive 500-Question Medical Board Bank",
+      subject: "Medicine",
+      tags: ["boards", "comprehensive"],
+      questions,
+    });
+
+    expect(detectImportFormat(payload)).toBe("json");
+
+    const parsed = await parseUniversalImportAsync(payload, {
+      fileName: "boards-500.json",
+    });
+    expect(parsed.ok).toBe(true);
+    expect(parsed.draft?.questions).toHaveLength(500);
+
+    const report = validateUniversalDraft(parsed.draft!);
+    expect(report.canImport).toBe(true);
+    expect(report.summary.totalDetected).toBe(500);
+    expect(report.summary.readyToImportCount).toBe(500);
+    expect(report.summary.multipleChoiceCompatibleCount).toBe(500);
+    expect(report.summary.invalidCount).toBe(0);
+    expect(report.summary.duplicateCount).toBe(0);
+  });
+
+  it("preserves pasted content and preview edits across app/tab switches and clears cleanly", () => {
+    const store = new Map<string, string>();
+    const mockStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+      removeItem: (k: string) => {
+        store.delete(k);
+      },
+    };
+    const originalWindow = globalThis.window;
+    Object.defineProperty(globalThis, "window", {
+      value: {
+        sessionStorage: mockStorage,
+        localStorage: mockStorage,
+      },
+      configurable: true,
+    });
+
+    try {
+      const userId = "user-mobile-1";
+      const parsed = parseUniversalImport(SAMPLE_UNIVERSAL_REVIEWER_JSON);
+      expect(parsed.ok).toBe(true);
+
+      const saved = saveSmartImportDraft(userId, {
+        version: 1,
+        savedAt: Date.now(),
+        sourceTab: "paste",
+        stage: "preview",
+        pasteText: SAMPLE_UNIVERSAL_REVIEWER_JSON,
+        detectedFormat: "json",
+        parseWarnings: [],
+        draft: parsed.draft,
+        destination: {
+          mode: "create",
+          subjectMode: "new",
+          subjectId: "",
+          newSubjectName: "Biology",
+          topicMode: "new",
+          topicId: "",
+          newTopicName: "Cellular Respiration",
+          targetReviewerId: "",
+          appendSectionTitle: "",
+        },
+      });
+      expect(saved).toBe(true);
+
+      const restored = loadSmartImportDraft(userId);
+      expect(restored).not.toBeNull();
+      expect(restored?.stage).toBe("preview");
+      expect(restored?.draft?.title).toBe(parsed.draft?.title);
+      expect(restored?.draft?.questions).toHaveLength(4);
+      expect(restored?.destination.newSubjectName).toBe("Biology");
+
+      clearSmartImportDraft(userId);
+      expect(loadSmartImportDraft(userId)).toBeNull();
+    } finally {
+      Object.defineProperty(globalThis, "window", {
+        value: originalWindow,
+        configurable: true,
+      });
+    }
+  });
+
+  it("enforces iOS anti-zoom 16px rules, native mobile file picker label activation, and app-switch persistence hooks", () => {
+    const root = process.cwd();
+    const css = fs.readFileSync(path.join(root, "app/globals.css"), "utf8");
+    expect(css).toContain('[data-folion-import-studio="true"]');
+    expect(css).toContain("font-size: 16px !important");
+    expect(css).toContain("overflow-x: clip");
+
+    const studioSrc = fs.readFileSync(
+      path.join(root, "components/import/universal-import-studio.tsx"),
+      "utf8"
+    );
+    expect(studioSrc).toContain("htmlFor={fileInputId}");
+    expect(studioSrc).toContain("isTouchPicker ? undefined : DESKTOP_FILE_ACCEPT");
+    expect(studioSrc).toContain("visibilitychange");
+    expect(studioSrc).toContain("pagehide");
+    expect(studioSrc).toContain("inspectUploadedFileBytes");
+    expect(studioSrc).toContain("parseUniversalImportAsync");
   });
 });
