@@ -81,6 +81,18 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { SoundMuteToggle } from "@/components/ui/sound-mute-toggle";
 import { cn } from "@/lib/utils";
+
+const SEGMENTED_TRACK_CLASS =
+  "inline-flex items-center gap-0.5 rounded-full border border-border-strong/75 bg-muted/75 p-[3px] shadow-[inset_0_1px_2px_rgba(17,17,24,0.06)] dark:border-border-strong/60 dark:bg-background/85 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]";
+
+const SEGMENTED_ITEM_BASE_CLASS =
+  "rounded-full leading-tight transition-[color,background-color,box-shadow] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1";
+
+const SEGMENTED_ITEM_ACTIVE_CLASS =
+  "bg-brand text-brand-foreground font-semibold shadow-[0_1px_3px_rgba(91,63,214,0.3),0_1px_1px_rgba(17,17,24,0.08)] dark:bg-brand-secondary dark:text-brand-foreground dark:shadow-[0_1px_4px_rgba(112,84,232,0.45)]";
+
+const SEGMENTED_ITEM_INACTIVE_CLASS =
+  "text-muted-foreground font-medium hover:text-foreground hover:bg-card/65 dark:hover:bg-surface-subtle/70";
 import {
   DEFAULT_MEMORIZE_PREFERENCES,
   MEMORIZE_STATE_LABELS,
@@ -2578,7 +2590,11 @@ export function MemorizeStudio({
                       </Badge>
                     ) : null}
                   </div>
-                  <div className="inline-flex rounded-full border border-border bg-surface-subtle/50 p-0.5">
+                  <div
+                    role="group"
+                    aria-label="First letter clue level"
+                    className={SEGMENTED_TRACK_CLASS}
+                  >
                     {(
                       [
                         { id: "full", label: "Full" },
@@ -2589,6 +2605,7 @@ export function MemorizeStudio({
                       <button
                         key={opt.id}
                         type="button"
+                        aria-pressed={clueLevel === opt.id}
                         onClick={() => {
                           if (clueLevel !== opt.id) playSound("navTap");
                           setClueLevel(opt.id);
@@ -2596,10 +2613,11 @@ export function MemorizeStudio({
                           setFirstLetterHints(new Set());
                         }}
                         className={cn(
-                          "rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer",
+                          SEGMENTED_ITEM_BASE_CLASS,
+                          "px-3 py-1 text-xs",
                           clueLevel === opt.id
-                            ? "bg-card text-foreground shadow-2xs"
-                            : "text-muted-foreground hover:text-foreground"
+                            ? SEGMENTED_ITEM_ACTIVE_CLASS
+                            : SEGMENTED_ITEM_INACTIVE_CLASS
                         )}
                       >
                         {opt.label}
@@ -3084,33 +3102,41 @@ export function MemorizeStudio({
                   /* STANDARD TYPE FROM MEMORY FLOW */
                   <>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="inline-flex rounded-full border border-border bg-surface-subtle/50 p-0.5">
+                      <div
+                        role="group"
+                        aria-label="Recall check method"
+                        className={SEGMENTED_TRACK_CLASS}
+                      >
                         <button
                           type="button"
+                          aria-pressed={typeCheckMethod === "exact"}
                           onClick={() => {
                             setTypeCheckMethod("exact");
                             setTypeResult(null);
                           }}
                           className={cn(
-                            "rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer",
+                            SEGMENTED_ITEM_BASE_CLASS,
+                            "px-3 py-1 text-xs",
                             typeCheckMethod === "exact"
-                              ? "bg-card text-foreground shadow-2xs"
-                              : "text-muted-foreground hover:text-foreground"
+                              ? SEGMENTED_ITEM_ACTIVE_CLASS
+                              : SEGMENTED_ITEM_INACTIVE_CLASS
                           )}
                         >
                           Exact wording
                         </button>
                         <button
                           type="button"
+                          aria-pressed={typeCheckMethod === "keywords"}
                           onClick={() => {
                             setTypeCheckMethod("keywords");
                             setTypeResult(null);
                           }}
                           className={cn(
-                            "rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer",
+                            SEGMENTED_ITEM_BASE_CLASS,
+                            "px-3 py-1 text-xs",
                             typeCheckMethod === "keywords"
-                              ? "bg-card text-foreground shadow-2xs"
-                              : "text-muted-foreground hover:text-foreground"
+                              ? SEGMENTED_ITEM_ACTIVE_CLASS
+                              : SEGMENTED_ITEM_INACTIVE_CLASS
                           )}
                         >
                           Keywords only
@@ -3562,53 +3588,68 @@ export function MemorizeStudio({
                             : `Select all ${sequenceParts.length} valid items and skip distractors.`}
                       </p>
 
-                      <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
                         {orderRequired && !sequenceResult ? (
-                          <div className="inline-flex rounded-full border border-border bg-surface-subtle/50 p-0.5">
+                          <div
+                            role="group"
+                            aria-label="Sequence input mode"
+                            className={SEGMENTED_TRACK_CLASS}
+                          >
                             <button
                               type="button"
+                              aria-pressed={sequenceInputStyle === "drag"}
                               onClick={() => setSequenceInputStyle("drag")}
                               className={cn(
-                                "rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer",
+                                SEGMENTED_ITEM_BASE_CLASS,
+                                "px-2.5 py-1 text-[11px]",
                                 sequenceInputStyle === "drag"
-                                  ? "bg-card text-foreground shadow-2xs"
-                                  : "text-muted-foreground hover:text-foreground"
+                                  ? SEGMENTED_ITEM_ACTIVE_CLASS
+                                  : SEGMENTED_ITEM_INACTIVE_CLASS
                               )}
                             >
                               Drag to sort
                             </button>
                             <button
                               type="button"
+                              aria-pressed={sequenceInputStyle === "tap"}
                               onClick={() => setSequenceInputStyle("tap")}
                               className={cn(
-                                "rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer",
+                                SEGMENTED_ITEM_BASE_CLASS,
+                                "px-2.5 py-1 text-[11px]",
                                 sequenceInputStyle === "tap"
-                                  ? "bg-card text-foreground shadow-2xs"
-                                  : "text-muted-foreground hover:text-foreground"
+                                  ? SEGMENTED_ITEM_ACTIVE_CLASS
+                                  : SEGMENTED_ITEM_INACTIVE_CLASS
                               )}
                             >
                               Tap in order
                             </button>
                           </div>
                         ) : !orderRequired && !enumResult && !enumBankResult ? (
-                          <div className="inline-flex rounded-full border border-border bg-surface-subtle/50 p-0.5">
+                          <div
+                            role="group"
+                            aria-label="Any-order recall mode"
+                            className={SEGMENTED_TRACK_CLASS}
+                          >
                             <button
                               type="button"
+                              aria-pressed={enumRecallMode === "independent"}
                               onClick={() => {
                                 playSound("navTap");
                                 setEnumRecallMode("independent");
                               }}
                               className={cn(
-                                "rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer",
+                                SEGMENTED_ITEM_BASE_CLASS,
+                                "px-2.5 py-1 text-[11px]",
                                 enumRecallMode === "independent"
-                                  ? "bg-card text-foreground shadow-2xs"
-                                  : "text-muted-foreground hover:text-foreground"
+                                  ? SEGMENTED_ITEM_ACTIVE_CLASS
+                                  : SEGMENTED_ITEM_INACTIVE_CLASS
                               )}
                             >
                               Independent
                             </button>
                             <button
                               type="button"
+                              aria-pressed={enumRecallMode === "assisted"}
                               disabled={assistedEnumBank.distractorCount < 1}
                               title={
                                 assistedEnumBank.distractorCount < 1
@@ -3620,10 +3661,11 @@ export function MemorizeStudio({
                                 setEnumRecallMode("assisted");
                               }}
                               className={cn(
-                                "rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-45",
+                                SEGMENTED_ITEM_BASE_CLASS,
+                                "px-2.5 py-1 text-[11px] disabled:opacity-45 disabled:cursor-not-allowed",
                                 enumRecallMode === "assisted"
-                                  ? "bg-card text-foreground shadow-2xs"
-                                  : "text-muted-foreground hover:text-foreground"
+                                  ? SEGMENTED_ITEM_ACTIVE_CLASS
+                                  : SEGMENTED_ITEM_INACTIVE_CLASS
                               )}
                             >
                               Assisted bank
@@ -3631,33 +3673,41 @@ export function MemorizeStudio({
                           </div>
                         ) : null}
 
-                        <div className="inline-flex rounded-full border border-border bg-surface-subtle/50 p-0.5">
+                        <div
+                          role="group"
+                          aria-label="Order enforcement"
+                          className={SEGMENTED_TRACK_CLASS}
+                        >
                           <button
                             type="button"
+                            aria-pressed={orderRequired}
                             disabled={Boolean(
                               sequenceResult || enumResult || enumBankResult
                             )}
                             onClick={() => setOrderRequired(true)}
                             className={cn(
-                              "rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-60",
+                              SEGMENTED_ITEM_BASE_CLASS,
+                              "px-2.5 py-1 text-[11px] disabled:opacity-60 disabled:cursor-not-allowed",
                               orderRequired
-                                ? "bg-card text-foreground shadow-2xs"
-                                : "text-muted-foreground hover:text-foreground"
+                                ? SEGMENTED_ITEM_ACTIVE_CLASS
+                                : SEGMENTED_ITEM_INACTIVE_CLASS
                             )}
                           >
                             Order required
                           </button>
                           <button
                             type="button"
+                            aria-pressed={!orderRequired}
                             disabled={Boolean(
                               sequenceResult || enumResult || enumBankResult
                             )}
                             onClick={() => setOrderRequired(false)}
                             className={cn(
-                              "rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-60",
+                              SEGMENTED_ITEM_BASE_CLASS,
+                              "px-2.5 py-1 text-[11px] disabled:opacity-60 disabled:cursor-not-allowed",
                               !orderRequired
-                                ? "bg-card text-foreground shadow-2xs"
-                                : "text-muted-foreground hover:text-foreground"
+                                ? SEGMENTED_ITEM_ACTIVE_CLASS
+                                : SEGMENTED_ITEM_INACTIVE_CLASS
                             )}
                           >
                             Any order

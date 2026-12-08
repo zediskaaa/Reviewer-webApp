@@ -963,7 +963,7 @@ function PracticeQuizContent() {
             <div
               role="group"
               aria-label="Assessment mode"
-              className="inline-flex items-center rounded-full border border-border bg-surface-subtle p-1"
+              className="inline-flex items-center gap-0.5 rounded-full border border-border-strong/65 bg-muted/75 p-1 shadow-[inset_0_1px_2px_rgba(17,17,24,0.05)] dark:border-border dark:bg-surface-subtle dark:shadow-none"
             >
               {(
                 [
@@ -979,10 +979,10 @@ function PracticeQuizContent() {
                     onClick={() => setModeOverride(item.id)}
                     aria-pressed={selected}
                     className={cn(
-                      "min-h-[34px] rounded-full px-4 text-xs sm:text-[13px] font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "min-h-[34px] rounded-full border px-4 text-xs sm:text-[13px] transition-[color,background-color,border-color,box-shadow] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       selected
-                        ? "bg-card text-foreground shadow-xs border border-border/80"
-                        : "text-muted-foreground hover:text-foreground border border-transparent"
+                        ? "border-border-strong/75 bg-card font-semibold text-foreground shadow-[0_1px_3px_rgba(17,17,24,0.1)] dark:border-border-strong dark:bg-card dark:shadow-[0_1px_3px_rgba(0,0,0,0.4)]"
+                        : "border-transparent font-medium text-muted-foreground hover:text-foreground"
                     )}
                   >
                     {item.label}
