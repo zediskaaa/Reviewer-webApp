@@ -439,11 +439,11 @@ export function AiPromptGenerator({
   const hasSecondaryCta = showUploadSecondaryCta || showPasteSecondaryCta;
 
   return (
-    <div className="space-y-5 min-w-0 max-w-full">
-      {/* Guided 3-step external AI workflow */}
-      <Card>
+    <div className="flex flex-col gap-5 min-w-0 max-w-full">
+      {/* Guided 3-step external AI workflow (hidden on mobile to keep prompt controls immediately visible) */}
+      <Card className="hidden md:block">
         <CardContent className="p-4 sm:p-5">
-          <ol className="grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs sm:text-[13px]">
+          <ol className="grid grid-cols-1 gap-3 md:grid-cols-3 text-xs sm:text-[13px]">
             <li className="rounded-[14px] border border-border bg-surface-subtle/70 p-3.5">
               <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-soft text-[11px] font-semibold text-brand-text mb-1.5">
                 1
