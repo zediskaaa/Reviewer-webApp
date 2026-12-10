@@ -93,7 +93,6 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   CARD_GRID_GAP_CLASS,
   PAGE_STACK_CLASS,
-  PageHeader,
 } from "@/components/layout/page-header";
 import { cn, formatElapsedDuration, formatRelativeDate } from "@/lib/utils";
 
@@ -954,7 +953,7 @@ function PracticeQuizContent() {
 
   return (
     <div className={cn("mx-auto w-full max-w-[1040px]", PAGE_STACK_CLASS)}>
-      <PageHeader title="Practice Quiz" />
+      <h1 className="sr-only">Practice Quiz</h1>
 
       <div className={cn("grid grid-cols-1 lg:grid-cols-12 items-start", CARD_GRID_GAP_CLASS)}>
         <div className="lg:col-span-8 space-y-3.5">
