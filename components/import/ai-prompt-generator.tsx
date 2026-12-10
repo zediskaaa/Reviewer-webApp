@@ -9,18 +9,14 @@ import {
   FileCode2,
   FileText,
   FileUp,
-  Sparkles,
 } from "lucide-react";
 import {
   DEFAULT_AI_PROMPT_CONFIG,
   DEFAULT_OUTPUT_FORMATS,
   MAX_PROMPT_QUESTION_COUNT,
   MIN_PROMPT_QUESTION_COUNT,
-  SAMPLE_UNIVERSAL_REVIEWER_JSON,
-  SAMPLE_UNIVERSAL_REVIEWER_TXT,
   SELECT_ALL_OUTPUT_FORMATS,
   areAllOutputFormatsSelected,
-  formatOutputSelectionSummary,
   generateExternalAiPrompt,
   getSelectedOutputFormats,
   hasAnySelectedOutputFormat,
@@ -33,10 +29,7 @@ import {
   type PromptOutputFormatsConfig,
   type PromptQuestionStyle,
 } from "@/lib/import/prompt-generator";
-import {
-  copyTextWithFallback,
-  exportTextFileWithFallback,
-} from "@/lib/import/clipboard";
+import { copyTextWithFallback } from "@/lib/import/clipboard";
 import { playSound } from "@/lib/audio/sound-engine";
 import { notifyInfo, notifySuccess } from "@/lib/ui/toast";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -78,24 +71,6 @@ function normalizePromptConfig(
     subjectHint: raw?.subjectHint ?? defaultSubjectHint,
     outputFormats: sanitizeOutputFormats(raw?.outputFormats),
   };
-}
-
-function getExpectedOutputCaption(formats: PromptOutputFormatsConfig): string {
-  const { json, plainText } = formats;
-  if (json.enabled && plainText.enabled) {
-    return json.delivery === "file"
-      ? "Expected output: Downloadable .json file + Plain Text (unified question bank)"
-      : "Expected output: Copyable JSON + Plain Text (unified question bank)";
-  }
-  if (json.enabled) {
-    return json.delivery === "file"
-      ? "Expected output: Downloadable .json file (no raw JSON clutter in chat)"
-      : "Expected output: Single copyable JSON code block";
-  }
-  if (plainText.enabled) {
-    return "Expected output: Copyable structured Plain Text reviewer";
-  }
-  return "Select JSON or Plain Text above to build your prompt.";
 }
 
 interface JsonDeliveryToggleProps {
@@ -179,7 +154,6 @@ interface AiPromptGeneratorProps {
   config?: AiPromptConfig;
   initialConfig?: AiPromptConfig;
   onConfigChange?: (config: AiPromptConfig) => void;
-  onLoadSample?: (content: string, format: "json" | "text") => void;
   onGoToPaste?: () => void;
   onGoToUpload?: () => void;
 }
@@ -189,7 +163,6 @@ export function AiPromptGenerator({
   config: controlledConfig,
   initialConfig,
   onConfigChange,
-  onLoadSample,
   onGoToPaste,
   onGoToUpload,
 }: AiPromptGeneratorProps) {
@@ -263,35 +236,10 @@ export function AiPromptGenerator({
     outputFormats.json.delivery === "file" &&
     !outputFormats.plainText.enabled;
 
-  const selectionSummary = React.useMemo(
-    () => formatOutputSelectionSummary(outputFormats),
-    [outputFormats]
-  );
-  const expectedOutputCaption = React.useMemo(
-    () => getExpectedOutputCaption(outputFormats),
-    [outputFormats]
-  );
-
   const promptText = React.useMemo(
     () => generateExternalAiPrompt(config),
     [config]
   );
-
-  const activeSample = React.useMemo<{
-    format: "json" | "text";
-    content: string;
-  }>(() => {
-    if (!outputFormats.json.enabled && outputFormats.plainText.enabled) {
-      return {
-        format: "text",
-        content: SAMPLE_UNIVERSAL_REVIEWER_TXT,
-      };
-    }
-    return {
-      format: "json",
-      content: SAMPLE_UNIVERSAL_REVIEWER_JSON,
-    };
-  }, [outputFormats]);
 
   const toggleFormat = (format: "json" | "plainText") => {
     playSound("navTap");
@@ -391,47 +339,6 @@ export function AiPromptGenerator({
     notifyInfo("Prompt selected for manual copy", {
       description: "Tap Copy from your device's selection menu.",
     });
-  };
-
-  const handleDownloadSampleJson = async () => {
-    const res = await exportTextFileWithFallback(
-      "folionz-sample-reviewer.json",
-      SAMPLE_UNIVERSAL_REVIEWER_JSON,
-      "application/json;charset=utf-8"
-    );
-    if (res.ok) {
-      notifySuccess(
-        res.method === "copy-fallback"
-          ? "Sample JSON copied to clipboard"
-          : res.method === "share"
-            ? "Sample JSON ready to save or share"
-            : "Sample JSON downloaded"
-      );
-    }
-  };
-
-  const handleCopySampleJson = async () => {
-    const res = await copyTextWithFallback(SAMPLE_UNIVERSAL_REVIEWER_JSON);
-    if (res.ok) {
-      playSound("success");
-      notifySuccess("Sample JSON copied", {
-        description: "Paste it into Paste Text or save it as a .json file.",
-      });
-    } else {
-      notifyInfo("Tap 'Try Sample' to load it directly into the importer.");
-    }
-  };
-
-  const handleCopySampleText = async () => {
-    const res = await copyTextWithFallback(SAMPLE_UNIVERSAL_REVIEWER_TXT);
-    if (res.ok) {
-      playSound("success");
-      notifySuccess("Sample Plain Text copied", {
-        description: "Paste it into Paste Text to test structured text import.",
-      });
-    } else {
-      notifyInfo("Tap 'Try Sample' to load a sample directly into the importer.");
-    }
   };
 
   const showUploadSecondaryCta = isJsonFileOnly && Boolean(onGoToUpload);
@@ -777,16 +684,11 @@ export function AiPromptGenerator({
                     {selectedFormats.length} selected
                   </Badge>
                 </div>
-                <p
-                  className={cn(
-                    "text-xs mt-0.5 leading-snug",
-                    hasAnyFormat ? "text-muted-foreground" : "text-destructive-text"
-                  )}
-                >
-                  {hasAnyFormat
-                    ? selectionSummary
-                    : "Choose JSON, Plain Text, or both to generate your AI prompt."}
-                </p>
+                {!hasAnyFormat ? (
+                  <p className="text-xs mt-0.5 leading-snug text-destructive-text">
+                    Choose JSON, Plain Text, or both to generate your AI prompt.
+                  </p>
+                ) : null}
               </div>
 
               <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center shrink-0">
@@ -963,9 +865,6 @@ export function AiPromptGenerator({
               <CardTitle className="text-base font-semibold">
                 Ready-to-paste AI prompt
               </CardTitle>
-              <p className="text-xs text-muted-foreground mt-0.5 leading-snug">
-                {expectedOutputCaption}
-              </p>
             </div>
             <div
               className={cn(
@@ -1075,73 +974,6 @@ export function AiPromptGenerator({
               </Button>
             </div>
           )}
-
-          {/* Sample files & format templates — JSON and Plain Text */}
-          <div className="space-y-3 rounded-[14px] border border-border bg-card p-3.5">
-            <div className="min-w-0">
-              <p className="text-xs font-semibold text-foreground">
-                Sample files &amp; format templates
-              </p>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Download, copy, or load a verified JSON or Plain Text sample to test the import preview.
-              </p>
-            </div>
-            <div
-              className={cn(
-                "grid gap-2",
-                onLoadSample ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"
-              )}
-            >
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-label="Download Sample JSON"
-                onClick={() => void handleDownloadSampleJson()}
-                className="min-h-[42px] sm:min-h-[36px] w-full rounded-full px-3 text-xs justify-center"
-              >
-                <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span className="truncate">Sample JSON</span>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-label="Copy Sample JSON"
-                onClick={() => void handleCopySampleJson()}
-                className="min-h-[42px] sm:min-h-[36px] w-full rounded-full px-3 text-xs justify-center"
-              >
-                <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span className="truncate">Copy JSON</span>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-label="Copy Sample Text"
-                onClick={() => void handleCopySampleText()}
-                className="min-h-[42px] sm:min-h-[36px] w-full rounded-full px-3 text-xs justify-center"
-              >
-                <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span className="truncate">Copy Text</span>
-              </Button>
-              {onLoadSample ? (
-                <Button
-                  type="button"
-                  variant="soft"
-                  size="sm"
-                  aria-label="Try sample in import preview"
-                  onClick={() =>
-                    onLoadSample(activeSample.content, activeSample.format)
-                  }
-                  className="min-h-[42px] sm:min-h-[36px] w-full rounded-full px-3 text-xs justify-center"
-                >
-                  <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span className="truncate">Try Sample</span>
-                </Button>
-              ) : null}
-            </div>
-          </div>
         </CardContent>
       </Card>
     </div>

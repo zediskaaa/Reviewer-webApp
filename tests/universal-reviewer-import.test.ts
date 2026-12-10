@@ -821,10 +821,6 @@ describe("Universal Reviewer Import System — Simplified JSON & Plain Text Outp
       "utf8"
     );
     expect(promptUi.toLowerCase()).not.toContain("csv");
-    expect(promptUi).toContain("Download Sample JSON");
-    expect(promptUi).toContain("Copy Sample JSON");
-    expect(promptUi).toContain("Copy Sample Text");
-    expect(promptUi).toContain("Try Sample");
 
     const studioUi = fs.readFileSync(
       path.join(root, "components/import/universal-import-studio.tsx"),

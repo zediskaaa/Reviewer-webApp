@@ -638,8 +638,7 @@ export function UniversalImportStudio() {
         status: "error",
         statusMessage: fileValidation.error,
       });
-      setParseError(fileValidation.error);
-      setParseSuggestion(fileValidation.suggestion);
+      notifyError(fileValidation.error);
       playSound("error");
       return;
     }
@@ -673,8 +672,7 @@ export function UniversalImportStudio() {
           status: "error",
           statusMessage: sniff.error,
         });
-        setParseError(sniff.error);
-        setParseSuggestion(sniff.suggestion);
+        notifyError(sniff.error);
         playSound("error");
         return;
       }
@@ -695,10 +693,10 @@ export function UniversalImportStudio() {
         status: "error",
         statusMessage: msg,
       });
-      setParseError(msg);
-      setParseSuggestion(
-        "Verify the file is downloaded locally (e.g., from iCloud Drive or Downloads) and try selecting it again."
-      );
+      notifyError(msg, {
+        description:
+          "Verify the file is downloaded locally and try selecting it again.",
+      });
       playSound("error");
     }
   };
@@ -1078,42 +1076,6 @@ export function UniversalImportStudio() {
                     </Badge>
                   </div>
                 ) : null}
-
-                {parseError ? (
-                  <div
-                    role="alert"
-                    className="rounded-[14px] border border-destructive/30 bg-destructive-soft p-4 text-sm text-destructive-text space-y-1.5"
-                  >
-                    <p className="font-semibold break-words">{parseError}</p>
-                    {parseSuggestion ? (
-                      <p className="text-xs opacity-90 leading-relaxed">
-                        {parseSuggestion}
-                      </p>
-                    ) : null}
-                  </div>
-                ) : null}
-
-                {/* Unobtrusive AI Prompt Callout */}
-                <div className="flex flex-col gap-3 rounded-[16px] border border-border bg-surface-subtle/60 p-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-foreground">
-                      Have a PDF, PowerPoint, or lecture notes instead?
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                      Copy Folionz&apos;s AI prompt, attach your files in ChatGPT, Gemini, or Claude, and upload or paste the generated JSON or Plain Text here — zero API costs.
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setSourceTab("prompt")}
-                    className="min-h-[44px] sm:min-h-[40px] w-full sm:w-auto rounded-full shrink-0"
-                  >
-                    <Sparkles className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
-                    Open AI Prompt Generator
-                  </Button>
-                </div>
               </CardContent>
             </Card>
           ) : null}
@@ -1122,16 +1084,13 @@ export function UniversalImportStudio() {
             <Card>
               <CardContent className="p-4 sm:p-6 space-y-4">
                 <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="space-y-0.5 min-w-0">
+                  <div className="min-w-0">
                     <Label
                       htmlFor="universal-paste-input"
                       className="text-sm font-semibold"
                     >
                       Paste AI-generated reviewer content
                     </Label>
-                    <p className="text-xs text-muted-foreground leading-relaxed">
-                      Accepts raw JSON, Markdown <code className="font-mono">```json</code> blocks, or structured Plain Text Q&amp;A.
-                    </p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5 shrink-0">
@@ -1249,7 +1208,6 @@ export function UniversalImportStudio() {
               defaultSubjectHint={subjectHintForPrompt}
               config={effectivePromptConfig}
               onConfigChange={handlePromptConfigChange}
-              onLoadSample={handleLoadSample}
               onGoToPaste={() => setSourceTab("paste")}
               onGoToUpload={() => setSourceTab("upload")}
             />
