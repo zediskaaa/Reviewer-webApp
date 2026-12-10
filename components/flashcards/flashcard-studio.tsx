@@ -1398,13 +1398,6 @@ export function FlashcardStudio() {
           <>
             <PageHeader
               title="Flashcards"
-              meta={
-                queueCounts.all > 0 ? (
-                  <Badge variant="brand" className="px-2.5 py-0.5 text-[11px] sm:px-3 sm:py-1 sm:text-xs tabular-nums">
-                    {queueCounts.mastered} mastered · {queueCounts.due} due
-                  </Badge>
-                ) : null
-              }
               headerAction={
                 <div className="flex items-center gap-0.5 shrink-0">
                   <SoundMuteToggle
