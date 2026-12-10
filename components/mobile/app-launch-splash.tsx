@@ -120,7 +120,7 @@ export function AppLaunchSplash() {
         const isReady = () =>
           Boolean(
             document.querySelector(
-              "[data-folion-app-header], header.folio-app-header, .folio-auth-grid, #offline-title"
+              "[data-folion-app-header], header.folio-app-header, main[data-folion-workspace-main], .folio-auth-grid, #offline-title"
             )
           );
         if (isReady()) {

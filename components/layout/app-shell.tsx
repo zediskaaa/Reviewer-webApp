@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { usePathname } from "next/navigation";
 import { SidebarNavigation } from "@/components/layout/sidebar";
 import { FloatingNavigationDock } from "@/components/layout/floating-navigation-dock";
 import { AppHeader } from "@/components/layout/header";
@@ -23,6 +24,8 @@ function subscribeSidebar(onStoreChange: () => void): () => void {
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const showTopHeader = pathname === "/";
   const collapsed = React.useSyncExternalStore(
     subscribeSidebar,
     getSidebarCollapsed,
@@ -62,8 +65,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <AppHeader />
         <NetworkStatusBanner />
         <main
+          data-folion-workspace-main="true"
           className={cn(
-            "folio-page-gutter-x mx-auto w-full max-w-[1320px] flex-1 pt-4 md:pt-5 lg:py-6",
+            "folio-page-gutter-x mx-auto w-full max-w-[1320px] flex-1",
+            showTopHeader
+              ? "pt-4 md:pt-5 lg:py-6"
+              : "folio-main-safe-top lg:py-6",
             dockSuppressed
               ? "pb-[max(20px,env(safe-area-inset-bottom))]"
               : "pb-[calc(96px+env(safe-area-inset-bottom,0px))] lg:pb-6"

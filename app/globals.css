@@ -2679,6 +2679,41 @@ html[data-folion-shell="android"] .folio-app-header {
   );
 }
 
+/* Safe top breathing room for headerless workspace pages (non-Overview routes) */
+.folio-main-safe-top {
+  padding-top: calc(
+    max(
+      env(safe-area-inset-top, 0px),
+      var(--safe-area-inset-top, 0px),
+      var(--folion-status-bar-inset-top, 0px)
+    ) + 1rem
+  );
+}
+
+@media (min-width: 768px) {
+  .folio-main-safe-top {
+    padding-top: calc(
+      max(
+        env(safe-area-inset-top, 0px),
+        var(--safe-area-inset-top, 0px),
+        var(--folion-status-bar-inset-top, 0px)
+      ) + 1.25rem
+    );
+  }
+}
+
+@media (min-width: 1024px) {
+  .folio-main-safe-top {
+    padding-top: calc(
+      max(
+        env(safe-area-inset-top, 0px),
+        var(--safe-area-inset-top, 0px),
+        var(--folion-status-bar-inset-top, 0px)
+      ) + 1.5rem
+    );
+  }
+}
+
 /* ============================================================================
    Folionz Memorize Studio — Zero-Shift Masks, Inline Letter Completion & DnD
    ============================================================================ */
