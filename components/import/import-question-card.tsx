@@ -106,9 +106,9 @@ export const ImportQuestionCard = React.memo(function ImportQuestionCard({
               : "border-border"
       )}
     >
-      {/* Top Row: Number + Status Badges + Touch-Friendly Quick Actions */}
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+      {/* Top Row: Number + Status Badges on left, Edit/Done + Delete pinned upper-right */}
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 pt-1 sm:pt-0.5">
           <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-surface-subtle border border-border px-2 text-[11px] font-semibold text-muted-foreground tabular-nums">
             #{displayIndex}
           </span>
@@ -161,16 +161,16 @@ export const ImportQuestionCard = React.memo(function ImportQuestionCard({
           ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
           {hasDistractorConflict ? (
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={handleCleanConflicts}
-              className="min-h-[40px] sm:min-h-[32px] rounded-full px-3 text-xs"
+              className="hidden sm:inline-flex min-h-[32px] rounded-full px-3 text-xs"
             >
-              <Wand2 className="h-3.5 w-3.5 sm:h-3 sm:w-3" aria-hidden="true" />
+              <Wand2 className="h-3 w-3" aria-hidden="true" />
               Clean choices
             </Button>
           ) : null}
@@ -181,7 +181,7 @@ export const ImportQuestionCard = React.memo(function ImportQuestionCard({
               variant={isSkipped ? "outline" : "soft"}
               size="sm"
               onClick={handleToggleSkipDuplicate}
-              className="min-h-[40px] sm:min-h-[32px] rounded-full px-3 text-xs"
+              className="hidden sm:inline-flex min-h-[32px] rounded-full px-3 text-xs"
             >
               {isSkipped ? "Include again" : "Skip duplicate"}
             </Button>
@@ -195,7 +195,7 @@ export const ImportQuestionCard = React.memo(function ImportQuestionCard({
               setFocusDistractors(false);
               setEditing((prev) => !prev);
             }}
-            className="min-h-[40px] sm:min-h-[32px] rounded-full px-3 text-xs"
+            className="h-9 sm:h-8 rounded-full px-2.5 sm:px-3 text-xs"
             aria-expanded={editing}
           >
             {editing ? (
@@ -217,12 +217,41 @@ export const ImportQuestionCard = React.memo(function ImportQuestionCard({
             size="sm"
             onClick={() => onRemove(draft.draftId)}
             aria-label={`Remove question #${displayIndex}`}
-            className="h-10 w-10 sm:h-8 sm:w-8 rounded-full p-0 text-muted-foreground hover:text-destructive-text hover:bg-destructive-soft"
+            className="h-9 w-9 sm:h-8 sm:w-8 rounded-full p-0 text-muted-foreground hover:text-destructive-text hover:bg-destructive-soft"
           >
             <Trash2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
           </Button>
         </div>
       </div>
+
+      {/* Contextual mobile-only quick fixes so Edit/Done + Delete always stay pinned upper-right */}
+      {hasDistractorConflict || isDuplicate ? (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 sm:hidden">
+          {hasDistractorConflict ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleCleanConflicts}
+              className="h-8 rounded-full px-3 text-xs"
+            >
+              <Wand2 className="h-3 w-3" aria-hidden="true" />
+              Clean choices
+            </Button>
+          ) : null}
+          {isDuplicate ? (
+            <Button
+              type="button"
+              variant={isSkipped ? "outline" : "soft"}
+              size="sm"
+              onClick={handleToggleSkipDuplicate}
+              className="h-8 rounded-full px-3 text-xs"
+            >
+              {isSkipped ? "Include again" : "Skip duplicate"}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
 
       {/* Inline View Mode vs Edit Mode */}
       {!editing ? (

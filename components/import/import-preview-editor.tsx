@@ -17,14 +17,25 @@ import {
 import { UploadIcon } from "@/components/icons/folion-icons";
 import { useCatalog } from "@/components/providers/workspace-provider";
 import type {
+  ImportDifficulty,
   ImportFormat,
   ImportValidationReport,
   UniversalQuestionDraft,
   UniversalReviewerDraft,
 } from "@/lib/import/schema";
 import { cleanQuestionDistractors } from "@/lib/import/validator";
+import { normalizeDuplicateKey } from "@/lib/validation/duplicates";
+import { notifySuccess } from "@/lib/ui/toast";
 import { ImportQuestionCard } from "@/components/import/import-question-card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -107,6 +118,14 @@ export function ImportPreviewEditor({
   const deferredSearchQuery = React.useDeferredValue(searchQuery);
   const [filter, setFilter] = React.useState<PreviewFilter>("all");
   const [confirmOpen, setConfirmOpen] = React.useState(false);
+
+  // Add-question modal state (keeps main draft valid until user submits)
+  const [addDialogOpen, setAddDialogOpen] = React.useState(false);
+  const [newQuestion, setNewQuestion] = React.useState("");
+  const [newAnswer, setNewAnswer] = React.useState("");
+  const [newDistractors, setNewDistractors] = React.useState<[string, string, string]>(["", "", ""]);
+  const [newDifficulty, setNewDifficulty] = React.useState<ImportDifficulty | "">("");
+  const [newExplanation, setNewExplanation] = React.useState("");
 
   const subjects = React.useMemo(
     () => catalog?.subjects ?? [],
@@ -264,8 +283,51 @@ export function ImportPreviewEditor({
     }));
   };
 
-  const handleAddManualQuestion = () => {
+  const resetAddQuestionForm = React.useCallback(() => {
+    setNewQuestion("");
+    setNewAnswer("");
+    setNewDistractors(["", "", ""]);
+    setNewDifficulty("");
+    setNewExplanation("");
+  }, []);
+
+  const openAddQuestionDialog = () => {
+    resetAddQuestionForm();
+    setAddDialogOpen(true);
+  };
+
+  const addFormError = React.useMemo(() => {
+    const answerKey = normalizeDuplicateKey(newAnswer.trim());
+    const seen = new Set<string>();
+    for (const raw of newDistractors) {
+      const trimmed = raw.trim();
+      if (!trimmed) continue;
+      const key = normalizeDuplicateKey(trimmed);
+      if (answerKey && key === answerKey) {
+        return "A wrong choice cannot match the correct answer.";
+      }
+      if (seen.has(key)) {
+        return "Each wrong choice must be distinct.";
+      }
+      seen.add(key);
+    }
+    return null;
+  }, [newAnswer, newDistractors]);
+
+  const canSaveNewQuestion =
+    newQuestion.trim().length > 0 &&
+    newAnswer.trim().length > 0 &&
+    !addFormError;
+
+  const handleSubmitNewQuestion = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canSaveNewQuestion) return;
+
     const newId = `manual_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const cleanedDistractors = newDistractors
+      .map((d) => d.trim())
+      .filter((d) => d.length > 0);
+
     onChangeDraft((prev) => ({
       ...prev,
       questions: [
@@ -273,18 +335,22 @@ export function ImportPreviewEditor({
         {
           draftId: newId,
           sourceIndex: prev.questions.length + 1,
-          question: "",
-          answer: "",
-          distractors: ["", "", ""],
-          explanation: "",
-          difficulty: "",
+          question: newQuestion.trim(),
+          answer: newAnswer.trim(),
+          distractors: cleanedDistractors,
+          explanation: newExplanation.trim(),
+          difficulty: newDifficulty,
           sourceReference: "",
           tags: [],
         },
       ],
     }));
+
     setFilter("all");
     setSearchQuery("");
+    setAddDialogOpen(false);
+    resetAddQuestionForm();
+    notifySuccess("Question added");
   };
 
   const canProceed =
@@ -816,8 +882,8 @@ export function ImportPreviewEditor({
       {/* Search, Filter & Bulk Resolution Toolbar */}
       <Card>
         <CardContent className="p-3.5 sm:p-4 space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-0 flex-1 sm:max-w-sm">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <div className="relative w-full min-w-0 sm:min-w-[220px] sm:flex-1 sm:max-w-sm">
               <Search
                 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
                 aria-hidden="true"
@@ -828,7 +894,7 @@ export function ImportPreviewEditor({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search detected questions..."
                 aria-label="Search detected questions"
-                className="h-10 sm:h-9 rounded-full pl-9 pr-8 text-sm"
+                className="h-10 sm:h-9 w-full rounded-full pl-9 pr-8 text-sm"
               />
               {searchQuery ? (
                 <button
@@ -842,16 +908,16 @@ export function ImportPreviewEditor({
               ) : null}
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 ml-auto">
+            <div className="flex flex-wrap items-center gap-2 sm:justify-end">
               {summary.unresolvedDuplicateCount > 0 ? (
                 <Button
                   type="button"
                   variant="soft"
                   size="sm"
                   onClick={handleSkipAllDuplicates}
-                  className="rounded-full text-xs"
+                  className="min-h-[38px] sm:min-h-[34px] flex-auto sm:flex-initial justify-center rounded-full px-3.5 text-xs whitespace-nowrap"
                 >
-                  <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
+                  <SkipForward className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   Skip duplicates ({summary.unresolvedDuplicateCount})
                 </Button>
               ) : null}
@@ -862,9 +928,9 @@ export function ImportPreviewEditor({
                   variant="outline"
                   size="sm"
                   onClick={handleCleanAllConflictDistractors}
-                  className="rounded-full text-xs"
+                  className="min-h-[38px] sm:min-h-[34px] flex-auto sm:flex-initial justify-center rounded-full px-3.5 text-xs whitespace-nowrap"
                 >
-                  <Wand2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Wand2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   Clean choices ({conflictDistractorCount})
                 </Button>
               ) : null}
@@ -875,9 +941,9 @@ export function ImportPreviewEditor({
                   variant="outline"
                   size="sm"
                   onClick={handleRemoveAllInvalid}
-                  className="rounded-full text-xs text-destructive-text border-destructive/30 hover:bg-destructive-soft"
+                  className="min-h-[38px] sm:min-h-[34px] flex-auto sm:flex-initial justify-center rounded-full px-3.5 text-xs whitespace-nowrap text-destructive-text border-destructive/30 hover:bg-destructive-soft"
                 >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   Remove invalid ({summary.invalidCount})
                 </Button>
               ) : null}
@@ -886,57 +952,67 @@ export function ImportPreviewEditor({
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={handleAddManualQuestion}
-                className="rounded-full text-xs"
+                onClick={openAddQuestionDialog}
+                className="min-h-[38px] sm:min-h-[34px] flex-auto sm:flex-initial justify-center rounded-full px-3.5 text-xs whitespace-nowrap"
               >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 Add question
               </Button>
             </div>
           </div>
 
-          {/* Filter Pills — thumb-scrollable on narrow mobile viewports */}
-          <div className="folio-import-scroll-row flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
+          {/* Filter Pills — wrap cleanly so labels never clip mid-word */}
+          <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
-                { id: "all", label: "All", count: summary.totalDetected },
-                { id: "valid", label: "Valid", count: summary.readyToImportCount },
+                { id: "all", label: "All", count: summary.totalDetected, alwaysShow: true },
+                { id: "valid", label: "Valid", count: summary.readyToImportCount, alwaysShow: true },
                 {
                   id: "mc",
                   label: "Quiz & Exam",
                   count: summary.multipleChoiceCompatibleCount,
+                  alwaysShow: true,
                 },
                 {
                   id: "flashcard_only",
                   label: "Flashcard only",
                   count: summary.flashcardOnlyCount,
+                  alwaysShow: false,
                 },
                 {
                   id: "duplicates",
                   label: "Duplicates",
                   count: summary.duplicateCount,
+                  alwaysShow: false,
                 },
-                { id: "invalid", label: "Invalid", count: summary.invalidCount },
+                {
+                  id: "invalid",
+                  label: "Invalid",
+                  count: summary.invalidCount,
+                  alwaysShow: false,
+                },
               ] as const
-            ).map((pill) => {
-              const active = filter === pill.id;
-              return (
-                <button
-                  key={pill.id}
-                  type="button"
-                  onClick={() => setFilter(pill.id)}
-                  className={cn(
-                    "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer min-h-[40px] sm:min-h-[34px]",
-                    active
-                      ? "border-brand bg-brand-soft text-brand-text"
-                      : "border-border bg-surface-subtle/60 text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  <span>{pill.label}</span>
-                  <span className="tabular-nums opacity-80">{pill.count}</span>
-                </button>
-              );
-            })}
+            )
+              .filter((pill) => pill.alwaysShow || pill.count > 0 || filter === pill.id)
+              .map((pill) => {
+                const active = filter === pill.id;
+                return (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    onClick={() => setFilter(pill.id)}
+                    className={cn(
+                      "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer min-h-[36px] sm:min-h-[34px]",
+                      active
+                        ? "border-brand bg-brand-soft text-brand-text"
+                        : "border-border bg-surface-subtle/60 text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <span>{pill.label}</span>
+                    <span className="tabular-nums opacity-80">{pill.count}</span>
+                  </button>
+                );
+              })}
           </div>
         </CardContent>
       </Card>
@@ -971,6 +1047,148 @@ export function ImportPreviewEditor({
           itemLabel="questions"
         />
       </div>
+
+      {/* Add Question Modal (prevents inserting empty invalid drafts into the preview list) */}
+      <Dialog
+        open={addDialogOpen}
+        onOpenChange={(open) => {
+          setAddDialogOpen(open);
+          if (!open) resetAddQuestionForm();
+        }}
+      >
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Add question</DialogTitle>
+            <DialogDescription className="sr-only">
+              Create a new question to include in this imported reviewer.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSubmitNewQuestion} className="space-y-3.5">
+            <div className="space-y-1.5">
+              <Label htmlFor="import-add-question" className="text-xs">
+                Question
+              </Label>
+              <Textarea
+                id="import-add-question"
+                rows={2}
+                value={newQuestion}
+                onChange={(e) => setNewQuestion(e.target.value)}
+                placeholder="Enter question prompt..."
+                className="text-base sm:text-sm"
+                autoFocus
+                required
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="import-add-answer" className="text-xs">
+                Correct answer
+              </Label>
+              <Input
+                id="import-add-answer"
+                value={newAnswer}
+                onChange={(e) => setNewAnswer(e.target.value)}
+                placeholder="Enter the verified correct answer..."
+                className="h-11 sm:h-10 text-base sm:text-sm"
+                required
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs">
+                Wrong choices{" "}
+                <span className="font-normal text-muted-foreground">
+                  (optional — add 3 for Quiz &amp; Exam)
+                </span>
+              </Label>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                {newDistractors.map((val, idx) => (
+                  <Input
+                    key={`new-distractor-${idx}`}
+                    value={val}
+                    onChange={(e) => {
+                      const next: [string, string, string] = [...newDistractors];
+                      next[idx] = e.target.value;
+                      setNewDistractors(next);
+                    }}
+                    placeholder={`Choice ${idx + 1}`}
+                    aria-label={`Wrong choice ${idx + 1}`}
+                    className="h-11 sm:h-10 text-base sm:text-sm"
+                  />
+                ))}
+              </div>
+              {addFormError ? (
+                <p role="alert" className="text-xs text-destructive-text">
+                  {addFormError}
+                </p>
+              ) : null}
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="import-add-difficulty" className="text-xs">
+                  Difficulty{" "}
+                  <span className="font-normal text-muted-foreground">(optional)</span>
+                </Label>
+                <Select
+                  value={newDifficulty || "none"}
+                  onValueChange={(v) =>
+                    setNewDifficulty(v === "none" ? "" : (v as ImportDifficulty))
+                  }
+                >
+                  <SelectTrigger
+                    id="import-add-difficulty"
+                    className="h-11 sm:h-10 text-base sm:text-sm"
+                  >
+                    <SelectValue placeholder="Unspecified" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Unspecified</SelectItem>
+                    <SelectItem value="easy">Easy</SelectItem>
+                    <SelectItem value="medium">Medium</SelectItem>
+                    <SelectItem value="hard">Hard</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="import-add-explanation" className="text-xs">
+                  Explanation{" "}
+                  <span className="font-normal text-muted-foreground">(optional)</span>
+                </Label>
+                <Input
+                  id="import-add-explanation"
+                  value={newExplanation}
+                  onChange={(e) => setNewExplanation(e.target.value)}
+                  placeholder="Why this answer is correct..."
+                  className="h-11 sm:h-10 text-base sm:text-sm"
+                />
+              </div>
+            </div>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setAddDialogOpen(false)}
+                className="rounded-full"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant="brand"
+                disabled={!canSaveNewQuestion}
+                className="rounded-full"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Add question
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Explicit Confirmation Modal Before Saving */}
       <ConfirmDialog
