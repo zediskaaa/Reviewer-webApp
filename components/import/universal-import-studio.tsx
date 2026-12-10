@@ -41,6 +41,8 @@ import {
   parseUniversalImportAsync,
 } from "@/lib/import/parser";
 import {
+  MAX_IMPORT_FILE_BYTES,
+  MAX_IMPORT_QUESTIONS,
   inspectUploadedFileBytes,
   validateImportFileMeta,
   type ImportFormat,
@@ -997,8 +999,9 @@ export function UniversalImportStudio() {
                   <p className="mt-1.5 max-w-md text-xs sm:text-sm text-muted-foreground leading-relaxed">
                     Browse <strong>Downloads</strong>, <strong>Files</strong>,{" "}
                     <strong>iCloud Drive</strong>, or cloud storage for{" "}
-                    <strong>.json</strong> or <strong>.txt</strong> files (up to
-                    2 MB / 500 questions).
+                    <strong>.json</strong> or <strong>.txt</strong> files (up to{" "}
+                    {Math.round(MAX_IMPORT_FILE_BYTES / (1024 * 1024))} MB /{" "}
+                    {MAX_IMPORT_QUESTIONS} questions).
                   </p>
 
                   {/* Native <label htmlFor> guarantees reliable iOS Safari / Android WebView file chooser activation */}
@@ -1007,11 +1010,11 @@ export function UniversalImportStudio() {
                       htmlFor={fileInputId}
                       className={cn(
                         buttonVariants({ variant: "brand" }),
-                        "min-h-[44px] w-full sm:w-auto rounded-full px-4 sm:px-6 cursor-pointer justify-center"
+                        "min-h-[44px] w-full sm:w-auto rounded-full px-3 sm:px-6 text-xs sm:text-sm cursor-pointer justify-center"
                       )}
                     >
                       <FileUp className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span className="truncate">Browse Files</span>
+                      <span className="whitespace-nowrap">Browse Files</span>
                     </label>
                     <Button
                       type="button"
@@ -1019,9 +1022,9 @@ export function UniversalImportStudio() {
                       onClick={() =>
                         handleLoadSample(SAMPLE_UNIVERSAL_REVIEWER_JSON, "json")
                       }
-                      className="min-h-[44px] w-full sm:w-auto rounded-full px-4 justify-center"
+                      className="min-h-[44px] w-full sm:w-auto rounded-full px-3 sm:px-4 text-xs sm:text-sm justify-center"
                     >
-                      <span className="truncate">Try sample</span>
+                      <span className="whitespace-nowrap">Try sample</span>
                     </Button>
                   </div>
 
