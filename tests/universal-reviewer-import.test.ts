@@ -927,8 +927,8 @@ describe("Universal Reviewer Import System — Mobile Reliability, Large Batches
     expect(inspectUploadedFileBytes(binaryBytes, "corrupt.txt").ok).toBe(false);
   });
 
-  it("parses and validates a 500-question large import asynchronously without errors", async () => {
-    const questions = Array.from({ length: 500 }, (_, i) => ({
+  it("parses and validates a 200-question large import asynchronously without errors", async () => {
+    const questions = Array.from({ length: 200 }, (_, i) => ({
       question: `Question ${i + 1}: Which metabolic pathway step corresponds to marker #${i + 1}?`,
       answer: `Verified Correct Pathway Step ${i + 1}`,
       distractors: [
@@ -943,7 +943,7 @@ describe("Universal Reviewer Import System — Mobile Reliability, Large Batches
 
     const payload = JSON.stringify({
       schemaVersion: "1.0",
-      title: "Comprehensive 500-Question Medical Board Bank",
+      title: "Comprehensive 200-Question Medical Board Bank",
       subject: "Medicine",
       tags: ["boards", "comprehensive"],
       questions,
@@ -952,16 +952,16 @@ describe("Universal Reviewer Import System — Mobile Reliability, Large Batches
     expect(detectImportFormat(payload)).toBe("json");
 
     const parsed = await parseUniversalImportAsync(payload, {
-      fileName: "boards-500.json",
+      fileName: "boards-200.json",
     });
     expect(parsed.ok).toBe(true);
-    expect(parsed.draft?.questions).toHaveLength(500);
+    expect(parsed.draft?.questions).toHaveLength(200);
 
     const report = validateUniversalDraft(parsed.draft!);
     expect(report.canImport).toBe(true);
-    expect(report.summary.totalDetected).toBe(500);
-    expect(report.summary.readyToImportCount).toBe(500);
-    expect(report.summary.multipleChoiceCompatibleCount).toBe(500);
+    expect(report.summary.totalDetected).toBe(200);
+    expect(report.summary.readyToImportCount).toBe(200);
+    expect(report.summary.multipleChoiceCompatibleCount).toBe(200);
     expect(report.summary.invalidCount).toBe(0);
     expect(report.summary.duplicateCount).toBe(0);
   });

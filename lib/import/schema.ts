@@ -7,8 +7,8 @@ import { z } from "zod";
 export const UNIVERSAL_REVIEWER_SCHEMA_VERSION = "1.0" as const;
 export const SUPPORTED_SCHEMA_VERSIONS = [UNIVERSAL_REVIEWER_SCHEMA_VERSION] as const;
 
-export const MAX_IMPORT_FILE_BYTES = 2 * 1024 * 1024; // 2 MB
-export const MAX_IMPORT_QUESTIONS = 500;
+export const MAX_IMPORT_FILE_BYTES = 1 * 1024 * 1024; // 1 MB (matches Next.js Server Actions default)
+export const MAX_IMPORT_QUESTIONS = 200;
 export const MAX_REVIEWER_TITLE_LEN = 240;
 export const MAX_REVIEWER_DESC_LEN = 1000;
 export const MAX_SUBJECT_NAME_LEN = 160;
@@ -686,11 +686,11 @@ export function validateImportFileMeta(file: {
 
   if (file.size > MAX_IMPORT_FILE_BYTES) {
     const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
+    const maxMb = Math.round(MAX_IMPORT_FILE_BYTES / (1024 * 1024));
     return {
       ok: false,
-      error: `File size (${sizeMb} MB) exceeds the 2 MB import limit.`,
-      suggestion:
-        "Split large question banks into batches of up to 500 questions per import.",
+      error: `File size (${sizeMb} MB) exceeds the ${maxMb} MB import limit.`,
+      suggestion: `Split large question banks into batches of up to ${MAX_IMPORT_QUESTIONS} questions per import.`,
     };
   }
 
