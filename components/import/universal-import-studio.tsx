@@ -8,8 +8,6 @@ import {
   CheckCircle2,
   Clipboard,
   ClipboardPaste,
-  FileCode2,
-  FileText,
   FileUp,
   GraduationCap,
   History,
@@ -51,7 +49,6 @@ import {
 import { validateUniversalDraft } from "@/lib/import/validator";
 import {
   SAMPLE_UNIVERSAL_REVIEWER_JSON,
-  SAMPLE_UNIVERSAL_REVIEWER_TXT,
   sanitizeOutputFormats,
   type AiPromptConfig,
 } from "@/lib/import/prompt-generator";
@@ -1202,63 +1199,33 @@ export function UniversalImportStudio() {
                   </div>
                 ) : null}
 
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div
-                    className={cn(
-                      "grid w-full gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center",
-                      pasteText.trim() ? "grid-cols-3" : "grid-cols-2"
-                    )}
-                  >
-                    <span className="hidden sm:inline text-xs text-muted-foreground mr-1">
-                      Sample:
-                    </span>
+                <div className="flex items-center gap-2">
+                  {pasteText.trim() ? (
                     <Button
                       type="button"
-                      variant="outline"
+                      variant="ghost"
                       size="sm"
-                      onClick={() => setPasteText(SAMPLE_UNIVERSAL_REVIEWER_JSON)}
-                      className="min-h-[40px] sm:min-h-[32px] w-full sm:w-auto rounded-full px-3 text-xs justify-center"
+                      onClick={() => {
+                        setPasteText("");
+                        setParseError(null);
+                        setParseSuggestion(null);
+                        setClipboardPasteHint(false);
+                        clearSmartImportDraft(userId);
+                        setRestoredDraftBanner(false);
+                      }}
+                      className="min-h-[48px] sm:min-h-[44px] shrink-0 rounded-full px-4 text-xs text-muted-foreground justify-center"
                     >
-                      <FileCode2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span>JSON</span>
+                      <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span>Clear</span>
                     </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setPasteText(SAMPLE_UNIVERSAL_REVIEWER_TXT)}
-                      className="min-h-[40px] sm:min-h-[32px] w-full sm:w-auto rounded-full px-3 text-xs justify-center"
-                    >
-                      <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span>Plain Text</span>
-                    </Button>
-                    {pasteText.trim() ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
-                          setPasteText("");
-                          setParseError(null);
-                          setParseSuggestion(null);
-                          setClipboardPasteHint(false);
-                          clearSmartImportDraft(userId);
-                          setRestoredDraftBanner(false);
-                        }}
-                        className="min-h-[40px] sm:min-h-[32px] w-full sm:w-auto rounded-full px-3 text-xs text-muted-foreground justify-center"
-                      >
-                        <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        <span>Clear</span>
-                      </Button>
-                    ) : null}
-                  </div>
+                  ) : null}
 
                   <Button
                     type="button"
                     variant="brand"
                     disabled={!pasteText.trim() || parsing}
                     onClick={() => void runParse(pasteText)}
-                    className="min-h-[48px] sm:min-h-[44px] w-full sm:w-auto rounded-full px-6"
+                    className="min-h-[48px] sm:min-h-[44px] flex-1 sm:flex-initial sm:ml-auto rounded-full px-6"
                   >
                     {parsing ? (
                       <>
