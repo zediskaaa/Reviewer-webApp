@@ -1743,13 +1743,19 @@ export function FlashcardStudio() {
                 )}
               >
               <CardContent className="p-0">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-3.5 sm:px-6">
-                  <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex items-start justify-between gap-2 border-b border-border px-4 py-3.5 sm:px-6">
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
                     <Badge variant="brand">
                       {STUDY_ITEM_TYPE_LABELS[currentUnit.item.type]}
                     </Badge>
                     {currentSubject ? (
-                      <Badge variant="outline">{currentSubject.name}</Badge>
+                      <Badge
+                        variant="outline"
+                        title={currentSubject.name}
+                        className="max-w-full min-w-0"
+                      >
+                        <span className="truncate">{currentSubject.name}</span>
+                      </Badge>
                     ) : null}
                     {currentSrs ? (
                       <Badge
@@ -1767,19 +1773,9 @@ export function FlashcardStudio() {
                     ) : (
                       <Badge variant="default">New</Badge>
                     )}
-                    {currentUnit.tags.slice(0, 3).map((tag) => (
-                      <Badge
-                        key={tag}
-                        variant="default"
-                        className="gap-0.5 font-normal"
-                      >
-                        <Hash className="h-2.5 w-2.5 opacity-60" aria-hidden="true" />
-                        {tag}
-                      </Badge>
-                    ))}
                   </div>
 
-                  <div className="flex items-center gap-1">
+                  <div className="flex shrink-0 items-center gap-1">
                     {isManualFlashcard ? (
                       <>
                         <IconTooltip label="Edit flashcard">
