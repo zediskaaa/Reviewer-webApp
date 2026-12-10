@@ -898,50 +898,79 @@ export function QuizPlayer({
             </div>
 
             {/* Navigation Footer */}
-            <div
-              ref={footerRef}
-              className="flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <Button
-                variant="outline"
-                onClick={() => goToIndex(session.currentIndex - 1)}
-                disabled={session.currentIndex === 0}
-                className="w-full sm:w-auto min-h-[44px]"
-              >
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                Previous
-              </Button>
+            {(() => {
+              const showCheckAnswer = isPracticeMode && !isCheckedInPractice;
+              return (
+                <div
+                  ref={footerRef}
+                  className="flex items-center justify-between gap-2 border-t border-border pt-4 sm:gap-3 sm:pt-5"
+                >
+                  <Button
+                    variant="outline"
+                    onClick={() => goToIndex(session.currentIndex - 1)}
+                    disabled={session.currentIndex === 0}
+                    aria-label="Previous question"
+                    className={cn(
+                      "min-h-[44px] shrink-0",
+                      showCheckAnswer
+                        ? "w-11 px-0 sm:w-auto sm:px-4"
+                        : "flex-1 sm:w-auto sm:flex-none"
+                    )}
+                  >
+                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                    <span
+                      className={
+                        showCheckAnswer ? "sr-only sm:not-sr-only" : undefined
+                      }
+                    >
+                      Previous
+                    </span>
+                  </Button>
 
-              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-                {isPracticeMode && !isCheckedInPractice ? (
-                  <Button
-                    variant="brand"
-                    onClick={handleCheckPracticeAnswer}
-                    className="w-full sm:w-auto min-h-[44px]"
-                  >
-                    Check answer
-                  </Button>
-                ) : null}
+                  <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:flex-none sm:gap-2.5">
+                    {showCheckAnswer ? (
+                      <Button
+                        variant="brand"
+                        onClick={handleCheckPracticeAnswer}
+                        className="min-h-[44px] min-w-0 flex-1 px-3 text-xs sm:w-auto sm:flex-none sm:px-5 sm:text-sm"
+                      >
+                        <span className="truncate">Check answer</span>
+                      </Button>
+                    ) : null}
 
-                {session.currentIndex < session.questions.length - 1 ? (
-                  <Button
-                    onClick={() => goToIndex(session.currentIndex + 1)}
-                    className="w-full sm:w-auto min-h-[44px]"
-                  >
-                    Next
-                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                  </Button>
-                ) : (
-                  <Button
-                    onClick={() => setSubmitConfirmOpen(true)}
-                    className="w-full sm:w-auto min-h-[44px]"
-                  >
-                    <Send className="h-4 w-4" aria-hidden="true" />
-                    Finish &amp; view results
-                  </Button>
-                )}
-              </div>
-            </div>
+                    {session.currentIndex < session.questions.length - 1 ? (
+                      <Button
+                        onClick={() => goToIndex(session.currentIndex + 1)}
+                        className={cn(
+                          "min-h-[44px] px-3.5 text-xs sm:w-auto sm:px-5 sm:text-sm",
+                          showCheckAnswer ? "shrink-0" : "flex-1 sm:flex-none"
+                        )}
+                      >
+                        Next
+                        <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    ) : (
+                      <Button
+                        onClick={() => setSubmitConfirmOpen(true)}
+                        className={cn(
+                          "min-h-[44px] px-3.5 text-xs sm:w-auto sm:px-5 sm:text-sm",
+                          showCheckAnswer ? "shrink-0" : "flex-1 sm:flex-none"
+                        )}
+                      >
+                        <Send className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>
+                          Finish
+                          <span className="hidden sm:inline">
+                            {" "}
+                            &amp; view results
+                          </span>
+                        </span>
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
           </CardContent>
         </Card>
 
