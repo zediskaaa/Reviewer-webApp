@@ -57,10 +57,10 @@ const SAMPLE_JSON = JSON.stringify(
         "The inner mitochondrial membrane houses the electron transport chain and ATP synthase.",
     },
     {
-      type: "true_or_false",
+      type: "modified_true_or_false",
       question: "Enzymes raise the activation energy of chemical reactions.",
-      choices: null,
-      answer: { correct: false },
+      choices: { underlinedTerm: "raise" },
+      answer: { isTrue: false, acceptedCorrections: ["lower"] },
       explanation:
         "Enzymes lower activation energy without altering reaction equilibrium.",
     },
@@ -72,7 +72,7 @@ const SAMPLE_JSON = JSON.stringify(
 const SAMPLE_CSV = [
   "type,question,choices_json,answer_json,explanation",
   'identification,"What is the SI unit of electrical resistance?",,"{""acceptedAnswers"":[""Ohm"",""Ω""],""caseSensitive"":false}","Resistance R = V / I is measured in ohms."',
-  'true_or_false,"Binary search requires a sorted collection.",,"{""correct"":true}","Binary search halves the search interval using sorted order."',
+  'modified_true_or_false,"Binary search requires a sorted collection.","{""underlinedTerm"":""sorted""}","{""isTrue"":true}","Binary search halves the search interval using sorted order."',
 ].join("\n");
 
 export function BulkImportDialog({

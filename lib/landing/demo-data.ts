@@ -565,11 +565,11 @@ export const DEMO_REAL_QUIZ_RECORDS: readonly QuestionRecord[] = [
     id: "demo-q-2",
     user_id: "demo",
     topic_id: "demo-topic-srs",
-    type: "true_or_false",
+    type: "modified_true_or_false",
     question:
       "In SM-2 scheduling, rating a recalled flashcard as 'Hard' keeps the review interval shorter than rating it 'Easy'.",
-    choices: null,
-    answer: { correct: true },
+    choices: { underlinedTerm: "shorter" },
+    answer: { isTrue: true },
     explanation:
       "SM-2 adapts intervals to recall effort: 'Hard' keeps intervals tighter so fragile concepts resurface sooner.",
     tags: ["sm-2"],

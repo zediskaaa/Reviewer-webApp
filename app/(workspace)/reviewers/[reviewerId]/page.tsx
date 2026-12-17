@@ -81,6 +81,10 @@ import {
   MarkdownReader,
 } from "@/components/reviewers/markdown-reader";
 import { RichTextViewer } from "@/components/editor/rich-text-viewer";
+import {
+  stripStudyMetaFromMarkdown,
+  stripStudyMetaFromRichDoc,
+} from "@/lib/reviewers/study-meta";
 import type { FlashcardInitialDraft } from "@/components/flashcards/flashcard-editor-dialog";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -753,13 +757,13 @@ export default function ReviewerDetailPage() {
 
       {reviewer.content_json ? (
         <RichTextViewer
-          doc={reviewer.content_json}
+          doc={stripStudyMetaFromRichDoc(reviewer.content_json)}
           searchQuery={inDocSearch}
           activeMatchIndex={activeMatch}
         />
       ) : (
         <MarkdownReader
-          content={reviewer.content}
+          content={stripStudyMetaFromMarkdown(reviewer.content)}
           searchQuery={inDocSearch}
           activeMatchIndex={activeMatch}
           onMatchCountChange={setMatchCount}
@@ -1235,12 +1239,16 @@ export default function ReviewerDetailPage() {
 
             {showToc ? (
               <aside className="hidden xl:block xl:col-span-3 sticky top-24">
-                <Card>
-                  <CardContent className="p-5">
-                    <p className="mb-3 text-xs font-semibold uppercase tracking-[0.06em] text-subtle-foreground">
+                {/* Never taller than the viewport: the list scrolls on its own. */}
+                <Card className="flex max-h-[calc(100dvh-7.5rem)] flex-col overflow-hidden">
+                  <CardContent className="flex min-h-0 flex-1 flex-col p-5 pr-2">
+                    <p className="mb-3 shrink-0 pr-3 text-xs font-semibold uppercase tracking-[0.06em] text-subtle-foreground">
                       Table of contents
                     </p>
-                    <nav aria-label="Table of contents">
+                    <nav
+                      aria-label="Table of contents"
+                      className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-3"
+                    >
                       <ul className="space-y-2 text-sm">
                         {headings.map((h) => (
                           <li

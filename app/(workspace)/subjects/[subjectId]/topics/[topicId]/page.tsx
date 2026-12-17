@@ -36,7 +36,7 @@ import { getFriendlyErrorMessage } from "@/lib/ui/errors";
 import { recordRecentSubject } from "@/lib/storage/local-store";
 import { notifyError, notifySuccess } from "@/lib/ui/toast";
 import {
-  QUESTION_TYPES,
+  SELECTABLE_QUESTION_TYPES,
   QUESTION_TYPE_LABELS,
   type QuestionRecord,
 } from "@/types/database";
@@ -452,7 +452,7 @@ export default function TopicQuestionBankPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All question types</SelectItem>
-                  {QUESTION_TYPES.map((t) => (
+                  {SELECTABLE_QUESTION_TYPES.map((t) => (
                     <SelectItem key={t} value={t}>
                       {QUESTION_TYPE_LABELS[t]}
                     </SelectItem>

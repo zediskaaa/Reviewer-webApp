@@ -40,6 +40,7 @@ import { notifyError, notifyInfo, notifySuccess } from "@/lib/ui/toast";
 import {
   QUESTION_TYPES,
   QUESTION_TYPE_LABELS,
+  SELECTABLE_QUESTION_TYPES,
   type QuestionType,
 } from "@/types/database";
 import {
@@ -413,7 +414,7 @@ function PracticeQuizContent() {
         typeCounts.set(entry.type, (typeCounts.get(entry.type) ?? 0) + 1);
       }
     }
-    return QUESTION_TYPES.map((qType) => ({
+    return SELECTABLE_QUESTION_TYPES.map((qType) => ({
       id: qType,
       label: QUESTION_TYPE_LABELS[qType],
       count:
@@ -606,7 +607,7 @@ function PracticeQuizContent() {
   ]);
 
   const typeStatus = React.useMemo(
-    () => classifySelection(questionTypeSelection, QUESTION_TYPES),
+    () => classifySelection(questionTypeSelection, SELECTABLE_QUESTION_TYPES),
     [questionTypeSelection]
   );
 
@@ -616,7 +617,7 @@ function PracticeQuizContent() {
     if (selectedTypes.length === 1) {
       return QUESTION_TYPE_LABELS[selectedTypes[0]!];
     }
-    return `${selectedTypes.length} of ${QUESTION_TYPES.length} types`;
+    return `${selectedTypes.length} of ${SELECTABLE_QUESTION_TYPES.length} types`;
   }, [typeStatus, selectedTypes]);
 
   const selectionRowHint = React.useMemo(() => {

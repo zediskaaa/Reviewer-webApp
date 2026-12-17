@@ -9,6 +9,15 @@ export const QUESTION_TYPES = [
 
 export const QUIZ_QUESTION_TYPES = QUESTION_TYPES;
 
+/**
+ * Types offered when picking, filtering or creating questions. Plain True or
+ * False is retired: existing questions of that type still load, play and grade,
+ * but it is no longer offered anywhere.
+ */
+export const SELECTABLE_QUESTION_TYPES = QUESTION_TYPES.filter(
+  (t) => t !== "true_or_false"
+) as Exclude<(typeof QUESTION_TYPES)[number], "true_or_false">[];
+
 export const FLASHCARD_ONLY_TYPES = [
   "flashcard_basic",
   "flashcard_cloze",

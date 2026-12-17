@@ -5,6 +5,7 @@ import { Check, History, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { DiscardIcon } from "@/components/icons/folion-icons";
 import {
   QUESTION_TYPES,
+  SELECTABLE_QUESTION_TYPES,
   QUESTION_TYPE_LABELS,
   type QuestionRecord,
   type QuestionType,
@@ -1068,7 +1069,10 @@ function QuestionFormDialogInner({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {QUESTION_TYPES.map((t) => (
+                  {(editingQuestion?.type === "true_or_false"
+                    ? QUESTION_TYPES
+                    : SELECTABLE_QUESTION_TYPES
+                  ).map((t) => (
                     <SelectItem key={t} value={t}>
                       {QUESTION_TYPE_LABELS[t]}
                     </SelectItem>
