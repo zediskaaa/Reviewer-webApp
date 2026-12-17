@@ -52,6 +52,11 @@ export interface ActiveQuizSession {
   currentIndex: number;
   remainingSeconds: number | null;
   sourceLabel?: string;
+  /**
+   * Practice "Retake missed": a wrong answer sends the question back to the end
+   * of the session (answer cleared) until it is answered correctly.
+   */
+  repeatUntilCorrect?: boolean;
 }
 
 export interface QuizResultSummary {

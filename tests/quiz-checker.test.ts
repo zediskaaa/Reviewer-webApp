@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { checkQuestionAnswer, normalizeAnswerText } from "@/lib/quiz/checker";
-import { evaluateQuizSession, generateQuizSession } from "@/lib/quiz/engine";
+import {
+  evaluateQuizSession,
+  generateQuizSession,
+  requeueQuestionForRetry,
+} from "@/lib/quiz/engine";
 import type { QuestionRecord } from "@/types/database";
 
 const BASE = {
@@ -282,5 +286,64 @@ describe("quiz generation and evaluation", () => {
     expect(report.summary.unansweredCount).toBe(1);
     expect(report.summary.percentage).toBe(33);
     expect(report.summary.incorrectQuestionIds).toEqual(["q-id-ci", "q-id-cs"]);
+  });
+});
+
+describe("repeat-until-correct retake", () => {
+  function makeSession() {
+    const session = generateQuizSession(
+      sampleQuestions.slice(0, 3),
+      {
+        subjectId: "all",
+        topicIds: [],
+        questionTypes: ["multiple_choice", "identification"],
+        questionCount: 3,
+        randomizeOrder: false,
+        shuffleChoices: false,
+        timeLimitMinutes: null,
+        mode: "practice",
+      },
+      { sourceLabel: "Missed" }
+    );
+    session.repeatUntilCorrect = true;
+    return session;
+  }
+
+  it("sends a wrong answer to the end with its answer cleared", () => {
+    const session = makeSession();
+    const first = session.questions[0]!.id;
+    session.answers[first] = { type: "multiple_choice", choiceId: "a" };
+    session.checkedIds = [first];
+
+    const next = requeueQuestionForRetry(session, first);
+    expect(next.questions.map((q) => q.id)).toEqual([
+      session.questions[1]!.id,
+      session.questions[2]!.id,
+      first,
+    ]);
+    expect(next.answers[first]).toBeUndefined();
+    expect(next.checkedIds).not.toContain(first);
+    expect(next.currentIndex).toBe(0);
+  });
+
+  it("retries the last question in place and ends with no misses once correct", () => {
+    const session = makeSession();
+    const last = session.questions[2]!.id;
+    session.currentIndex = 2;
+    const retried = requeueQuestionForRetry(session, last);
+    expect(retried.currentIndex).toBe(2);
+    expect(retried.questions[2]!.id).toBe(last);
+
+    for (const q of retried.questions) {
+      if (q.type === "multiple_choice") {
+        retried.answers[q.id] = { type: "multiple_choice", choiceId: "b" };
+      } else if (q.id === "q-id-ci") {
+        retried.answers[q.id] = { type: "identification", text: "Oxygen" };
+      } else {
+        retried.answers[q.id] = { type: "identification", text: "HCO3-" };
+      }
+    }
+    const report = evaluateQuizSession(retried, "Missed");
+    expect(report.summary.incorrectQuestionIds).toEqual([]);
   });
 });

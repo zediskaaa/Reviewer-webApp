@@ -22,6 +22,7 @@ import {
   classifyAnswerFeedback,
   isQuestionAnswered,
 } from "@/lib/quiz/checker";
+import { requeueQuestionForRetry } from "@/lib/quiz/engine";
 import { useCatalog } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
 import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
@@ -412,15 +413,36 @@ export function QuizPlayer({
     }
   };
 
+  // Retake incorrect (repeat-until-correct): a wrong answer goes back to the end of
+  // the session as soon as the learner moves on.
+  const needsRetry =
+    isPracticeMode &&
+    session.repeatUntilCorrect === true &&
+    practiceFeedback !== null &&
+    !practiceFeedback.isCorrect;
+  const isLastQuestion = session.currentIndex >= session.questions.length - 1;
+
   const goToIndex = (idx: number) => {
-    const clamped = Math.max(0, Math.min(session.questions.length - 1, idx));
-    if (clamped !== session.currentIndex) {
+    let base = session;
+    let target = idx;
+    if (needsRetry) {
+      base = requeueQuestionForRetry(session, currentQuestion.id);
+      // Questions after the current one shifted up by one slot.
+      if (target > session.currentIndex) target -= 1;
+    }
+    const clamped = Math.max(0, Math.min(base.questions.length - 1, target));
+    const retryingInPlace = needsRetry && clamped === session.currentIndex;
+    if (clamped !== session.currentIndex || retryingInPlace) {
       playSound("navTap");
       pendingQuestionScrollRef.current = true;
     }
-    setNavDirection(resolveDirectionalStep(session.currentIndex, clamped));
+    setNavDirection(
+      retryingInPlace
+        ? "forward"
+        : resolveDirectionalStep(session.currentIndex, clamped)
+    );
     onUpdateSession({
-      ...session,
+      ...base,
       elapsedSeconds: captureActiveElapsed(),
       currentIndex: clamped,
     });
@@ -573,7 +595,7 @@ export function QuizPlayer({
       {isPracticeMode && practiceMistakeIndices.length > 0 ? (
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs text-muted-foreground">
-            {practiceMistakeIndices.length} missed so far
+            {practiceMistakeIndices.length} incorrect so far
           </span>
           <button
             type="button"
@@ -1038,6 +1060,18 @@ export function QuizPlayer({
               promotedFeedback={multipleChoiceExplanationPanel}
             />
 
+            {needsRetry ? (
+              <p className="folio-panel-reveal flex items-center gap-2 text-xs text-muted-foreground">
+                <RotateCcw
+                  className="h-3.5 w-3.5 shrink-0 text-brand-text"
+                  aria-hidden="true"
+                />
+                {isLastQuestion
+                  ? "Try this one again until you get it right."
+                  : "This question will come back at the end so you can try again."}
+              </p>
+            ) : null}
+
             {promoteFeedbackUnderChoice ? (
               // The visual result lives on the choices; announce it for screen readers.
               <p role="status" aria-live="polite" className="sr-only">
@@ -1085,7 +1119,7 @@ export function QuizPlayer({
                       </Button>
                     ) : null}
 
-                    {session.currentIndex < session.questions.length - 1 ? (
+                    {!isLastQuestion || needsRetry ? (
                       <Button
                         onClick={() => goToIndex(session.currentIndex + 1)}
                         className={cn(
@@ -1095,7 +1129,7 @@ export function QuizPlayer({
                             : "min-w-0 flex-1 text-sm sm:flex-none"
                         )}
                       >
-                        Next
+                        {needsRetry && isLastQuestion ? "Try again" : "Next"}
                         <ChevronRight className="h-4 w-4" aria-hidden="true" />
                       </Button>
                     ) : (

@@ -629,8 +629,8 @@ function PracticeQuizContent() {
     }
     if (selectionMode === "mistakes_first") {
       return poolCoverage.mistakesInScope > 0
-        ? `${poolCoverage.mistakesInScope} missed ${poolCoverage.mistakesInScope === 1 ? "question" : "questions"} queued`
-        : "No missed questions in scope";
+        ? `${poolCoverage.mistakesInScope} previously incorrect ${poolCoverage.mistakesInScope === 1 ? "question" : "questions"} queued`
+        : "No previously incorrect questions in scope";
     }
     return `${poolCoverage.reviewed} of ${poolCoverage.total} reviewed`;
   }, [poolCoverage, selectionMode]);
@@ -932,8 +932,16 @@ function PracticeQuizContent() {
         questionCount: missedQuestions.length,
         timeLimitMinutes: null,
       },
-      { sourceLabel: `${completedReport.summary.subjectLabel} · Missed` }
+      {
+        sourceLabel: / · (Missed|Incorrect)$/.test(
+          completedReport.summary.subjectLabel
+        )
+          ? completedReport.summary.subjectLabel.replace(/ · Missed$/, " · Incorrect")
+          : `${completedReport.summary.subjectLabel} · Incorrect`,
+      }
     );
+    // Incorrect questions come back until each one is answered correctly.
+    session.repeatUntilCorrect = true;
     saveActiveQuizSession(userId, session);
     setCompletedReport(null);
     setSessionDismissed(false);

@@ -118,6 +118,35 @@ export function generateQuizSession(
   };
 }
 
+/**
+ * Repeat-until-correct: moves a question to the end of the session and clears its
+ * answer/checked state so it can be attempted again. `currentIndex` stays on the
+ * same slot, which now holds the following question (or the retried one if it
+ * was the last).
+ */
+export function requeueQuestionForRetry(
+  session: ActiveQuizSession,
+  questionId: string
+): ActiveQuizSession {
+  const index = session.questions.findIndex((q) => q.id === questionId);
+  if (index < 0) return session;
+  const question = session.questions[index]!;
+  const questions = [
+    ...session.questions.slice(0, index),
+    ...session.questions.slice(index + 1),
+    question,
+  ];
+  const answers = { ...session.answers };
+  delete answers[questionId];
+  return {
+    ...session,
+    questions,
+    answers,
+    checkedIds: session.checkedIds.filter((id) => id !== questionId),
+    currentIndex: Math.min(index, questions.length - 1),
+  };
+}
+
 export function evaluateQuizSession(
   session: ActiveQuizSession,
   subjectLabel: string

@@ -125,6 +125,32 @@ export function QuizResults({
         : summary.percentage >= 50
           ? "Solid effort"
           : "Keep practicing";
+  const resultBreakdown = [
+    {
+      key: "correct",
+      label: "Correct",
+      value: summary.correctCount,
+      icon: CheckCircle2,
+      iconClass: "text-success",
+      bar: "bg-success",
+    },
+    {
+      key: "incorrect",
+      label: "Incorrect",
+      value: summary.incorrectCount,
+      icon: XCircle,
+      iconClass: "text-destructive",
+      bar: "bg-destructive",
+    },
+    {
+      key: "unanswered",
+      label: "Unanswered",
+      value: summary.unansweredCount,
+      icon: HelpCircle,
+      iconClass: "text-muted-foreground",
+      bar: "bg-muted-foreground/45",
+    },
+  ];
   const RING_RADIUS = 52;
   const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
   const ringOffset =
@@ -219,33 +245,57 @@ export function QuizResults({
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 sm:gap-3">
-            <div className="rounded-[16px] sm:rounded-[18px] border border-success/25 bg-success-soft p-3 sm:p-4">
-              <p className="text-[11px] sm:text-xs font-medium text-success-text truncate">
-                <span className="hidden sm:inline">Correct answers</span>
-                <span className="sm:hidden">Correct</span>
-              </p>
-              <p className="mt-1 sm:mt-1.5 text-xl sm:text-2xl font-semibold tabular-nums text-foreground">
-                {summary.correctCount}
-              </p>
+          {/* Result breakdown: proportion bar + three stat columns */}
+          <div className="rounded-[18px] border border-border bg-surface-subtle/40 p-4 sm:p-5">
+            <div
+              className="flex h-1.5 w-full gap-[3px] overflow-hidden rounded-full bg-border/50"
+              aria-hidden="true"
+            >
+              {resultBreakdown
+                .filter((item) => item.value > 0)
+                .map((item) => (
+                  <span
+                    key={item.key}
+                    className={cn("h-full rounded-full", item.bar)}
+                    style={{
+                      width: `${(item.value / Math.max(1, summary.totalQuestions)) * 100}%`,
+                    }}
+                  />
+                ))}
             </div>
-            <div className="rounded-[16px] sm:rounded-[18px] border border-destructive/25 bg-destructive-soft p-3 sm:p-4">
-              <p className="text-[11px] sm:text-xs font-medium text-destructive-text truncate">
-                <span className="hidden sm:inline">Incorrect answers</span>
-                <span className="sm:hidden">Incorrect</span>
-              </p>
-              <p className="mt-1 sm:mt-1.5 text-xl sm:text-2xl font-semibold tabular-nums text-foreground">
-                {summary.incorrectCount}
-              </p>
-            </div>
-            <div className="rounded-[16px] sm:rounded-[18px] border border-border bg-surface-subtle p-3 sm:p-4">
-              <p className="text-[11px] sm:text-xs font-medium text-muted-foreground truncate">
-                Unanswered
-              </p>
-              <p className="mt-1 sm:mt-1.5 text-xl sm:text-2xl font-semibold tabular-nums text-foreground">
-                {summary.unansweredCount}
-              </p>
-            </div>
+
+            <dl className="mt-4 grid grid-cols-3 divide-x divide-border">
+              {resultBreakdown.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <div
+                    key={item.key}
+                    className="min-w-0 px-3 first:pl-0 last:pr-0 sm:px-5"
+                  >
+                    <dt className="flex items-center gap-1.5 text-[11px] sm:text-xs font-medium text-muted-foreground">
+                      <Icon
+                        className={cn("h-3.5 w-3.5 shrink-0", item.iconClass)}
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">{item.label}</span>
+                    </dt>
+                    <dd className="mt-1.5 flex items-baseline gap-1 tabular-nums">
+                      <span
+                        className={cn(
+                          "text-[26px] sm:text-[30px] font-semibold leading-none tracking-tight",
+                          item.value > 0 ? "text-foreground" : "text-subtle-foreground"
+                        )}
+                      >
+                        {item.value}
+                      </span>
+                      <span className="text-[11px] font-medium text-subtle-foreground">
+                        / {summary.totalQuestions}
+                      </span>
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center pt-1">
@@ -262,7 +312,7 @@ export function QuizResults({
                   className="h-10 w-full sm:w-auto px-3 sm:px-4 text-xs sm:text-sm"
                 >
                   <span className="truncate">
-                    Retake missed ({summary.incorrectQuestionIds.length})
+                    Retake incorrect ({summary.incorrectQuestionIds.length})
                   </span>
                 </Button>
 
@@ -301,7 +351,7 @@ export function QuizResults({
               All ({report.questions.length})
             </TabsTrigger>
             <TabsTrigger value="incorrect" className="flex-1 sm:flex-none whitespace-nowrap">
-              Missed ({summary.incorrectCount + summary.unansweredCount})
+              Incorrect ({summary.incorrectCount + summary.unansweredCount})
             </TabsTrigger>
             <TabsTrigger value="correct" className="flex-1 sm:flex-none whitespace-nowrap">
               Correct ({summary.correctCount})
