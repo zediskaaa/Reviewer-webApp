@@ -78,6 +78,12 @@ export interface SmartScrollOptions {
    * height animation), so the scroll targets the final layout, not the current frame.
    */
   resolveCardHeight?: () => number | null | undefined;
+  /**
+   * Pair only: how far the primary element will still move down (px) once an
+   * in-flight resize above it settles, so the scroll targets the final layout
+   * and can run alongside the resize instead of after it.
+   */
+  resolvePendingShift?: () => number | null | undefined;
   /** Reading-start only: see {@link ReadingStartParams.fittingCardAnchor}. */
   fittingCardAnchor?: "top" | "bottom";
 }
@@ -830,16 +836,18 @@ export function scrollPairIntoViewSmart(
         const sRect = secondaryEl.isConnected
           ? secondaryEl.getBoundingClientRect()
           : pRect;
+        const pendingShift = options.resolvePendingShift?.() ?? 0;
+        const shift = Number.isFinite(pendingShift) ? pendingShift : 0;
 
         const delta = computePairVisibilityScrollDelta({
-          primaryTop: pRect.top,
-          primaryBottom: pRect.bottom,
+          primaryTop: pRect.top + shift,
+          primaryBottom: pRect.bottom + shift,
           secondaryTop: sRect.top,
           secondaryBottom: sRect.bottom,
           visibleTop: bounds.top,
           visibleBottom: bounds.bottom,
           currentScrollTop,
-          maxScrollTop,
+          maxScrollTop: maxScrollTop + Math.max(0, shift),
           topPadding: options.topPadding,
           bottomPadding: options.bottomPadding,
           deadzonePx: options.deadzonePx,

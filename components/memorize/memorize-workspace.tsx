@@ -615,36 +615,134 @@ export function MemorizeWorkspace() {
         </div>
       ) : null}
 
-      {/* Compact Non-Interactive Progress Strip */}
-      <section
-        aria-label="Memorize progress summary"
-        className="grid grid-cols-3 divide-x divide-border overflow-hidden rounded-[20px] border border-border bg-card tabular-nums"
-      >
-        <div className="px-4 py-3.5 sm:px-5 sm:py-4">
-          <p className="text-[11px] font-medium text-muted-foreground">
-            Learning
-          </p>
-          <p className="mt-1 text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
-            {stats.learning}
-          </p>
-        </div>
-        <div className="px-4 py-3.5 sm:px-5 sm:py-4">
-          <p className="text-[11px] font-medium text-muted-foreground">
-            Due today
-          </p>
-          <p className="mt-1 text-xl sm:text-2xl font-semibold tracking-tight text-brand-text">
-            {stats.due}
-          </p>
-        </div>
-        <div className="px-4 py-3.5 sm:px-5 sm:py-4">
-          <p className="text-[11px] font-medium text-muted-foreground">
-            Mastered
-          </p>
-          <p className="mt-1 text-xl sm:text-2xl font-semibold tracking-tight text-success-text">
-            {stats.mastered}
-          </p>
-        </div>
-      </section>
+      {/* Progress summary: today's reviews up front, mastery split below */}
+      {(() => {
+        const trackedTotal = stats.learning + stats.mastered;
+        const masteryPct =
+          trackedTotal > 0 ? Math.round((stats.mastered / trackedTotal) * 100) : 0;
+        const hasDue = stats.due > 0;
+        return (
+          <section
+            aria-label="Memorize progress summary"
+            className="relative overflow-hidden rounded-[20px] border border-border bg-card p-4 sm:p-5 tabular-nums"
+          >
+            {hasDue ? (
+              <span
+                className="pointer-events-none absolute -right-12 -top-16 h-44 w-44 rounded-full bg-brand/15 blur-3xl"
+                aria-hidden="true"
+              />
+            ) : null}
+
+            <div className="relative flex items-end justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                  Due today
+                </p>
+                <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                  <span
+                    className={cn(
+                      "text-[38px] sm:text-[44px] font-semibold leading-none tracking-tight",
+                      hasDue ? "text-foreground" : "text-subtle-foreground"
+                    )}
+                  >
+                    {stats.due}
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    {hasDue
+                      ? `${stats.due === 1 ? "item" : "items"} to review`
+                      : "All caught up"}
+                  </span>
+                </p>
+              </div>
+
+              <div className="shrink-0 text-right">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                  Mastery
+                </p>
+                <p className="mt-1.5 text-xl sm:text-2xl font-semibold leading-none tracking-tight text-foreground">
+                  {masteryPct}
+                  <span className="text-[0.6em] font-medium text-muted-foreground">
+                    %
+                  </span>
+                </p>
+              </div>
+            </div>
+
+            <div
+              className="relative mt-4 flex h-2 w-full gap-[3px] overflow-hidden rounded-full bg-border/50"
+              role="img"
+              aria-label={`${stats.mastered} mastered, ${stats.learning} learning`}
+            >
+              {stats.mastered > 0 ? (
+                <span
+                  className="h-full rounded-full bg-success"
+                  style={{ width: `${(stats.mastered / trackedTotal) * 100}%` }}
+                />
+              ) : null}
+              {stats.learning > 0 ? (
+                <span
+                  className="h-full rounded-full bg-highlight"
+                  style={{ width: `${(stats.learning / trackedTotal) * 100}%` }}
+                />
+              ) : null}
+            </div>
+
+            <div className="relative mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-success" aria-hidden="true" />
+                Mastered
+                <strong className="font-semibold text-foreground">
+                  {stats.mastered}
+                </strong>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-highlight" aria-hidden="true" />
+                Learning
+                <strong className="font-semibold text-foreground">
+                  {stats.learning}
+                </strong>
+              </span>
+            </div>
+
+            {hasDue || stats.difficult > 0 ? (
+              <div className="relative mt-4 flex gap-2 border-t border-border pt-4">
+                {hasDue ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="brand"
+                    onClick={() => {
+                      setConfigPreset({ strategy: "due" });
+                      setConfigOpen(true);
+                    }}
+                    className="min-h-[40px] flex-1 rounded-full sm:flex-none sm:px-5"
+                  >
+                    <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                    Review now
+                  </Button>
+                ) : null}
+                {stats.difficult > 0 ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setConfigPreset({ strategy: "difficult" });
+                      setConfigOpen(true);
+                    }}
+                    className="min-h-[40px] flex-1 rounded-full sm:flex-none sm:px-5"
+                  >
+                    Practice difficult
+                    <span className="rounded-full bg-highlight-soft px-1.5 py-0.5 text-[10.5px] font-semibold leading-none text-highlight-text tabular-nums">
+                      {stats.difficult}
+                    </span>
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+          </section>
+        );
+      })()}
 
       {/* Continue Learning (Max 3 Preview + View All Sheet) */}
       <Card>
@@ -768,33 +866,6 @@ export function MemorizeWorkspace() {
           <h2 className="text-sm font-semibold text-foreground">
             Memorization modes
           </h2>
-          <div className="flex items-center gap-3">
-            {stats.difficult > 0 ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setConfigPreset({ strategy: "difficult" });
-                  setConfigOpen(true);
-                }}
-                className="inline-flex items-center gap-1 text-xs font-medium text-highlight-text hover:underline cursor-pointer"
-              >
-                Practice difficult ({stats.difficult})
-              </button>
-            ) : null}
-            {stats.due > 0 ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setConfigPreset({ strategy: "due" });
-                  setConfigOpen(true);
-                }}
-                className="inline-flex items-center gap-1 text-xs font-medium text-brand-text hover:underline cursor-pointer"
-              >
-                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                Review {stats.due} due
-              </button>
-            ) : null}
-          </div>
         </div>
 
         {/* Guided Flow Highlight Card */}

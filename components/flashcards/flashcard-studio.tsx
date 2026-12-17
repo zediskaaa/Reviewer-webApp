@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -389,6 +389,16 @@ function QuizQuestionBack({
   );
 }
 
+/**
+ * Both flip faces share one grid cell, so the card is as tall as the taller face.
+ * On mobile, the face that is turned away is lifted out of the layout so a short
+ * answer doesn't sit in a block sized for a long question (and vice versa).
+ */
+const DECK_TOOL_BUTTON_CLASS =
+  "inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-muted-foreground transition-[color,background-color,transform] duration-150 hover:bg-surface-subtle hover:text-foreground active:scale-[0.96] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45";
+
+const PHONE_MEDIA_QUERY = "(max-width: 639px)";
+
 export function FlashcardStudio() {
   const searchParams = useSearchParams();
   const initialSubject = searchParams.get("subject");
@@ -774,6 +784,111 @@ export function FlashcardStudio() {
       : 0;
   const currentUnit = sessionQueue[safeIndex] ?? null;
 
+  const currentCardKey = currentUnit?.cardKey ?? null;
+
+  // Phones: the turned-away face is parked out of the layout (see
+  // .folio-flip-face-parked), so the card hugs the visible face. When a card
+  // flips, its height glides from the old face to the new one in step with
+  // the 3D turn instead of snapping afterwards.
+  const cardHeightRef = useRef<number | null>(null);
+  const cardHeightAnimRef = useRef<Animation | null>(null);
+  const prevFlipStateRef = useRef<{ cardKey: string | null; revealed: boolean }>({
+    cardKey: null,
+    revealed: false,
+  });
+  useLayoutEffect(() => {
+    const card =
+      (cardSurfaceRef.current?.firstElementChild as HTMLElement | null) ?? null;
+    const prev = prevFlipStateRef.current;
+    prevFlipStateRef.current = { cardKey: currentCardKey, revealed };
+    if (!card) {
+      cardHeightRef.current = null;
+      return;
+    }
+
+    const isFlip =
+      currentCardKey !== null &&
+      prev.cardKey === currentCardKey &&
+      prev.revealed !== revealed;
+    const running = cardHeightAnimRef.current;
+
+    if (!isFlip) {
+      if (!running) cardHeightRef.current = card.getBoundingClientRect().height;
+      return;
+    }
+
+    // Start from what is on screen right now (mid-animation if reversed early).
+    const fromHeight = running
+      ? card.getBoundingClientRect().height
+      : cardHeightRef.current;
+    running?.cancel();
+    cardHeightAnimRef.current = null;
+    const toHeight = card.getBoundingClientRect().height;
+    cardHeightRef.current = toHeight;
+
+    if (
+      fromHeight === null ||
+      Math.abs(fromHeight - toHeight) < 1 ||
+      prefersReducedMotion() ||
+      !window.matchMedia(PHONE_MEDIA_QUERY).matches
+    ) {
+      return;
+    }
+
+    const anim = card.animate(
+      [{ height: `${fromHeight}px` }, { height: `${toHeight}px` }],
+      {
+        duration: MOTION_DURATIONS.flipMs,
+        easing: "cubic-bezier(0.22, 0.9, 0.28, 1)",
+      }
+    );
+    cardHeightAnimRef.current = anim;
+    anim.onfinish = () => {
+      if (cardHeightAnimRef.current !== anim) return;
+      cardHeightAnimRef.current = null;
+      cardHeightRef.current = card.getBoundingClientRect().height;
+    };
+  });
+
+  // Phones: keep the card controls (Reveal answer, Prev / Show answer / Next)
+  // in view above the floating dock whenever a new card appears.
+  const navBarRef = useRef<HTMLDivElement | null>(null);
+  // Also runs when the answer is hidden again, since the card grows back to the
+  // question and would otherwise push the controls under the dock.
+  const lastMobileFitKeyRef = useRef<string | null>(null);
+  const fitRevealedRef = useRef(revealed);
+  useEffect(() => {
+    const justHidden = fitRevealedRef.current && !revealed;
+    fitRevealedRef.current = revealed;
+    if (loadingCards || sessionCompleted || !currentCardKey || revealed) return;
+    if (!window.matchMedia(PHONE_MEDIA_QUERY).matches) return;
+    const fitKey = `${currentCardKey}-${cardTransition.nonce}`;
+    if (!justHidden && lastMobileFitKeyRef.current === fitKey) return;
+    lastMobileFitKeyRef.current = fitKey;
+    // Follow the live layout so the scroll glides in step with the card
+    // resizing during the flip, and lands with the controls fully in view.
+    smartScroll.bringPairIntoView(navBarRef.current, stageTopRef.current, {
+      topPadding: 12,
+      bottomPadding: 16,
+      trackLiveBounds: true,
+      // The card may still be growing back to the question (height animation);
+      // aim for where the controls will end up, not where they are this frame.
+      resolvePendingShift: () => {
+        const card = cardSurfaceRef.current?.firstElementChild;
+        const settled = cardHeightRef.current;
+        if (!card || settled === null || !cardHeightAnimRef.current) return 0;
+        return settled - card.getBoundingClientRect().height;
+      },
+    });
+  }, [
+    loadingCards,
+    sessionCompleted,
+    currentCardKey,
+    revealed,
+    cardTransition.nonce,
+    smartScroll,
+  ]);
+
   // Smart Auto-scroll: bring all 4 rating buttons cleanly into view after revealing answer
   const prevRevealedForScrollRef = useRef(revealed);
   useEffect(() => {
@@ -800,6 +915,7 @@ export function FlashcardStudio() {
     if (cardTransition.nonce === prevCardTransitionNonceRef.current) return;
     prevCardTransitionNonceRef.current = cardTransition.nonce;
     if (sessionCompleted || !currentUnit) return;
+    if (window.matchMedia(PHONE_MEDIA_QUERY).matches) return;
 
     smartScroll.scrollToReadingStart(cardSurfaceRef.current, stageTopRef.current, {
       topPadding: 12,
@@ -1194,7 +1310,7 @@ export function FlashcardStudio() {
       return (
         <div className="folio-flip-scene w-full">
           <div
-            className="folio-flip-inner w-full"
+            className="folio-flip-inner relative w-full"
             data-flipped={revealed ? "true" : "false"}
           >
             {/* Front face (0 deg) */}
@@ -1202,7 +1318,8 @@ export function FlashcardStudio() {
               aria-hidden={revealed}
               className={cn(
                 "folio-flip-face folio-flip-face-front flex flex-col justify-center space-y-4",
-                revealed && "pointer-events-none"
+                revealed && "pointer-events-none",
+                revealed && "folio-flip-face-parked"
               )}
             >
               <p className="text-xs font-semibold uppercase tracking-[0.06em] text-brand-text">
@@ -1218,7 +1335,8 @@ export function FlashcardStudio() {
               aria-hidden={!revealed}
               className={cn(
                 "folio-flip-face folio-flip-face-back flex flex-col justify-center space-y-4",
-                !revealed && "pointer-events-none"
+                !revealed && "pointer-events-none",
+                !revealed && "folio-flip-face-parked"
               )}
             >
               <p className="text-xs font-semibold uppercase tracking-[0.06em] text-brand-text">
@@ -1315,14 +1433,15 @@ export function FlashcardStudio() {
     return (
       <div className="folio-flip-scene w-full">
         <div
-          className="folio-flip-inner w-full"
+          className="folio-flip-inner relative w-full"
           data-flipped={revealed ? "true" : "false"}
         >
           <div
             aria-hidden={revealed}
             className={cn(
               "folio-flip-face folio-flip-face-front flex flex-col justify-center",
-              revealed && "pointer-events-none"
+              revealed && "pointer-events-none",
+              revealed && "folio-flip-face-parked"
             )}
           >
             {reverseDirection ? (
@@ -1340,7 +1459,8 @@ export function FlashcardStudio() {
             aria-hidden={!revealed}
             className={cn(
               "folio-flip-face folio-flip-face-back flex flex-col justify-center",
-              !revealed && "pointer-events-none"
+              !revealed && "pointer-events-none",
+              !revealed && "folio-flip-face-parked"
             )}
           >
             {reverseDirection ? (
@@ -1378,6 +1498,9 @@ export function FlashcardStudio() {
     reverseDirection ? "Reverse" : null,
   ].filter(Boolean) as string[];
 
+  const hasActiveDeckSettings =
+    activeFilterCount > 0 || activeStudyOptionLabels.length > 0;
+
   const resetAllFilters = () => {
     setSubjectOverride(selectAllItems());
     setTopicOverride(selectAllItems());
@@ -1411,15 +1534,28 @@ export function FlashcardStudio() {
                       <Button
                         variant="ghost"
                         size="iconSm"
-                        aria-label="More flashcard actions"
-                        className="h-10 w-10 sm:h-9 sm:w-9 rounded-full text-muted-foreground hover:text-foreground"
+                        aria-label={
+                          hasActiveDeckSettings
+                            ? "More flashcard actions (filters or study options active)"
+                            : "More flashcard actions"
+                        }
+                        // Tablet/desktop show these actions as a toolbar instead.
+                        className="relative h-10 w-10 rounded-full text-muted-foreground hover:text-foreground sm:hidden"
                       >
                         <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                        {hasActiveDeckSettings ? (
+                          <span
+                            className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-brand ring-2 ring-background"
+                            aria-hidden="true"
+                          />
+                        ) : null}
                       </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-48">
+                    <DropdownMenuContent align="end" className="w-56">
                       {catalog && catalog.topics.length > 0 ? (
-                        <DropdownMenuItem onSelect={openCreateFlashcard}>
+                        <DropdownMenuItem
+                          onSelect={openCreateFlashcard}
+                        >
                           <Plus className="h-4 w-4 text-brand-text" aria-hidden="true" />
                           Create flashcard
                         </DropdownMenuItem>
@@ -1442,9 +1578,23 @@ export function FlashcardStudio() {
                         Shuffle deck
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
+                      <DropdownMenuItem onSelect={() => setFiltersSheetOpen(true)}>
+                        <SlidersHorizontal className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                        Filters
+                        {activeFilterCount > 0 ? (
+                          <span className="ml-auto text-xs font-medium text-brand-text tabular-nums">
+                            {activeFilterCount} applied
+                          </span>
+                        ) : null}
+                      </DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => setStudyOptionsSheetOpen(true)}>
                         <SettingsIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                         Study options &amp; stats
+                        {activeStudyOptionLabels.length > 0 ? (
+                          <span className="ml-auto max-w-[84px] truncate text-xs font-medium text-brand-text">
+                            {activeStudyOptionLabels.join(" · ")}
+                          </span>
+                        ) : null}
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -1463,72 +1613,50 @@ export function FlashcardStudio() {
               }
             />
 
-            {/* Compact Progressive Disclosure Controls: 2-button strip + 4-pill queue */}
+            {/* Queue controls. Filters & study options live in the ⋯ menu; when any
+                are active, a compact chip row keeps them visible and one tap away. */}
             <div className="space-y-2.5">
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setFiltersSheetOpen(true)}
-                  className={cn(
-                    "flex min-h-[46px] items-center justify-between gap-2 rounded-[16px] border px-3.5 py-2.5 text-left transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    activeFilterCount > 0
-                      ? "border-brand/55 bg-brand-soft/35 hover:border-brand/75"
-                      : "border-border bg-card hover:border-border-strong hover:bg-surface-subtle/40"
-                  )}
-                >
-                  <span className="inline-flex min-w-0 items-center gap-2">
-                    <SlidersHorizontal
-                      className="h-4 w-4 shrink-0 text-brand-text"
-                      aria-hidden="true"
-                    />
-                    <span className="truncate text-[13px] sm:text-sm font-medium text-foreground">
-                      Filters
-                    </span>
-                  </span>
-                  <span
-                    className={cn(
-                      "shrink-0 text-xs tabular-nums",
-                      activeFilterCount > 0
-                        ? "font-medium text-brand-text"
-                        : "text-muted-foreground"
-                    )}
-                  >
-                    {activeFilterCount > 0 ? `${activeFilterCount} applied` : "All"}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setStudyOptionsSheetOpen(true)}
-                  className={cn(
-                    "flex min-h-[46px] items-center justify-between gap-2 rounded-[16px] border px-3.5 py-2.5 text-left transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    activeStudyOptionLabels.length > 0
-                      ? "border-brand/55 bg-brand-soft/35 hover:border-brand/75"
-                      : "border-border bg-card hover:border-border-strong hover:bg-surface-subtle/40"
-                  )}
-                >
-                  <span className="inline-flex min-w-0 items-center gap-2">
-                    <SettingsIcon
-                      className="h-4 w-4 shrink-0 text-brand-text"
-                      aria-hidden="true"
-                    />
-                    <span className="truncate text-[13px] sm:text-sm font-medium text-foreground">
-                      Study options
-                    </span>
-                  </span>
-                  {activeStudyOptionLabels.length > 0 ? (
-                    <span className="shrink-0 truncate max-w-[92px] text-xs font-medium text-brand-text">
-                      {activeStudyOptionLabels.join(" · ")}
-                    </span>
+              {hasActiveDeckSettings ? (
+                <div className="flex flex-wrap items-center gap-1.5 sm:hidden">
+                  {activeFilterCount > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setFiltersSheetOpen(true)}
+                      className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-brand/45 bg-brand-soft/40 px-3 text-xs font-medium text-brand-text transition-colors hover:border-brand/70 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                      {activeFilterCount} {activeFilterCount === 1 ? "filter" : "filters"}
+                    </button>
                   ) : null}
-                </button>
-              </div>
+                  {activeStudyOptionLabels.map((label) => (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={() => setStudyOptionsSheetOpen(true)}
+                      className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-brand/45 bg-brand-soft/40 px-3 text-xs font-medium text-brand-text transition-colors hover:border-brand/70 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <SettingsIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                      {label}
+                    </button>
+                  ))}
+                  {activeFilterCount > 0 ? (
+                    <button
+                      type="button"
+                      onClick={resetAllFilters}
+                      className="inline-flex min-h-[32px] items-center px-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-full"
+                    >
+                      Clear filters
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
 
+              <div className="flex items-center gap-3">
               {/* Queue Pills: All / Due / New / Difficult (always one horizontal row) */}
               <div
                 role="group"
                 aria-label="Card queue filters"
-                className="flex flex-nowrap items-center gap-1.5 overflow-x-auto folio-no-scrollbar sm:gap-2"
+                className="flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto folio-no-scrollbar sm:gap-2"
               >
                 {(
                   [
@@ -1563,6 +1691,93 @@ export function FlashcardStudio() {
                     <span className="tabular-nums opacity-75">{q.count}</span>
                   </button>
                 ))}
+              </div>
+
+              {/* Tablet/desktop deck toolbar (phones use the ⋯ menu) */}
+              <div
+                role="toolbar"
+                aria-label="Deck tools"
+                className="hidden shrink-0 items-center gap-1 rounded-full border border-border bg-card p-1 sm:flex"
+              >
+                <IconTooltip label={activeFilterCount > 0 ? `Filters · ${activeFilterCount} applied` : "Filters"}>
+                  <button
+                    type="button"
+                    onClick={() => setFiltersSheetOpen(true)}
+                    aria-label={
+                      activeFilterCount > 0
+                        ? `Filters, ${activeFilterCount} applied`
+                        : "Filters"
+                    }
+                    className={cn(
+                      DECK_TOOL_BUTTON_CLASS,
+                      activeFilterCount > 0 && "bg-brand-soft/60 text-brand-text"
+                    )}
+                  >
+                    <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="hidden lg:inline">Filters</span>
+                    {activeFilterCount > 0 ? (
+                      <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-semibold leading-none text-brand-foreground tabular-nums">
+                        {activeFilterCount}
+                      </span>
+                    ) : null}
+                  </button>
+                </IconTooltip>
+                <IconTooltip
+                  label={
+                    activeStudyOptionLabels.length > 0
+                      ? `Study options & stats · ${activeStudyOptionLabels.join(", ")}`
+                      : "Study options & stats"
+                  }
+                >
+                  <button
+                    type="button"
+                    onClick={() => setStudyOptionsSheetOpen(true)}
+                    aria-label={
+                      activeStudyOptionLabels.length > 0
+                        ? `Study options and stats, ${activeStudyOptionLabels.join(" and ")} on`
+                        : "Study options and stats"
+                    }
+                    className={cn(
+                      DECK_TOOL_BUTTON_CLASS,
+                      activeStudyOptionLabels.length > 0 &&
+                        "bg-brand-soft/60 text-brand-text"
+                    )}
+                  >
+                    <SettingsIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="hidden lg:inline">
+                      {activeStudyOptionLabels.length > 0
+                        ? activeStudyOptionLabels.join(" · ")
+                        : "Options"}
+                    </span>
+                  </button>
+                </IconTooltip>
+                <span className="mx-0.5 h-5 w-px bg-border" aria-hidden="true" />
+                <IconTooltip label="Shuffle deck">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      rebuildQueue(queueFilter, tagFilteredUnits, true);
+                      notifySuccess("Deck shuffled");
+                    }}
+                    disabled={sessionQueue.length < 2}
+                    aria-label="Shuffle deck"
+                    className={DECK_TOOL_BUTTON_CLASS}
+                  >
+                    <Shuffle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  </button>
+                </IconTooltip>
+                <IconTooltip label="Focus mode (F)">
+                  <button
+                    type="button"
+                    onClick={() => setFocusMode(true)}
+                    disabled={!currentUnit}
+                    aria-label="Focus mode"
+                    className={DECK_TOOL_BUTTON_CLASS}
+                  >
+                    <Maximize2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  </button>
+                </IconTooltip>
+              </div>
               </div>
             </div>
           </>
@@ -1861,7 +2076,12 @@ export function FlashcardStudio() {
                     currentUnit.kind !== "occlusion" ? revealed : undefined
                   }
                   className={cn(
-                    "flex min-h-[340px] sm:min-h-[380px] w-full flex-col items-center justify-center px-6 py-8 sm:px-12 text-center",
+                    "flex w-full flex-col items-center justify-center px-6 sm:min-h-[380px] sm:px-12 sm:py-8 text-center",
+                    // Mobile: once the answer shows, hug the content instead of
+                    // centering it in a tall fixed box (which left big gaps).
+                    revealed && currentUnit.kind !== "occlusion"
+                      ? "min-h-0 py-6"
+                      : "min-h-[340px] py-8",
                     currentUnit.kind !== "occlusion" &&
                       "transition-colors duration-150 hover:bg-surface-subtle/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring cursor-pointer"
                   )}
@@ -1870,7 +2090,12 @@ export function FlashcardStudio() {
                     {renderCardStage(currentUnit)}
                   </div>
 
-                  <div className="mt-7 flex flex-col items-center gap-2.5">
+                  <div
+                    className={cn(
+                      "flex flex-col items-center gap-2.5 sm:mt-7",
+                      revealed ? "mt-5" : "mt-7"
+                    )}
+                  >
                     {ratingFeedback ? (
                       <div
                         key={ratingFeedback.nonce}
@@ -1990,7 +2215,10 @@ export function FlashcardStudio() {
                 </div>
               </div>
             ) : (
-              <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:flex sm:items-center sm:justify-between">
+              <div
+                ref={navBarRef}
+                className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:flex sm:items-center sm:justify-between"
+              >
                 <Button
                   variant="outline"
                   onClick={goPrev}

@@ -1197,6 +1197,22 @@
   transform: rotateY(0deg) translateZ(1px);
 }
 
+/* Phones: the turned-away face leaves the layout so the card hugs the visible
+   face. It is hidden exactly when it turns edge-on (halfway through the flip),
+   so the turn still reads as 3D and the face can never show mirrored. */
+@media (width < 40rem) {
+  .folio-flip-face {
+    transition: visibility 0s linear calc(var(--motion-flip) / 2);
+  }
+
+  .folio-flip-face-parked {
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    visibility: hidden;
+  }
+}
+
 .folio-flip-face-back {
   transform: rotateY(180deg) translateZ(1px);
 }

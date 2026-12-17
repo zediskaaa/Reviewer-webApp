@@ -1096,19 +1096,21 @@ export function QuizPlayer({
                   ref={footerRef}
                   className="flex items-center justify-between gap-2 border-t border-border pt-4 sm:gap-3 sm:pt-5"
                 >
-                  <Button
-                    variant="outline"
-                    onClick={() => goToIndex(session.currentIndex - 1)}
-                    disabled={session.currentIndex === 0}
-                    aria-label="Previous question"
-                    // Always a fixed icon-only circle on mobile; labelled from sm up.
-                    className="min-h-[44px] w-11 shrink-0 px-0 sm:w-auto sm:px-5"
-                  >
-                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                    <span className="sr-only sm:not-sr-only">Previous</span>
-                  </Button>
+                  {/* Hidden on the first question, where there is nothing to go back to. */}
+                  {session.currentIndex > 0 ? (
+                    <Button
+                      variant="outline"
+                      onClick={() => goToIndex(session.currentIndex - 1)}
+                      aria-label="Previous question"
+                      // Always a fixed icon-only circle on mobile; labelled from sm up.
+                      className="min-h-[44px] w-11 shrink-0 px-0 sm:w-auto sm:px-5"
+                    >
+                      <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                      <span className="sr-only sm:not-sr-only">Previous</span>
+                    </Button>
+                  ) : null}
 
-                  <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:flex-none sm:gap-2.5">
+                  <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2 sm:flex-none sm:gap-2.5">
                     {showCheckAnswer ? (
                       <Button
                         variant="brand"
