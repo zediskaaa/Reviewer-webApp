@@ -39,6 +39,7 @@ import { flushNativeAuthCookies } from "@/lib/mobile/native-cookies";
 import { navigateAcrossAuthBoundary } from "@/lib/routing/auth-navigation";
 import { startNavigationProgress } from "@/components/ui/navigation-progress";
 import type { LegalDocId } from "@/lib/legal/policies";
+import { LogoutConfirmDialog } from "@/components/layout/logout-confirm-dialog";
 import { cn } from "@/lib/utils";
 
 interface PrimaryDockItem {
@@ -149,6 +150,7 @@ export function FloatingNavigationDock() {
   const [legalOpen, setLegalOpen] = React.useState(false);
   const [legalDoc, setLegalDoc] = React.useState<LegalDocId>("terms");
   const [signingOut, setSigningOut] = React.useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = React.useState(false);
   const [hasOpenModal, setHasOpenModal] = React.useState(false);
   const [keyboardOpen, setKeyboardOpen] = React.useState(false);
 
@@ -592,7 +594,10 @@ export function FloatingNavigationDock() {
               disabled={signingOut}
               aria-busy={signingOut || undefined}
               tabIndex={menuVisible ? 0 : -1}
-              onClick={() => void handleLogout()}
+              onClick={() => {
+                closeMore(false);
+                setLogoutConfirmOpen(true);
+              }}
               className="group flex min-h-[42px] w-full items-center gap-3 rounded-[13px] px-3 py-2 text-left text-[13.5px] font-medium text-destructive-text transition-colors duration-150 hover:bg-destructive-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer disabled:opacity-60"
             >
               {signingOut ? (
@@ -713,6 +718,12 @@ export function FloatingNavigationDock() {
         open={legalOpen}
         onOpenChange={setLegalOpen}
         initialDoc={legalDoc}
+      />
+
+      <LogoutConfirmDialog
+        open={logoutConfirmOpen}
+        onOpenChange={setLogoutConfirmOpen}
+        onConfirm={handleLogout}
       />
     </>
   );

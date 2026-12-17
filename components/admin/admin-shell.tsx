@@ -27,6 +27,7 @@ import {
   SheetDescription,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { LogoutConfirmDialog } from "@/components/layout/logout-confirm-dialog";
 import { cn } from "@/lib/utils";
 
 const ADMIN_NAV = [
@@ -38,6 +39,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = React.useState(false);
 
   useAuthSessionPersistence(true);
 
@@ -108,7 +110,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <div className="border-t border-border pt-3">
         <button
           type="button"
-          onClick={handleSignOut}
+          onClick={() => setLogoutConfirmOpen(true)}
           disabled={signingOut}
           aria-busy={signingOut || undefined}
           className="flex w-full items-center gap-3 rounded-[14px] px-3 py-2.5 text-sm font-medium text-destructive-text hover:bg-destructive-soft transition-colors duration-150 min-h-[44px] cursor-pointer disabled:opacity-60"
@@ -178,6 +180,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           {children}
         </main>
       </div>
+
+      <LogoutConfirmDialog
+        open={logoutConfirmOpen}
+        onOpenChange={setLogoutConfirmOpen}
+        onConfirm={handleSignOut}
+      />
     </div>
   );
 }

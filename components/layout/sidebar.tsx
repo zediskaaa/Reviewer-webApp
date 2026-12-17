@@ -31,6 +31,7 @@ import { playSound } from "@/lib/audio/sound-engine";
 import { flushNativeAuthCookies } from "@/lib/mobile/native-cookies";
 import { navigateAcrossAuthBoundary } from "@/lib/routing/auth-navigation";
 import { startNavigationProgress } from "@/components/ui/navigation-progress";
+import { LogoutConfirmDialog } from "@/components/layout/logout-confirm-dialog";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -71,6 +72,7 @@ export function SidebarNavigation({
   const pathname = usePathname();
   const { signOutClientCleanup } = useWorkspaceAuth();
   const [signingOut, setSigningOut] = React.useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = React.useState(false);
 
   const isActive = (item: NavItem) => {
     if (item.matchExact) return pathname === item.href;
@@ -303,7 +305,7 @@ export function SidebarNavigation({
             type="button"
             disabled={signingOut}
             aria-busy={signingOut || undefined}
-            onClick={() => void handleLogout()}
+            onClick={() => setLogoutConfirmOpen(true)}
             className={cn(
               "group flex w-full items-center rounded-[14px] py-2.5 text-sm font-medium text-muted-foreground hover:bg-destructive-soft hover:text-destructive-text transition-[color,background-color,padding,gap] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] min-h-[44px] cursor-pointer disabled:opacity-60",
               collapsed ? "gap-0 px-2" : "gap-3 px-3"
@@ -339,6 +341,12 @@ export function SidebarNavigation({
           </button>
         </IconTooltip>
       </div>
+
+      <LogoutConfirmDialog
+        open={logoutConfirmOpen}
+        onOpenChange={setLogoutConfirmOpen}
+        onConfirm={handleLogout}
+      />
     </div>
   );
 }
