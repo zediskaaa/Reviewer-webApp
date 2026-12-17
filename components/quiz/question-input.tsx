@@ -17,6 +17,9 @@ import { cn } from "@/lib/utils";
 import { scrollElementIntoViewSmart } from "@/lib/ui/smart-scroll";
 import { prefersReducedMotion } from "@/lib/ui/motion";
 
+/** Select value that removes a Matching Type pair (Radix forbids an empty value). */
+const MATCHING_CLEAR_VALUE = "__clear__";
+
 interface QuestionInputProps {
   question: QuestionRecord;
   value: QuizUserAnswer | undefined;
@@ -191,6 +194,7 @@ export function QuestionInput({
   });
 
   const mtfCorrectionRef = React.useRef<HTMLDivElement | null>(null);
+  const mtfInputRef = React.useRef<HTMLInputElement | null>(null);
   const mtfIsFalse =
     question.type === "modified_true_or_false" &&
     value?.type === "modified_true_or_false" &&
@@ -200,6 +204,9 @@ export function QuestionInput({
   React.useEffect(() => {
     const justExpandedCorrection = mtfIsFalse && !prevMtfFalseRef.current;
     prevMtfFalseRef.current = mtfIsFalse;
+    if (justExpandedCorrection && mtfInputRef.current && !mtfInputRef.current.disabled) {
+      mtfInputRef.current.focus({ preventScroll: true });
+    }
     if (justExpandedCorrection && smartAutoScroll && mtfCorrectionRef.current) {
       scrollElementIntoViewSmart(mtfCorrectionRef.current, {
         topPadding: 14,
@@ -503,7 +510,7 @@ export function QuestionInput({
           <div
             role="radiogroup"
             aria-label="True or False statement evaluation"
-            className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+            className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2"
           >
             {options.map((opt) => {
               const isSelected = current.isTrue === opt.val;
@@ -511,23 +518,14 @@ export function QuestionInput({
                 feedback !== null && question.answer.isTrue === opt.val;
               const isWrongSelected =
                 feedback !== null && isSelected && !isCorrectOpt;
+              const showCorrection = !opt.val && isSelected;
 
               return (
-                <button
+                <div
                   key={opt.label}
-                  type="button"
-                  role="radio"
-                  aria-checked={isSelected}
-                  disabled={disabled}
-                  onClick={() =>
-                    onChange({
-                      type: "modified_true_or_false",
-                      isTrue: opt.val,
-                      correction: opt.val ? "" : current.correction,
-                    })
-                  }
+                  ref={showCorrection ? mtfCorrectionRef : undefined}
                   className={cn(
-                    "flex items-center justify-between rounded-[16px] border px-5 py-4 text-left text-sm sm:text-base font-medium transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985] disabled:active:scale-100 min-h-[56px] cursor-pointer disabled:cursor-default",
+                    "overflow-hidden rounded-[16px] border transition-[color,background-color,border-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]",
                     isCorrectOpt
                       ? "border-success bg-success-soft text-foreground"
                       : isWrongSelected
@@ -541,41 +539,55 @@ export function QuestionInput({
                             )
                   )}
                 >
-                  <span>{opt.label}</span>
-                  {isCorrectOpt ? (
-                    <CheckCircle2 className="folio-icon-pop h-5 w-5 text-success shrink-0" aria-hidden="true" />
-                  ) : isWrongSelected ? (
-                    <XCircle className="folio-icon-pop h-5 w-5 text-destructive shrink-0" aria-hidden="true" />
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    disabled={disabled}
+                    onClick={() =>
+                      onChange({
+                        type: "modified_true_or_false",
+                        isTrue: opt.val,
+                        correction: opt.val ? "" : current.correction,
+                      })
+                    }
+                    className="flex min-h-[56px] w-full items-center justify-between rounded-[16px] px-5 py-4 text-left text-sm font-medium transition-transform duration-150 active:scale-[0.985] disabled:active:scale-100 cursor-pointer disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:text-base"
+                  >
+                    <span>{showCorrection ? "False" : opt.label}</span>
+                    {isCorrectOpt ? (
+                      <CheckCircle2 className="folio-icon-pop h-5 w-5 text-success shrink-0" aria-hidden="true" />
+                    ) : isWrongSelected ? (
+                      <XCircle className="folio-icon-pop h-5 w-5 text-destructive shrink-0" aria-hidden="true" />
+                    ) : null}
+                  </button>
+
+                  {showCorrection ? (
+                    <div className="folio-panel-reveal px-4 pb-4">
+                      <Input
+                        ref={mtfInputRef}
+                        id={`mtf-corr-${question.id}`}
+                        type="text"
+                        autoComplete="off"
+                        spellCheck={false}
+                        disabled={disabled}
+                        aria-label="Correction: the word or phrase that makes the statement true"
+                        value={current.correction}
+                        onChange={(e) =>
+                          onChange({
+                            type: "modified_true_or_false",
+                            isTrue: false,
+                            correction: e.target.value,
+                          })
+                        }
+                        placeholder="Type the correct term..."
+                        className="h-12 bg-card text-base text-foreground"
+                      />
+                    </div>
                   ) : null}
-                </button>
+                </div>
               );
             })}
           </div>
-
-          {current.isTrue === false ? (
-            <div ref={mtfCorrectionRef} className="folio-panel-reveal space-y-2">
-              <Label htmlFor={`mtf-corr-${question.id}`} className="text-sm font-medium">
-                Replacement term or correction
-              </Label>
-              <Input
-                id={`mtf-corr-${question.id}`}
-                type="text"
-                autoComplete="off"
-                spellCheck={false}
-                disabled={disabled}
-                value={current.correction}
-                onChange={(e) =>
-                  onChange({
-                    type: "modified_true_or_false",
-                    isTrue: false,
-                    correction: e.target.value,
-                  })
-                }
-                placeholder="Type the word or phrase that makes the statement true..."
-                className="h-12 text-base"
-              />
-            </div>
-          ) : null}
         </div>
       );
     }
@@ -646,16 +658,27 @@ export function QuestionInput({
 
     case "matching": {
       const pairs = value?.type === "matching" ? value.pairs : {};
+      // Each option can be used once, unless the answer key itself reuses an
+      // option (then hiding it would make the question unanswerable).
+      const keyOptionIds = Object.values(question.answer.pairs);
+      const allowReuse = new Set(keyOptionIds).size < keyOptionIds.length;
 
       return (
-        <div className="space-y-3">
-          <p className="text-xs text-muted-foreground">
-            Pair each prompt on the left with its corresponding match on the right.
-          </p>
+        <div>
           <div className="space-y-2.5">
             {question.choices.prompts.map((prompt, idx) => {
               const selectedOpt = pairs[prompt.id] ?? "";
               const pairOk = feedback?.pairResults?.[prompt.id];
+              const usedElsewhere = new Set(
+                Object.entries(pairs)
+                  .filter(([pid, oid]) => pid !== prompt.id && oid)
+                  .map(([, oid]) => oid)
+              );
+              const visibleOptions = allowReuse
+                ? question.choices.options
+                : question.choices.options.filter(
+                    (opt) => !usedElsewhere.has(opt.id)
+                  );
 
               return (
                 <div
@@ -682,12 +705,18 @@ export function QuestionInput({
                     <Select
                       disabled={disabled}
                       value={selectedOpt}
-                      onValueChange={(optId) =>
+                      onValueChange={(optId) => {
+                        if (optId === MATCHING_CLEAR_VALUE) {
+                          const rest = { ...pairs };
+                          delete rest[prompt.id];
+                          onChange({ type: "matching", pairs: rest });
+                          return;
+                        }
                         onChange({
                           type: "matching",
                           pairs: { ...pairs, [prompt.id]: optId },
-                        })
-                      }
+                        });
+                      }}
                     >
                       <SelectTrigger
                         aria-label={`Select match for ${prompt.text}`}
@@ -696,7 +725,15 @@ export function QuestionInput({
                         <SelectValue placeholder="Choose match..." />
                       </SelectTrigger>
                       <SelectContent>
-                        {question.choices.options.map((opt) => (
+                        {selectedOpt ? (
+                          <SelectItem
+                            value={MATCHING_CLEAR_VALUE}
+                            className="text-muted-foreground"
+                          >
+                            Clear selection
+                          </SelectItem>
+                        ) : null}
+                        {visibleOptions.map((opt) => (
                           <SelectItem key={opt.id} value={opt.id}>
                             {opt.text}
                           </SelectItem>

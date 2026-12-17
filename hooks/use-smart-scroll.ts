@@ -164,8 +164,10 @@ export function useVirtualKeyboardScroll(
     };
 
     const handleFocusOut = () => {
+      // Only drop pending keyboard adjustments. Do not cancel an in-flight smart
+      // scroll: checking an answer disables (and so blurs) the focused input, and
+      // cancelling here would stop the glide to the feedback and Next button.
       clearTimers();
-      cancelSmartScroll();
     };
 
     const handleViewportResize = () => {

@@ -73,6 +73,7 @@ import { ConfigRow, ConfigRowGroup } from "@/components/ui/config-row";
 import { ModalActionFooter } from "@/components/ui/modal-action-footer";
 import {
   classifySelection,
+  createCustomSelection,
   resolveSelectedIds,
   selectAllItems,
   type MultiSelectOption,
@@ -406,22 +407,58 @@ function PracticeQuizContent() {
     catalogTopicQuestionTotal > 0 &&
     !hasScopedIndexForCurrentScope;
 
-  const questionTypeOptions = React.useMemo<MultiSelectOption[]>(() => {
-    const typeCounts = new Map<QuestionType, number>();
-    if (hasScopedIndexForCurrentScope && scopedIndex && !scopedIndex.failed) {
-      for (const entry of scopedIndex.entries) {
-        typeCounts.set(entry.type, (typeCounts.get(entry.type) ?? 0) + 1);
-      }
+  // Question counts per type for the current scope; null while unknown.
+  const typeCounts = React.useMemo<Map<QuestionType, number> | null>(() => {
+    if (!hasScopedIndexForCurrentScope || !scopedIndex || scopedIndex.failed) {
+      return null;
     }
-    return QUESTION_TYPES.map((qType) => ({
-      id: qType,
-      label: QUESTION_TYPE_LABELS[qType],
-      count:
-        hasScopedIndexForCurrentScope && scopedIndex && !scopedIndex.failed
-          ? (typeCounts.get(qType) ?? 0)
-          : undefined,
-    }));
+    const counts = new Map<QuestionType, number>();
+    for (const entry of scopedIndex.entries) {
+      counts.set(entry.type, (counts.get(entry.type) ?? 0) + 1);
+    }
+    return counts;
   }, [hasScopedIndexForCurrentScope, scopedIndex]);
+
+  // Types that have questions in scope (all types while counts are unknown).
+  const availableTypes = React.useMemo<QuestionType[]>(
+    () =>
+      typeCounts
+        ? QUESTION_TYPES.filter((t) => (typeCounts.get(t) ?? 0) > 0)
+        : [...QUESTION_TYPES],
+    [typeCounts]
+  );
+
+  // Chips: available types, plus any selected type so it can be turned off.
+  const typeChips = React.useMemo<QuestionType[]>(
+    () =>
+      QUESTION_TYPES.filter(
+        (t) =>
+          availableTypes.includes(t) ||
+          (!allTypesSelected && selectedTypes.includes(t))
+      ),
+    [availableTypes, allTypesSelected, selectedTypes]
+  );
+
+  const handleSelectAllTypes = () => {
+    setQuestionTypeSelection(selectAllItems());
+  };
+
+  const handleToggleType = (type: QuestionType) => {
+    setQuestionTypeSelection((prev) => {
+      if (prev.mode === "all") {
+        return createCustomSelection([type], QUESTION_TYPES);
+      }
+      const current = resolveSelectedIds(prev, QUESTION_TYPES);
+      const next = current.includes(type)
+        ? current.filter((t) => t !== type)
+        : [...current, type];
+      const coversAvailable =
+        availableTypes.length > 0 &&
+        availableTypes.every((t) => next.includes(t));
+      if (next.length === 0 || coversAvailable) return selectAllItems();
+      return createCustomSelection(next, QUESTION_TYPES);
+    });
+  };
 
   const subjectIdByTopic = React.useMemo(() => {
     const map = new Map<string, string>();
@@ -451,8 +488,6 @@ function PracticeQuizContent() {
   // zero requests while dragging slider or toggling selection modes.
   React.useEffect(() => {
     if (
-      allTypesSelected ||
-      selectedTypes.length === 0 ||
       !catalog ||
       catalogTopicQuestionTotal === 0 ||
       effectiveTopicIds.length === 0 ||
@@ -484,8 +519,6 @@ function PracticeQuizContent() {
       cancelled = true;
     };
   }, [
-    allTypesSelected,
-    selectedTypes.length,
     catalog,
     catalogTopicQuestionTotal,
     effectiveScopeKey,
@@ -607,20 +640,6 @@ function PracticeQuizContent() {
     topicOptions,
     effectiveTopicIds,
   ]);
-
-  const typeStatus = React.useMemo(
-    () => classifySelection(questionTypeSelection, QUESTION_TYPES),
-    [questionTypeSelection]
-  );
-
-  const typeRowValue = React.useMemo(() => {
-    if (typeStatus === "all") return "All types";
-    if (typeStatus === "none") return "Select types";
-    if (selectedTypes.length === 1) {
-      return QUESTION_TYPE_LABELS[selectedTypes[0]!];
-    }
-    return `${selectedTypes.length} of ${QUESTION_TYPES.length} types`;
-  }, [typeStatus, selectedTypes]);
 
   const selectionRowHint = React.useMemo(() => {
     if (poolCoverage.total <= 0) return undefined;
@@ -1038,6 +1057,64 @@ function PracticeQuizContent() {
             </p>
           </div>
 
+          {/* Question type chips: pick what to review in one tap */}
+          <section aria-labelledby="quiz-type-chips-label" className="space-y-2">
+            <h2
+              id="quiz-type-chips-label"
+              className="flex items-center gap-1.5 px-0.5 text-xs font-semibold text-muted-foreground"
+            >
+              <QuestionsIcon className="h-3.5 w-3.5" aria-hidden="true" />
+              Question types
+            </h2>
+            <div
+              role="group"
+              aria-labelledby="quiz-type-chips-label"
+              className="-mx-4 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-4 folio-no-scrollbar sm:mx-0 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:px-0"
+            >
+              <button
+                type="button"
+                aria-pressed={allTypesSelected}
+                onClick={handleSelectAllTypes}
+                className={cn(
+                  "inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs font-medium transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer sm:min-h-9 sm:text-[13px]",
+                  allTypesSelected
+                    ? "border border-primary bg-primary text-primary-foreground"
+                    : "border border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground"
+                )}
+              >
+                <span>All</span>
+                {catalogTopicQuestionTotal > 0 ? (
+                  <span className="tabular-nums opacity-75">
+                    {catalogTopicQuestionTotal}
+                  </span>
+                ) : null}
+              </button>
+              {typeChips.map((type) => {
+                const selected = !allTypesSelected && selectedTypes.includes(type);
+                const count = typeCounts?.get(type);
+                return (
+                  <button
+                    key={type}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => handleToggleType(type)}
+                    className={cn(
+                      "inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs font-medium transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer sm:min-h-9 sm:text-[13px]",
+                      selected
+                        ? "border border-primary bg-primary text-primary-foreground"
+                        : "border border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground"
+                    )}
+                  >
+                    <span>{QUESTION_TYPE_LABELS[type]}</span>
+                    {count !== undefined ? (
+                      <span className="tabular-nums opacity-75">{count}</span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
           {/* Native Settings-Style Grouped Configuration Rows */}
           <ConfigRowGroup>
             <AdaptiveMultiSelect
@@ -1083,23 +1160,6 @@ function PracticeQuizContent() {
               searchPlaceholder="Search topics or subjects..."
               grouped={effectiveSubjectIds.length > 1}
               disabled={effectiveSubjectIds.length === 0}
-            />
-
-            <AdaptiveMultiSelect
-              variant="row"
-              label="Question types"
-              sheetTitle="Question types"
-              options={questionTypeOptions}
-              value={questionTypeSelection}
-              onApply={setQuestionTypeSelection}
-              allLabel="All types"
-              emptyLabel="Select types"
-              rowValueText={typeRowValue}
-              singularNoun="type"
-              pluralNoun="types"
-              icon={QuestionsIcon}
-              searchable={false}
-              grouped={false}
             />
 
             <ConfigRow

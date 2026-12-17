@@ -403,6 +403,17 @@ export function QuizPlayer({
         ]);
       }
 
+      // Close the on-screen keyboard first: the typed input is about to be
+      // disabled, and the feedback + Next need the full viewport height.
+      const active = document.activeElement;
+      if (
+        active instanceof HTMLElement &&
+        questionCardRef.current?.contains(active) &&
+        (active.tagName === "INPUT" || active.tagName === "TEXTAREA")
+      ) {
+        active.blur();
+      }
+
       justCheckedQuestionIdRef.current = currentQuestion.id;
       onUpdateSession({
         ...session,
