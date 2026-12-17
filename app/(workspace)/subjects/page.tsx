@@ -17,7 +17,7 @@ import {
   createSubjectAction,
   deleteSubjectAction,
   updateSubjectAction,
-} from "@/lib/offline/study-mutations";
+} from "@/features/study/actions";
 import { invalidateCatalogCache } from "@/lib/cache/indexed-db";
 import { uploadStudyImage, isUploadAbortError } from "@/lib/images/storage";
 import { subjectInputSchema } from "@/lib/validation/schemas";

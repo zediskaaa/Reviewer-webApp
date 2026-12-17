@@ -3,8 +3,6 @@
 import * as React from "react";
 import { WifiOff } from "lucide-react";
 import { notifyInfo } from "@/lib/ui/toast";
-import { useOptionalWorkspaceAuth } from "@/components/providers/workspace-provider";
-import { useOutbox } from "@/hooks/use-outbox";
 
 function subscribeOnline(callback: () => void): () => void {
   window.addEventListener("online", callback);
@@ -27,8 +25,6 @@ export function NetworkStatusBanner() {
     () => true
   );
   const wasOfflineRef = React.useRef(false);
-  const auth = useOptionalWorkspaceAuth();
-  const { pending } = useOutbox(auth?.userId);
 
   React.useEffect(() => {
     if (!isOnline) {
@@ -53,9 +49,7 @@ export function NetworkStatusBanner() {
       <div className="mx-auto flex max-w-[1320px] items-center justify-center gap-2 text-center">
         <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>
-          {pending > 0
-            ? `You're offline. ${pending} ${pending === 1 ? "edit is" : "edits are"} saved on this device and will sync when you're back online.`
-            : "You're offline. Your downloaded reviewers still work, and edits you make will sync when you're back online."}
+          You&apos;re offline. Cached reviewers and local study progress remain available, but saving changes requires a connection.
         </span>
       </div>
     </div>

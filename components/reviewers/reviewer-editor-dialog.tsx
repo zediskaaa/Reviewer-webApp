@@ -15,7 +15,7 @@ import { createClient } from "@/lib/supabase/client";
 import {
   createReviewerAction,
   updateReviewerAction,
-} from "@/lib/offline/study-mutations";
+} from "@/features/study/actions";
 import {
   invalidateCachedReviewer,
   invalidateCatalogCache,

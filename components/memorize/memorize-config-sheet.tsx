@@ -29,7 +29,7 @@ import {
 } from "@/lib/memorize/extractor";
 import { evaluateMemorizeModeCompatibility } from "@/lib/memorize/compatibility";
 import { analyzeReviewerForRepair } from "@/lib/import/repair";
-import { updateReviewerAction } from "@/lib/offline/study-mutations";
+import { updateReviewerAction } from "@/features/study/actions";
 import {
   invalidateCachedReviewer,
   invalidateCatalogCache,
@@ -541,7 +541,7 @@ export function MemorizeConfigSheet({
         content: repaired.content,
         content_json: repaired.content_json ?? null,
         tags: loadedSingleReviewer.tags ?? [],
-      }, { baseUpdatedAt: loadedSingleReviewer.updated_at });
+      });
       if (!res.ok) {
         notifyError("Unable to apply repair", res.error);
         return;

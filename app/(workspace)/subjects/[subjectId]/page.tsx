@@ -3,8 +3,7 @@
 import * as React from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { useRouteParams } from "@/hooks/use-route-params";
+import { useParams, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -31,7 +30,7 @@ import {
   createTopicAction,
   deleteTopicAction,
   updateTopicAction,
-} from "@/lib/offline/study-mutations";
+} from "@/features/study/actions";
 import {
   invalidateCachedTopicQuestions,
   invalidateCatalogCache,
@@ -80,10 +79,6 @@ import {
 } from "@/lib/subjects/colors";
 import { PAGE_STACK_CLASS } from "@/components/layout/page-header";
 
-/** Ids come from the address, also for pages opened offline (see the hook). */
-const ROUTE_PATTERN = /^\/subjects\/([^/]+)$/;
-const ROUTE_PARAMS = ["subjectId"] as const;
-
 const ReviewerEditorDialog = dynamic(
   () =>
     import("@/components/reviewers/reviewer-editor-dialog").then(
@@ -102,7 +97,7 @@ interface TopicSummary {
 }
 
 function SubjectDetailContent() {
-  const params = useRouteParams<{ subjectId: string }>(ROUTE_PATTERN, ROUTE_PARAMS);
+  const params = useParams<{ subjectId: string }>();
   const searchParams = useSearchParams();
   const highlightedTopicId = searchParams.get("topic");
 

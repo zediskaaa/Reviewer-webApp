@@ -22,7 +22,7 @@ import { TagInput } from "@/components/ui/tag-input";
 import {
   createQuestionAction,
   updateQuestionAction,
-} from "@/lib/offline/study-mutations";
+} from "@/features/study/actions";
 import {
   invalidateCachedTopicQuestions,
   invalidateCatalogCache,
@@ -733,9 +733,7 @@ function QuestionFormDialogInner({
     setSaving(true);
     try {
       const res = editingQuestion
-        ? await updateQuestionAction(editingQuestion.id, validated.data, {
-            baseUpdatedAt: editingQuestion.updated_at,
-          })
+        ? await updateQuestionAction(editingQuestion.id, validated.data)
         : await createQuestionAction(validated.data);
 
       if (!res.ok) {

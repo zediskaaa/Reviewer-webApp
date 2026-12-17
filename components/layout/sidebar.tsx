@@ -69,7 +69,7 @@ export function SidebarNavigation({
   showCollapseButton = false,
 }: SidebarContentProps) {
   const pathname = usePathname();
-  const { signOutClientCleanup, confirmSignOut } = useWorkspaceAuth();
+  const { signOutClientCleanup } = useWorkspaceAuth();
   const [signingOut, setSigningOut] = React.useState(false);
 
   const isActive = (item: NavItem) => {
@@ -79,7 +79,6 @@ export function SidebarNavigation({
 
   const handleLogout = async () => {
     if (signingOut) return;
-    if (!(await confirmSignOut())) return;
     setSigningOut(true);
     let redirecting = false;
     try {

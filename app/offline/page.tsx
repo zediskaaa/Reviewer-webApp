@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Home } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { OfflineIcon } from "@/components/icons/folion-icons";
 
@@ -36,12 +36,13 @@ export default function OfflinePage() {
           id="offline-heading"
           className="text-xl font-semibold tracking-tight text-foreground"
         >
-          This page isn&apos;t saved yet
+          Unable to reach Folionz
         </h1>
 
         <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
-          It opens once you&apos;re back online. Your downloaded reviewers,
-          flashcards, and quizzes still work offline from Home.
+          Check your Wi-Fi or mobile data connection. Your locally saved drafts
+          and study progress remain safe on this device and will reconnect
+          automatically once you&apos;re back online.
         </p>
 
         <Button
@@ -49,11 +50,11 @@ export default function OfflinePage() {
           onClick={handleRetry}
           disabled={retrying}
           loading={retrying}
-          loadingText="Opening..."
+          loadingText="Reconnecting..."
           className="mt-6 h-11 w-full rounded-full"
         >
-          <Home className="h-4 w-4" aria-hidden="true" />
-          Back to Home
+          <RefreshCw className="h-4 w-4" aria-hidden="true" />
+          Try again
         </Button>
       </section>
     </main>

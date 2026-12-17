@@ -8,7 +8,7 @@ import {
   validateBulkJsonImport,
   type BulkImportRowResult,
 } from "@/lib/validation/bulk-import";
-import { bulkImportQuestionsAction } from "@/lib/offline/study-mutations";
+import { bulkImportQuestionsAction } from "@/features/study/actions";
 import {
   invalidateCachedTopicQuestions,
   invalidateCatalogCache,

@@ -2,8 +2,6 @@ import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   clearAllContentCache,
-  deleteCachedReviewer,
-  deleteCachedTopicQuestions,
   ensureCacheScopeForUser,
   getCachedCatalog,
   getCachedReviewer,
@@ -135,16 +133,6 @@ describe("User-scoped IndexedDB caching layer", () => {
     await invalidateCachedReviewer(USER_A, reviewerId);
     await invalidateCachedTopicQuestions(USER_A, topicId);
 
-    // Invalidated copies are refetched online but stay readable offline.
-    const staleReviewer = await getCachedReviewer(USER_A, reviewerId);
-    expect(staleReviewer?.content).toBe("## Glycolysis");
-    expect(isCacheFresh(staleReviewer!.cachedAt)).toBe(false);
-    const staleBank = await getCachedTopicQuestions(USER_A, topicId);
-    expect(staleBank?.questions).toHaveLength(1);
-    expect(isCacheFresh(staleBank!.cachedAt)).toBe(false);
-
-    await deleteCachedReviewer(USER_A, reviewerId);
-    await deleteCachedTopicQuestions(USER_A, topicId);
     expect(await getCachedReviewer(USER_A, reviewerId)).toBeNull();
     expect(await getCachedTopicQuestions(USER_A, topicId)).toBeNull();
   });

@@ -23,7 +23,7 @@ import {
 import { useCatalog } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
 import { toggleReviewerBookmark } from "@/lib/storage/local-store";
-import { deleteReviewerAction } from "@/lib/offline/study-mutations";
+import { deleteReviewerAction } from "@/features/study/actions";
 import {
   invalidateCachedReviewer,
   invalidateCatalogCache,
