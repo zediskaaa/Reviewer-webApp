@@ -323,12 +323,12 @@ function QuizQuestionBack({
             {mcPickSummary.isCorrect ? (
               <>
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                Correct · Choice {mcPickSummary.letter}
+                Correct
               </>
             ) : (
               <>
                 <XCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                You picked {mcPickSummary.letter} · Review answer
+                Incorrect · You picked {mcPickSummary.letter}
               </>
             )}
           </span>
@@ -2090,12 +2090,10 @@ export function FlashcardStudio() {
                     {renderCardStage(currentUnit)}
                   </div>
 
-                  <div
-                    className={cn(
-                      "flex flex-col items-center gap-2.5 sm:mt-7",
-                      revealed ? "mt-5" : "mt-7"
-                    )}
-                  >
+                  {/* Reveal lives in the footer (Show answer); the card only offers
+                      Hide answer once the footer has turned into the rating bar. */}
+                  {revealed || ratingFeedback ? (
+                  <div className="mt-5 flex flex-col items-center gap-2.5 sm:mt-7">
                     {ratingFeedback ? (
                       <div
                         key={ratingFeedback.nonce}
@@ -2132,31 +2130,23 @@ export function FlashcardStudio() {
                       </div>
                     ) : null}
 
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleReveal();
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-subtle px-4 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-[color,background-color,transform] duration-150 active:scale-[0.97] cursor-pointer"
-                    >
-                      {revealed ? (
-                        <>
-                          <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>
-                            Hide answer<span className="hidden sm:inline"> (Space)</span>
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>
-                            Reveal answer<span className="hidden sm:inline"> (Space)</span>
-                          </span>
-                        </>
-                      )}
-                    </button>
+                    {revealed ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleReveal();
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-subtle px-4 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-[color,background-color,transform] duration-150 active:scale-[0.97] cursor-pointer"
+                      >
+                        <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>
+                          Hide answer<span className="hidden sm:inline"> (Space)</span>
+                        </span>
+                      </button>
+                    ) : null}
                   </div>
+                  ) : null}
                 </div>
               </CardContent>
             </Card>
