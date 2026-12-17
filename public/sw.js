@@ -1,6 +1,6 @@
 /* eslint-disable no-restricted-globals */
 /**
- * Folionz Service Worker (v3): offline study
+ * Folionz Service Worker (v4): offline study
  *
  * What it caches:
  * - Hashed Next.js bundles (/_next/static/*), brand icons, the manifest and the
@@ -189,9 +189,15 @@ function pageCacheKey(url) {
   return new URL(url.pathname, self.location.origin).toString();
 }
 
-/** Copies a response with the time it was saved, used for pruning. */
+/**
+ * Copies a response with the time it was saved, used for pruning. The body is
+ * already decoded here, so the network's length and encoding headers no longer
+ * describe it; a stale length can make the WebView reject the saved page.
+ */
 function stampResponse(response) {
   const headers = new Headers(response.headers);
+  headers.delete("Content-Length");
+  headers.delete("Content-Encoding");
   headers.set(CACHED_AT_HEADER, String(Date.now()));
   return new Response(response.body, {
     status: response.status,
@@ -227,7 +233,9 @@ async function offlineFallback() {
   return new Response(
     "<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>folionz — Offline</title></head><body style='font-family:system-ui,sans-serif;padding:2rem;text-align:center'><h1>You are offline</h1><p>Reconnect to the internet to open this page.</p></body></html>",
     {
-      status: 503,
+      // Not an error status: the Android app replaces any error page with its
+      // own "Unable to reach Folionz" screen, which cannot open saved pages.
+      status: 200,
       headers: { "Content-Type": "text/html; charset=utf-8" },
     }
   );
@@ -249,6 +257,33 @@ function withTimeout(promise, ms) {
   });
 }
 
+/** Keeps the worker alive for background work without ever failing the response. */
+function extendLifetime(event, promise) {
+  try {
+    event.waitUntil(promise);
+  } catch {
+    // The event already finished; the work still runs.
+  }
+}
+
+/**
+ * A navigation always gets a page: a failed response here would make the
+ * Android app swap in its own offline screen, which cannot open saved pages.
+ */
+async function handleNavigationSafely(event) {
+  try {
+    return await handleNavigation(event);
+  } catch {
+    try {
+      const saved = await matchSavedPage(new URL(event.request.url));
+      if (saved) return saved;
+    } catch {
+      // Fall through to the offline page.
+    }
+    return offlineFallback();
+  }
+}
+
 async function handleNavigation(event) {
   const request = event.request;
   const url = new URL(request.url);
@@ -259,31 +294,32 @@ async function handleNavigation(event) {
 
   const network = fetch(request).then((response) => {
     if (isSavablePage(response, url)) {
-      const saving = savePage(url, response.clone()).catch(() => {});
-      try {
-        event.waitUntil(saving);
-      } catch {
-        // The event already finished; the save still runs.
-      }
+      extendLifetime(event, savePage(url, response.clone()).catch(() => {}));
     }
     return response;
   });
 
+  // Handled below; this only stops an unhandled rejection if the lookup fails.
+  network.catch(() => {});
+
   const saved = await matchSavedPage(url);
   if (!saved) {
-    return network.catch(async () => (await substitutePage(url)) || offlineFallback());
+    return network.catch(async () => (await substitutePage(url).catch(() => null)) || offlineFallback());
   }
 
   // Known offline: open the saved copy at once and let the network settle quietly.
   if (self.navigator && self.navigator.onLine === false) {
-    event.waitUntil(network.catch(() => {}));
+    extendLifetime(event, network.catch(() => {}));
     return saved;
   }
 
   try {
-    return await withTimeout(network, NAVIGATION_TIMEOUT_MS);
+    const response = await withTimeout(network, NAVIGATION_TIMEOUT_MS);
+    // A server error (for example a failed deploy) opens the saved copy too.
+    if (response.status >= 500) return saved;
+    return response;
   } catch {
-    event.waitUntil(network.catch(() => {}));
+    extendLifetime(event, network.catch(() => {}));
     return saved;
   }
 }
@@ -441,7 +477,7 @@ self.addEventListener("fetch", (event) => {
 
   // 1. Page navigations: network first; the saved copy when offline or too slow.
   if (request.mode === "navigate") {
-    event.respondWith(handleNavigation(event));
+    event.respondWith(handleNavigationSafely(event));
     return;
   }
 

@@ -15,6 +15,8 @@ interface ServiceWorkerInternals {
   extractStaticAssetUrls: (html: string) => Set<string>;
   isSavablePage: (response: unknown, url: URL) => boolean;
   pageCacheKey: (url: URL) => string;
+  stampResponse: (response: Response) => Response;
+  handleNavigationSafely: (event: unknown) => Promise<Response>;
 }
 
 /** Loads public/sw.js in a sandbox so its helpers can be checked directly. */
@@ -25,7 +27,10 @@ function loadServiceWorker(): ServiceWorkerInternals {
       addEventListener: () => {},
       location: { origin: "https://folionz.test" },
     },
-    caches: {},
+    caches: {
+      open: () => Promise.reject(new Error("storage unavailable")),
+      match: () => Promise.resolve(undefined),
+    },
     fetch: () => Promise.reject(new Error("no network in tests")),
     Headers,
     Response,
@@ -147,5 +152,34 @@ describe("Offline access", () => {
     expect(
       sw.isSavablePage(page({ headers: new Headers({ "Content-Type": "application/json" }) }), url)
     ).toBe(false);
+  });
+
+  it("drops the network's length and encoding headers from a saved page", () => {
+    const sw = loadServiceWorker();
+    const stamped = sw.stampResponse(
+      new Response("<html></html>", {
+        headers: {
+          "Content-Type": "text/html",
+          "Content-Length": "5",
+          "Content-Encoding": "br",
+        },
+      })
+    );
+    expect(stamped.headers.get("Content-Length")).toBeNull();
+    expect(stamped.headers.get("Content-Encoding")).toBeNull();
+    expect(stamped.headers.get("x-folionz-cached-at")).not.toBeNull();
+  });
+
+  it("always answers a page visit with a page, never an error, so the Android app keeps it", async () => {
+    const sw = loadServiceWorker();
+    const event = {
+      request: new Request("https://folionz.test/reviewers"),
+      waitUntil: () => {
+        throw new Error("event finished");
+      },
+    };
+    const response = await sw.handleNavigationSafely(event);
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain("You are offline");
   });
 });

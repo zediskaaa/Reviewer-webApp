@@ -151,11 +151,10 @@
         </span>
         <h1 id="offline-title">Unable to reach Folionz</h1>
         <p>
-          Check your Wi-Fi or mobile data connection. Your locally saved drafts
-          and study progress remain safe on this device and will reconnect
-          automatically once you are back online.
+          Check your Wi-Fi or mobile data connection. Reviewers you downloaded
+          in Settings open without internet; tap below to open them.
         </p>
-        <button id="retry-btn" type="button">Try again</button>
+        <button id="retry-btn" type="button">Open Folionz</button>
         <p id="status-msg" class="status" role="status" aria-live="polite"></p>
       </section>
     </main>
@@ -168,34 +167,43 @@
         } catch (e) {}
 
         var TARGET = "https://folionz.vercel.app/";
+        // The app's saved pages are served by its service worker, so opening
+        // the app directly works offline when the reviewers were downloaded.
+        // One automatic attempt per short window avoids a reload loop when
+        // nothing is saved.
+        var ATTEMPT_KEY = "folionz-offline-open-attempt";
+        var ATTEMPT_WINDOW_MS = 15000;
         var btn = document.getElementById("retry-btn");
         var status = document.getElementById("status-msg");
-        var busy = false;
 
-        function attemptReconnect() {
-          if (busy) return;
-          busy = true;
-          btn.disabled = true;
-          btn.textContent = "Reconnecting…";
-          status.textContent = "";
-
-          fetch(TARGET + "manifest.webmanifest", {
-            mode: "no-cors",
-            cache: "no-store",
-          })
-            .then(function () {
-              window.location.replace(TARGET);
-            })
-            .catch(function () {
-              busy = false;
-              btn.disabled = false;
-              btn.textContent = "Try again";
-              status.textContent = "Still offline. Waiting for connection…";
-            });
+        function lastAttempt() {
+          try {
+            return Number(sessionStorage.getItem(ATTEMPT_KEY)) || 0;
+          } catch (e) {
+            return 0;
+          }
         }
 
-        btn.addEventListener("click", attemptReconnect);
-        window.addEventListener("online", attemptReconnect);
+        function openApp() {
+          try {
+            sessionStorage.setItem(ATTEMPT_KEY, String(Date.now()));
+          } catch (e) {}
+          btn.disabled = true;
+          btn.textContent = "Opening…";
+          status.textContent = "";
+          window.location.replace(TARGET);
+        }
+
+        if (Date.now() - lastAttempt() > ATTEMPT_WINDOW_MS) {
+          openApp();
+        } else {
+          status.textContent = navigator.onLine
+            ? "Couldn't open Folionz. Try again in a moment."
+            : "Couldn't open Folionz offline. Connect once, then download your reviewers in Settings.";
+        }
+
+        btn.addEventListener("click", openApp);
+        window.addEventListener("online", openApp);
       })();
     </script>
   </body>
