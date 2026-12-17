@@ -856,7 +856,7 @@ export default function ReviewerDetailPage() {
                       <Link
                         href={`/subjects/${subject.id}`}
                         prefetch={false}
-                        className="inline-flex rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="inline-flex min-w-0 max-w-full rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <Badge
                           variant="brand"
@@ -870,7 +870,7 @@ export default function ReviewerDetailPage() {
                       <Link
                         href={`/subjects/${topic.subject_id}?topic=${topic.id}`}
                         prefetch={false}
-                        className="inline-flex rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="inline-flex min-w-0 max-w-full rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <Badge
                           variant="default"
