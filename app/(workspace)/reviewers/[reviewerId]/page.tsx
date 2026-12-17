@@ -3,7 +3,8 @@
 import * as React from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { useRouteParams } from "@/hooks/use-route-params";
 import {
   Bookmark,
   ChevronDown,
@@ -61,7 +62,7 @@ import {
 import {
   deleteReviewerAction,
   updateReviewerAction,
-} from "@/features/study/actions";
+} from "@/lib/offline/study-mutations";
 import { analyzeReviewerForRepair } from "@/lib/import/repair";
 import { ReviewerRepairSheet } from "@/components/reviewers/reviewer-repair-sheet";
 import {
@@ -101,6 +102,10 @@ import {
 import { CARD_GRID_GAP_CLASS, PAGE_STACK_CLASS } from "@/components/layout/page-header";
 import { cn, formatRelativeDate } from "@/lib/utils";
 
+/** Ids come from the address, also for pages opened offline (see the hook). */
+const ROUTE_PATTERN = /^\/reviewers\/([^/]+)$/;
+const ROUTE_PARAMS = ["reviewerId"] as const;
+
 const ReviewerEditorDialog = dynamic(
   () =>
     import("@/components/reviewers/reviewer-editor-dialog").then(
@@ -118,7 +123,7 @@ const FlashcardEditorDialog = dynamic(
 );
 
 export default function ReviewerDetailPage() {
-  const params = useParams<{ reviewerId: string }>();
+  const params = useRouteParams<{ reviewerId: string }>(ROUTE_PATTERN, ROUTE_PARAMS);
   const router = useRouter();
   const {
     userId,
@@ -265,7 +270,7 @@ export default function ReviewerDetailPage() {
           content: repaired.content,
           content_json: repaired.content_json ?? null,
           tags: reviewer.tags ?? [],
-        });
+        }, { baseUpdatedAt: reviewer.updated_at });
         if (!res.ok) {
           notifyError("Unable to apply repair", res.error);
           return;
@@ -553,7 +558,9 @@ export default function ReviewerDetailPage() {
 
   const handleDelete = async () => {
     if (!reviewer) return;
-    const res = await deleteReviewerAction(reviewer.id);
+    const res = await deleteReviewerAction(reviewer.id, {
+      baseUpdatedAt: reviewer.updated_at,
+    });
     if (!res.ok) {
       return res;
     }

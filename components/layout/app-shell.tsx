@@ -6,6 +6,8 @@ import { SidebarNavigation } from "@/components/layout/sidebar";
 import { FloatingNavigationDock } from "@/components/layout/floating-navigation-dock";
 import { AppHeader } from "@/components/layout/header";
 import { NetworkStatusBanner } from "@/components/ui/network-status-banner";
+import { OfflineAccessManager } from "@/components/pwa/offline-access-manager";
+import { OfflineSync } from "@/components/pwa/offline-sync";
 import { useFloatingDockState } from "@/components/providers/workspace-provider";
 import {
   getSidebarCollapsed,
@@ -64,6 +66,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         <AppHeader />
         <NetworkStatusBanner />
+        <OfflineSync />
+        <OfflineAccessManager />
         <main
           data-folion-workspace-main="true"
           className={cn(

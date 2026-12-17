@@ -19,7 +19,7 @@ import {
 import {
   createFlashcardAction,
   updateFlashcardAction,
-} from "@/features/study/actions";
+} from "@/lib/offline/study-mutations";
 import {
   invalidateCachedTopicQuestions,
   invalidateCatalogCache,
@@ -677,7 +677,9 @@ function FlashcardEditorDialogInner({
     setSaving(true);
     try {
       const res = editingCard
-        ? await updateFlashcardAction(editingCard.id, validated.data)
+        ? await updateFlashcardAction(editingCard.id, validated.data, {
+            baseUpdatedAt: editingCard.updated_at,
+          })
         : await createFlashcardAction(validated.data);
 
       if (!res.ok) {

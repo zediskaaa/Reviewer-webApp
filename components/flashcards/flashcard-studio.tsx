@@ -51,7 +51,7 @@ import {
   invalidateCachedTopicQuestions,
   invalidateCatalogCache,
 } from "@/lib/cache/indexed-db";
-import { deleteQuestionAction } from "@/features/study/actions";
+import { deleteQuestionAction } from "@/lib/offline/study-mutations";
 import { formatCorrectAnswer } from "@/lib/quiz/checker";
 import { shuffleArray } from "@/lib/quiz/engine";
 import {
@@ -1227,7 +1227,9 @@ export function FlashcardStudio() {
 
   const handleDeleteManualCard = async () => {
     if (!deletingCard) return;
-    const res = await deleteQuestionAction(deletingCard.id);
+    const res = await deleteQuestionAction(deletingCard.id, {
+      baseUpdatedAt: deletingCard.updated_at,
+    });
     if (!res.ok) {
       return res;
     }

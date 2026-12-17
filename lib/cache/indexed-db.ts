@@ -23,7 +23,8 @@ export const DEFAULT_CACHE_TTL_MS = Number(
 );
 
 export const MAX_CACHED_REVIEWERS = 50;
-export const MAX_CACHED_TOPIC_BANKS = 50;
+// Offline study keeps every topic's questions on the device.
+export const MAX_CACHED_TOPIC_BANKS = 300;
 
 export interface CachedReviewerRecord {
   cacheKey: string;
@@ -190,10 +191,14 @@ export async function touchCachedCatalogTimestamp(
   await setCachedCatalog(userId, { ...existing, cachedAt: Date.now() });
 }
 
+/**
+ * Marks the catalog as out of date. The next online load fetches it again,
+ * while the old copy stays available offline (with any offline edits).
+ */
 export async function invalidateCatalogCache(userId: string): Promise<void> {
-  await withStore(STORES.meta, "readwrite", (store) =>
-    store.delete(catalogKey(userId))
-  );
+  const existing = await getCachedCatalog(userId);
+  if (!existing) return;
+  await setCachedCatalog(userId, { ...existing, cachedAt: 0, version: "" });
 }
 
 // Individual Reviewers (User-Scoped + Bounded)
@@ -245,9 +250,7 @@ export async function setCachedReviewer(
     const toEvict = [...userReviewers]
       .sort((a, b) => a.cachedAt - b.cachedAt)
       .slice(0, userReviewers.length - MAX_CACHED_REVIEWERS);
-    await Promise.all(
-      toEvict.map((r) => invalidateCachedReviewer(userId, r.id))
-    );
+    await Promise.all(toEvict.map((r) => deleteCachedReviewer(userId, r.id)));
   }
 }
 
@@ -262,7 +265,23 @@ export async function getUserCachedReviewers(
   return all ?? [];
 }
 
+/**
+ * Marks a reviewer as out of date: refetched on the next online load, still
+ * readable offline.
+ */
 export async function invalidateCachedReviewer(
+  userId: string,
+  reviewerId: string
+): Promise<void> {
+  const existing = await getCachedReviewer(userId, reviewerId);
+  if (!existing) return;
+  await withStore(STORES.reviewers, "readwrite", (store) =>
+    store.put({ ...existing, cachedAt: 0 })
+  );
+}
+
+/** Removes a reviewer from the device (eviction, or deleted offline). */
+export async function deleteCachedReviewer(
   userId: string,
   reviewerId: string
 ): Promise<void> {
@@ -309,7 +328,7 @@ export async function setCachedTopicQuestions(
       .sort((a, b) => a.cachedAt - b.cachedAt)
       .slice(0, userBanks.length - MAX_CACHED_TOPIC_BANKS);
     await Promise.all(
-      toEvict.map((b) => invalidateCachedTopicQuestions(userId, b.topic_id))
+      toEvict.map((b) => deleteCachedTopicQuestions(userId, b.topic_id))
     );
   }
 }
@@ -325,7 +344,23 @@ export async function getAllCachedQuestionBanks(
   return result ?? [];
 }
 
+/**
+ * Marks a topic's questions as out of date: refetched on the next online load,
+ * still usable offline.
+ */
 export async function invalidateCachedTopicQuestions(
+  userId: string,
+  topicId: string
+): Promise<void> {
+  const existing = await getCachedTopicQuestions(userId, topicId);
+  if (!existing) return;
+  await withStore(STORES.questionBanks, "readwrite", (store) =>
+    store.put({ ...existing, cachedAt: 0, latest_updated_at: "" })
+  );
+}
+
+/** Removes a topic's questions from the device (eviction, or deleted offline). */
+export async function deleteCachedTopicQuestions(
   userId: string,
   topicId: string
 ): Promise<void> {

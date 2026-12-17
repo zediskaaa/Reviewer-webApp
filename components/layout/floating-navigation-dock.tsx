@@ -132,7 +132,7 @@ function isRouteMatch(pathname: string, href: string, exact = false): boolean {
 
 export function FloatingNavigationDock() {
   const pathname = usePathname();
-  const { signOutClientCleanup } = useWorkspaceAuth();
+  const { signOutClientCleanup, confirmSignOut } = useWorkspaceAuth();
   const { suppressed } = useFloatingDockState();
 
   const isCoarsePointer = React.useSyncExternalStore(
@@ -365,6 +365,7 @@ export function FloatingNavigationDock() {
 
   const handleLogout = async () => {
     if (signingOut) return;
+    if (!(await confirmSignOut())) return;
     setSigningOut(true);
     let redirecting = false;
     try {

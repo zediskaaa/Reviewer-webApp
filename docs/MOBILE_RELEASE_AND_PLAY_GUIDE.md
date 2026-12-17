@@ -107,10 +107,21 @@ Apple Safari natively supports installing Folion directly to the Home Screen wit
 3. Tap **Add to Home Screen**, then **Add**.
 4. Open **Folion** from the Home Screen — it launches in standalone full-screen mode (`/?source=pwa`), bypassing the desktop landing page straight to Sign In or Workspace.
 
-### Service Worker Security Guarantee (`public/sw.js`)
-- Caches **only** immutable static bundles (`/_next/static/*`), brand icons, `/manifest.webmanifest`, and `/offline`.
-- **Never** caches `/api/*`, `/auth/*`, RSC requests, Server Actions, signed Cloudflare R2 image URLs, or private authenticated HTML documents.
-- Automatically clears all Service Worker caches on Sign Out and Account Deletion.
+### Offline Study & Service Worker (`public/sw.js`)
+- Registered in browsers, the installed PWA, **and the Android app**, so the workspace opens without a connection.
+- Caches immutable static bundles (`/_next/static/*`), brand icons, `/manifest.webmanifest`, `/offline`, and the signed-in workspace pages (Home, Subjects, Reviewers, Flashcards, Memorize, Quiz, Mistakes, Bookmarks, Settings, plus reviewer, subject and topic pages). Pages are network-first; the saved copy is shown offline or after 8 seconds without a response.
+- While online, `components/pwa/offline-access-manager.tsx` downloads the 50 most recently updated reviewers, every topic's questions and flashcards (IndexedDB), and the pages above. Settings → Cache & device storage shows the status and has **Download now**.
+- **Never** caches `/api/*`, `/auth/*`, RSC requests, Server Actions, signed Cloudflare R2 image URLs, or redirects (a signed-out visit bounced to `/login` is never saved).
+- Automatically clears all Service Worker caches and the IndexedDB content cache on Sign Out and Account Deletion.
+
+### Offline Editing & Sync (`lib/offline/`)
+- Subjects, topics, reviewers, questions and flashcards can be created, edited and deleted offline. `study-mutations.ts` wraps the study server actions: online they run as before; offline the edit is applied to the IndexedDB copies (`local-apply.ts`) and queued in the `folionz-outbox` IndexedDB database (`outbox.ts`), one entry per item.
+- `sync.ts` sends the outbox when the connection returns, oldest first. Creates keep the id chosen offline (idempotent on replay). Updates and deletes carry the `updated_at` the device last saw; the server only writes when the row is unchanged (`updateOwnedRow` / `deleteOwnedRow` in `features/study/actions.ts`).
+- Online saves are version-checked too: the device sends the version it last saw (from the screen, else its saved copy), and a clash is kept for review instead of overwriting. Each successful save stores the server's new `updated_at` on the device, and versions replaced by this device's own saves are remembered, so a screen still holding an older copy does not report a clash with itself. The server matches versions to the millisecond.
+- If the item changed or was deleted on another device, nothing is overwritten: the edit is marked as a conflict and the **Review edits** sheet (`components/pwa/offline-sync.tsx`) offers Keep this device's / Keep other device's / Keep both (reviewers, questions, flashcards) or Restore / Keep it deleted. A clash where the other device already has the same content is settled on its own.
+- Sync runs in one tab at a time (Web Locks) and re-reads each entry before sending it. Edits inside an item created on this device wait until that item reaches the server, and discarding it discards them. An expired session or a busy server keeps edits waiting (up to 6 tries before review); an app updated while open asks for a reload. A name that is already taken can be saved as "(from this device)".
+- Signing out with edits still waiting asks for confirmation, because sign-out deletes them from the device. The app asks the browser for persistent storage so offline data is not evicted.
+- Not available offline: Smart Import and image uploads (both say so), and account settings.
 
 ---
 

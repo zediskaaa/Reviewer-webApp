@@ -31,9 +31,148 @@ const bulkDeleteIdsSchema = z
   .min(1, "Select at least one question to delete.")
   .max(250, "Delete at most 250 questions at once.");
 
+/**
+ * Why a guarded write (an offline edit being synced) was refused:
+ * - "changed": the item was edited elsewhere since this device last saw it.
+ * - "deleted": the item no longer exists.
+ */
+export type WriteConflict = "changed" | "deleted";
+
 export type ActionResult<T = undefined> =
-  | { ok: true; data: T }
-  | { ok: false; error: string };
+  /** `updatedAt`: the row's new server version after a create or update. */
+  | { ok: true; data: T; updatedAt?: string }
+  | { ok: false; error: string; conflict?: WriteConflict };
+
+/** Options for creates replayed from a device: keep the id it chose offline. */
+export interface CreateWriteOptions {
+  id?: string;
+}
+
+/**
+ * Options for updates and deletes replayed from a device: only write when the
+ * row still has the `updated_at` the device last saw, so edits never overwrite
+ * a change made elsewhere.
+ */
+export interface GuardedWriteOptions {
+  expectedUpdatedAt?: string;
+}
+
+type StudyTable = "subjects" | "topics" | "reviewers" | "questions";
+type ServerSupabase = Awaited<ReturnType<typeof createServerSupabaseClient>>;
+
+const CONFLICT_MESSAGES: Record<WriteConflict, string> = {
+  changed: "This item was changed on another device.",
+  deleted: "This item was deleted on another device.",
+};
+
+function conflictResult(conflict: WriteConflict): {
+  ok: false;
+  error: string;
+  conflict: WriteConflict;
+} {
+  return { ok: false, error: CONFLICT_MESSAGES[conflict], conflict };
+}
+
+function parseClientId(options?: CreateWriteOptions): string | null | false {
+  if (!options?.id) return null;
+  const valid = uuidSchema.safeParse(options.id);
+  return valid.success ? valid.data : false;
+}
+
+/**
+ * The millisecond a version falls in. A device may hold the timestamp rounded
+ * to milliseconds, so the check matches that millisecond instead of the exact
+ * microsecond value (two saves in the same millisecond are not realistic).
+ */
+function versionWindow(version: string): { from: string; to: string } | null {
+  const ms = Date.parse(version);
+  if (!Number.isFinite(ms)) return null;
+  return { from: new Date(ms).toISOString(), to: new Date(ms + 1).toISOString() };
+}
+
+/** The row's current `updated_at`, or null when it does not exist. */
+async function rowVersion(
+  supabase: ServerSupabase,
+  table: StudyTable,
+  id: string,
+  userId: string
+): Promise<string | null> {
+  const { data } = await supabase
+    .from(table)
+    .select("id, updated_at")
+    .eq("id", id)
+    .eq("user_id", userId)
+    .maybeSingle();
+  return data ? (data.updated_at as string) : null;
+}
+
+async function rowExists(
+  supabase: ServerSupabase,
+  table: StudyTable,
+  id: string,
+  userId: string
+): Promise<boolean> {
+  return (await rowVersion(supabase, table, id, userId)) !== null;
+}
+
+/**
+ * Updates one owned row. With `expectedUpdatedAt`, the update only applies
+ * when the row is unchanged since then; otherwise it reports the conflict.
+ */
+async function updateOwnedRow(
+  supabase: ServerSupabase,
+  table: StudyTable,
+  id: string,
+  userId: string,
+  row: Record<string, unknown>,
+  guard?: GuardedWriteOptions
+): Promise<{
+  error: { code?: string; message: string } | null;
+  conflict?: WriteConflict;
+  updatedAt?: string;
+}> {
+  let query = supabase.from(table).update(row).eq("id", id).eq("user_id", userId);
+  if (guard?.expectedUpdatedAt) {
+    const range = versionWindow(guard.expectedUpdatedAt);
+    query = range
+      ? query.gte("updated_at", range.from).lt("updated_at", range.to)
+      : query.eq("updated_at", guard.expectedUpdatedAt);
+  }
+  const { data, error } = await query.select("id, updated_at");
+  if (error) return { error };
+  if (guard?.expectedUpdatedAt && (!data || data.length === 0)) {
+    const exists = await rowExists(supabase, table, id, userId);
+    return { error: null, conflict: exists ? "changed" : "deleted" };
+  }
+  return { error: null, updatedAt: (data?.[0]?.updated_at as string | undefined) ?? undefined };
+}
+
+/**
+ * Deletes one owned row. With `expectedUpdatedAt`, a row edited elsewhere is
+ * kept and reported as a conflict; a row already gone counts as deleted.
+ */
+async function deleteOwnedRow(
+  supabase: ServerSupabase,
+  table: StudyTable,
+  id: string,
+  userId: string,
+  guard?: GuardedWriteOptions
+): Promise<{ error: { message: string } | null; conflict?: WriteConflict }> {
+  let query = supabase.from(table).delete().eq("id", id).eq("user_id", userId);
+  if (guard?.expectedUpdatedAt) {
+    const range = versionWindow(guard.expectedUpdatedAt);
+    query = range
+      ? query.gte("updated_at", range.from).lt("updated_at", range.to)
+      : query.eq("updated_at", guard.expectedUpdatedAt);
+  }
+  const { data, error } = await query.select("id");
+  if (error) return { error };
+  if (guard?.expectedUpdatedAt && (!data || data.length === 0)) {
+    const exists = await rowExists(supabase, table, id, userId);
+    if (exists) return { error: null, conflict: "changed" };
+  }
+  return { error: null };
+}
 
 function formatZodError(
   issues: Array<{ path: PropertyKey[]; message: string }>
@@ -103,7 +242,8 @@ async function assertOwnedReadyCoverImage(
 }
 
 export async function createSubjectAction(
-  input: unknown
+  input: unknown,
+  options?: CreateWriteOptions
 ): Promise<ActionResult<{ id: string }>> {
   try {
     const { userId } = await requireWorkspaceUser();
@@ -112,7 +252,16 @@ export async function createSubjectAction(
       return { ok: false, error: formatZodError(parsed.error.issues) };
     }
 
+    const clientId = parseClientId(options);
+    if (clientId === false) return { ok: false, error: "Invalid subject ID." };
+
     const supabase = await createServerSupabaseClient();
+
+    // A replayed offline create that already reached the server succeeds again.
+    const replayed = clientId ? await rowVersion(supabase, "subjects", clientId, userId) : null;
+    if (clientId && replayed) {
+      return { ok: true, data: { id: clientId }, updatedAt: replayed };
+    }
     const { data: existingSubjects } = await supabase
       .from("subjects")
       .select("id, name")
@@ -142,8 +291,8 @@ export async function createSubjectAction(
 
     const { data, error } = await supabase
       .from("subjects")
-      .insert({ ...parsed.data, user_id: userId })
-      .select("id")
+      .insert({ ...parsed.data, user_id: userId, ...(clientId ? { id: clientId } : {}) })
+      .select("id, updated_at")
       .single();
 
     if (error) {
@@ -158,12 +307,17 @@ export async function createSubjectAction(
             cover_position_x: parsed.data.cover_position_x,
             cover_position_y: parsed.data.cover_position_y,
             user_id: userId,
+            ...(clientId ? { id: clientId } : {}),
           })
-          .select("id")
+          .select("id, updated_at")
           .single();
         if (!withoutColor.error && withoutColor.data) {
           revalidatePath("/subjects");
-          return { ok: true, data: { id: withoutColor.data.id } };
+          return {
+            ok: true,
+            data: { id: withoutColor.data.id },
+            updatedAt: withoutColor.data.updated_at as string,
+          };
         }
         if (isMissingCoverColumnError(withoutColor.error ?? error)) {
           if (parsed.data.cover_image_id) {
@@ -179,12 +333,17 @@ export async function createSubjectAction(
               name: parsed.data.name,
               description: parsed.data.description,
               user_id: userId,
+              ...(clientId ? { id: clientId } : {}),
             })
-            .select("id")
+            .select("id, updated_at")
             .single();
           if (!fallback.error && fallback.data) {
             revalidatePath("/subjects");
-            return { ok: true, data: { id: fallback.data.id } };
+            return {
+              ok: true,
+              data: { id: fallback.data.id },
+              updatedAt: fallback.data.updated_at as string,
+            };
           }
         }
       }
@@ -194,7 +353,7 @@ export async function createSubjectAction(
       };
     }
     revalidatePath("/subjects");
-    return { ok: true, data: { id: data.id } };
+    return { ok: true, data: { id: data.id }, updatedAt: data.updated_at as string };
   } catch (err) {
     return {
       ok: false,
@@ -205,7 +364,8 @@ export async function createSubjectAction(
 
 export async function updateSubjectAction(
   id: string,
-  input: unknown
+  input: unknown,
+  options?: GuardedWriteOptions
 ): Promise<ActionResult> {
   try {
     const { userId } = await requireWorkspaceUser();
@@ -246,29 +406,37 @@ export async function updateSubjectAction(
       if (coverErr) return { ok: false, error: coverErr };
     }
 
-    const { error } = await supabase
-      .from("subjects")
-      .update(parsed.data)
-      .eq("id", validId.data)
-      .eq("user_id", userId);
+    const { error, conflict, updatedAt } = await updateOwnedRow(
+      supabase,
+      "subjects",
+      validId.data,
+      userId,
+      parsed.data,
+      options
+    );
+    if (conflict) return conflictResult(conflict);
 
     if (error) {
       if (isMissingSubjectColumnError(error)) {
-        const withoutColor = await supabase
-          .from("subjects")
-          .update({
+        const withoutColor = await updateOwnedRow(
+          supabase,
+          "subjects",
+          validId.data,
+          userId,
+          {
             name: parsed.data.name,
             description: parsed.data.description,
             cover_image_id: parsed.data.cover_image_id,
             cover_position_x: parsed.data.cover_position_x,
             cover_position_y: parsed.data.cover_position_y,
-          })
-          .eq("id", validId.data)
-          .eq("user_id", userId);
+          },
+          options
+        );
+        if (withoutColor.conflict) return conflictResult(withoutColor.conflict);
         if (!withoutColor.error) {
           revalidatePath("/subjects");
           revalidatePath(`/subjects/${validId.data}`);
-          return { ok: true, data: undefined };
+          return { ok: true, data: undefined, updatedAt: withoutColor.updatedAt };
         }
         if (isMissingCoverColumnError(withoutColor.error ?? error)) {
           if (parsed.data.cover_image_id) {
@@ -278,18 +446,22 @@ export async function updateSubjectAction(
                 "Subject cover images require running migration 20261204000005_subject_cover_images.sql in Supabase first.",
             };
           }
-          const fallback = await supabase
-            .from("subjects")
-            .update({
+          const fallback = await updateOwnedRow(
+            supabase,
+            "subjects",
+            validId.data,
+            userId,
+            {
               name: parsed.data.name,
               description: parsed.data.description,
-            })
-            .eq("id", validId.data)
-            .eq("user_id", userId);
+            },
+            options
+          );
+          if (fallback.conflict) return conflictResult(fallback.conflict);
           if (!fallback.error) {
             revalidatePath("/subjects");
             revalidatePath(`/subjects/${validId.data}`);
-            return { ok: true, data: undefined };
+            return { ok: true, data: undefined, updatedAt: fallback.updatedAt };
           }
         }
       }
@@ -300,7 +472,7 @@ export async function updateSubjectAction(
     }
     revalidatePath("/subjects");
     revalidatePath(`/subjects/${validId.data}`);
-    return { ok: true, data: undefined };
+    return { ok: true, data: undefined, updatedAt };
   } catch (err) {
     return {
       ok: false,
@@ -309,18 +481,24 @@ export async function updateSubjectAction(
   }
 }
 
-export async function deleteSubjectAction(id: string): Promise<ActionResult> {
+export async function deleteSubjectAction(
+  id: string,
+  options?: GuardedWriteOptions
+): Promise<ActionResult> {
   try {
     const { userId } = await requireWorkspaceUser();
     const validId = uuidSchema.safeParse(id);
     if (!validId.success) return { ok: false, error: "Invalid subject ID." };
 
     const supabase = await createServerSupabaseClient();
-    const { error } = await supabase
-      .from("subjects")
-      .delete()
-      .eq("id", validId.data)
-      .eq("user_id", userId);
+    const { error, conflict } = await deleteOwnedRow(
+      supabase,
+      "subjects",
+      validId.data,
+      userId,
+      options
+    );
+    if (conflict) return conflictResult(conflict);
 
     if (error) {
       return {
@@ -343,7 +521,8 @@ export async function deleteSubjectAction(id: string): Promise<ActionResult> {
 // ============================================================================
 
 export async function createTopicAction(
-  input: unknown
+  input: unknown,
+  options?: CreateWriteOptions
 ): Promise<ActionResult<{ id: string }>> {
   try {
     const { userId } = await requireWorkspaceUser();
@@ -352,7 +531,16 @@ export async function createTopicAction(
       return { ok: false, error: formatZodError(parsed.error.issues) };
     }
 
+    const clientId = parseClientId(options);
+    if (clientId === false) return { ok: false, error: "Invalid topic ID." };
+
     const supabase = await createServerSupabaseClient();
+
+    // A replayed offline create that already reached the server succeeds again.
+    const replayed = clientId ? await rowVersion(supabase, "topics", clientId, userId) : null;
+    if (clientId && replayed) {
+      return { ok: true, data: { id: clientId }, updatedAt: replayed };
+    }
     const { data: existingTopics } = await supabase
       .from("topics")
       .select("id, name")
@@ -370,8 +558,8 @@ export async function createTopicAction(
 
     const { data, error } = await supabase
       .from("topics")
-      .insert({ ...parsed.data, user_id: userId })
-      .select("id")
+      .insert({ ...parsed.data, user_id: userId, ...(clientId ? { id: clientId } : {}) })
+      .select("id, updated_at")
       .single();
 
     if (error) {
@@ -381,7 +569,7 @@ export async function createTopicAction(
       };
     }
     revalidatePath(`/subjects/${parsed.data.subject_id}`);
-    return { ok: true, data: { id: data.id } };
+    return { ok: true, data: { id: data.id }, updatedAt: data.updated_at as string };
   } catch (err) {
     return {
       ok: false,
@@ -392,7 +580,8 @@ export async function createTopicAction(
 
 export async function updateTopicAction(
   id: string,
-  input: unknown
+  input: unknown,
+  options?: GuardedWriteOptions
 ): Promise<ActionResult> {
   try {
     const { userId } = await requireWorkspaceUser();
@@ -425,15 +614,19 @@ export async function updateTopicAction(
       };
     }
 
-    const { error } = await supabase
-      .from("topics")
-      .update({
+    const { error, conflict, updatedAt } = await updateOwnedRow(
+      supabase,
+      "topics",
+      validId.data,
+      userId,
+      {
         subject_id: parsed.data.subject_id,
         name: parsed.data.name,
         description: parsed.data.description,
-      })
-      .eq("id", validId.data)
-      .eq("user_id", userId);
+      },
+      options
+    );
+    if (conflict) return conflictResult(conflict);
 
     if (error) {
       return {
@@ -442,7 +635,7 @@ export async function updateTopicAction(
       };
     }
     revalidatePath(`/subjects/${parsed.data.subject_id}`);
-    return { ok: true, data: undefined };
+    return { ok: true, data: undefined, updatedAt };
   } catch (err) {
     return {
       ok: false,
@@ -451,18 +644,24 @@ export async function updateTopicAction(
   }
 }
 
-export async function deleteTopicAction(id: string): Promise<ActionResult> {
+export async function deleteTopicAction(
+  id: string,
+  options?: GuardedWriteOptions
+): Promise<ActionResult> {
   try {
     const { userId } = await requireWorkspaceUser();
     const validId = uuidSchema.safeParse(id);
     if (!validId.success) return { ok: false, error: "Invalid topic ID." };
 
     const supabase = await createServerSupabaseClient();
-    const { error } = await supabase
-      .from("topics")
-      .delete()
-      .eq("id", validId.data)
-      .eq("user_id", userId);
+    const { error, conflict } = await deleteOwnedRow(
+      supabase,
+      "topics",
+      validId.data,
+      userId,
+      options
+    );
+    if (conflict) return conflictResult(conflict);
 
     if (error) {
       return {
@@ -485,7 +684,8 @@ export async function deleteTopicAction(id: string): Promise<ActionResult> {
 // ============================================================================
 
 export async function createReviewerAction(
-  input: unknown
+  input: unknown,
+  options?: CreateWriteOptions
 ): Promise<ActionResult<{ id: string }>> {
   try {
     const { userId } = await requireWorkspaceUser();
@@ -494,7 +694,16 @@ export async function createReviewerAction(
       return { ok: false, error: formatZodError(parsed.error.issues) };
     }
 
+    const clientId = parseClientId(options);
+    if (clientId === false) return { ok: false, error: "Invalid reviewer ID." };
+
     const supabase = await createServerSupabaseClient();
+
+    // A replayed offline create that already reached the server succeeds again.
+    const replayed = clientId ? await rowVersion(supabase, "reviewers", clientId, userId) : null;
+    if (clientId && replayed) {
+      return { ok: true, data: { id: clientId }, updatedAt: replayed };
+    }
     const { data: existingReviewers } = await supabase
       .from("reviewers")
       .select("id, title")
@@ -516,8 +725,8 @@ export async function createReviewerAction(
 
     const { data, error } = await supabase
       .from("reviewers")
-      .insert({ ...parsed.data, user_id: userId })
-      .select("id")
+      .insert({ ...parsed.data, user_id: userId, ...(clientId ? { id: clientId } : {}) })
+      .select("id, updated_at")
       .single();
 
     if (error) {
@@ -527,7 +736,7 @@ export async function createReviewerAction(
       };
     }
     revalidatePath("/reviewers");
-    return { ok: true, data: { id: data.id } };
+    return { ok: true, data: { id: data.id }, updatedAt: data.updated_at as string };
   } catch (err) {
     return {
       ok: false,
@@ -538,7 +747,8 @@ export async function createReviewerAction(
 
 export async function updateReviewerAction(
   id: string,
-  input: unknown
+  input: unknown,
+  options?: GuardedWriteOptions
 ): Promise<ActionResult> {
   try {
     const { userId } = await requireWorkspaceUser();
@@ -571,11 +781,15 @@ export async function updateReviewerAction(
       };
     }
 
-    const { error } = await supabase
-      .from("reviewers")
-      .update(parsed.data)
-      .eq("id", validId.data)
-      .eq("user_id", userId);
+    const { error, conflict, updatedAt } = await updateOwnedRow(
+      supabase,
+      "reviewers",
+      validId.data,
+      userId,
+      parsed.data,
+      options
+    );
+    if (conflict) return conflictResult(conflict);
 
     if (error) {
       return {
@@ -585,7 +799,7 @@ export async function updateReviewerAction(
     }
     revalidatePath("/reviewers");
     revalidatePath(`/reviewers/${validId.data}`);
-    return { ok: true, data: undefined };
+    return { ok: true, data: undefined, updatedAt };
   } catch (err) {
     return {
       ok: false,
@@ -594,18 +808,24 @@ export async function updateReviewerAction(
   }
 }
 
-export async function deleteReviewerAction(id: string): Promise<ActionResult> {
+export async function deleteReviewerAction(
+  id: string,
+  options?: GuardedWriteOptions
+): Promise<ActionResult> {
   try {
     const { userId } = await requireWorkspaceUser();
     const validId = uuidSchema.safeParse(id);
     if (!validId.success) return { ok: false, error: "Invalid reviewer ID." };
 
     const supabase = await createServerSupabaseClient();
-    const { error } = await supabase
-      .from("reviewers")
-      .delete()
-      .eq("id", validId.data)
-      .eq("user_id", userId);
+    const { error, conflict } = await deleteOwnedRow(
+      supabase,
+      "reviewers",
+      validId.data,
+      userId,
+      options
+    );
+    if (conflict) return conflictResult(conflict);
 
     if (error) {
       return {
@@ -628,7 +848,8 @@ export async function deleteReviewerAction(id: string): Promise<ActionResult> {
 // ============================================================================
 
 export async function createQuestionAction(
-  input: unknown
+  input: unknown,
+  options?: CreateWriteOptions
 ): Promise<ActionResult<{ id: string }>> {
   try {
     const { userId } = await requireWorkspaceUser();
@@ -636,6 +857,9 @@ export async function createQuestionAction(
     if (!parsed.success) {
       return { ok: false, error: formatZodError(parsed.error.issues) };
     }
+
+    const clientId = parseClientId(options);
+    if (clientId === false) return { ok: false, error: "Invalid question ID." };
 
     if (parsed.data.type === "multiple_choice") {
       const dupChoice = findDuplicateChoiceText(parsed.data.choices);
@@ -648,6 +872,7 @@ export async function createQuestionAction(
     }
 
     const row = {
+      ...(clientId ? { id: clientId } : {}),
       user_id: userId,
       topic_id: parsed.data.topic_id,
       type: parsed.data.type,
@@ -661,6 +886,12 @@ export async function createQuestionAction(
     };
 
     const supabase = await createServerSupabaseClient();
+
+    // A replayed offline create that already reached the server succeeds again.
+    const replayed = clientId ? await rowVersion(supabase, "questions", clientId, userId) : null;
+    if (clientId && replayed) {
+      return { ok: true, data: { id: clientId }, updatedAt: replayed };
+    }
     const { data: existingQuestions } = await supabase
       .from("questions")
       .select("id, type, question")
@@ -683,7 +914,7 @@ export async function createQuestionAction(
     const { data, error } = await supabase
       .from("questions")
       .insert(row)
-      .select("id")
+      .select("id, updated_at")
       .single();
 
     if (error) {
@@ -692,7 +923,7 @@ export async function createQuestionAction(
         error: getFriendlyErrorMessage(error.message, "Failed to add question."),
       };
     }
-    return { ok: true, data: { id: data.id } };
+    return { ok: true, data: { id: data.id }, updatedAt: data.updated_at as string };
   } catch (err) {
     return {
       ok: false,
@@ -703,7 +934,8 @@ export async function createQuestionAction(
 
 export async function updateQuestionAction(
   id: string,
-  input: unknown
+  input: unknown,
+  options?: GuardedWriteOptions
 ): Promise<ActionResult> {
   try {
     const { userId } = await requireWorkspaceUser();
@@ -759,11 +991,15 @@ export async function updateQuestionAction(
       };
     }
 
-    const { error } = await supabase
-      .from("questions")
-      .update(row)
-      .eq("id", validId.data)
-      .eq("user_id", userId);
+    const { error, conflict, updatedAt } = await updateOwnedRow(
+      supabase,
+      "questions",
+      validId.data,
+      userId,
+      row,
+      options
+    );
+    if (conflict) return conflictResult(conflict);
 
     if (error) {
       return {
@@ -771,7 +1007,7 @@ export async function updateQuestionAction(
         error: getFriendlyErrorMessage(error.message, "Failed to update question."),
       };
     }
-    return { ok: true, data: undefined };
+    return { ok: true, data: undefined, updatedAt };
   } catch (err) {
     return {
       ok: false,
@@ -828,7 +1064,7 @@ export async function duplicateQuestionAction(
         explanation_json: source.explanation_json,
         tags: source.tags ?? [],
       })
-      .select("id")
+      .select("id, updated_at")
       .single();
 
     if (insertError) {
@@ -840,7 +1076,7 @@ export async function duplicateQuestionAction(
         ),
       };
     }
-    return { ok: true, data: { id: inserted.id } };
+    return { ok: true, data: { id: inserted.id }, updatedAt: inserted.updated_at as string };
   } catch (err) {
     return {
       ok: false,
@@ -849,18 +1085,24 @@ export async function duplicateQuestionAction(
   }
 }
 
-export async function deleteQuestionAction(id: string): Promise<ActionResult> {
+export async function deleteQuestionAction(
+  id: string,
+  options?: GuardedWriteOptions
+): Promise<ActionResult> {
   try {
     const { userId } = await requireWorkspaceUser();
     const validId = uuidSchema.safeParse(id);
     if (!validId.success) return { ok: false, error: "Invalid question ID." };
 
     const supabase = await createServerSupabaseClient();
-    const { error } = await supabase
-      .from("questions")
-      .delete()
-      .eq("id", validId.data)
-      .eq("user_id", userId);
+    const { error, conflict } = await deleteOwnedRow(
+      supabase,
+      "questions",
+      validId.data,
+      userId,
+      options
+    );
+    if (conflict) return conflictResult(conflict);
 
     if (error) {
       return {
@@ -1012,7 +1254,8 @@ export async function bulkImportQuestionsAction(
 // ============================================================================
 
 export async function createFlashcardAction(
-  input: unknown
+  input: unknown,
+  options?: CreateWriteOptions
 ): Promise<ActionResult<{ id: string }>> {
   try {
     const { userId } = await requireWorkspaceUser();
@@ -1021,7 +1264,11 @@ export async function createFlashcardAction(
       return { ok: false, error: formatZodError(parsed.error.issues) };
     }
 
+    const clientId = parseClientId(options);
+    if (clientId === false) return { ok: false, error: "Invalid flashcard ID." };
+
     const row = {
+      ...(clientId ? { id: clientId } : {}),
       user_id: userId,
       topic_id: parsed.data.topic_id,
       type: parsed.data.type,
@@ -1035,6 +1282,12 @@ export async function createFlashcardAction(
     };
 
     const supabase = await createServerSupabaseClient();
+
+    // A replayed offline create that already reached the server succeeds again.
+    const replayed = clientId ? await rowVersion(supabase, "questions", clientId, userId) : null;
+    if (clientId && replayed) {
+      return { ok: true, data: { id: clientId }, updatedAt: replayed };
+    }
     const { data: existingCards } = await supabase
       .from("questions")
       .select("id, type, question, question_json, answer")
@@ -1068,7 +1321,7 @@ export async function createFlashcardAction(
     const { data, error } = await supabase
       .from("questions")
       .insert(row)
-      .select("id")
+      .select("id, updated_at")
       .single();
 
     if (error) {
@@ -1078,7 +1331,7 @@ export async function createFlashcardAction(
       };
     }
     revalidatePath("/flashcards");
-    return { ok: true, data: { id: data.id } };
+    return { ok: true, data: { id: data.id }, updatedAt: data.updated_at as string };
   } catch (err) {
     return {
       ok: false,
@@ -1089,7 +1342,8 @@ export async function createFlashcardAction(
 
 export async function updateFlashcardAction(
   id: string,
-  input: unknown
+  input: unknown,
+  options?: GuardedWriteOptions
 ): Promise<ActionResult> {
   try {
     const { userId } = await requireWorkspaceUser();
@@ -1145,11 +1399,15 @@ export async function updateFlashcardAction(
       };
     }
 
-    const { error } = await supabase
-      .from("questions")
-      .update(row)
-      .eq("id", validId.data)
-      .eq("user_id", userId);
+    const { error, conflict, updatedAt } = await updateOwnedRow(
+      supabase,
+      "questions",
+      validId.data,
+      userId,
+      row,
+      options
+    );
+    if (conflict) return conflictResult(conflict);
 
     if (error) {
       return {
@@ -1158,7 +1416,7 @@ export async function updateFlashcardAction(
       };
     }
     revalidatePath("/flashcards");
-    return { ok: true, data: undefined };
+    return { ok: true, data: undefined, updatedAt };
   } catch (err) {
     return {
       ok: false,

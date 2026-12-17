@@ -3,7 +3,7 @@
 import * as React from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useRouteParams } from "@/hooks/use-route-params";
 import {
   Copy,
   Plus,
@@ -27,7 +27,7 @@ import {
   bulkDeleteQuestionsAction,
   deleteQuestionAction,
   duplicateQuestionAction,
-} from "@/features/study/actions";
+} from "@/lib/offline/study-mutations";
 import {
   invalidateCachedTopicQuestions,
   invalidateCatalogCache,
@@ -69,6 +69,10 @@ import {
 import { cn } from "@/lib/utils";
 import { stripExplanationSource } from "@/lib/study/explanation";
 
+/** Ids come from the address, also for pages opened offline (see the hook). */
+const ROUTE_PATTERN = /^\/subjects\/([^/]+)\/topics\/([^/]+)$/;
+const ROUTE_PARAMS = ["subjectId", "topicId"] as const;
+
 const QuestionFormDialog = dynamic(
   () =>
     import("@/components/questions/question-form-dialog").then(
@@ -86,7 +90,10 @@ const BulkImportDialog = dynamic(
 );
 
 export default function TopicQuestionBankPage() {
-  const params = useParams<{ subjectId: string; topicId: string }>();
+  const params = useRouteParams<{ subjectId: string; topicId: string }>(
+    ROUTE_PATTERN,
+    ROUTE_PARAMS
+  );
   const {
     userId,
     catalog,
@@ -255,7 +262,9 @@ export default function TopicQuestionBankPage() {
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;
-    const res = await deleteQuestionAction(deleteTarget.id);
+    const res = await deleteQuestionAction(deleteTarget.id, {
+      baseUpdatedAt: deleteTarget.updated_at,
+    });
     if (!res.ok) {
       return res;
     }

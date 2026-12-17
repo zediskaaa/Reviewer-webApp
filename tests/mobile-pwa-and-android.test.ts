@@ -153,7 +153,7 @@ describe("PWA Manifest, Service Worker & Mobile Icon Assets", () => {
     ).toBe(true);
   });
 
-  it("enforces strict static-only Service Worker caching (never caches /api, /auth, or RSC payloads)", () => {
+  it("keeps Service Worker caching to bundles and workspace pages (never /api, /auth, RSC payloads or redirects)", () => {
     const sw = readRepoFile("public/sw.js");
     expect(sw).toContain('pathname.startsWith("/api/")');
     expect(sw).toContain('pathname.startsWith("/auth/")');
@@ -162,8 +162,10 @@ describe("PWA Manifest, Service Worker & Mobile Icon Assets", () => {
     expect(sw).toContain("CLEAR_RUNTIME_CACHES");
     expect(sw).toContain('"/offline"');
     expect(sw).toContain('"/icons/folionz-splash-logo.png"');
-    // Only caches immutable Next.js static bundles and public brand assets
+    // Immutable Next.js bundles, brand assets, and the signed-in workspace pages
     expect(sw).toContain('pathname.startsWith("/_next/static/")');
+    expect(sw).toContain("function isOfflinePagePath");
+    expect(sw).toContain("response.redirected");
   });
 });
 
@@ -202,7 +204,7 @@ describe("Android Capacitor project hardening & Play Store compliance invariants
     expect(mobileOffline).toContain("Unable to reach Folionz");
     expect(pwaOffline).not.toContain("BrandMark");
     expect(pwaOffline).not.toMatch(/<img\b/i);
-    expect(pwaOffline).toContain("Unable to reach Folionz");
+    expect(pwaOffline).toContain("This page isn&apos;t saved yet");
   });
 
   it("targets Android 16 (API 36), minSdk 24, minimal permissions, no cleartext, no backup, and BuildConfig.DEBUG guard", () => {

@@ -47,9 +47,10 @@ export async function clearServiceWorkerCaches(): Promise<void> {
 }
 
 /**
- * Registers the production service worker cleanly (skipping local dev & native
- * Capacitor shells) and surfaces a non-intrusive update prompt whenever a new
- * deployment is ready, without ever force-reloading over unsaved work.
+ * Registers the production service worker (in browsers and the Android app, so
+ * saved pages open offline; skipped in local dev) and surfaces a non-intrusive
+ * update prompt whenever a new deployment is ready, without ever
+ * force-reloading over unsaved work.
  */
 export function PwaRuntime() {
   const [waitingWorker, setWaitingWorker] =
@@ -62,18 +63,12 @@ export function PwaRuntime() {
     if (typeof window === "undefined") return;
     if (!("serviceWorker" in navigator)) return;
 
-    // Never register a web service worker inside the native Capacitor shell or localhost dev
-    const isNativeCapacitor = Boolean(
-      (
-        window as Window & {
-          Capacitor?: { isNativePlatform?: () => boolean };
-        }
-      ).Capacitor?.isNativePlatform?.()
-    );
+    // Registered in browsers, the installed PWA and the Android app alike, so
+    // saved pages open offline everywhere. Skipped in local dev.
     const isLocalhost =
       window.location.hostname === "localhost" ||
       window.location.hostname === "127.0.0.1";
-    if (isNativeCapacitor || (process.env.NODE_ENV !== "production" && isLocalhost)) {
+    if (process.env.NODE_ENV !== "production" && isLocalhost) {
       return;
     }
 

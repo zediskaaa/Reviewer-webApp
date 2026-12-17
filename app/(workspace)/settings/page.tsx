@@ -62,6 +62,7 @@ import { notifyError, notifySuccess } from "@/lib/ui/toast";
 import { extractElementOrigin } from "@/lib/ui/motion";
 import { playSound } from "@/lib/audio/sound-engine";
 import { SoundSettingsCard } from "@/components/settings/sound-settings-card";
+import { OfflineAccessCard } from "@/components/settings/offline-access-card";
 import type {
   LocalStudyExportPayload,
   QuizPreferences,
@@ -160,11 +161,12 @@ export default function SettingsPage() {
     const [stats, imgCache, usageRes] = await Promise.all([
       getCacheStats(userId),
       getImageCacheStats(userId),
-      getMyStorageUsageAction(),
+      // Needs the server; offline the local numbers still show.
+      getMyStorageUsageAction().catch(() => null),
     ]);
     setCacheStats(stats);
     setImageCacheStats(imgCache);
-    if (usageRes.ok && usageRes.data) {
+    if (usageRes?.ok && usageRes.data) {
       setStorageUsage(usageRes.data);
     }
   }, [userId]);
@@ -174,12 +176,12 @@ export default function SettingsPage() {
     void Promise.all([
       getCacheStats(userId),
       getImageCacheStats(userId),
-      getMyStorageUsageAction(),
+      getMyStorageUsageAction().catch(() => null),
     ]).then(([stats, imgCache, usageRes]) => {
       if (cancelled) return;
       setCacheStats(stats);
       setImageCacheStats(imgCache);
-      if (usageRes.ok && usageRes.data) {
+      if (usageRes?.ok && usageRes.data) {
         setStorageUsage(usageRes.data);
       }
     });
@@ -827,7 +829,7 @@ export default function SettingsPage() {
         open={activeSheet === "cache"}
         onOpenChange={(open) => setActiveSheet(open ? "cache" : null)}
         title="Cache & device storage"
-        description="Manage offline cached notes, question banks, and local browser state."
+        description="Download your reviewers for offline study and manage what is saved on this device."
         size="md"
       >
         <div className="space-y-5">
@@ -863,6 +865,8 @@ export default function SettingsPage() {
               <Skeleton className="h-[68px] rounded-[14px]" />
             </div>
           )}
+
+          <OfflineAccessCard onDownloaded={() => void loadStats()} />
 
           <div className="flex flex-col gap-2.5 border-t border-border pt-4">
             <Button

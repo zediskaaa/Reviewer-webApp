@@ -5,6 +5,9 @@ import { loadCatalog, type CatalogLoadResult } from "@/lib/cache/repository";
 import { clearAllContentCache } from "@/lib/cache/indexed-db";
 import { revokeAllStudyImageObjectUrls } from "@/lib/images/storage";
 import { clearServiceWorkerCaches } from "@/components/pwa/pwa-runtime";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { clearOutbox, countOutbox } from "@/lib/offline/outbox";
+import { forgetServerVersions } from "@/lib/offline/study-mutations";
 import { useAuthSessionPersistence } from "@/hooks/use-auth-session-persistence";
 import { getSoundPreferences, STUDY_STORE_EVENT } from "@/lib/storage/local-store";
 import { soundEngine } from "@/lib/audio/sound-engine";
@@ -32,6 +35,8 @@ interface WorkspaceAuthContextValue {
   userId: string;
   legalConsent: LegalConsentRecord | null;
   signOutClientCleanup: () => Promise<void>;
+  /** Resolves false when the user keeps unsynced offline edits by not signing out. */
+  confirmSignOut: () => Promise<boolean>;
 }
 
 interface CatalogDerived {
@@ -166,11 +171,30 @@ export function WorkspaceProvider({
   const signOutClientCleanup = React.useCallback(async () => {
     soundEngine.stopAll();
     revokeAllStudyImageObjectUrls();
+    forgetServerVersions();
     await Promise.allSettled([
       clearAllContentCache(),
       clearServiceWorkerCaches(),
+      clearOutbox(userId),
     ]);
-  }, []);
+  }, [userId]);
+
+  // Signing out deletes offline edits that never reached the server, so ask first.
+  const [unsyncedPrompt, setUnsyncedPrompt] = React.useState<{
+    count: number;
+    resolve: (proceed: boolean) => void;
+  } | null>(null);
+
+  const confirmSignOut = React.useCallback(async () => {
+    const count = await countOutbox(userId).catch(() => 0);
+    if (count === 0) return true;
+    return new Promise<boolean>((resolve) => setUnsyncedPrompt({ count, resolve }));
+  }, [userId]);
+
+  const settleUnsyncedPrompt = (proceed: boolean) => {
+    unsyncedPrompt?.resolve(proceed);
+    setUnsyncedPrompt(null);
+  };
 
   // Synchronize user-scoped Sound & Feedback preferences + browser audio lifecycle
   React.useEffect(() => {
@@ -280,8 +304,8 @@ export function WorkspaceProvider({
   }, [catalog]);
 
   const authValue = React.useMemo(
-    () => ({ userId, legalConsent, signOutClientCleanup }),
-    [userId, legalConsent, signOutClientCleanup]
+    () => ({ userId, legalConsent, signOutClientCleanup, confirmSignOut }),
+    [userId, legalConsent, signOutClientCleanup, confirmSignOut]
   );
 
   const catalogValue = React.useMemo<CatalogContextValue>(
@@ -322,6 +346,22 @@ export function WorkspaceProvider({
         <HeaderActionContext.Provider value={headerValue}>
           <FloatingDockContext.Provider value={dockValue}>
             {children}
+            <ConfirmDialog
+              open={unsyncedPrompt !== null}
+              onOpenChange={(open) => {
+                if (!open) settleUnsyncedPrompt(false);
+              }}
+              tone="warning"
+              title="Sign out with unsynced edits?"
+              description={
+                unsyncedPrompt
+                  ? `${unsyncedPrompt.count} ${unsyncedPrompt.count === 1 ? "edit you made offline hasn't" : "edits you made offline haven't"} reached your account yet. Signing out deletes ${unsyncedPrompt.count === 1 ? "it" : "them"} from this device. Connect to the internet first to keep ${unsyncedPrompt.count === 1 ? "it" : "them"}.`
+                  : ""
+              }
+              confirmLabel="Sign out anyway"
+              cancelLabel="Stay signed in"
+              onConfirm={() => settleUnsyncedPrompt(true)}
+            />
           </FloatingDockContext.Provider>
         </HeaderActionContext.Provider>
       </CatalogContext.Provider>
