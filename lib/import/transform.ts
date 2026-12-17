@@ -80,17 +80,12 @@ export function extractValidDistinctDistractors(
 
 export function formatCombinedExplanation(
   explanation: string,
-  sourceReference: string
+  _sourceReference: string
 ): string | null {
-  const parts: string[] = [];
+  // Source / page references are intentionally not stored in the explanation.
   const cleanExp = explanation.trim();
-  const cleanSource = sourceReference.trim();
-
-  if (cleanExp) parts.push(cleanExp);
-  if (cleanSource) parts.push(`Source: ${cleanSource}`);
-
-  if (parts.length === 0) return null;
-  return parts.join("\n\n").slice(0, MAX_EXPLANATION_TEXT_LEN + 300);
+  if (!cleanExp) return null;
+  return cleanExp.slice(0, MAX_EXPLANATION_TEXT_LEN + 300);
 }
 
 /**

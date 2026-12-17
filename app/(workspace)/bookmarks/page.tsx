@@ -49,6 +49,7 @@ import {
   PRIMARY_ACTION_BUTTON_CLASS,
 } from "@/components/layout/page-header";
 import { cn, formatRelativeDate } from "@/lib/utils";
+import { stripExplanationSource } from "@/lib/study/explanation";
 
 export default function BookmarksPage() {
   const { userId, catalog, reviewerById, subjectById, topicById } = useCatalog();
@@ -515,9 +516,9 @@ export default function BookmarksPage() {
                               {formatCorrectAnswer(question)}
                             </span>
                           </div>
-                          {question.explanation ? (
+                          {stripExplanationSource(question.explanation) ? (
                             <p className="text-sm text-muted-foreground leading-relaxed break-words">
-                              {question.explanation}
+                              {stripExplanationSource(question.explanation)}
                             </p>
                           ) : null}
                         </>

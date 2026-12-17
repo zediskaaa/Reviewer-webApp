@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { scrollElementIntoViewSmart } from "@/lib/ui/smart-scroll";
+import { prefersReducedMotion } from "@/lib/ui/motion";
 
 interface QuestionInputProps {
   question: QuestionRecord;
@@ -23,6 +24,26 @@ interface QuestionInputProps {
   disabled?: boolean;
   feedback?: QuestionCheckResult | null;
   smartAutoScroll?: boolean;
+  /**
+   * Multiple choice only: once provided, the other options fade away, the correct
+   * option rises to the top (followed by the learner's wrong pick, if any) and this
+   * panel settles directly beneath them.
+   */
+  promotedFeedback?: React.ReactNode;
+}
+
+// Unrelated options fade out in place the moment feedback appears, then the
+// correct option (and wrong pick) rise and the faded options collapse.
+const FADE_OTHERS_MS = 200;
+const PROMOTE_DURATION_MS = 560;
+const COLLAPSE_DURATION_MS = 460;
+const PROMOTE_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
+const FEEDBACK_SLOT_KEY = "__promoted-feedback__";
+
+interface ChoiceLayoutSnapshot {
+  questionId: string;
+  promoted: boolean;
+  tops: Map<string, number>;
 }
 
 const OPTION_LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H"];
@@ -34,7 +55,112 @@ export function QuestionInput({
   disabled = false,
   feedback = null,
   smartAutoScroll = true,
+  promotedFeedback,
 }: QuestionInputProps) {
+  // ---- Multiple choice: lift the correct option to the top (FLIP animation) ----
+  const hasPromotedFeedback =
+    question.type === "multiple_choice" &&
+    promotedFeedback !== undefined &&
+    promotedFeedback !== null;
+
+  // Stages: 0 = no feedback, 1 = unrelated options fading, 2 = settled.
+  // Freshly checked answers start fading immediately; revisits start settled.
+  const [promoteTrack, setPromoteTrack] = React.useState({
+    questionId: question.id,
+    hadFeedback: hasPromotedFeedback,
+    stage: hasPromotedFeedback ? 2 : 0,
+  });
+  if (promoteTrack.questionId !== question.id) {
+    setPromoteTrack({
+      questionId: question.id,
+      hadFeedback: hasPromotedFeedback,
+      stage: hasPromotedFeedback ? 2 : 0,
+    });
+  } else if (promoteTrack.hadFeedback !== hasPromotedFeedback) {
+    setPromoteTrack({
+      questionId: question.id,
+      hadFeedback: hasPromotedFeedback,
+      stage: hasPromotedFeedback ? 1 : 0,
+    });
+  }
+  const promoteStage =
+    promoteTrack.questionId === question.id ? promoteTrack.stage : 0;
+  const isFadingOthers = hasPromotedFeedback && promoteStage >= 1;
+  const isPromoted = hasPromotedFeedback && promoteStage >= 2;
+
+  React.useEffect(() => {
+    if (!hasPromotedFeedback || promoteStage !== 1) return;
+    const timer = window.setTimeout(() => {
+      setPromoteTrack((prev) =>
+        prev.questionId === question.id ? { ...prev, stage: 2 } : prev
+      );
+    }, FADE_OTHERS_MS);
+    return () => window.clearTimeout(timer);
+  }, [hasPromotedFeedback, promoteStage, question.id]);
+
+  const choiceListRef = React.useRef<HTMLDivElement | null>(null);
+  const choiceNodesRef = React.useRef(new Map<string, HTMLElement>());
+  const layoutSnapshotRef = React.useRef<ChoiceLayoutSnapshot | null>(null);
+
+  const registerChoiceNode = React.useCallback(
+    (key: string) => (node: HTMLElement | null) => {
+      if (node) choiceNodesRef.current.set(key, node);
+      else choiceNodesRef.current.delete(key);
+    },
+    []
+  );
+
+  React.useLayoutEffect(() => {
+    const list = choiceListRef.current;
+    if (question.type !== "multiple_choice" || !list) {
+      layoutSnapshotRef.current = null;
+      return;
+    }
+    const listTop = list.getBoundingClientRect().top;
+    const tops = new Map<string, number>();
+    choiceNodesRef.current.forEach((node, key) => {
+      tops.set(key, node.getBoundingClientRect().top - listTop);
+    });
+
+    const prev = layoutSnapshotRef.current;
+    if (
+      prev &&
+      prev.questionId === question.id &&
+      prev.promoted !== isPromoted &&
+      !prefersReducedMotion()
+    ) {
+      choiceNodesRef.current.forEach((node, key) => {
+        // Collapsing options are already invisible; only the kept items glide.
+        if (node.dataset.collapsed === "true") return;
+        const before = prev.tops.get(key);
+        const after = tops.get(key);
+        if (before === undefined || after === undefined) return;
+        const delta = before - after;
+        if (Math.abs(delta) < 1) return;
+        const isSlot = key === FEEDBACK_SLOT_KEY;
+        node.animate(
+          [
+            { transform: `translate3d(0, ${delta}px, 0)` },
+            { transform: "translate3d(0, 0, 0)" },
+          ],
+          {
+            duration: PROMOTE_DURATION_MS,
+            // The feedback panel trails slightly so it reads as following the answer.
+            delay: isSlot ? 60 : 0,
+            easing: PROMOTE_EASING,
+            fill: "backwards",
+          }
+        );
+      });
+    }
+
+    layoutSnapshotRef.current = {
+      questionId: question.id,
+      promoted: isPromoted,
+      tops,
+    };
+  });
+
   const mtfCorrectionRef = React.useRef<HTMLDivElement | null>(null);
   const mtfIsFalse =
     question.type === "modified_true_or_false" &&
@@ -56,72 +182,181 @@ export function QuestionInput({
     case "multiple_choice": {
       const selectedId =
         value?.type === "multiple_choice" ? value.choiceId : "";
+      const correctChoiceId = question.answer.correctChoiceId;
+      const indexedChoices = question.choices.map((choice, idx) => ({
+        choice,
+        idx,
+      }));
+      const wrongPickId =
+        feedback !== null && selectedId && selectedId !== correctChoiceId
+          ? selectedId
+          : null;
+      const isKeptChoice = (id: string) =>
+        id === correctChoiceId || id === wrongPickId;
+      // Visual order once settled: correct, wrong pick, feedback, then the rest.
+      // CSS `order` is used so DOM nodes never move (keeps animations intact).
+      const settledOrder = (id: string, originalIdx: number) =>
+        id === correctChoiceId ? 0 : id === wrongPickId ? 1 : 10 + originalIdx;
+      const entries: Array<{
+        key: string;
+        node: React.ReactNode;
+        order: number;
+        fading: boolean;
+        collapsed: boolean;
+      }> = [];
 
-      return (
-        <div role="radiogroup" aria-label="Answer choices" className="space-y-2.5">
-          {question.choices.map((choice, idx) => {
-            const isSelected = selectedId === choice.id;
-            const isCorrectChoice =
-              feedback !== null && choice.id === question.answer.correctChoiceId;
-            const isWrongSelected =
-              feedback !== null && isSelected && !isCorrectChoice;
+      indexedChoices.forEach(({ choice, idx }) => {
+        const isSelected = selectedId === choice.id;
+        const isCorrectChoice =
+          feedback !== null && choice.id === question.answer.correctChoiceId;
+        const isWrongSelected =
+          feedback !== null && isSelected && !isCorrectChoice;
+        // Spell out which option is which so "correct" vs. "picked" never look alike.
+        const choiceLabel = isCorrectChoice
+          ? isSelected
+            ? "Your answer · Correct"
+            : "Correct answer"
+          : isWrongSelected
+            ? "Your answer"
+            : null;
 
-            return (
-              <button
-                key={choice.id}
-                type="button"
-                role="radio"
-                aria-checked={isSelected}
-                disabled={disabled}
-                onClick={() =>
-                  onChange({ type: "multiple_choice", choiceId: choice.id })
-                }
+        const button = (
+          <button
+            type="button"
+            role="radio"
+            aria-checked={isSelected}
+            disabled={disabled}
+            onClick={() =>
+              onChange({ type: "multiple_choice", choiceId: choice.id })
+            }
+            className={cn(
+              "flex w-full items-center gap-3.5 rounded-[16px] border p-4 text-left transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99] disabled:active:scale-100 min-h-[52px] cursor-pointer disabled:cursor-default",
+              isCorrectChoice
+                ? "border-success bg-success-soft text-foreground"
+                : isWrongSelected
+                  ? "folio-feedback-shake border-dashed border-destructive/70 bg-transparent text-muted-foreground"
+                  : isSelected
+                    ? "border-brand bg-brand-soft/60 text-foreground"
+                    : cn(
+                        "border-border bg-card text-foreground",
+                        !disabled &&
+                          "hover:border-border-strong hover:bg-surface-subtle"
+                      )
+            )}
+          >
+            <span
+              className={cn(
+                "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold border transition-[color,background-color,border-color,transform] duration-150",
+                isCorrectChoice
+                  ? "border-success bg-success text-white"
+                  : isWrongSelected
+                    ? "border-destructive/70 bg-transparent text-destructive-text"
+                    : isSelected
+                      ? "border-brand bg-brand text-brand-foreground"
+                      : "border-border bg-surface-subtle text-muted-foreground"
+              )}
+            >
+              {OPTION_LETTERS[idx] ?? idx + 1}
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span
                 className={cn(
-                  "flex w-full items-center gap-3.5 rounded-[16px] border p-4 text-left transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99] disabled:active:scale-100 min-h-[52px] cursor-pointer disabled:cursor-default",
-                  isCorrectChoice
-                    ? "border-success bg-success-soft text-foreground"
-                    : isWrongSelected
-                      ? "folio-feedback-shake border-destructive bg-destructive-soft text-foreground"
-                      : isSelected
-                        ? "border-brand bg-brand-soft/60 text-foreground"
-                        : cn(
-                            "border-border bg-card text-foreground",
-                            !disabled &&
-                              "hover:border-border-strong hover:bg-surface-subtle"
-                          )
+                  "text-sm sm:text-[15px] leading-relaxed",
+                  isWrongSelected &&
+                    "line-through decoration-destructive/70 decoration-[1.5px]"
                 )}
               >
+                {choice.text}
+              </span>
+              {choiceLabel ? (
                 <span
                   className={cn(
-                    "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold border transition-[color,background-color,border-color,transform] duration-150",
+                    "text-[10.5px] font-semibold uppercase tracking-[0.06em]",
                     isCorrectChoice
-                      ? "border-success bg-success text-white"
-                      : isWrongSelected
-                        ? "border-destructive bg-destructive text-white"
-                        : isSelected
-                          ? "border-brand bg-brand text-brand-foreground"
-                          : "border-border bg-surface-subtle text-muted-foreground"
+                      ? "text-success-text"
+                      : "text-destructive-text"
                   )}
                 >
-                  {OPTION_LETTERS[idx] ?? idx + 1}
+                  {choiceLabel}
                 </span>
-                <span className="flex-1 text-sm sm:text-[15px] leading-relaxed">
-                  {choice.text}
-                </span>
-                {isCorrectChoice ? (
-                  <CheckCircle2
-                    className="folio-icon-pop h-5 w-5 shrink-0 text-success"
-                    aria-label="Correct option"
-                  />
-                ) : isWrongSelected ? (
-                  <XCircle
-                    className="folio-icon-pop h-5 w-5 shrink-0 text-destructive"
-                    aria-label="Incorrect selection"
-                  />
-                ) : null}
-              </button>
-            );
-          })}
+              ) : null}
+            </span>
+            {isCorrectChoice ? (
+              <CheckCircle2
+                className="folio-icon-pop h-5 w-5 shrink-0 text-success"
+                aria-label="Correct option"
+              />
+            ) : isWrongSelected ? (
+              <XCircle
+                className="folio-icon-pop h-5 w-5 shrink-0 text-destructive"
+                aria-label="Incorrect selection"
+              />
+            ) : null}
+          </button>
+        );
+
+        const hidden = !isKeptChoice(choice.id);
+        entries.push({
+          key: choice.id,
+          node: button,
+          order: isPromoted ? settledOrder(choice.id, idx) : idx,
+          fading: isFadingOthers && hidden,
+          collapsed: isPromoted && hidden,
+        });
+      });
+      if (hasPromotedFeedback) {
+        entries.push({
+          key: FEEDBACK_SLOT_KEY,
+          node: promotedFeedback,
+          order: isPromoted ? 2 : 9,
+          fading: false,
+          collapsed: false,
+        });
+      }
+
+      const firstVisibleKey = [...entries]
+        .filter((entry) => !entry.collapsed)
+        .sort((a, b) => a.order - b.order)[0]?.key;
+
+      return (
+        <div
+          ref={choiceListRef}
+          role="radiogroup"
+          aria-label="Answer choices"
+          className="flex flex-col"
+        >
+          {entries.map((entry) => (
+            <div
+              key={`${question.id}:${entry.key}`}
+              ref={registerChoiceNode(entry.key)}
+              data-collapsed={entry.collapsed ? "true" : undefined}
+              aria-hidden={entry.fading || undefined}
+              inert={entry.fading}
+              style={{
+                order: entry.order,
+                transitionDuration: `${
+                  entry.collapsed ? COLLAPSE_DURATION_MS : FADE_OTHERS_MS
+                }ms`,
+                transitionTimingFunction: PROMOTE_EASING,
+              }}
+              className={cn(
+                "grid motion-reduce:transition-none",
+                entry.collapsed
+                  ? "mt-0 grid-rows-[0fr] opacity-0 transition-[grid-template-rows,margin-top]"
+                  : cn(
+                      "grid-rows-[1fr] transition-opacity",
+                      entry.fading ? "opacity-0" : "opacity-100",
+                      entry.key !== firstVisibleKey && "mt-2.5"
+                    )
+              )}
+            >
+              <div
+                className={cn("min-h-0", entry.collapsed && "overflow-hidden")}
+              >
+                {entry.node}
+              </div>
+            </div>
+          ))}
         </div>
       );
     }

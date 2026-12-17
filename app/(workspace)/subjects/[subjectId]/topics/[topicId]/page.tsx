@@ -67,6 +67,7 @@ import {
   PAGE_STACK_CLASS,
 } from "@/components/layout/page-header";
 import { cn } from "@/lib/utils";
+import { stripExplanationSource } from "@/lib/study/explanation";
 
 const QuestionFormDialog = dynamic(
   () =>
@@ -646,9 +647,9 @@ export default function TopicQuestionBankPage() {
                     </span>
                   </div>
 
-                  {question.explanation ? (
+                  {stripExplanationSource(question.explanation) ? (
                     <p className="text-xs text-muted-foreground leading-relaxed break-words">
-                      {question.explanation}
+                      {stripExplanationSource(question.explanation)}
                     </p>
                   ) : null}
                 </CardContent>

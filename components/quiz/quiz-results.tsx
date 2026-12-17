@@ -26,6 +26,7 @@ import { PAGE_STACK_CLASS } from "@/components/layout/page-header";
 import { notifySuccess } from "@/lib/ui/toast";
 import { MOTION_DURATIONS, prefersReducedMotion } from "@/lib/ui/motion";
 import { cn, formatElapsedDuration } from "@/lib/utils";
+import { stripExplanationSource } from "@/lib/study/explanation";
 
 interface QuizResultsProps {
   report: CompletedQuizReport;
@@ -354,10 +355,10 @@ export function QuizResults({
                     <p className="mb-1 font-medium text-foreground">Explanation</p>
                     <RichTextViewer doc={question.explanation_json} />
                   </div>
-                ) : question.explanation ? (
+                ) : stripExplanationSource(question.explanation) ? (
                   <div className="rounded-[14px] border border-border bg-card px-4 py-3 text-sm text-muted-foreground leading-relaxed">
                     <span className="font-medium text-foreground">Explanation: </span>
-                    {question.explanation}
+                    {stripExplanationSource(question.explanation)}
                   </div>
                 ) : null}
               </CardContent>

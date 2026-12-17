@@ -113,6 +113,7 @@ import { FlashcardStageSkeleton } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IconTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { stripExplanationSource } from "@/lib/study/explanation";
 
 const FlashcardEditorDialog = dynamic(
   () =>
@@ -379,9 +380,9 @@ function QuizQuestionBack({
         <div className="mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm">
           <RichTextViewer doc={question.explanation_json} />
         </div>
-      ) : question.explanation ? (
+      ) : stripExplanationSource(question.explanation) ? (
         <div className="mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm text-muted-foreground leading-relaxed">
-          {question.explanation}
+          {stripExplanationSource(question.explanation)}
         </div>
       ) : null}
     </div>
@@ -1184,9 +1185,9 @@ export function FlashcardStudio() {
         <div className="folio-panel-reveal mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm">
           <RichTextViewer doc={unit.item.explanation_json} />
         </div>
-      ) : unit.item.explanation ? (
+      ) : stripExplanationSource(unit.item.explanation) ? (
         <div className="folio-panel-reveal mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm text-muted-foreground">
-          {unit.item.explanation}
+          {stripExplanationSource(unit.item.explanation)}
         </div>
       ) : null;
 
@@ -1254,9 +1255,9 @@ export function FlashcardStudio() {
             <div className="folio-panel-reveal mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm">
               <RichTextViewer doc={unit.item.explanation_json} />
             </div>
-          ) : revealed && unit.item.explanation ? (
+          ) : revealed && stripExplanationSource(unit.item.explanation) ? (
             <div className="folio-panel-reveal mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm text-muted-foreground">
-              {unit.item.explanation}
+              {stripExplanationSource(unit.item.explanation)}
             </div>
           ) : null}
         </div>
@@ -1296,9 +1297,9 @@ export function FlashcardStudio() {
             <div className="folio-panel-reveal mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm">
               <RichTextViewer doc={unit.item.explanation_json} />
             </div>
-          ) : revealed && unit.item.explanation ? (
+          ) : revealed && stripExplanationSource(unit.item.explanation) ? (
             <div className="folio-panel-reveal mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm text-muted-foreground">
-              {unit.item.explanation}
+              {stripExplanationSource(unit.item.explanation)}
             </div>
           ) : null}
         </div>

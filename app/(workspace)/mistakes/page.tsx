@@ -39,6 +39,7 @@ import {
   PRIMARY_ACTION_BUTTON_CLASS,
 } from "@/components/layout/page-header";
 import { formatRelativeDate } from "@/lib/utils";
+import { stripExplanationSource } from "@/lib/study/explanation";
 
 export default function MistakesPage() {
   const { userId, catalog, subjectById, topicById, topicsBySubject } =
@@ -403,9 +404,9 @@ export default function MistakesPage() {
                           {formatCorrectAnswer(question)}
                         </span>
                       </div>
-                      {question.explanation ? (
+                      {stripExplanationSource(question.explanation) ? (
                         <p className="text-sm text-muted-foreground leading-relaxed break-words">
-                          {question.explanation}
+                          {stripExplanationSource(question.explanation)}
                         </p>
                       ) : null}
                     </>

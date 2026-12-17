@@ -57,6 +57,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { IconTooltip } from "@/components/ui/tooltip";
 import { AdaptiveSheet } from "@/components/ui/adaptive-sheet";
 import { cn, formatDuration, formatElapsedDuration } from "@/lib/utils";
+import { stripExplanationSource } from "@/lib/study/explanation";
 import { resolveDirectionalStep } from "@/lib/ui/motion";
 
 interface QuizPlayerProps {
@@ -533,6 +534,79 @@ export function QuizPlayer({
     </div>
   );
 
+  // Practice Mode Immediate Feedback Panel
+  const feedbackPanel = practiceFeedback ? (
+    <div
+      ref={feedbackRef}
+      role="status"
+      aria-live="polite"
+      className={cn(
+        "rounded-[18px] border p-4 sm:p-5 space-y-2.5",
+        practiceFeedbackTone === "correct"
+          ? "folio-feedback-success folio-panel-reveal border-success/35 bg-success-soft"
+          : practiceFeedbackTone === "partial"
+            ? "folio-panel-reveal border-highlight/40 bg-highlight-soft"
+            : "folio-feedback-shake border-destructive/35 bg-destructive-soft"
+      )}
+    >
+      <div className="flex items-center gap-2 font-semibold text-sm">
+        {practiceFeedbackTone === "correct" ? (
+          <>
+            <CheckCircle2
+              className="folio-icon-pop h-4 w-4 text-success-text"
+              aria-hidden="true"
+            />
+            <span className="text-success-text">Correct</span>
+          </>
+        ) : practiceFeedbackTone === "partial" ? (
+          <>
+            <AlertCircle
+              className="folio-icon-pop h-4 w-4 text-highlight-text"
+              aria-hidden="true"
+            />
+            <span className="text-highlight-text">
+              Partially correct
+            </span>
+          </>
+        ) : (
+          <>
+            <XCircle
+              className="folio-icon-pop h-4 w-4 text-destructive-text"
+              aria-hidden="true"
+            />
+            <span className="text-destructive-text">Incorrect</span>
+          </>
+        )}
+      </div>
+
+      {!practiceFeedback.isCorrect &&
+      currentQuestion.type !== "multiple_choice" ? (
+        <p className="text-sm text-foreground">
+          <span className="font-medium text-muted-foreground">
+            Correct answer:{" "}
+          </span>
+          <span className="font-medium">
+            {practiceFeedback.correctSummary}
+          </span>
+        </p>
+      ) : null}
+
+      {currentQuestion.explanation_json ? (
+        <div className="text-sm text-muted-foreground">
+          <RichTextViewer doc={currentQuestion.explanation_json} />
+        </div>
+      ) : stripExplanationSource(currentQuestion.explanation) ? (
+        <p className="text-sm text-muted-foreground leading-relaxed">
+          {stripExplanationSource(currentQuestion.explanation)}
+        </p>
+      ) : null}
+    </div>
+  ) : null;
+  // Checked multiple-choice answers (right or wrong) lift the correct option to the
+  // top, the feedback panel follows directly beneath it, and other options collapse.
+  const promoteFeedbackUnderChoice =
+    currentQuestion.type === "multiple_choice" && practiceFeedback !== null;
+
   return (
     <div className={cn("mx-auto w-full max-w-[1120px]", PAGE_STACK_CLASS)}>
       {/* Top Progress & Controls Bar */}
@@ -767,7 +841,6 @@ export function QuizPlayer({
                   {QUESTION_TYPE_LABELS[currentQuestion.type]}
                 </Badge>
                 {subject ? <Badge variant="outline">{subject.name}</Badge> : null}
-                {topic ? <Badge variant="outline">{topic.name}</Badge> : null}
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
@@ -826,75 +899,12 @@ export function QuizPlayer({
               disabled={isCheckedInPractice}
               feedback={practiceFeedback}
               smartAutoScroll={smartAutoScrollEnabled}
+              promotedFeedback={
+                promoteFeedbackUnderChoice ? feedbackPanel : undefined
+              }
             />
 
-            {/* Practice Mode Immediate Feedback Panel */}
-            {practiceFeedback ? (
-              <div
-                ref={feedbackRef}
-                role="status"
-                aria-live="polite"
-                className={cn(
-                  "rounded-[18px] border p-4 sm:p-5 space-y-2.5",
-                  practiceFeedbackTone === "correct"
-                    ? "folio-feedback-success folio-panel-reveal border-success/35 bg-success-soft"
-                    : practiceFeedbackTone === "partial"
-                      ? "folio-panel-reveal border-highlight/40 bg-highlight-soft"
-                      : "folio-feedback-shake border-destructive/35 bg-destructive-soft"
-                )}
-              >
-                <div className="flex items-center gap-2 font-semibold text-sm">
-                  {practiceFeedbackTone === "correct" ? (
-                    <>
-                      <CheckCircle2
-                        className="folio-icon-pop h-4 w-4 text-success-text"
-                        aria-hidden="true"
-                      />
-                      <span className="text-success-text">Correct</span>
-                    </>
-                  ) : practiceFeedbackTone === "partial" ? (
-                    <>
-                      <AlertCircle
-                        className="folio-icon-pop h-4 w-4 text-highlight-text"
-                        aria-hidden="true"
-                      />
-                      <span className="text-highlight-text">
-                        Partially correct
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <XCircle
-                        className="folio-icon-pop h-4 w-4 text-destructive-text"
-                        aria-hidden="true"
-                      />
-                      <span className="text-destructive-text">Incorrect</span>
-                    </>
-                  )}
-                </div>
-
-                {!practiceFeedback.isCorrect ? (
-                  <p className="text-sm text-foreground">
-                    <span className="font-medium text-muted-foreground">
-                      Correct answer:{" "}
-                    </span>
-                    <span className="font-medium">
-                      {practiceFeedback.correctSummary}
-                    </span>
-                  </p>
-                ) : null}
-
-                {currentQuestion.explanation_json ? (
-                  <div className="text-sm text-muted-foreground">
-                    <RichTextViewer doc={currentQuestion.explanation_json} />
-                  </div>
-                ) : currentQuestion.explanation ? (
-                  <p className="text-sm text-muted-foreground leading-relaxed">
-                    {currentQuestion.explanation}
-                  </p>
-                ) : null}
-              </div>
-            ) : null}
+            {promoteFeedbackUnderChoice ? null : feedbackPanel}
             </div>
 
             {/* Navigation Footer */}

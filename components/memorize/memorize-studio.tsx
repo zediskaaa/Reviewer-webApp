@@ -96,6 +96,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { SoundMuteToggle } from "@/components/ui/sound-mute-toggle";
 import { cn } from "@/lib/utils";
+import { stripExplanationSource } from "@/lib/study/explanation";
 
 const SEGMENTED_TRACK_CLASS =
   "inline-flex items-center gap-0.5 rounded-full border border-border-strong/75 bg-muted/75 p-[3px] shadow-[inset_0_1px_2px_rgba(17,17,24,0.06)] dark:border-border-strong/60 dark:bg-background/85 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]";
@@ -3905,8 +3906,8 @@ export function MemorizeStudio({
                             </div>
                           ) : null}
 
-                          {compatibility?.isCompactAnswer &&
-                          typeGradingMode !== "self_assess" ? (
+                          {peekOriginal ? null : compatibility?.isCompactAnswer &&
+                            typeGradingMode !== "self_assess" ? (
                             <div className="space-y-1.5">
                               <Input
                                 ref={compactInputRef}
@@ -3992,16 +3993,18 @@ export function MemorizeStudio({
                               {peekOriginal ? "Hide answer" : "Peek answer"}
                             </Button>
 
-                            <Button
-                              type="button"
-                              onClick={handleCheckTypedAnswer}
-                              disabled={!typedInput.trim()}
-                              className="rounded-full px-5"
-                            >
-                              {typeGradingMode === "self_assess"
-                                ? "Compare & self-assess"
-                                : "Check answer"}
-                            </Button>
+                            {peekOriginal ? null : (
+                              <Button
+                                type="button"
+                                onClick={handleCheckTypedAnswer}
+                                disabled={!typedInput.trim()}
+                                className="rounded-full px-5"
+                              >
+                                {typeGradingMode === "self_assess"
+                                  ? "Compare & self-assess"
+                                  : "Check answer"}
+                              </Button>
+                            )}
                           </div>
                         </div>
                       )
@@ -5059,7 +5062,7 @@ export function MemorizeStudio({
             )}
 
             {/* Collapsible Supplementary Explanation (strictly post-reveal / post-evaluation) */}
-            {showPostRevealExplanation && currentItem.explanation ? (
+            {showPostRevealExplanation && stripExplanationSource(currentItem.explanation) ? (
               <div className="border-t border-border/75 pt-3.5">
                 <button
                   type="button"
@@ -5089,13 +5092,8 @@ export function MemorizeStudio({
                 {explanationOpen ? (
                   <div className="mt-2 rounded-[14px] border border-border/70 bg-card px-4 py-3 text-xs sm:text-[13.5px] leading-relaxed text-foreground/90 space-y-1.5">
                     <p className="whitespace-pre-wrap">
-                      {currentItem.explanation}
+                      {stripExplanationSource(currentItem.explanation)}
                     </p>
-                    {currentItem.sourceReference ? (
-                      <p className="pt-1 text-[11px] text-subtle-foreground">
-                        Source: {currentItem.sourceReference}
-                      </p>
-                    ) : null}
                   </div>
                 ) : null}
               </div>
