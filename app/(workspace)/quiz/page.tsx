@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Clock, Play, SlidersHorizontal } from "lucide-react";
+import { ChevronRight, Clock, Play, SlidersHorizontal } from "lucide-react";
 import {
   DeleteIcon,
   PracticeQuizIcon,
@@ -28,6 +28,9 @@ import { evaluateQuizSession, generateQuizSession } from "@/lib/quiz/engine";
 import {
   appendQuizHistory,
   clearQuizHistory,
+  getQuizReport,
+  getQuizReports,
+  saveQuizReport,
   recordMistakes,
   recordQuestionAnswers,
   saveActiveQuizSession,
@@ -764,6 +767,29 @@ function PracticeQuizContent() {
     [userId, setLocalSession]
   );
 
+  // Recent sessions whose full report is saved can be reopened for review.
+  const reviewableReportIds = React.useMemo(
+    () =>
+      study.quizHistory.length === 0
+        ? new Set<string>()
+        : new Set(getQuizReports(userId).map((report) => report.summary.id)),
+    // quizHistory changes whenever a session is saved, which re-reads reports.
+    [userId, study.quizHistory]
+  );
+
+  const handleOpenPastReport = (reportId: string) => {
+    const report = getQuizReport(userId, reportId);
+    if (!report) {
+      notifyError(
+        "Review unavailable",
+        "This session's answers are no longer saved on this device."
+      );
+      return;
+    }
+    playSound("navTap");
+    setCompletedReport(report);
+  };
+
   const handleSubmitQuiz = React.useCallback(
     (
       finalSession: ActiveQuizSession,
@@ -835,6 +861,13 @@ function PracticeQuizContent() {
       }
 
       saveActiveQuizSession(userId, null);
+      // Save the full report after the finished session is cleared (frees space).
+      if (!saveQuizReport(userId, report)) {
+        notifyError(
+          "Couldn't save this quiz for review",
+          "Your browser storage is full, so this session can't be reopened later."
+        );
+      }
       setLocalSession(null);
       setCompletedReport(report);
     },
@@ -1217,11 +1250,28 @@ function PracticeQuizContent() {
                 <ul className="space-y-2.5">
                   {study.quizHistory
                     .slice(0, showAllRecentSessions ? 10 : 3)
-                    .map((item) => (
-                      <li
-                        key={item.id}
-                        className="rounded-[16px] border border-border bg-surface-subtle/60 p-3.5"
-                      >
+                    .map((item) => {
+                      const reviewable = reviewableReportIds.has(item.id);
+                      const RowTag = reviewable ? "button" : "div";
+                      return (
+                      <li key={item.id}>
+                        <RowTag
+                          {...(reviewable
+                            ? {
+                                type: "button" as const,
+                                onClick: () => handleOpenPastReport(item.id),
+                                "aria-label": `Review ${item.subjectLabel}, ${item.percentage}%`,
+                              }
+                            : {
+                                title:
+                                  "This session was completed before reviews were saved, so its answers can't be reopened.",
+                              })}
+                          className={cn(
+                            "block w-full rounded-[16px] border border-border bg-surface-subtle/60 p-3.5 text-left",
+                            reviewable &&
+                              "cursor-pointer transition-[background-color,border-color,transform] duration-150 hover:border-border-strong hover:bg-surface-subtle active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                          )}
+                        >
                         <div className="flex items-center justify-between gap-2">
                           <p className="truncate text-sm font-medium text-foreground">
                             {item.subjectLabel}
@@ -1247,10 +1297,18 @@ function PracticeQuizContent() {
                             {formatRelativeDate(
                               new Date(item.completedAt).toISOString()
                             )}
+                            {reviewable ? (
+                              <ChevronRight
+                                className="ml-0.5 h-3.5 w-3.5 shrink-0"
+                                aria-hidden="true"
+                              />
+                            ) : null}
                           </span>
                         </div>
+                        </RowTag>
                       </li>
-                    ))}
+                      );
+                    })}
                 </ul>
                 {study.quizHistory.length > 3 ? (
                   <Button

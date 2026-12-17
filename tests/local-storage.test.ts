@@ -11,16 +11,22 @@ import {
   getBookmarkedReviewers,
   getMistakes,
   getQuizHistory,
+  getQuizReport,
+  getQuizReports,
   getUserStorageKeys,
   importLocalStudyData,
   MAX_QUIZ_HISTORY,
+  MAX_QUIZ_REPORTS,
   parseLocalStudyImport,
   recordMistakes,
   removeMistake,
   resetLocalStudyProgress,
+  saveQuizReport,
   toggleQuestionBookmark,
   toggleReviewerBookmark,
 } from "@/lib/storage/local-store";
+import { evaluateQuizSession, generateQuizSession } from "@/lib/quiz/engine";
+import type { QuestionRecord } from "@/types/database";
 
 const USER_A = "00000000-0000-4000-8000-00000000000a";
 const USER_B = "00000000-0000-4000-8000-00000000000b";
@@ -216,5 +222,72 @@ describe("User-namespaced LocalStorage study persistence", () => {
     expect(getBookmarkedReviewers(USER_A)).toHaveLength(1);
     expect(getBookmarkedQuestions(USER_A)).toHaveLength(1);
     expect(getQuizHistory(USER_A)).toHaveLength(1);
+  });
+});
+
+describe("saved quiz reports for reviewing recent sessions", () => {
+  const question: QuestionRecord = {
+    id: "q-1",
+    user_id: USER_A,
+    topic_id: "22222222-2222-4222-8222-222222222101",
+    type: "multiple_choice",
+    question: "Which layer handles retransmission?",
+    question_json: null,
+    choices: [
+      { id: "a", text: "Transport" },
+      { id: "b", text: "Physical" },
+    ],
+    answer: { correctChoiceId: "a" },
+    explanation: null,
+    explanation_json: null,
+    tags: [],
+    created_at: "2026-01-01T00:00:00Z",
+    updated_at: "2026-01-01T00:00:00Z",
+  } as unknown as QuestionRecord;
+
+  function makeReport(label: string) {
+    const session = generateQuizSession(
+      [question],
+      {
+        subjectId: "all",
+        topicIds: [],
+        questionTypes: ["multiple_choice"],
+        questionCount: 1,
+        randomizeOrder: false,
+        shuffleChoices: false,
+        timeLimitMinutes: null,
+        mode: "exam",
+      },
+      { sourceLabel: label }
+    );
+    session.answers["q-1"] = { type: "multiple_choice", choiceId: "b" };
+    return evaluateQuizSession(session, label);
+  }
+
+  it("saves a finished report so its history entry can be reopened", () => {
+    const report = makeReport("Networking");
+    appendQuizHistory(USER_A, report.summary);
+    saveQuizReport(USER_A, report);
+
+    const history = getQuizHistory(USER_A);
+    expect(history[0]?.id).toBe(report.summary.id);
+    const reopened = getQuizReport(USER_A, history[0]!.id);
+    expect(reopened?.summary.id).toBe(report.summary.id);
+    expect(reopened?.answers["q-1"]).toEqual({
+      type: "multiple_choice",
+      choiceId: "b",
+    });
+  });
+
+  it("keeps only the most recent reports and clears them with the history", () => {
+    for (let i = 0; i < MAX_QUIZ_REPORTS + 3; i += 1) {
+      const report = makeReport(`Run ${i}`);
+      appendQuizHistory(USER_A, report.summary);
+      saveQuizReport(USER_A, report);
+    }
+    expect(getQuizReports(USER_A)).toHaveLength(MAX_QUIZ_REPORTS);
+
+    clearQuizHistory(USER_A);
+    expect(getQuizReports(USER_A)).toHaveLength(0);
   });
 });

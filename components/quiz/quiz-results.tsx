@@ -110,42 +110,112 @@ export function QuizResults({
   const effectiveDisplayedPercentage =
     summary.percentage <= 0 ? 0 : displayedPercentage;
 
+  // Score ring: tone + verdict scale with the result (no harsh red for low scores).
+  const scoreTone =
+    summary.percentage >= 80
+      ? { ring: "text-success", glow: "bg-success/15" }
+      : summary.percentage >= 50
+        ? { ring: "text-brand", glow: "bg-brand/15" }
+        : { ring: "text-highlight", glow: "bg-highlight/15" };
+  const verdict =
+    summary.percentage >= 100
+      ? "Perfect score"
+      : summary.percentage >= 80
+        ? "Excellent work"
+        : summary.percentage >= 50
+          ? "Solid effort"
+          : "Keep practicing";
+  const RING_RADIUS = 52;
+  const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+  const ringOffset =
+    RING_CIRCUMFERENCE * (1 - Math.min(100, effectiveDisplayedPercentage) / 100);
+
   return (
     <div className={cn("mx-auto w-full max-w-[1040px]", PAGE_STACK_CLASS)}>
       {/* Score Summary Bento */}
       <div ref={resultsTopRef}>
       <Card className="folio-stage-enter">
         <CardContent className="p-6 sm:p-8 space-y-6">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="brand">
-                  {summary.mode === "exam" ? "Exam Mode" : "Practice Mode"}
-                </Badge>
+          {/* Meta row: mode on the left, time spent on the right */}
+          <div className="flex items-center justify-between gap-3">
+            <Badge variant="brand">
+              {summary.mode === "exam" ? "Exam Mode" : "Practice Mode"}
+            </Badge>
+            <span
+              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-subtle px-3 py-1 text-xs font-medium text-muted-foreground tabular-nums"
+              title="Active time spent taking this quiz"
+            >
+              <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="sr-only">Time spent: </span>
+              {formatElapsedDuration(summary.durationSeconds)}
+            </span>
+          </div>
+
+          {/* Score hero: progress ring + verdict */}
+          <div className="flex items-center gap-5 sm:gap-7">
+            <div className="relative grid h-[112px] w-[112px] shrink-0 place-items-center sm:h-[136px] sm:w-[136px]">
+              <span
+                className={cn(
+                  "absolute inset-3 rounded-full blur-2xl",
+                  scoreTone.glow
+                )}
+                aria-hidden="true"
+              />
+              <svg
+                viewBox="0 0 120 120"
+                className="absolute inset-0 h-full w-full -rotate-90"
+                aria-hidden="true"
+              >
+                <circle
+                  cx="60"
+                  cy="60"
+                  r={RING_RADIUS}
+                  fill="none"
+                  strokeWidth="9"
+                  className="stroke-border"
+                />
+                <circle
+                  cx="60"
+                  cy="60"
+                  r={RING_RADIUS}
+                  fill="none"
+                  strokeWidth="9"
+                  strokeLinecap="round"
+                  stroke="currentColor"
+                  strokeDasharray={RING_CIRCUMFERENCE}
+                  strokeDashoffset={ringOffset}
+                  className={scoreTone.ring}
+                />
+              </svg>
+              <div className="relative flex flex-col items-center leading-none">
                 <span
-                  className="text-xs text-muted-foreground inline-flex items-center gap-1.5 tabular-nums"
-                  title="Active time spent taking this quiz"
+                  aria-label={`${summary.percentage}%`}
+                  className="text-[30px] sm:text-[36px] font-semibold tracking-tight tabular-nums text-foreground"
                 >
-                  <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>Time spent: {formatElapsedDuration(summary.durationSeconds)}</span>
+                  {effectiveDisplayedPercentage}
+                  <span className="text-[0.55em] font-medium text-muted-foreground">
+                    %
+                  </span>
+                </span>
+                <span className="mt-1.5 text-[11px] font-medium text-muted-foreground tabular-nums">
+                  {summary.correctCount} / {summary.totalQuestions}
                 </span>
               </div>
-              <h1 className="text-[28px] sm:text-[34px] font-semibold tracking-tight text-foreground">
-                Quiz Results
-              </h1>
-              <p className="text-sm text-muted-foreground">{summary.subjectLabel}</p>
             </div>
 
-            <div className="flex items-baseline gap-2 rounded-[20px] border border-border bg-surface-subtle px-6 py-4">
-              <span
-                aria-label={`${summary.percentage}%`}
-                className="text-[36px] sm:text-[42px] font-semibold leading-none tracking-tight tabular-nums text-foreground"
+            <div className="min-w-0 space-y-1.5">
+              <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                Quiz Results
+              </p>
+              <h1 className="text-[24px] sm:text-[30px] font-semibold leading-tight tracking-tight text-foreground">
+                {verdict}
+              </h1>
+              <p
+                className="line-clamp-2 text-xs text-subtle-foreground"
+                title={summary.subjectLabel}
               >
-                {effectiveDisplayedPercentage}%
-              </span>
-              <span className="text-sm font-medium text-muted-foreground tabular-nums">
-                ({summary.correctCount}/{summary.totalQuestions})
-              </span>
+                {summary.subjectLabel}
+              </p>
             </div>
           </div>
 
@@ -327,7 +397,12 @@ export function QuizResults({
                   </p>
                 )}
 
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div
+                  className={cn(
+                    "grid grid-cols-1 gap-2.5",
+                    !result.isCorrect && "sm:grid-cols-2"
+                  )}
+                >
                   <div
                     className={cn(
                       "rounded-[14px] border p-3.5 text-sm",
@@ -340,14 +415,17 @@ export function QuizResults({
                     <p className="mt-1 font-medium text-foreground">{result.userSummary}</p>
                   </div>
 
-                  <div className="rounded-[14px] border border-border bg-surface-subtle p-3.5 text-sm">
-                    <p className="text-xs font-medium text-muted-foreground">
-                      Correct answer
-                    </p>
-                    <p className="mt-1 font-medium text-foreground">
-                      {result.correctSummary}
-                    </p>
-                  </div>
+                  {/* Only needed when the learner got it wrong. */}
+                  {!result.isCorrect ? (
+                    <div className="rounded-[14px] border border-border bg-surface-subtle p-3.5 text-sm">
+                      <p className="text-xs font-medium text-muted-foreground">
+                        Correct answer
+                      </p>
+                      <p className="mt-1 font-medium text-foreground">
+                        {result.correctSummary}
+                      </p>
+                    </div>
+                  ) : null}
                 </div>
 
                 {question.explanation_json ? (

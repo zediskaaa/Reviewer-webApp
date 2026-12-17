@@ -1,4 +1,8 @@
-import type { ActiveQuizSession, QuizResultSummary } from "@/types/quiz";
+import type {
+  ActiveQuizSession,
+  CompletedQuizReport,
+  QuizResultSummary,
+} from "@/types/quiz";
 import {
   DEFAULT_MEMORIZE_PREFERENCES,
   type MemorizeCustomItem,
@@ -62,11 +66,14 @@ export function getUserStorageKeys(userId: string) {
     recentSubjects: `${p}recent_subjects`,
     subjectColors: `${p}subject_colors`,
     quizHistory: `${p}quiz_history`,
+    quizReports: `${p}quiz_reports`,
     activeQuiz: `${p}active_quiz`,
   } as const;
 }
 
 export const MAX_QUIZ_HISTORY = 30;
+/** Full reports (questions + answers) kept for reviewing recent sessions. */
+export const MAX_QUIZ_REPORTS = 10;
 export const MAX_RECENT_REVIEWERS = 12;
 export const MAX_RECENT_SUBJECTS = 20;
 
@@ -712,6 +719,44 @@ export function appendQuizHistory(
 
 export function clearQuizHistory(userId: string): void {
   writeStorageJson(getUserStorageKeys(userId).quizHistory, []);
+  removeStorageKey(getUserStorageKeys(userId).quizReports);
+}
+
+// Full reports for reviewing recent sessions (bounded; oldest dropped first)
+export function getQuizReports(userId: string): CompletedQuizReport[] {
+  const list = readStorageJson<unknown>(
+    getUserStorageKeys(userId).quizReports,
+    []
+  );
+  return Array.isArray(list) ? (list as CompletedQuizReport[]) : [];
+}
+
+export function getQuizReport(
+  userId: string,
+  reportId: string
+): CompletedQuizReport | null {
+  return (
+    getQuizReports(userId).find((report) => report.summary?.id === reportId) ??
+    null
+  );
+}
+
+/** Returns false when the report could not be stored (e.g. storage is full). */
+export function saveQuizReport(
+  userId: string,
+  report: CompletedQuizReport
+): boolean {
+  const key = getUserStorageKeys(userId).quizReports;
+  let next = [
+    report,
+    ...getQuizReports(userId).filter((item) => item.summary?.id !== report.summary.id),
+  ].slice(0, MAX_QUIZ_REPORTS);
+  // If storage is full, drop the oldest saved reports until it fits.
+  while (next.length > 0) {
+    if (writeStorageJson(key, next)) return true;
+    next = next.slice(0, -1);
+  }
+  return false;
 }
 
 // Ongoing quiz session
@@ -1095,5 +1140,6 @@ export function resetLocalStudyProgress(userId: string): void {
   removeStorageKey(keys.recentReviewers);
   removeStorageKey(keys.recentSubjects);
   removeStorageKey(keys.quizHistory);
+  removeStorageKey(keys.quizReports);
   removeStorageKey(keys.activeQuiz);
 }
