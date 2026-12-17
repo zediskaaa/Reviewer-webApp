@@ -4,16 +4,15 @@ import * as React from "react";
 import Link from "next/link";
 import {
   ArrowRight,
+  ChevronRight,
   Play,
   Plus,
   RefreshCw,
 } from "lucide-react";
 import {
-  BookmarksIcon,
   FlashcardsIcon,
   FOLION_ICON_TONES,
   MemorizeIcon,
-  MistakesIcon,
   OfflineIcon,
   PracticeQuizIcon,
   ReviewersIcon,
@@ -46,6 +45,33 @@ import {
 import { cn, formatRelativeDate } from "@/lib/utils";
 import { normalizeSubjectHexColor } from "@/lib/subjects/colors";
 import { notifyError, notifySuccess } from "@/lib/ui/toast";
+
+const STUDY_MODE_LINKS = [
+  {
+    href: "/quiz",
+    title: "Practice Quiz",
+    description: "Practice or Exam",
+    icon: PracticeQuizIcon,
+    toneClass: FOLION_ICON_TONES.quiz,
+    chipClass: "bg-emerald-500/10 dark:bg-emerald-400/15",
+  },
+  {
+    href: "/flashcards",
+    title: "Flashcards",
+    description: "Active recall cards",
+    icon: FlashcardsIcon,
+    toneClass: FOLION_ICON_TONES.flashcards,
+    chipClass: "bg-violet-500/10 dark:bg-violet-400/15",
+  },
+  {
+    href: "/memorize",
+    title: "Memorize",
+    description: "Guided recall",
+    icon: MemorizeIcon,
+    toneClass: FOLION_ICON_TONES.memorize,
+    chipClass: "bg-brand-soft",
+  },
+] as const;
 
 export function OverviewBento() {
   const {
@@ -204,8 +230,6 @@ export function OverviewBento() {
   };
 
   const lastReviewer = recentReviewersPreview.items[0] ?? null;
-  const totalBookmarks =
-    study.bookmarkedReviewers.length + study.bookmarkedQuestions.length;
   const activeQuizAnswered = study.activeQuiz
     ? Object.keys(study.activeQuiz.answers).length
     : 0;
@@ -233,9 +257,9 @@ export function OverviewBento() {
         questions={totals.questions}
       />
 
-      {/* Row 2: Continue Reviewing + Mistakes & Bookmarks */}
-      <section aria-label="Study actions" className={cn("grid grid-cols-1 lg:grid-cols-12", CARD_GRID_GAP_CLASS)}>
-        <Card className="lg:col-span-7 flex flex-col justify-between">
+      {/* Row 2: Continue Reviewing */}
+      <section aria-label="Study actions">
+        <Card className="flex flex-col justify-between">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between gap-2">
               <CardTitle className="text-lg sm:text-xl font-semibold">
@@ -350,141 +374,51 @@ export function OverviewBento() {
               </div>
             ) : null}
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <Link
-                href="/quiz"
-                prefetch={false}
-                className="group flex items-center justify-between gap-3 rounded-[18px] border border-border bg-card px-4 py-4 transition-colors duration-150 hover:border-border-strong hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <PracticeQuizIcon
+            <nav
+              aria-label="Study modes"
+              className="overflow-hidden rounded-[18px] border border-border divide-y divide-border sm:grid sm:grid-cols-3 sm:gap-3 sm:divide-y-0 sm:overflow-visible sm:rounded-none sm:border-0"
+            >
+              {STUDY_MODE_LINKS.map((mode) => {
+                const Icon = mode.icon;
+                return (
+                  <Link
+                    key={mode.href}
+                    href={mode.href}
+                    prefetch={false}
                     className={cn(
-                      "h-[24px] w-[24px] shrink-0 transition-transform duration-200 ease-out group-hover:scale-[1.06] group-active:scale-95 motion-reduce:transform-none",
-                      FOLION_ICON_TONES.quiz
+                      "group relative flex min-h-[64px] items-center gap-3.5 bg-card px-4 py-3.5 transition-[background-color,border-color,box-shadow,transform] duration-200 ease-out hover:bg-surface-subtle active:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                      "sm:flex-col sm:items-start sm:gap-4 sm:rounded-[18px] sm:border sm:border-border sm:p-4 sm:shadow-[0_1px_2px_rgba(17,17,24,0.04)] sm:hover:border-border-strong sm:hover:bg-card sm:hover:shadow-[0_6px_18px_-8px_rgba(17,17,24,0.18)] sm:active:scale-[0.98] dark:sm:shadow-none dark:sm:hover:shadow-none motion-reduce:transform-none"
                     )}
-                    aria-hidden="true"
-                  />
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-foreground">Practice Quiz</p>
-                    <p className="truncate text-xs text-muted-foreground">Practice or Exam</p>
-                  </div>
-                </div>
-                <ArrowRight
-                  className="h-4 w-4 shrink-0 text-subtle-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
-                  aria-hidden="true"
-                />
-              </Link>
-
-              <Link
-                href="/flashcards"
-                prefetch={false}
-                className="group flex items-center justify-between gap-3 rounded-[18px] border border-border bg-card px-4 py-4 transition-colors duration-150 hover:border-border-strong hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <FlashcardsIcon
-                    className={cn(
-                      "h-[24px] w-[24px] shrink-0 transition-transform duration-200 ease-out group-hover:scale-[1.06] group-active:scale-95 motion-reduce:transform-none",
-                      FOLION_ICON_TONES.flashcards
-                    )}
-                    aria-hidden="true"
-                  />
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-foreground">Flashcards</p>
-                    <p className="truncate text-xs text-muted-foreground">Active recall cards</p>
-                  </div>
-                </div>
-                <ArrowRight
-                  className="h-4 w-4 shrink-0 text-subtle-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
-                  aria-hidden="true"
-                />
-              </Link>
-
-              <Link
-                href="/memorize"
-                prefetch={false}
-                className="group flex items-center justify-between gap-3 rounded-[18px] border border-border bg-card px-4 py-4 transition-colors duration-150 hover:border-border-strong hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <MemorizeIcon
-                    className={cn(
-                      "h-[24px] w-[24px] shrink-0 transition-transform duration-200 ease-out group-hover:scale-[1.06] group-active:scale-95 motion-reduce:transform-none",
-                      FOLION_ICON_TONES.memorize
-                    )}
-                    aria-hidden="true"
-                  />
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-foreground">Memorize</p>
-                    <p className="truncate text-xs text-muted-foreground">Guided recall</p>
-                  </div>
-                </div>
-                <ArrowRight
-                  className="h-4 w-4 shrink-0 text-subtle-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
-                  aria-hidden="true"
-                />
-              </Link>
-            </div>
+                  >
+                    <span
+                      className={cn(
+                        "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 ease-out group-hover:scale-105 motion-reduce:transform-none",
+                        mode.chipClass
+                      )}
+                    >
+                      <Icon
+                        className={cn("h-5 w-5", mode.toneClass)}
+                        aria-hidden="true"
+                      />
+                    </span>
+                    <span className="min-w-0 flex-1 sm:pr-6">
+                      <span className="block truncate text-sm font-semibold text-foreground sm:text-[15px]">
+                        {mode.title}
+                      </span>
+                      <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                        {mode.description}
+                      </span>
+                    </span>
+                    <ChevronRight
+                      className="h-4 w-4 shrink-0 text-subtle-foreground transition-[transform,color] duration-200 ease-out group-hover:translate-x-0.5 group-hover:text-foreground motion-reduce:transform-none sm:absolute sm:right-4 sm:top-4"
+                      aria-hidden="true"
+                    />
+                  </Link>
+                );
+              })}
+            </nav>
           </CardContent>
         </Card>
-
-        <div className={cn("grid grid-cols-1 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-1", CARD_GRID_GAP_CLASS)}>
-          <Link href="/mistakes" prefetch={false} className="group block focus-visible:outline-none">
-            <Card className="h-full transition-colors duration-150 group-hover:border-border-strong group-focus-visible:ring-2 group-focus-visible:ring-ring">
-              <CardContent className="flex items-center justify-between gap-4 p-5 sm:p-6">
-                <div className="flex items-center gap-4 min-w-0">
-                  <MistakesIcon
-                    className={cn(
-                      "h-7 w-7 shrink-0 transition-transform duration-200 ease-out group-hover:scale-[1.06] group-active:scale-95 motion-reduce:transform-none",
-                      FOLION_ICON_TONES.mistakes
-                    )}
-                    aria-hidden="true"
-                  />
-                  <div className="min-w-0">
-                    <p className="text-base font-medium text-foreground">Mistakes</p>
-                    <p className="truncate text-sm text-muted-foreground">
-                      {study.hydrated && study.mistakes.length > 0
-                        ? `${study.mistakes.length} ${
-                            study.mistakes.length === 1 ? "question" : "questions"
-                          } to review`
-                        : "No missed questions yet"}
-                    </p>
-                  </div>
-                </div>
-                <ArrowRight
-                  className="h-4 w-4 shrink-0 text-subtle-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
-                  aria-hidden="true"
-                />
-              </CardContent>
-            </Card>
-          </Link>
-
-          <Link href="/bookmarks" prefetch={false} className="group block focus-visible:outline-none">
-            <Card className="h-full transition-colors duration-150 group-hover:border-border-strong group-focus-visible:ring-2 group-focus-visible:ring-ring">
-              <CardContent className="flex items-center justify-between gap-4 p-5 sm:p-6">
-                <div className="flex items-center gap-4 min-w-0">
-                  <BookmarksIcon
-                    className={cn(
-                      "h-7 w-7 shrink-0 transition-transform duration-200 ease-out group-hover:scale-[1.06] group-active:scale-95 motion-reduce:transform-none",
-                      FOLION_ICON_TONES.bookmarks
-                    )}
-                    aria-hidden="true"
-                  />
-                  <div className="min-w-0">
-                    <p className="text-base font-medium text-foreground">Bookmarks</p>
-                    <p className="truncate text-sm text-muted-foreground">
-                      {study.hydrated && totalBookmarks > 0
-                        ? `${study.bookmarkedReviewers.length} reviewers · ${study.bookmarkedQuestions.length} questions`
-                        : "No saved items yet"}
-                    </p>
-                  </div>
-                </div>
-                <ArrowRight
-                  className="h-4 w-4 shrink-0 text-subtle-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
-                  aria-hidden="true"
-                />
-              </CardContent>
-            </Card>
-          </Link>
-        </div>
       </section>
 
       {/* Row 3: Subject Overview (max 3, recency-prioritized) + Recently Opened (max 3) */}

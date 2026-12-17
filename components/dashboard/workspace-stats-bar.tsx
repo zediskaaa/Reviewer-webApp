@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import {
   FOLION_ICON_TONES,
   QuestionsIcon,
@@ -33,6 +34,7 @@ export function WorkspaceStatsBar({
       href: "/subjects",
       icon: SubjectsIcon,
       toneClass: FOLION_ICON_TONES.subjects,
+      chipClass: "bg-brand-soft",
       desktopMeta:
         topics > 0
           ? `${topics} ${topics === 1 ? "topic" : "topics"}`
@@ -48,6 +50,7 @@ export function WorkspaceStatsBar({
       href: "/reviewers",
       icon: ReviewersIcon,
       toneClass: FOLION_ICON_TONES.reviewers,
+      chipClass: "bg-indigo-500/10 dark:bg-indigo-400/15",
       desktopMeta: null,
       ariaLabel: `${reviewers} ${reviewers === 1 ? "reviewer" : "reviewers"} — open reviewers`,
     },
@@ -58,6 +61,7 @@ export function WorkspaceStatsBar({
       href: "/quiz",
       icon: QuestionsIcon,
       toneClass: FOLION_ICON_TONES.questions,
+      chipClass: "bg-sky-500/10 dark:bg-sky-400/15",
       desktopMeta: null,
       ariaLabel: `${questions} ${questions === 1 ? "question" : "questions"} — open practice quiz`,
     },
@@ -66,69 +70,56 @@ export function WorkspaceStatsBar({
   return (
     <section
       aria-label="Workspace statistics"
-      className={cn(
-        "overflow-hidden rounded-[20px] sm:rounded-[22px] border border-border bg-card",
-        className
-      )}
+      className={cn("grid grid-cols-3 gap-2 sm:gap-3", className)}
     >
-      <div className="grid grid-cols-3">
-        {items.map((item, idx) => {
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.key}
-              href={item.href}
-              prefetch={false}
-              aria-label={item.ariaLabel}
+      {items.map((item) => {
+        const Icon = item.icon;
+        return (
+          <Link
+            key={item.key}
+            href={item.href}
+            prefetch={false}
+            aria-label={item.ariaLabel}
+            className={cn(
+              "group flex min-h-[116px] min-w-0 flex-col justify-between gap-3 rounded-[18px] border border-border bg-card p-3 shadow-[0_1px_2px_rgba(17,17,24,0.04)] transition-[border-color,box-shadow,transform] duration-200 ease-out",
+              "hover:border-border-strong hover:shadow-[0_6px_18px_-8px_rgba(17,17,24,0.18)] active:scale-[0.98] motion-reduce:transform-none",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+              "dark:shadow-none dark:hover:shadow-none",
+              "sm:rounded-[20px] sm:p-4 md:min-h-[128px] md:p-5"
+            )}
+          >
+            <span
               className={cn(
-                "group relative flex min-w-0 flex-col items-center justify-center gap-2 px-2 py-4 text-center transition-colors duration-150 hover:bg-surface-subtle/75 active:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring min-h-[100px]",
-                "md:min-h-[92px] md:flex-row md:items-center md:justify-between md:gap-4 md:px-6 md:py-5 md:text-left",
-                idx > 0 &&
-                  "before:pointer-events-none before:absolute before:left-0 before:top-1/2 before:h-10 md:before:h-11 before:w-px before:-translate-y-1/2 before:bg-border/90"
+                "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 ease-out group-hover:scale-105 motion-reduce:transform-none md:h-10 md:w-10",
+                item.chipClass
               )}
             >
-              {/* Mobile borderless duotone icon */}
               <Icon
-                className={cn(
-                  "h-6 w-6 shrink-0 transition-transform duration-200 ease-out group-hover:scale-105 group-active:scale-95 motion-reduce:transform-none md:hidden",
-                  item.toneClass
-                )}
+                className={cn("h-5 w-5", item.toneClass)}
                 aria-hidden="true"
               />
+            </span>
 
-              {/* Numeral + Label */}
-              <div className="flex min-w-0 flex-col items-center md:items-start">
-                <span className="hidden md:block text-xs font-medium text-muted-foreground">
-                  {item.label}
+            <span className="flex min-w-0 flex-col">
+              <span className="text-[26px] font-semibold leading-none tracking-[-0.03em] tabular-nums text-foreground min-[375px]:text-[28px] md:text-[32px]">
+                {item.count}
+              </span>
+              <span className="mt-1.5 flex min-w-0 items-center gap-0.5 text-xs font-medium text-muted-foreground transition-colors duration-150 group-hover:text-foreground sm:text-[13px]">
+                <span className="truncate">{item.label}</span>
+                <ChevronRight
+                  className="h-3.5 w-3.5 shrink-0 opacity-60 transition-transform duration-200 ease-out group-hover:translate-x-0.5 motion-reduce:transform-none"
+                  aria-hidden="true"
+                />
+              </span>
+              {item.desktopMeta ? (
+                <span className="mt-1 hidden text-xs tabular-nums text-subtle-foreground md:block">
+                  {item.desktopMeta}
                 </span>
-
-                <span className="text-[26px] min-[375px]:text-[28px] md:mt-1.5 md:text-[30px] lg:text-[32px] font-semibold leading-none tracking-[-0.03em] tabular-nums text-foreground">
-                  {item.count}
-                </span>
-
-                <span className="mt-1 md:hidden max-w-full truncate text-[11px] min-[375px]:text-xs font-medium text-muted-foreground">
-                  {item.label}
-                </span>
-
-                {item.desktopMeta ? (
-                  <span className="hidden md:block mt-1.5 text-xs text-subtle-foreground tabular-nums">
-                    {item.desktopMeta}
-                  </span>
-                ) : null}
-              </div>
-
-              {/* Tablet / Desktop borderless duotone icon */}
-              <Icon
-                className={cn(
-                  "hidden md:block h-7 w-7 shrink-0 opacity-90 transition-[transform,opacity] duration-200 ease-out group-hover:scale-[1.06] group-hover:opacity-100 group-active:scale-95 motion-reduce:transform-none",
-                  item.toneClass
-                )}
-                aria-hidden="true"
-              />
-            </Link>
-          );
-        })}
-      </div>
+              ) : null}
+            </span>
+          </Link>
+        );
+      })}
     </section>
   );
 }
