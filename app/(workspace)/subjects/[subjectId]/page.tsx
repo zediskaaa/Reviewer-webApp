@@ -3,7 +3,8 @@
 import * as React from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { useRouteParams } from "@/hooks/use-route-params";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -30,7 +31,7 @@ import {
   createTopicAction,
   deleteTopicAction,
   updateTopicAction,
-} from "@/features/study/actions";
+} from "@/lib/offline/study-actions";
 import {
   invalidateCachedTopicQuestions,
   invalidateCatalogCache,
@@ -96,8 +97,12 @@ interface TopicSummary {
   description: string | null;
 }
 
+
+/** Ids come from the address, also for pages opened offline (see the hook). */
+const ROUTE_PATTERN = /^\/subjects\/([^/]+)$/;
+const ROUTE_PARAMS = ["subjectId"] as const;
 function SubjectDetailContent() {
-  const params = useParams<{ subjectId: string }>();
+  const params = useRouteParams<{ subjectId: string }>(ROUTE_PATTERN, ROUTE_PARAMS);
   const searchParams = useSearchParams();
   const highlightedTopicId = searchParams.get("topic");
 
@@ -408,7 +413,7 @@ function SubjectDetailContent() {
 
           {topics.length > 0 ? (
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center shrink-0">
-              <Button
+              <Button data-requires-online
                 onClick={openCreateTopic}
                 size="sm"
                 className={cn(
@@ -508,7 +513,7 @@ function SubjectDetailContent() {
                 Clear filter
               </Button>
             ) : (
-              <Button onClick={openCreateTopic}>
+              <Button data-requires-online onClick={openCreateTopic}>
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 New topic
               </Button>
@@ -609,7 +614,7 @@ function SubjectDetailContent() {
                   <div className="order-2 shrink-0 lg:order-3">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button
+                        <Button data-requires-online
                           variant="ghost"
                           size="iconSm"
                           aria-label={`More actions for ${topic.name}`}

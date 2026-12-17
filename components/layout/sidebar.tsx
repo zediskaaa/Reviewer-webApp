@@ -125,6 +125,7 @@ export function SidebarNavigation({
             <Link
               href={item.href}
               prefetch={false}
+              data-requires-online={item.href === "/import" ? "" : undefined}
               onClick={() => {
                 if (!active) playSound("navTap");
                 onNavigate?.();

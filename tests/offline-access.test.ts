@@ -1,0 +1,151 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import vm from "node:vm";
+import { describe, expect, it } from "vitest";
+import {
+  MAX_OFFLINE_REVIEWERS,
+  OFFLINE_STATIC_PAGES,
+  buildOfflinePageList,
+  selectOfflineReviewers,
+} from "@/lib/offline/prepare-offline";
+import type { CatalogSnapshot } from "@/types/database";
+
+interface ServiceWorkerInternals {
+  isOfflinePagePath: (pathname: string) => boolean;
+  extractStaticAssetUrls: (html: string) => Set<string>;
+  isSavablePage: (response: unknown, url: URL) => boolean;
+  pageCacheKey: (url: URL) => string;
+}
+
+/** Loads public/sw.js in a sandbox so its helpers can be checked directly. */
+function loadServiceWorker(): ServiceWorkerInternals {
+  const source = readFileSync(join(process.cwd(), "public/sw.js"), "utf8");
+  const context = vm.createContext({
+    self: {
+      addEventListener: () => {},
+      location: { origin: "https://folionz.test" },
+    },
+    caches: {},
+    fetch: () => Promise.reject(new Error("no network in tests")),
+    Headers,
+    Response,
+    URL,
+    Set,
+    Map,
+    Promise,
+    setTimeout,
+    clearTimeout,
+  });
+  vm.runInContext(source, context);
+  return context as unknown as ServiceWorkerInternals;
+}
+
+function catalogWith(reviewerCount: number): CatalogSnapshot {
+  return {
+    userId: "u1",
+    version: "v1",
+    cachedAt: 0,
+    subjects: [
+      {
+        id: "s1",
+        name: "Networking",
+        description: null,
+        color: null,
+        cover_image_id: null,
+        cover_position_x: 50,
+        cover_position_y: 50,
+        created_at: "2026-01-01T00:00:00Z",
+        updated_at: "2026-01-01T00:00:00Z",
+      },
+    ] as unknown as CatalogSnapshot["subjects"],
+    topics: [
+      {
+        id: "t1",
+        subject_id: "s1",
+        name: "OSI",
+        description: null,
+        created_at: "2026-01-01T00:00:00Z",
+        updated_at: "2026-01-01T00:00:00Z",
+      },
+    ] as unknown as CatalogSnapshot["topics"],
+    reviewers: Array.from({ length: reviewerCount }, (_, i) => ({
+      id: `r${i}`,
+      topic_id: "t1",
+      title: `Reviewer ${i}`,
+      tags: [],
+      created_at: "2026-01-01T00:00:00Z",
+      // Higher index = more recently updated.
+      updated_at: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(),
+    })) as unknown as CatalogSnapshot["reviewers"],
+    questionStats: [],
+    totals: { subjects: 1, topics: 1, reviewers: reviewerCount, questions: 0 },
+  };
+}
+
+describe("Offline access", () => {
+  it("keeps the most recently updated reviewers, up to the limit", () => {
+    const picked = selectOfflineReviewers(catalogWith(MAX_OFFLINE_REVIEWERS + 5));
+    expect(picked).toHaveLength(MAX_OFFLINE_REVIEWERS);
+    expect(picked[0]!.id).toBe(`r${MAX_OFFLINE_REVIEWERS + 4}`);
+    expect(picked.map((r) => r.id)).not.toContain("r0");
+  });
+
+  it("lists every workspace page plus reviewer, subject and topic pages", () => {
+    const pages = buildOfflinePageList(catalogWith(2));
+    for (const page of OFFLINE_STATIC_PAGES) expect(pages).toContain(page);
+    expect(pages).toContain("/reviewers/r0");
+    expect(pages).toContain("/reviewers/r1");
+    expect(pages).toContain("/subjects/s1");
+    expect(pages).toContain("/subjects/s1/topics/t1");
+  });
+
+  it("lets the service worker save exactly the pages the app asks for", () => {
+    const sw = loadServiceWorker();
+    for (const page of buildOfflinePageList(catalogWith(3))) {
+      expect(sw.isOfflinePagePath(page)).toBe(true);
+    }
+    for (const page of ["/import", "/login", "/api/health", "/auth/callback", "/reviewers/a/b"]) {
+      expect(sw.isOfflinePagePath(page)).toBe(false);
+    }
+    // Query strings share the saved copy of their page.
+    expect(sw.pageCacheKey(new URL("https://folionz.test/quiz?mode=exam"))).toBe(
+      "https://folionz.test/quiz"
+    );
+  });
+
+  it("finds the bundles a saved page needs, including ones inside page data", () => {
+    const sw = loadServiceWorker();
+    const html = [
+      '<script src="/_next/static/chunks/main-app.js?dpl=dpl_1" async></script>',
+      '<link rel="stylesheet" href="/_next/static/css/app.css"/>',
+      '<script>self.__next_f.push([1,"{\\"chunks\\":[\\"/_next/static/chunks/page-abc.js\\"]}"])</script>',
+    ].join("");
+    const assets = Array.from(sw.extractStaticAssetUrls(html)).sort();
+    expect(assets).toEqual([
+      "/_next/static/chunks/main-app.js?dpl=dpl_1",
+      "/_next/static/chunks/page-abc.js",
+      "/_next/static/css/app.css",
+    ]);
+  });
+
+  it("never saves a redirect to another page, such as a signed-out bounce to login", () => {
+    const sw = loadServiceWorker();
+    const url = new URL("https://folionz.test/reviewers");
+    const page = (overrides: Record<string, unknown>) => ({
+      ok: true,
+      type: "basic",
+      redirected: false,
+      url: url.toString(),
+      headers: new Headers({ "Content-Type": "text/html; charset=utf-8" }),
+      ...overrides,
+    });
+    expect(sw.isSavablePage(page({}), url)).toBe(true);
+    expect(
+      sw.isSavablePage(page({ redirected: true, url: "https://folionz.test/login" }), url)
+    ).toBe(false);
+    expect(sw.isSavablePage(page({ ok: false }), url)).toBe(false);
+    expect(
+      sw.isSavablePage(page({ headers: new Headers({ "Content-Type": "application/json" }) }), url)
+    ).toBe(false);
+  });
+});

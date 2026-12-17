@@ -17,7 +17,7 @@ import {
   createSubjectAction,
   deleteSubjectAction,
   updateSubjectAction,
-} from "@/features/study/actions";
+} from "@/lib/offline/study-actions";
 import { invalidateCatalogCache } from "@/lib/cache/indexed-db";
 import { uploadStudyImage, isUploadAbortError } from "@/lib/images/storage";
 import { subjectInputSchema } from "@/lib/validation/schemas";
@@ -418,7 +418,7 @@ function SubjectsContent() {
         title="Subjects"
         actions={
           (catalog?.subjects.length ?? 0) > 0 ? (
-            <Button onClick={openCreate} className={PRIMARY_ACTION_BUTTON_CLASS}>
+            <Button data-requires-online onClick={openCreate} className={PRIMARY_ACTION_BUTTON_CLASS}>
               <Plus className="h-4 w-4" aria-hidden="true" />
               New subject
             </Button>
@@ -515,7 +515,7 @@ function SubjectsContent() {
                 Clear search
               </Button>
             ) : (
-              <Button onClick={openCreate}>
+              <Button data-requires-online onClick={openCreate}>
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 New subject
               </Button>

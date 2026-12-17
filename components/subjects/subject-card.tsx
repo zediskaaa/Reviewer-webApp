@@ -146,7 +146,7 @@ export function SubjectCard({
             </Badge>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button
+                <Button data-requires-online
                   variant="ghost"
                   size="iconSm"
                   className={cn(

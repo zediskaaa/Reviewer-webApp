@@ -296,6 +296,12 @@
 }
 
 /* Distraction-free reviewer typography */
+/* Offline is read-only: controls that add, edit or delete disappear until the
+   connection returns (the attribute is set by NetworkStatusBanner). */
+html[data-offline] [data-requires-online] {
+  display: none !important;
+}
+
 .reviewer-prose {
   font-size: 1rem;
   line-height: 1.75;

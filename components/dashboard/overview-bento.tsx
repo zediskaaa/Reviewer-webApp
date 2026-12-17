@@ -356,7 +356,7 @@ export function OverviewBento() {
                       Create your first subject to add notes and questions.
                     </p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div data-requires-online className="flex flex-wrap items-center gap-2 shrink-0">
                     <Button asChild variant="brand">
                       <Link href="/import" prefetch={false}>
                         <UploadIcon className="h-4 w-4" aria-hidden="true" />
@@ -458,7 +458,7 @@ export function OverviewBento() {
                 <p className="mt-1 text-xs text-muted-foreground">
                   Create your first subject to organize topics, notes, and practice questions.
                 </p>
-                <Button asChild size="sm" className="mt-4">
+                <Button data-requires-online asChild size="sm" className="mt-4">
                   <Link href="/subjects?new=1" prefetch={false}>
                     <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                     New subject

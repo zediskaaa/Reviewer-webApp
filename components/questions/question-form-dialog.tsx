@@ -23,7 +23,7 @@ import { TagInput } from "@/components/ui/tag-input";
 import {
   createQuestionAction,
   updateQuestionAction,
-} from "@/features/study/actions";
+} from "@/lib/offline/study-actions";
 import {
   invalidateCachedTopicQuestions,
   invalidateCatalogCache,
@@ -82,6 +82,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { OfflineEditNotice } from "@/components/ui/offline-edit-notice";
 
 interface TopicOption {
   id: string;
@@ -914,6 +915,8 @@ function QuestionFormDialogInner({
             {editingQuestion ? "Edit this question." : "Add a new question."}
           </DialogDescription>
         </DialogHeader>
+
+        <OfflineEditNotice />
 
         <form
           onSubmit={handleSubmit}

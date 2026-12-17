@@ -12,6 +12,9 @@ import { getFriendlyErrorMessage } from "@/lib/ui/errors";
 import type { LegalConsentRecord } from "@/lib/legal/policies";
 import type { CatalogSnapshot } from "@/types/database";
 
+/** Wait after "online" before refreshing, so the connection can settle. */
+const ONLINE_REFRESH_DELAY_MS = 1500;
+
 export interface HeaderActionConfig {
   label: string;
   onClick: () => void;
@@ -283,6 +286,27 @@ export function WorkspaceProvider({
     () => ({ userId, legalConsent, signOutClientCleanup }),
     [userId, legalConsent, signOutClientCleanup]
   );
+
+  // When the connection returns, fetch the latest catalog quietly: an app
+  // opened offline is still showing its downloaded copy. Pages that depend on
+  // the catalog update with it, and the offline download then runs again.
+  React.useEffect(() => {
+    let timer: number | null = null;
+    const handleOnline = () => {
+      if (timer !== null) window.clearTimeout(timer);
+      // Give the connection (and the session refresh) a moment to settle.
+      timer = window.setTimeout(() => {
+        timer = null;
+        if (!navigator.onLine) return;
+        void refreshCatalog().catch(() => {});
+      }, ONLINE_REFRESH_DELAY_MS);
+    };
+    window.addEventListener("online", handleOnline);
+    return () => {
+      if (timer !== null) window.clearTimeout(timer);
+      window.removeEventListener("online", handleOnline);
+    };
+  }, [refreshCatalog]);
 
   const catalogValue = React.useMemo<CatalogContextValue>(
     () => ({

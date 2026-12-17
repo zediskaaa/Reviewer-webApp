@@ -227,6 +227,9 @@ export async function uploadStudyImage(
   if (signal?.aborted) {
     throw createAbortError();
   }
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    throw new Error("You're offline. Images can be added once you're back online.");
+  }
 
   await ensureImageCacheScopeForUser(userId);
   onProgress?.(5);

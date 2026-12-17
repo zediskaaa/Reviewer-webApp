@@ -107,10 +107,17 @@ Apple Safari natively supports installing Folion directly to the Home Screen wit
 3. Tap **Add to Home Screen**, then **Add**.
 4. Open **Folion** from the Home Screen — it launches in standalone full-screen mode (`/?source=pwa`), bypassing the desktop landing page straight to Sign In or Workspace.
 
-### Service Worker Security Guarantee (`public/sw.js`)
-- Caches **only** immutable static bundles (`/_next/static/*`), brand icons, `/manifest.webmanifest`, and `/offline`.
-- **Never** caches `/api/*`, `/auth/*`, RSC requests, Server Actions, signed Cloudflare R2 image URLs, or private authenticated HTML documents.
-- Automatically clears all Service Worker caches on Sign Out and Account Deletion.
+### Offline Study & Service Worker (`public/sw.js`)
+- Registered in browsers, the installed PWA, **and the Android app**, so the workspace opens without a connection.
+- Caches immutable static bundles (`/_next/static/*`), brand icons, `/manifest.webmanifest`, `/offline`, and the signed-in workspace pages (Home, Subjects, Reviewers, Flashcards, Memorize, Quiz, Mistakes, Bookmarks, Settings, plus reviewer, subject and topic pages). Pages are network-first; the saved copy is shown offline or after 8 seconds without a response.
+- While online, `components/pwa/offline-access-manager.tsx` downloads the 50 most recently updated reviewers, every topic's questions and flashcards (IndexedDB), and the pages above. Settings → Cache & device storage shows the status and has **Download now**.
+- **Never** caches `/api/*`, `/auth/*`, RSC requests, Server Actions, signed Cloudflare R2 image URLs, or redirects (a signed-out visit bounced to `/login` is never saved).
+- Automatically clears all Service Worker caches and the IndexedDB content cache on Sign Out and Account Deletion.
+
+### Offline Is Read-Only (`lib/offline/study-actions.ts`)
+- Offline, learners can read downloaded reviewers and use Practice Quiz, Flashcards and Memorize. Study progress (quiz history, mistakes, bookmarks, flashcard ratings) stays on the device as before.
+- Adding, editing and deleting are not available offline. Client code imports the study server actions through `lib/offline/study-actions.ts`, which returns a clear "You're offline…" error instead of calling the server. Every control that adds, edits or deletes (and Smart Import links) carries `data-requires-online`; while offline `NetworkStatusBanner` sets `html[data-offline]` and a rule in `app/globals.css` hides them. An editor already open when the connection drops shows a notice (`components/ui/offline-edit-notice.tsx`).
+- Not available offline: Smart Import and image uploads (both say so), and account settings.
 
 ---
 

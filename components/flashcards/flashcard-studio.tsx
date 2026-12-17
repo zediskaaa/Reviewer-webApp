@@ -51,7 +51,7 @@ import {
   invalidateCachedTopicQuestions,
   invalidateCatalogCache,
 } from "@/lib/cache/indexed-db";
-import { deleteQuestionAction } from "@/features/study/actions";
+import { deleteQuestionAction } from "@/lib/offline/study-actions";
 import { formatCorrectAnswer } from "@/lib/quiz/checker";
 import { shuffleArray } from "@/lib/quiz/engine";
 import {
@@ -1553,7 +1553,7 @@ export function FlashcardStudio() {
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-56">
                       {catalog && catalog.topics.length > 0 ? (
-                        <DropdownMenuItem
+                        <DropdownMenuItem data-requires-online
                           onSelect={openCreateFlashcard}
                         >
                           <Plus className="h-4 w-4 text-brand-text" aria-hidden="true" />
@@ -1602,7 +1602,7 @@ export function FlashcardStudio() {
               }
               actions={
                 catalog && catalog.topics.length > 0 && allUnits.length > 0 ? (
-                  <Button
+                  <Button data-requires-online
                     onClick={openCreateFlashcard}
                     className={cn(PRIMARY_ACTION_BUTTON_CLASS, "hidden sm:inline-flex")}
                   >
@@ -1895,7 +1895,7 @@ export function FlashcardStudio() {
                   Show all cards
                 </Button>
               ) : catalog && catalog.topics.length > 0 ? (
-                <Button onClick={openCreateFlashcard}>
+                <Button data-requires-online onClick={openCreateFlashcard}>
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   Create flashcard
                 </Button>
@@ -1988,7 +1988,7 @@ export function FlashcardStudio() {
                     {isManualFlashcard ? (
                       <>
                         <IconTooltip label="Edit flashcard">
-                          <Button
+                          <Button data-requires-online
                             variant="ghost"
                             size="iconSm"
                             aria-label="Edit flashcard"
@@ -2006,6 +2006,7 @@ export function FlashcardStudio() {
                             size="iconSm"
                             className="text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
                             aria-label="Delete flashcard"
+                            data-requires-online
                             onClick={() =>
                               setDeletingCard(currentUnit.item as FlashcardRecord)
                             }

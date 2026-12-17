@@ -479,6 +479,7 @@ export function FloatingNavigationDock() {
                     key={item.href}
                     href={item.href}
                     prefetch={false}
+                    data-requires-online={item.href === "/import" ? "" : undefined}
                     role="menuitem"
                     tabIndex={menuVisible ? 0 : -1}
                     aria-current={active ? "page" : undefined}

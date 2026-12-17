@@ -23,7 +23,7 @@ import {
 import { useCatalog } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
 import { toggleReviewerBookmark } from "@/lib/storage/local-store";
-import { deleteReviewerAction } from "@/features/study/actions";
+import { deleteReviewerAction } from "@/lib/offline/study-actions";
 import {
   invalidateCachedReviewer,
   invalidateCatalogCache,
@@ -289,7 +289,7 @@ export default function ReviewersPage() {
         title="Reviewers"
         actions={
           (catalog?.reviewers.length ?? 0) > 0 && hasTopics ? (
-            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
+            <div data-requires-online className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
               <Button
                 asChild
                 variant="outline"
@@ -312,7 +312,7 @@ export default function ReviewersPage() {
               </Button>
             </div>
           ) : (
-            <Button
+            <Button data-requires-online
               asChild
               variant="outline"
               className={cn(PRIMARY_ACTION_BUTTON_CLASS, "rounded-full px-4")}
@@ -409,7 +409,7 @@ export default function ReviewersPage() {
                 Reset filters
               </Button>
             ) : hasTopics ? (
-              <div className="flex flex-wrap items-center justify-center gap-2">
+              <div data-requires-online className="flex flex-wrap items-center justify-center gap-2">
                 <Button onClick={openCreate}>
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   New reviewer
@@ -422,7 +422,7 @@ export default function ReviewersPage() {
                 </Button>
               </div>
             ) : (
-              <div className="flex flex-wrap items-center justify-center gap-2">
+              <div data-requires-online className="flex flex-wrap items-center justify-center gap-2">
                 <Button asChild variant="brand">
                   <Link href="/import" prefetch={false}>
                     <UploadIcon className="h-4 w-4" aria-hidden="true" />
@@ -516,7 +516,7 @@ export default function ReviewersPage() {
                         </IconTooltip>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button
+                            <Button data-requires-online
                               variant="ghost"
                               size="iconSm"
                               aria-label={`More actions for ${reviewer.title}`}

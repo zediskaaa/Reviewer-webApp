@@ -3,7 +3,7 @@
 import * as React from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useRouteParams } from "@/hooks/use-route-params";
 import {
   Copy,
   Plus,
@@ -27,7 +27,7 @@ import {
   bulkDeleteQuestionsAction,
   deleteQuestionAction,
   duplicateQuestionAction,
-} from "@/features/study/actions";
+} from "@/lib/offline/study-actions";
 import {
   invalidateCachedTopicQuestions,
   invalidateCatalogCache,
@@ -85,8 +85,12 @@ const BulkImportDialog = dynamic(
   { ssr: false }
 );
 
+
+/** Ids come from the address, also for pages opened offline (see the hook). */
+const ROUTE_PATTERN = /^\/subjects\/([^/]+)\/topics\/([^/]+)$/;
+const ROUTE_PARAMS = ["subjectId", "topicId"] as const;
 export default function TopicQuestionBankPage() {
-  const params = useParams<{ subjectId: string; topicId: string }>();
+  const params = useRouteParams<{ subjectId: string; topicId: string }>(ROUTE_PATTERN, ROUTE_PARAMS);
   const {
     userId,
     catalog,
@@ -343,7 +347,7 @@ export default function TopicQuestionBankPage() {
 
           {questions.length > 0 ? (
             <div className="space-y-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2 sm:space-y-0 shrink-0">
-              <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+              <div data-requires-online className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
                 <Button
                   onClick={openAdd}
                   size="sm"
@@ -476,7 +480,7 @@ export default function TopicQuestionBankPage() {
             </div>
 
             {filteredQuestions.length > 0 ? (
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div data-requires-online className="flex items-center gap-1.5 shrink-0">
                 <label className="inline-flex h-10 sm:h-9 items-center gap-2 rounded-full border border-border bg-surface-subtle px-3 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer select-none">
                   <Checkbox
                     checked={allVisibleSelected}
@@ -535,7 +539,7 @@ export default function TopicQuestionBankPage() {
           description={
             questions.length > 0
               ? "Adjust your search or question type filter."
-              : "Add individual questions across 6 formats or bulk import via JSON/CSV."
+              : "Add individual questions across 5 formats or bulk import via JSON/CSV."
           }
           action={
             questions.length > 0 ? (
@@ -549,7 +553,7 @@ export default function TopicQuestionBankPage() {
                 Reset filters
               </Button>
             ) : (
-              <div className="flex flex-wrap justify-center gap-2">
+              <div data-requires-online className="flex flex-wrap justify-center gap-2">
                 <Button onClick={openAdd}>
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   Add question
@@ -579,7 +583,7 @@ export default function TopicQuestionBankPage() {
                 <CardContent className="space-y-3 p-5">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <Checkbox
+                      <Checkbox data-requires-online
                         checked={isSelected}
                         onCheckedChange={() => toggleSelectOne(question.id)}
                         aria-label={`Select question ${idx + 1}`}
@@ -592,7 +596,7 @@ export default function TopicQuestionBankPage() {
                       </Badge>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <div data-requires-online className="flex flex-wrap items-center gap-1.5 shrink-0">
                       <Button
                         variant="outline"
                         size="sm"

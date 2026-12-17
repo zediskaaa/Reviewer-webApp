@@ -47,14 +47,11 @@ export async function clearServiceWorkerCaches(): Promise<void> {
 }
 
 /**
- * Deletes data left by the removed offline mode: its edit queue and its
- * download records. Safe to run on every load.
+ * Deletes the edit queue of the earlier offline-editing mode (offline is now
+ * read-only). Safe to run on every load.
  */
-function removeOfflineModeLeftovers(): void {
+function removeOfflineEditQueue(): void {
   try {
-    for (const key of Object.keys(window.localStorage)) {
-      if (key.startsWith("folionz:offline-sync:")) window.localStorage.removeItem(key);
-    }
     window.indexedDB?.deleteDatabase("folionz-outbox");
   } catch {
     // Ignore restricted storage contexts
@@ -62,9 +59,10 @@ function removeOfflineModeLeftovers(): void {
 }
 
 /**
- * Registers the production service worker cleanly (skipping local dev & native
- * Capacitor shells) and surfaces a non-intrusive update prompt whenever a new
- * deployment is ready, without ever force-reloading over unsaved work.
+ * Registers the production service worker (in browsers and the Android app, so
+ * saved pages open offline; skipped in local dev) and surfaces a non-intrusive
+ * update prompt whenever a new deployment is ready, without ever
+ * force-reloading over unsaved work.
  */
 export function PwaRuntime() {
   const [waitingWorker, setWaitingWorker] =
@@ -77,28 +75,13 @@ export function PwaRuntime() {
     if (typeof window === "undefined") return;
     if (!("serviceWorker" in navigator)) return;
 
-    // Never register a web service worker inside the native Capacitor shell or localhost dev
-    const isNativeCapacitor = Boolean(
-      (
-        window as Window & {
-          Capacitor?: { isNativePlatform?: () => boolean };
-        }
-      ).Capacitor?.isNativePlatform?.()
-    );
+    // Registered in browsers, the installed PWA and the Android app alike, so
+    // saved pages open offline everywhere. Skipped in local dev.
     const isLocalhost =
       window.location.hostname === "localhost" ||
       window.location.hostname === "127.0.0.1";
-    if (isNativeCapacitor) {
-      // A short-lived offline mode installed a service worker in the app.
-      // Remove it and what it saved, so the app always loads live pages.
-      void navigator.serviceWorker
-        .getRegistrations()
-        .then((registrations) => Promise.all(registrations.map((r) => r.unregister())))
-        .then(() => clearServiceWorkerCaches())
-        .catch(() => {});
-    }
-    removeOfflineModeLeftovers();
-    if (isNativeCapacitor || (process.env.NODE_ENV !== "production" && isLocalhost)) {
+    removeOfflineEditQueue();
+    if (process.env.NODE_ENV !== "production" && isLocalhost) {
       return;
     }
 

@@ -8,7 +8,7 @@ import {
   validateBulkJsonImport,
   type BulkImportRowResult,
 } from "@/lib/validation/bulk-import";
-import { bulkImportQuestionsAction } from "@/features/study/actions";
+import { bulkImportQuestionsAction } from "@/lib/offline/study-actions";
 import {
   invalidateCachedTopicQuestions,
   invalidateCatalogCache,
@@ -31,6 +31,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { OfflineEditNotice } from "@/components/ui/offline-edit-notice";
 
 interface BulkImportDialogProps {
   open: boolean;
@@ -210,6 +211,8 @@ export function BulkImportDialog({
             Import structured JSON or CSV questions.
           </DialogDescription>
         </DialogHeader>
+
+        <OfflineEditNotice />
 
         <div className="space-y-3.5">
           <EditorActionBar

@@ -29,7 +29,7 @@ import {
 } from "@/lib/memorize/extractor";
 import { evaluateMemorizeModeCompatibility } from "@/lib/memorize/compatibility";
 import { analyzeReviewerForRepair } from "@/lib/import/repair";
-import { updateReviewerAction } from "@/features/study/actions";
+import { updateReviewerAction } from "@/lib/offline/study-actions";
 import {
   invalidateCachedReviewer,
   invalidateCatalogCache,
@@ -1075,7 +1075,7 @@ export function MemorizeConfigSheet({
                       </div>
 
                       {singleReviewerRepairPlan?.hasIssues ? (
-                        <div className="flex items-center justify-between gap-2.5 rounded-[12px] border border-brand/30 bg-brand-soft/35 px-3 py-2 text-xs">
+                        <div data-requires-online className="flex items-center justify-between gap-2.5 rounded-[12px] border border-brand/30 bg-brand-soft/35 px-3 py-2 text-xs">
                           <div className="flex items-center gap-2 min-w-0">
                             <Wrench
                               className="h-3.5 w-3.5 shrink-0 text-brand-text"

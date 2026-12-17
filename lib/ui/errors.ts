@@ -2,7 +2,16 @@
  * Maps internal technical/database/network errors into concise, user-safe messages.
  * Never exposes raw SQL, PostgREST codes, stack traces, or tokens to end users.
  */
+/** Shown when adding, editing or deleting is tried without a connection. */
+export const OFFLINE_EDIT_MESSAGE =
+  "You're offline. Adding, editing and deleting need an internet connection. You can still read and study.";
+
 const SAFE_MESSAGE_PATTERNS: Array<{ test: RegExp; friendly: string }> = [
+  {
+    // Already user-facing; keep it instead of the generic connection message.
+    test: /^You're offline. Adding, editing and deleting/,
+    friendly: OFFLINE_EDIT_MESSAGE,
+  },
   {
     test: /failed to fetch|networkerror|network request failed|load failed|err_internet_disconnected|offline/i,
     friendly: "Connection interrupted. Check your internet connection and try again.",

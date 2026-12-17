@@ -792,6 +792,14 @@ export function UniversalImportStudio() {
       return;
     }
 
+    if (!navigator.onLine) {
+      notifyError(
+        "You're offline",
+        "Smart Import needs an internet connection. Your questions stay here, so import them once you're back online."
+      );
+      return;
+    }
+
     setSubmitting(true);
     try {
       const payload =

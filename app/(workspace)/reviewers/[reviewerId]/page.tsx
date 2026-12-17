@@ -3,7 +3,8 @@
 import * as React from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { useRouteParams } from "@/hooks/use-route-params";
 import {
   Bookmark,
   ChevronDown,
@@ -61,7 +62,7 @@ import {
 import {
   deleteReviewerAction,
   updateReviewerAction,
-} from "@/features/study/actions";
+} from "@/lib/offline/study-actions";
 import { analyzeReviewerForRepair } from "@/lib/import/repair";
 import { ReviewerRepairSheet } from "@/components/reviewers/reviewer-repair-sheet";
 import {
@@ -121,8 +122,12 @@ const FlashcardEditorDialog = dynamic(
   { ssr: false }
 );
 
+
+/** Ids come from the address, also for pages opened offline (see the hook). */
+const ROUTE_PATTERN = /^\/reviewers\/([^/]+)$/;
+const ROUTE_PARAMS = ["reviewerId"] as const;
 export default function ReviewerDetailPage() {
-  const params = useParams<{ reviewerId: string }>();
+  const params = useRouteParams<{ reviewerId: string }>(ROUTE_PATTERN, ROUTE_PARAMS);
   const router = useRouter();
   const {
     userId,
@@ -250,6 +255,25 @@ export default function ReviewerDetailPage() {
     },
     [userId, params.reviewerId, expectedUpdatedAt, reviewer]
   );
+
+  // Opened offline, this is the downloaded copy: fetch the latest one quietly
+  // when the connection returns, so editing never starts from an old copy.
+  React.useEffect(() => {
+    if (source !== "offline-cache") return;
+    let timer: number | null = null;
+    const handleOnline = () => {
+      if (timer !== null) window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        timer = null;
+        if (navigator.onLine) void fetchContent(true, false);
+      }, 1500);
+    };
+    window.addEventListener("online", handleOnline);
+    return () => {
+      if (timer !== null) window.clearTimeout(timer);
+      window.removeEventListener("online", handleOnline);
+    };
+  }, [source, fetchContent]);
 
   const handleConfirmRepair = React.useCallback(
     async (repaired: {
@@ -620,7 +644,7 @@ export default function ReviewerDetailPage() {
     (hasQuizAction || hasFlashcardAction) && !hasBothStudyActions;
 
   const utilityActionsCluster = (
-    <div
+    <div data-requires-online
       role="group"
       aria-label="Reviewer management actions"
       className="inline-flex items-center gap-0.5 shrink-0"
@@ -724,7 +748,7 @@ export default function ReviewerDetailPage() {
             <MemorizeIcon className="h-3.5 w-3.5" aria-hidden="true" />
             Memorize
           </Button>
-          <span className="h-3.5 w-px bg-border" aria-hidden="true" />
+          <span data-requires-online className="h-3.5 w-px bg-border" aria-hidden="true" />
           <Button
             type="button"
             size="sm"
@@ -733,12 +757,13 @@ export default function ReviewerDetailPage() {
             onPointerDown={(e) => e.preventDefault()}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => openNoteToFlashcard("flashcard_basic")}
+            data-requires-online
           >
             <FlashcardsIcon className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden min-[380px]:inline">Create flashcard</span>
             <span className="min-[380px]:hidden">Card</span>
           </Button>
-          <span className="h-3.5 w-px bg-border" aria-hidden="true" />
+          <span data-requires-online className="h-3.5 w-px bg-border" aria-hidden="true" />
           <Button
             type="button"
             size="sm"
@@ -747,6 +772,7 @@ export default function ReviewerDetailPage() {
             onPointerDown={(e) => e.preventDefault()}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => openNoteToFlashcard("flashcard_cloze")}
+            data-requires-online
           >
             <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden min-[380px]:inline">Create Cloze</span>
@@ -790,7 +816,7 @@ export default function ReviewerDetailPage() {
               </h1>
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              <Button
+              <Button data-requires-online
                 variant="outline"
                 size="sm"
                 onClick={() => setEditOpen(true)}
@@ -930,14 +956,14 @@ export default function ReviewerDetailPage() {
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-48">
-                      <DropdownMenuItem onSelect={() => setEditOpen(true)}>
+                      <DropdownMenuItem data-requires-online onSelect={() => setEditOpen(true)}>
                         <EditIcon
                           className="h-4 w-4 text-muted-foreground"
                           aria-hidden="true"
                         />
                         Edit reviewer
                       </DropdownMenuItem>
-                      <DropdownMenuItem
+                      <DropdownMenuItem data-requires-online
                         disabled={refreshing}
                         onSelect={() => void fetchContent(true, true)}
                       >
@@ -950,7 +976,7 @@ export default function ReviewerDetailPage() {
                         />
                         Sync latest copy
                       </DropdownMenuItem>
-                      <DropdownMenuItem asChild>
+                      <DropdownMenuItem data-requires-online asChild>
                         <Link
                           href={`/import?appendReviewer=${reviewer.id}`}
                           prefetch={false}
@@ -969,8 +995,8 @@ export default function ReviewerDetailPage() {
                         />
                         Tags &amp; details
                       </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
+                      <DropdownMenuSeparator data-requires-online />
+                      <DropdownMenuItem data-requires-online
                         destructive
                         onSelect={() => setDeleteOpen(true)}
                       >
@@ -1001,7 +1027,7 @@ export default function ReviewerDetailPage() {
                     <span className="truncate">Focus</span>
                   </Button>
 
-                  <Button
+                  <Button data-requires-online
                     variant="outline"
                     size="sm"
                     onClick={() => openNoteToFlashcard("flashcard_basic")}

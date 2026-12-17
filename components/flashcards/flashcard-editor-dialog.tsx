@@ -19,7 +19,7 @@ import {
 import {
   createFlashcardAction,
   updateFlashcardAction,
-} from "@/features/study/actions";
+} from "@/lib/offline/study-actions";
 import {
   invalidateCachedTopicQuestions,
   invalidateCatalogCache,
@@ -97,6 +97,7 @@ import type {
   ImageOcclusionMask,
   RichTextDoc,
 } from "@/types/database";
+import { OfflineEditNotice } from "@/components/ui/offline-edit-notice";
 
 interface TopicOption {
   id: string;
@@ -858,6 +859,8 @@ function FlashcardEditorDialogInner({
               {editingCard ? "Edit your flashcard." : "Create a new flashcard."}
             </DialogDescription>
           </DialogHeader>
+
+          <OfflineEditNotice />
 
           <form
             onSubmit={handleSubmit}

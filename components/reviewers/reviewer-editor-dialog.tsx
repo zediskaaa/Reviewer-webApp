@@ -15,7 +15,7 @@ import { createClient } from "@/lib/supabase/client";
 import {
   createReviewerAction,
   updateReviewerAction,
-} from "@/features/study/actions";
+} from "@/lib/offline/study-actions";
 import {
   invalidateCachedReviewer,
   invalidateCatalogCache,
@@ -87,6 +87,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import type { RichTextDoc } from "@/types/database";
+import { OfflineEditNotice } from "@/components/ui/offline-edit-notice";
 
 interface TopicOption {
   id: string;
@@ -660,6 +661,8 @@ function ReviewerEditorDialogInner({
               {editingReviewer ? "Edit your reviewer note." : "Create a new reviewer note."}
             </DialogDescription>
           </DialogHeader>
+
+          <OfflineEditNotice />
 
           {loadingRemote ? (
             <div
