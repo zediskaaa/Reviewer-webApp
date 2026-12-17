@@ -367,7 +367,7 @@ function jsonExampleFor(
       lines.push(
         '      "type": "identification",',
         '      "question": "Clue or description whose answer is one specific term, name, or value.",',
-        '      "answer": "Exact term",',
+        '      "answer": "Exact term (1–4 words)",',
         '      "acceptedAnswers": ["Common abbreviation or alternate spelling"],'
       );
       break;
@@ -377,8 +377,7 @@ function jsonExampleFor(
         '      "question": "A declarative statement that contains the underlined term.",',
         '      "underlinedTerm": "exact word or phrase copied from the statement",',
         '      "isTrue": false,',
-        '      "corrections": ["Word or phrase that replaces the underlined term to make the statement true"],',
-        '      "answer": "False",'
+        '      "corrections": ["1–4 word replacement for the underlined term that makes the statement true"],'
       );
       break;
     case "enumeration":
@@ -456,10 +455,19 @@ function buildJsonSpecBlock(
     "  ]",
     "}",
     "```",
-    'Optional structured fields (include ONLY when genuinely supported by the source material):',
-    '- `"answerType"`: one of `"single_word"`, `"short_phrase"`, `"numerical"`, `"definition"`, `"long_explanation"`, `"enumeration"`, `"ordered_sequence"`, `"procedure"`, `"unordered_list"`.',
-    '- `"acceptedAnswers"`: array of equivalent acceptable short variants (e.g., `["<= 4°C", "4°C or below"]`).',
-    '- `"sequence"`: `{ "items": ["Step 1", "Step 2", "..."], "ordered": true }` — ONLY for genuine ordered procedures, stages, timelines (`ordered: true`) or unordered enumerations/classifications (`ordered: false`). NEVER add `sequence` to single answers, numerical values, definitions, or prose explanations.',
+    ...(plan.hasTypedFormats
+      ? [
+          "Field rules:",
+          '- Use ONLY the fields shown for each type. Do not add `"sequence"`, `"options"`, or `"choices"` — lists belong in Enumeration `"items"` and pairs in Matching `"pairs"`.',
+          '- `"acceptedAnswers"` (Multiple Choice and Identification only): genuine equivalent variants of the answer (e.g., `["<= 4°C", "4°C or below"]`); omit it when there are none.',
+          '- `"answerType"` (optional, Multiple Choice only): one of `"single_word"`, `"short_phrase"`, `"numerical"`, `"definition"`, `"long_explanation"`.',
+        ]
+      : [
+          'Optional structured fields (include ONLY when genuinely supported by the source material):',
+          '- `"answerType"`: one of `"single_word"`, `"short_phrase"`, `"numerical"`, `"definition"`, `"long_explanation"`, `"enumeration"`, `"ordered_sequence"`, `"procedure"`, `"unordered_list"`.',
+          '- `"acceptedAnswers"`: array of equivalent acceptable short variants (e.g., `["<= 4°C", "4°C or below"]`).',
+          '- `"sequence"`: `{ "items": ["Step 1", "Step 2", "..."], "ordered": true }` — ONLY for genuine ordered procedures, stages, timelines (`ordered: true`) or unordered enumerations/classifications (`ordered: false`). NEVER add `sequence` to single answers, numerical values, definitions, or prose explanations.',
+        ]),
   ].join("\n");
 }
 
@@ -590,7 +598,13 @@ function buildPlainTextSpecBlock(config: AiPromptConfig, plan: PromptTypePlan): 
     config.includeExplanations
       ? "- Include `Explanation:`, `Difficulty:` (`easy`, `medium`, or `hard`), and `Source:` lines after the answer fields."
       : "- Include `Difficulty:` (`easy`, `medium`, or `hard`) and `Source:` lines after the answer fields (omit `Explanation:`).",
-    "- Optional: Include `Answer Type:` (`single_word`, `short_phrase`, `numerical`, `definition`, `long_explanation`, `enumeration`, `ordered_sequence`, `procedure`, or `unordered_list`). For genuine ordered procedures or enumerations ONLY, add `Sequence: Item 1 | Item 2 | Item 3` and `Ordered: true` (or `false`). Never invent sequence data for normal questions.",
+    ...(plan.hasTypedFormats
+      ? [
+          "- Use only the lines shown for each type, and keep every label (`Type:`, `Answer:`, `Accepted Answers:`, `Underlined:`, `Correction:`, `Sequence:`, `Ordered:`, `Pairs:`, `Explanation:`, `Difficulty:`, `Source:`) in English exactly as written.",
+        ]
+      : [
+          "- Optional: Include `Answer Type:` (`single_word`, `short_phrase`, `numerical`, `definition`, `long_explanation`, `enumeration`, `ordered_sequence`, `procedure`, or `unordered_list`). For genuine ordered procedures or enumerations ONLY, add `Sequence: Item 1 | Item 2 | Item 3` and `Ordered: true` (or `false`). Never invent sequence data for normal questions.",
+        ]),
     "- Keep `Answer:` strictly to the clean correct answer with no raw Markdown markers (`**`, `*`), no repeated labels, and no merged explanation/metadata.",
     "Required Plain Text template:",
     "```text",
@@ -603,13 +617,13 @@ const QUESTION_TYPE_RULES: Record<PromptQuestionType, string> = {
   multiple_choice:
     '- Multiple Choice (`"type": "multiple_choice"`): a question with one verified `answer` and EXACTLY 3 distinct, plausible incorrect `distractors`.',
   identification:
-    '- Identification (`"type": "identification"`): a clue, definition, or description whose `answer` is ONE specific term, name, or value. Add `acceptedAnswers` for genuine equivalents (abbreviations, alternate spellings). No distractors.',
+    '- Identification (`"type": "identification"`): a clue, definition, or description that points to exactly ONE answer — never something several terms could answer. `answer` is that term, name, or value in 1–4 words, because students type it. Add `acceptedAnswers` for genuine equivalents (abbreviations, alternate spellings). No distractors.',
   modified_true_or_false:
-    '- Modified True or False (`"type": "modified_true_or_false"`): `question` is a declarative statement; `underlinedTerm` is the exact word or phrase in that statement being judged (copied verbatim); `isTrue` is true or false; when false, `corrections` lists the word(s) that replace the underlined term to make the statement true. Make roughly half of these statements true and half false. No distractors.',
+    '- Modified True or False (`"type": "modified_true_or_false"`): `question` is one declarative statement (not a question). `underlinedTerm` is the single key word or short phrase being judged, copied verbatim and appearing exactly once in the statement. `isTrue` is true or false. When false, `corrections` lists the 1–4 word replacement(s) for the underlined term that make the statement true; when true, use `"corrections": []`. Only the underlined term may be wrong — the rest of the statement must be accurate. Make roughly half of these statements true and half false. No distractors.',
   enumeration:
-    '- Enumeration (`"type": "enumeration"`): the question asks for a specific number of items and says how many; `items` lists every expected item (2–15, each short and distinct); set `ordered: true` only when the order matters (steps, stages, sequences). No distractors.',
+    '- Enumeration (`"type": "enumeration"`): the question states exactly how many items are expected (e.g., "Enumerate the 4 …"), and that number must equal the length of `items`. `items` lists every expected item (2–15), each 1–5 words and distinct. Set `ordered: true` only when the order matters (steps, stages, sequences). Only ask for complete lists the source actually gives. No distractors.',
   matching:
-    '- Matching Type (`"type": "matching"`): the question is an instruction naming what to match and must be unique (e.g., "Match each OSI layer with its main function."); `pairs` holds 3–8 `{ "prompt", "match" }` objects where every prompt and every match is distinct. No distractors.',
+    '- Matching Type (`"type": "matching"`): the question is a unique instruction naming what to match (e.g., "Match each OSI layer with its main function."). `pairs` holds 3–8 `{ "prompt", "match" }` objects from the same topic; every prompt and every match is distinct, each `match` fits only its own prompt, and matches stay under about 12 words. No distractors.',
 };
 
 /**
@@ -636,9 +650,11 @@ export function generateExternalAiPrompt(config: AiPromptConfig): string {
 
   const distractorRules = plan.includeMc
     ? [
-        plan.hasTypedFormats
-          ? "- For EVERY multiple-choice question, provide EXACTLY 3 distinct, plausible incorrect distractors."
-          : "- For EVERY question, provide EXACTLY 3 distinct, plausible incorrect distractors so it works seamlessly across Flashcards, Memorize, Practice Quiz, and Exam.",
+        ...(plan.hasTypedFormats
+          ? []
+          : [
+              "- For EVERY question, provide EXACTLY 3 distinct, plausible incorrect distractors so it works seamlessly across Flashcards, Memorize, Practice Quiz, and Exam.",
+            ]),
         "- No distractor may duplicate another distractor or match the correct answer (even with different capitalization or punctuation).",
         '- Avoid weak giveaways like "All of the above", "None of the above", or jokes, and match the length/style of the correct answer.',
       ].join("\n")
@@ -677,10 +693,15 @@ export function generateExternalAiPrompt(config: AiPromptConfig): string {
     "- Every question must be unique and self-contained (no duplicate prompts or trivial rewordings).",
     "- Every question must have a verified, unambiguous correct answer.",
     "- Keep fields strictly separated: NEVER combine the correct answer, explanation, difficulty, or source reference into one field, and NEVER prepend labels like `Answer:` inside JSON values.",
-    "- Only attach structured `sequence` items when the source genuinely establishes an enumeration, classification list, or ordered procedure — never fabricate steps from paragraphs or single answers.",
+    ...(plan.hasTypedFormats
+      ? []
+      : [
+          "- Only attach structured `sequence` items when the source genuinely establishes an enumeration, classification list, or ordered procedure — never fabricate steps from paragraphs or single answers.",
+        ]),
     ...(distractorRules ? [distractorRules] : []),
     explanationRule,
     "- Include a concise source reference (heading, slide, or page) whenever identifiable from the material; otherwise leave it blank.",
+    `- Write all question content in ${language}, but keep JSON keys, \`"type"\` values, \`"difficulty"\` values, true/false values, and Plain Text labels in English exactly as shown in the templates.`,
     "- Clean plain text values only — avoid raw Markdown formatting symbols (`**`, `*`, `#`) and never output HTML tags or script snippets, while preserving exact scientific notation, formulas, units, and inequalities (e.g., `4°C or below`, `CO2`, `H2O`, `<=`).",
   ];
 
@@ -689,6 +710,13 @@ export function generateExternalAiPrompt(config: AiPromptConfig): string {
       "",
       "### Question Type Rules",
       "- Generate exactly the number of questions listed for each type, and label every question with its type.",
+      ...(plan.types.length > 1
+        ? [
+            `- Group the questions by type in this order: ${plan.types
+              .map((t) => IMPORT_QUESTION_TYPE_LABELS[t])
+              .join(", then ")}.`,
+          ]
+        : []),
       ...plan.types.map((t) => QUESTION_TYPE_RULES[t])
     );
   }
@@ -750,6 +778,33 @@ export function generateExternalAiPrompt(config: AiPromptConfig): string {
   }
 
   sections.push(
+    "",
+    "### Completeness",
+    `- Deliver all ${safeCount} questions. Never stop early, skip numbers, or use placeholders such as "...", "etc.", or "and so on".`,
+    "- If you reach an output limit, stop only after a complete question, keep the output valid (close every bracket and brace), and state how many questions were delivered so I can ask for the rest.",
+    "",
+    "### Final Check Before Responding",
+    plan.flashcardOnly || plan.distribution.length === 1
+      ? `- The total is exactly ${safeCount} questions.`
+      : `- The count for each type matches the list above (${plan.distribution
+          .map((d) => `${d.count} ${IMPORT_QUESTION_TYPE_LABELS[d.type]}`)
+          .join(", ")}) and the total is exactly ${safeCount}.`,
+    ...(plan.includeMc
+      ? ["- Every multiple-choice question has exactly 3 distractors, none equal to the answer or to each other."]
+      : []),
+    ...(plan.types.includes("modified_true_or_false")
+      ? ["- Every Modified True or False underlined term appears exactly once in its statement, and every false item has a correction."]
+      : []),
+    ...(plan.types.includes("enumeration")
+      ? ["- Every Enumeration question states a number that equals its item count."]
+      : []),
+    ...(plan.types.includes("matching")
+      ? ["- Every Matching Type question has distinct prompts and distinct matches."]
+      : []),
+    ...(formats.json.enabled
+      ? ["- The JSON parses as-is: double quotes only, no comments, no trailing commas."]
+      : []),
+    "- No two questions ask the same thing.",
     "",
     "Wait for or use my attached slides, PDF, notes, or pasted study material below."
   );

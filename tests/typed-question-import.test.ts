@@ -292,4 +292,78 @@ describe("Typed question import (Identification, Modified T/F, Enumeration, Matc
       "Question type: Multiple Choice only"
     );
   });
+
+  it("gives the AI clear guardrails when several types are mixed", () => {
+    const prompt = generateExternalAiPrompt({
+      ...DEFAULT_AI_PROMPT_CONFIG,
+      language: "Taglish",
+      questionTypes: [
+        "multiple_choice",
+        "identification",
+        "modified_true_or_false",
+        "enumeration",
+        "matching",
+      ],
+      questionCount: 25,
+      outputFormats: {
+        json: { enabled: true, delivery: "text" },
+        plainText: { enabled: true },
+      },
+    });
+
+    // Keys and type values stay English even when the content is Taglish.
+    expect(prompt).toContain("Write all question content in Taglish");
+    expect(prompt).toContain("JSON keys");
+    // Grouped by type, in the listed order.
+    expect(prompt).toContain(
+      "Group the questions by type in this order: Multiple Choice, then Identification"
+    );
+    // No conflicting optional `sequence` field when Enumeration uses `items`.
+    expect(prompt).not.toContain('"sequence": {');
+    expect(prompt).not.toContain("Only attach structured `sequence` items");
+    // Modified T/F example no longer repeats the verdict as `answer`.
+    expect(prompt).not.toContain('"answer": "False"');
+    expect(prompt).toContain('"corrections": []');
+    // Completeness and a final self-check.
+    expect(prompt).toContain("### Completeness");
+    expect(prompt).toContain("### Final Check Before Responding");
+    expect(prompt).toContain(
+      "5 Multiple Choice, 5 Identification, 5 Modified True or False, 5 Enumeration, 5 Matching Type) and the total is exactly 25"
+    );
+    expect(prompt).toContain("no trailing commas");
+    // The distractor requirement appears once for MC, not twice.
+    expect(prompt.match(/EXACTLY 3 distinct/g)?.length).toBe(1);
+  });
+
+  it("imports the JSON template the prompt shows the AI", () => {
+    const prompt = generateExternalAiPrompt({
+      ...DEFAULT_AI_PROMPT_CONFIG,
+      questionTypes: [
+        "multiple_choice",
+        "identification",
+        "modified_true_or_false",
+        "enumeration",
+        "matching",
+      ],
+      outputFormats: {
+        json: { enabled: true, delivery: "text" },
+        plainText: { enabled: false },
+      },
+    });
+    const block = prompt.match(/```json\n([\s\S]*?)\n```/)?.[1];
+    expect(block).toBeTruthy();
+    const { report } = parseAndValidate(block!);
+    expect(report.summary.invalidCount).toBe(0);
+    const types = report.items.map((i) => i.resolvedType);
+    expect(types).toEqual(
+      expect.arrayContaining([
+        "multiple_choice",
+        "identification",
+        "modified_true_or_false",
+        "enumeration",
+        "matching",
+      ])
+    );
+    expect(report.items.every((i) => i.isQuizCompatible)).toBe(true);
+  });
 });
