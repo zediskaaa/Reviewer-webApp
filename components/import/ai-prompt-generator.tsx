@@ -658,93 +658,96 @@ export function AiPromptGenerator({
             </div>
           </div>
 
-          {/* Optional Subject/Topic focus */}
-          <div className="space-y-2">
-            <Label htmlFor="ai-prompt-subject">
-              Subject or topic hint <span className="text-muted-foreground font-normal">(optional)</span>
-            </Label>
-            <Input
-              id="ai-prompt-subject"
-              value={config.subjectHint}
-              onChange={(e) =>
-                updateConfig((prev) => ({ ...prev, subjectHint: e.target.value }))
-              }
-              placeholder="e.g., Anatomy — Cardiovascular System, Operating Systems..."
-              maxLength={120}
-              className="h-11 sm:h-10 text-base sm:text-sm"
-            />
-          </div>
+          {/* Subject hint and question types share a row on wider screens */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {/* Optional Subject/Topic focus */}
+            <div className="space-y-2">
+              <Label htmlFor="ai-prompt-subject">
+                Subject or topic hint <span className="text-muted-foreground font-normal">(optional)</span>
+              </Label>
+              <Input
+                id="ai-prompt-subject"
+                value={config.subjectHint}
+                onChange={(e) =>
+                  updateConfig((prev) => ({ ...prev, subjectHint: e.target.value }))
+                }
+                placeholder="e.g., Anatomy — Cardiovascular System, Operating Systems..."
+                maxLength={120}
+                className="h-11 sm:h-10 text-base sm:text-sm"
+              />
+            </div>
 
-          {/* Question types — one compact field; the menu stays open while toggling */}
-          <div className="space-y-2">
-            <Label htmlFor="ai-prompt-types">Question types</Label>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  id="ai-prompt-types"
-                  type="button"
-                  className="group flex h-11 sm:h-10 w-full items-center justify-between gap-2 rounded-[12px] border border-input bg-card px-3.5 text-left text-base sm:text-sm text-foreground transition-[color,border-color,background-color] duration-150 hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
-                >
-                  <span className="min-w-0 truncate">{questionTypeSummary}</span>
-                  <span className="flex shrink-0 items-center gap-2">
-                    {selectedTypes.length > 1 ? (
-                      <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-soft px-1.5 text-[11px] font-semibold text-brand-text tabular-nums">
-                        {selectedTypes.length}
-                      </span>
-                    ) : null}
-                    <ChevronDown
-                      className="h-4 w-4 text-muted-foreground transition-transform duration-150 group-data-[state=open]:rotate-180"
-                      aria-hidden="true"
-                    />
-                  </span>
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="start"
-                className="w-[var(--radix-dropdown-menu-trigger-width)] min-w-[260px]"
-              >
-                {PROMPT_QUESTION_TYPES.map((type) => {
-                  const active = selectedTypes.includes(type);
-                  const isOnlySelected = active && selectedTypes.length === 1;
-                  const share = typeDistribution.find((d) => d.type === type)?.count ?? 0;
-                  return (
-                    <DropdownMenuPrimitive.CheckboxItem
-                      key={type}
-                      checked={active}
-                      aria-disabled={isOnlySelected}
-                      onSelect={(event) => event.preventDefault()}
-                      onCheckedChange={() => toggleQuestionType(type)}
-                      className="relative flex cursor-pointer select-none items-center gap-3 rounded-[10px] px-3 py-2 outline-none transition-colors duration-150 focus:bg-surface-subtle"
-                    >
-                      <span
-                        className={cn(
-                          "flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[6px] border transition-colors",
-                          active
-                            ? "border-brand bg-brand text-brand-foreground"
-                            : "border-border-strong bg-card"
-                        )}
-                        aria-hidden="true"
-                      >
-                        {active ? <Check className="h-3 w-3" /> : null}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-medium text-foreground">
-                          {IMPORT_QUESTION_TYPE_LABELS[type]}
-                        </span>
-                        <span className="block text-xs text-muted-foreground">
-                          {QUESTION_TYPE_HINTS[type]}
-                        </span>
-                      </span>
-                      {active ? (
-                        <span className="shrink-0 text-xs font-semibold text-brand-text tabular-nums">
-                          {share}
+            {/* Question types — one compact field; the menu stays open while toggling */}
+            <div className="space-y-2">
+              <Label htmlFor="ai-prompt-types">Question types</Label>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    id="ai-prompt-types"
+                    type="button"
+                    className="group flex h-11 sm:h-10 w-full items-center justify-between gap-2 rounded-[12px] border border-input bg-card px-3.5 text-left text-base sm:text-sm text-foreground transition-[color,border-color,background-color] duration-150 hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+                  >
+                    <span className="min-w-0 truncate">{questionTypeSummary}</span>
+                    <span className="flex shrink-0 items-center gap-2">
+                      {selectedTypes.length > 1 ? (
+                        <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-soft px-1.5 text-[11px] font-semibold text-brand-text tabular-nums">
+                          {selectedTypes.length}
                         </span>
                       ) : null}
-                    </DropdownMenuPrimitive.CheckboxItem>
-                  );
-                })}
-              </DropdownMenuContent>
-            </DropdownMenu>
+                      <ChevronDown
+                        className="h-4 w-4 text-muted-foreground transition-transform duration-150 group-data-[state=open]:rotate-180"
+                        aria-hidden="true"
+                      />
+                    </span>
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="start"
+                  className="w-[var(--radix-dropdown-menu-trigger-width)] min-w-[260px]"
+                >
+                  {PROMPT_QUESTION_TYPES.map((type) => {
+                    const active = selectedTypes.includes(type);
+                    const isOnlySelected = active && selectedTypes.length === 1;
+                    const share = typeDistribution.find((d) => d.type === type)?.count ?? 0;
+                    return (
+                      <DropdownMenuPrimitive.CheckboxItem
+                        key={type}
+                        checked={active}
+                        aria-disabled={isOnlySelected}
+                        onSelect={(event) => event.preventDefault()}
+                        onCheckedChange={() => toggleQuestionType(type)}
+                        className="relative flex cursor-pointer select-none items-center gap-3 rounded-[10px] px-3 py-2 outline-none transition-colors duration-150 focus:bg-surface-subtle"
+                      >
+                        <span
+                          className={cn(
+                            "flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[6px] border transition-colors",
+                            active
+                              ? "border-brand bg-brand text-brand-foreground"
+                              : "border-border-strong bg-card"
+                          )}
+                          aria-hidden="true"
+                        >
+                          {active ? <Check className="h-3 w-3" /> : null}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-medium text-foreground">
+                            {IMPORT_QUESTION_TYPE_LABELS[type]}
+                          </span>
+                          <span className="block text-xs text-muted-foreground">
+                            {QUESTION_TYPE_HINTS[type]}
+                          </span>
+                        </span>
+                        {active ? (
+                          <span className="shrink-0 text-xs font-semibold text-brand-text tabular-nums">
+                            {share}
+                          </span>
+                        ) : null}
+                      </DropdownMenuPrimitive.CheckboxItem>
+                    );
+                  })}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </div>
 
           {/* Content Toggles */}
