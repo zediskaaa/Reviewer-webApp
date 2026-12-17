@@ -26,23 +26,34 @@ interface QuestionInputProps {
   smartAutoScroll?: boolean;
   /**
    * Multiple choice only: once provided, the other options fade away, the correct
-   * option rises to the top (followed by the learner's wrong pick, if any) and this
+   * option settles at the top (below the learner's wrong pick, if any) and this
    * panel settles directly beneath them.
    */
   promotedFeedback?: React.ReactNode;
+  /**
+   * Multiple choice only: once the answer is checked, fade unrelated options and
+   * settle the wrong pick + correct answer (and `promotedFeedback`, if any) at the top.
+   */
+  settleChoices?: boolean;
 }
 
 // Unrelated options fade out in place the moment feedback appears, then the
 // correct option (and wrong pick) rise and the faded options collapse.
-const FADE_OTHERS_MS = 200;
-const PROMOTE_DURATION_MS = 560;
-const COLLAPSE_DURATION_MS = 460;
-const PROMOTE_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
+const FADE_OTHERS_MS = 180;
+// One shared duration + curve for the rising items AND the shrinking list, so the
+// whole card moves as a single motion instead of competing animations.
+const PROMOTE_DURATION_MS = 620;
+const PROMOTE_STAGGER_MS = 45;
+const PROMOTE_EASING = "cubic-bezier(0.32, 0.72, 0, 1)";
+/** Total time from feedback appearing until the multiple-choice list is settled. */
+export const MULTIPLE_CHOICE_SETTLE_MS =
+  FADE_OTHERS_MS + PROMOTE_DURATION_MS + PROMOTE_STAGGER_MS * 2;
 const FEEDBACK_SLOT_KEY = "__promoted-feedback__";
 
 interface ChoiceLayoutSnapshot {
   questionId: string;
   promoted: boolean;
+  height: number;
   tops: Map<string, number>;
 }
 
@@ -56,10 +67,13 @@ export function QuestionInput({
   feedback = null,
   smartAutoScroll = true,
   promotedFeedback,
+  settleChoices = false,
 }: QuestionInputProps) {
   // ---- Multiple choice: lift the correct option to the top (FLIP animation) ----
   const hasPromotedFeedback =
-    question.type === "multiple_choice" &&
+    question.type === "multiple_choice" && settleChoices;
+  const hasFeedbackSlot =
+    hasPromotedFeedback &&
     promotedFeedback !== undefined &&
     promotedFeedback !== null;
 
@@ -116,7 +130,8 @@ export function QuestionInput({
       layoutSnapshotRef.current = null;
       return;
     }
-    const listTop = list.getBoundingClientRect().top;
+    const listRect = list.getBoundingClientRect();
+    const listTop = listRect.top;
     const tops = new Map<string, number>();
     choiceNodesRef.current.forEach((node, key) => {
       tops.set(key, node.getBoundingClientRect().top - listTop);
@@ -129,25 +144,38 @@ export function QuestionInput({
       prev.promoted !== isPromoted &&
       !prefersReducedMotion()
     ) {
+      const timing = {
+        duration: PROMOTE_DURATION_MS,
+        easing: PROMOTE_EASING,
+      };
+
+      // Shrink the list itself with the same curve so the surrounding card (and
+      // everything below it) glides up together with the rising answer.
+      if (Math.abs(prev.height - listRect.height) >= 1) {
+        list.animate(
+          [{ height: `${prev.height}px` }, { height: `${listRect.height}px` }],
+          timing
+        );
+      }
+
       choiceNodesRef.current.forEach((node, key) => {
-        // Collapsing options are already invisible; only the kept items glide.
+        // Collapsed options are already invisible; only the kept items glide.
         if (node.dataset.collapsed === "true") return;
         const before = prev.tops.get(key);
         const after = tops.get(key);
         if (before === undefined || after === undefined) return;
         const delta = before - after;
         if (Math.abs(delta) < 1) return;
-        const isSlot = key === FEEDBACK_SLOT_KEY;
+        // Correct answer leads; the wrong pick and feedback panel follow just behind.
+        const rank = Number(node.dataset.rank ?? 0);
         node.animate(
           [
             { transform: `translate3d(0, ${delta}px, 0)` },
             { transform: "translate3d(0, 0, 0)" },
           ],
           {
-            duration: PROMOTE_DURATION_MS,
-            // The feedback panel trails slightly so it reads as following the answer.
-            delay: isSlot ? 60 : 0,
-            easing: PROMOTE_EASING,
+            ...timing,
+            delay: rank * PROMOTE_STAGGER_MS,
             fill: "backwards",
           }
         );
@@ -157,6 +185,7 @@ export function QuestionInput({
     layoutSnapshotRef.current = {
       questionId: question.id,
       promoted: isPromoted,
+      height: listRect.height,
       tops,
     };
   });
@@ -193,10 +222,13 @@ export function QuestionInput({
           : null;
       const isKeptChoice = (id: string) =>
         id === correctChoiceId || id === wrongPickId;
-      // Visual order once settled: correct, wrong pick, feedback, then the rest.
-      // CSS `order` is used so DOM nodes never move (keeps animations intact).
-      const settledOrder = (id: string, originalIdx: number) =>
-        id === correctChoiceId ? 0 : id === wrongPickId ? 1 : 10 + originalIdx;
+      // Visual order once settled: wrong pick (if any), correct answer, feedback,
+      // then the rest. CSS `order` is used so DOM nodes never move.
+      const settledOrder = (id: string, originalIdx: number) => {
+        if (id === wrongPickId) return 0;
+        if (id === correctChoiceId) return wrongPickId ? 1 : 0;
+        return 10 + originalIdx;
+      };
       const entries: Array<{
         key: string;
         node: React.ReactNode;
@@ -304,7 +336,7 @@ export function QuestionInput({
           collapsed: isPromoted && hidden,
         });
       });
-      if (hasPromotedFeedback) {
+      if (hasFeedbackSlot) {
         entries.push({
           key: FEEDBACK_SLOT_KEY,
           node: promotedFeedback,
@@ -330,31 +362,25 @@ export function QuestionInput({
               key={`${question.id}:${entry.key}`}
               ref={registerChoiceNode(entry.key)}
               data-collapsed={entry.collapsed ? "true" : undefined}
+              data-rank={Math.min(entry.order, 2)}
               aria-hidden={entry.fading || undefined}
               inert={entry.fading}
               style={{
                 order: entry.order,
-                transitionDuration: `${
-                  entry.collapsed ? COLLAPSE_DURATION_MS : FADE_OTHERS_MS
-                }ms`,
-                transitionTimingFunction: PROMOTE_EASING,
+                transitionDuration: `${FADE_OTHERS_MS}ms`,
+                transitionTimingFunction: "ease-out",
               }}
               className={cn(
-                "grid motion-reduce:transition-none",
+                "transition-opacity will-change-transform motion-reduce:transition-none",
                 entry.collapsed
-                  ? "mt-0 grid-rows-[0fr] opacity-0 transition-[grid-template-rows,margin-top]"
+                  ? "mt-0 h-0 overflow-hidden opacity-0"
                   : cn(
-                      "grid-rows-[1fr] transition-opacity",
                       entry.fading ? "opacity-0" : "opacity-100",
                       entry.key !== firstVisibleKey && "mt-2.5"
                     )
               )}
             >
-              <div
-                className={cn("min-h-0", entry.collapsed && "overflow-hidden")}
-              >
-                {entry.node}
-              </div>
+              {entry.node}
             </div>
           ))}
         </div>

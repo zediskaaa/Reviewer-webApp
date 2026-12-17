@@ -3,6 +3,7 @@
 import * as React from "react";
 import {
   AlertCircle,
+  BookOpen,
   Bookmark,
   CheckCircle2,
   ChevronLeft,
@@ -46,7 +47,10 @@ import {
   notifySuccess,
   notifyWarning,
 } from "@/lib/ui/toast";
-import { QuestionInput } from "@/components/quiz/question-input";
+import {
+  MULTIPLE_CHOICE_SETTLE_MS,
+  QuestionInput,
+} from "@/components/quiz/question-input";
 import { RichTextViewer } from "@/components/editor/rich-text-viewer";
 import { SoundMuteToggle } from "@/components/ui/sound-mute-toggle";
 import { CARD_GRID_GAP_CLASS, PAGE_STACK_CLASS } from "@/components/layout/page-header";
@@ -439,12 +443,30 @@ export function QuizPlayer({
       return;
     }
     justCheckedQuestionIdRef.current = null;
+    // Multiple choice re-arranges itself after checking; scroll only once it has
+    // settled so the page never chases the moving feedback panel.
+    if (currentQuestion.type === "multiple_choice") {
+      const timer = window.setTimeout(() => {
+        smartScroll.bringPairIntoView(feedbackRef.current, footerRef.current, {
+          topPadding: 14,
+          bottomPadding: 22,
+          trackLiveBounds: false,
+        });
+      }, MULTIPLE_CHOICE_SETTLE_MS);
+      return () => window.clearTimeout(timer);
+    }
     smartScroll.bringPairIntoView(feedbackRef.current, footerRef.current, {
       topPadding: 14,
       bottomPadding: 22,
       trackLiveBounds: true,
     });
-  }, [isPracticeMode, isCheckedInPractice, currentQuestion.id, smartScroll]);
+  }, [
+    isPracticeMode,
+    isCheckedInPractice,
+    currentQuestion.id,
+    currentQuestion.type,
+    smartScroll,
+  ]);
 
   const handleToggleBookmark = () => {
     const added = toggleQuestionBookmark(userId, {
@@ -534,6 +556,16 @@ export function QuizPlayer({
     </div>
   );
 
+  const explanationContent = currentQuestion.explanation_json ? (
+    <div className="text-sm text-muted-foreground">
+      <RichTextViewer doc={currentQuestion.explanation_json} />
+    </div>
+  ) : stripExplanationSource(currentQuestion.explanation) ? (
+    <p className="text-sm text-muted-foreground leading-relaxed">
+      {stripExplanationSource(currentQuestion.explanation)}
+    </p>
+  ) : null;
+
   // Practice Mode Immediate Feedback Panel
   const feedbackPanel = practiceFeedback ? (
     <div
@@ -591,21 +623,29 @@ export function QuizPlayer({
         </p>
       ) : null}
 
-      {currentQuestion.explanation_json ? (
-        <div className="text-sm text-muted-foreground">
-          <RichTextViewer doc={currentQuestion.explanation_json} />
-        </div>
-      ) : stripExplanationSource(currentQuestion.explanation) ? (
-        <p className="text-sm text-muted-foreground leading-relaxed">
-          {stripExplanationSource(currentQuestion.explanation)}
-        </p>
-      ) : null}
+      {explanationContent}
     </div>
   ) : null;
-  // Checked multiple-choice answers (right or wrong) lift the correct option to the
-  // top, the feedback panel follows directly beneath it, and other options collapse.
+  // Checked multiple-choice answers settle the wrong pick + correct answer at the
+  // top and other options collapse. The choices already say which is correct, so
+  // the panel beneath them is a neutral explanation card (omitted when empty).
   const promoteFeedbackUnderChoice =
     currentQuestion.type === "multiple_choice" && practiceFeedback !== null;
+  const multipleChoiceExplanationPanel =
+    promoteFeedbackUnderChoice && explanationContent ? (
+      <div
+        ref={feedbackRef}
+        className="folio-panel-reveal rounded-[18px] border border-border bg-surface-subtle/60 p-4 sm:p-5 space-y-2"
+      >
+        <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+          <BookOpen className="h-4 w-4 text-brand-text" aria-hidden="true" />
+          <span>Explanation</span>
+        </div>
+        <div className="text-sm leading-relaxed [&_*]:text-foreground/85">
+          {explanationContent}
+        </div>
+      </div>
+    ) : null;
 
   return (
     <div className={cn("mx-auto w-full max-w-[1120px]", PAGE_STACK_CLASS)}>
@@ -899,12 +939,20 @@ export function QuizPlayer({
               disabled={isCheckedInPractice}
               feedback={practiceFeedback}
               smartAutoScroll={smartAutoScrollEnabled}
-              promotedFeedback={
-                promoteFeedbackUnderChoice ? feedbackPanel : undefined
-              }
+              settleChoices={promoteFeedbackUnderChoice}
+              promotedFeedback={multipleChoiceExplanationPanel}
             />
 
-            {promoteFeedbackUnderChoice ? null : feedbackPanel}
+            {promoteFeedbackUnderChoice ? (
+              // The visual result lives on the choices; announce it for screen readers.
+              <p role="status" aria-live="polite" className="sr-only">
+                {practiceFeedback?.isCorrect
+                  ? "Correct."
+                  : `Incorrect. Correct answer: ${practiceFeedback?.correctSummary ?? ""}`}
+              </p>
+            ) : (
+              feedbackPanel
+            )}
             </div>
 
             {/* Navigation Footer */}
