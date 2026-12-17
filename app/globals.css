@@ -315,22 +315,32 @@
 .reviewer-prose h2 {
   font-size: 1.375rem;
   line-height: 1.3;
-  margin-top: 2rem;
+  margin-top: 2.5rem;
   margin-bottom: 0.75rem;
   padding-bottom: 0.5rem;
   border-bottom: 1px solid var(--border);
 }
 
+/* Each numbered question starts with clear air above it... */
 .reviewer-prose h3 {
   font-size: 1.125rem;
   line-height: 1.35;
-  margin-top: 1.5rem;
+  margin-top: 2.25rem;
   margin-bottom: 0.5rem;
 }
 
+/* ...while its question, answer and explanation stay close together. */
 .reviewer-prose p {
-  margin-top: 0.75rem;
-  margin-bottom: 0.75rem;
+  margin-top: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.reviewer-prose :is(h2, h3, h4) + p {
+  margin-top: 0;
+}
+
+.reviewer-prose > :first-child {
+  margin-top: 0;
 }
 
 .reviewer-prose strong {
