@@ -62,7 +62,7 @@ import { IconTooltip } from "@/components/ui/tooltip";
 import { AdaptiveSheet } from "@/components/ui/adaptive-sheet";
 import { cn, formatDuration, formatElapsedDuration } from "@/lib/utils";
 import { stripExplanationSource } from "@/lib/study/explanation";
-import { resolveDirectionalStep } from "@/lib/ui/motion";
+import { prefersReducedMotion, resolveDirectionalStep } from "@/lib/ui/motion";
 
 interface QuizPlayerProps {
   session: ActiveQuizSession;
@@ -429,9 +429,59 @@ export function QuizPlayer({
     smartScroll.scrollToReadingStart(
       questionCardRef.current,
       topBarRef.current,
-      { topPadding: 12, bottomPadding: 18 }
+      // Resolve the destination once: the card is resizing/sliding during the
+      // transition, and re-measuring every frame made the scroll stutter.
+      { topPadding: 12, bottomPadding: 18, trackLiveBounds: false }
     );
   }, [session.startedAt, session.currentIndex, navigatorOpen, smartScroll]);
+
+  // Smooth question-to-question height change: the card glides from the previous
+  // question's height to the new one instead of snapping (which also jerked
+  // everything below it and the page scroll position).
+  const cardHeightRef = React.useRef<number | null>(null);
+  const cardHeightAnimRef = React.useRef<Animation | null>(null);
+
+  React.useEffect(() => {
+    const card = questionCardRef.current;
+    if (!card || typeof ResizeObserver === "undefined") return;
+    cardHeightRef.current = card.getBoundingClientRect().height;
+    const observer = new ResizeObserver(() => {
+      // While our own height animation runs, keep the pre-navigation height.
+      if (cardHeightAnimRef.current) return;
+      cardHeightRef.current = card.getBoundingClientRect().height;
+    });
+    observer.observe(card);
+    return () => observer.disconnect();
+  }, []);
+
+  React.useLayoutEffect(() => {
+    const card = questionCardRef.current;
+    if (!card) return;
+    const running = cardHeightAnimRef.current;
+    // Mid-animation, start from the height currently on screen.
+    const from = running
+      ? card.getBoundingClientRect().height
+      : cardHeightRef.current;
+    running?.cancel();
+    cardHeightAnimRef.current = null;
+    const to = card.getBoundingClientRect().height;
+    cardHeightRef.current = to;
+    if (from === null || Math.abs(from - to) < 2 || prefersReducedMotion()) {
+      return;
+    }
+    const anim = card.animate(
+      [{ height: `${from}px` }, { height: `${to}px` }],
+      { duration: 340, easing: "cubic-bezier(0.32, 0.72, 0, 1)" }
+    );
+    cardHeightAnimRef.current = anim;
+    const settle = () => {
+      if (cardHeightAnimRef.current !== anim) return;
+      cardHeightAnimRef.current = null;
+      cardHeightRef.current = card.getBoundingClientRect().height;
+    };
+    anim.addEventListener("finish", settle);
+    anim.addEventListener("cancel", settle);
+  }, [currentQuestion.id]);
 
   // Smart Auto-scroll: Practice Mode Check Answer -> smoothly bring feedback & Next into view
   React.useEffect(() => {
@@ -518,7 +568,17 @@ export function QuizPlayer({
               key={q.id}
               type="button"
               onClick={() => goToIndex(idx)}
-              aria-label={`Question ${idx + 1}${answered ? ", answered" : ", unanswered"}`}
+              aria-label={`Question ${idx + 1}, ${
+                checkRes
+                  ? checkRes.isCorrect
+                    ? "correct"
+                    : "incorrect"
+                  : answered
+                    ? checked || !isPracticeMode
+                      ? "answered"
+                      : "answered, not checked"
+                    : "unanswered"
+              }`}
               aria-current={isCurrent ? "step" : undefined}
               className={cn(
                 "flex h-10 items-center justify-center rounded-[12px] border text-sm font-medium tabular-nums transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.95] cursor-pointer",
@@ -539,19 +599,36 @@ export function QuizPlayer({
         })}
       </div>
 
-      <div className="flex flex-wrap gap-3 border-t border-border pt-3 text-[11px] text-muted-foreground">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-primary" aria-hidden="true" />
-          Current
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-brand" aria-hidden="true" />
-          Answered
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full border border-border-strong bg-card" aria-hidden="true" />
-          Unanswered
-        </span>
+      {/* Legend matches the mode: Practice colors checked items by result. */}
+      <div className="flex flex-wrap gap-x-3 gap-y-2 border-t border-border pt-3 text-[11px] text-muted-foreground">
+        {(isPracticeMode
+          ? [
+              { label: "Current", swatch: "bg-primary" },
+              { label: "Correct", swatch: "bg-success" },
+              { label: "Incorrect", swatch: "bg-destructive" },
+              { label: "Not checked", swatch: "bg-brand" },
+              {
+                label: "Unanswered",
+                swatch: "border border-border-strong bg-card",
+              },
+            ]
+          : [
+              { label: "Current", swatch: "bg-primary" },
+              { label: "Answered", swatch: "bg-brand" },
+              {
+                label: "Unanswered",
+                swatch: "border border-border-strong bg-card",
+              },
+            ]
+        ).map((item) => (
+          <span key={item.label} className="inline-flex items-center gap-1.5">
+            <span
+              className={cn("h-2.5 w-2.5 rounded-full", item.swatch)}
+              aria-hidden="true"
+            />
+            {item.label}
+          </span>
+        ))}
       </div>
     </div>
   );
@@ -656,6 +733,7 @@ export function QuizPlayer({
           {/* Mobile Quiz Header (< md) */}
           <div className="md:hidden">
             <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
               <span
                 className={cn(
                   "inline-flex items-center rounded-full px-3 py-[5px] text-xs font-semibold leading-none",
@@ -684,6 +762,16 @@ export function QuizPlayer({
                   <span>{formatDuration(session.remainingSeconds)}</span>
                 </span>
               ) : null}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setDiscardConfirmOpen(true)}
+                className="relative inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border border-destructive/30 bg-destructive-soft/65 px-3.5 text-[13.5px] font-semibold text-destructive-text transition-[background-color,border-color,transform] duration-150 after:absolute after:-inset-1 after:content-[''] hover:border-destructive/45 hover:bg-destructive-soft active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
+              >
+                <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Exit</span>
+              </button>
             </div>
 
             <h1 className="mt-4 mb-3.5 text-[21.5px] font-semibold leading-tight tracking-[-0.02em] text-foreground tabular-nums">
@@ -731,25 +819,6 @@ export function QuizPlayer({
               </IconTooltip>
             </div>
 
-            <div className="mt-4 flex items-center gap-3 border-t border-border pt-4">
-              <button
-                type="button"
-                onClick={() => setDiscardConfirmOpen(true)}
-                className="inline-flex h-12 shrink-0 items-center justify-center gap-1.5 rounded-full border border-destructive/30 bg-destructive-soft/65 px-5 text-[15px] font-semibold text-destructive-text transition-[background-color,border-color,transform] duration-150 hover:border-destructive/45 hover:bg-destructive-soft active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
-              >
-                <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Exit</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setSubmitConfirmOpen(true)}
-                className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-5 text-[15px] font-semibold text-primary-foreground transition-[background-color,opacity,transform] duration-150 hover:bg-primary-hover active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
-              >
-                <Send className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{isPracticeMode ? "Submit quiz" : "Submit exam"}</span>
-              </button>
-            </div>
           </div>
 
           {/* Desktop & Tablet Quiz Bar (>= md) */}
@@ -834,14 +903,6 @@ export function QuizPlayer({
                   <span>Exit</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => setSubmitConfirmOpen(true)}
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-primary px-[18px] text-sm font-semibold text-primary-foreground transition-[background-color,opacity,transform] duration-150 hover:bg-primary-hover active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
-                >
-                  <Send className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>{isPracticeMode ? "Submit quiz" : "Submit exam"}</span>
-                </button>
               </div>
             </div>
 
@@ -957,7 +1018,11 @@ export function QuizPlayer({
 
             {/* Navigation Footer */}
             {(() => {
-              const showCheckAnswer = isPracticeMode && !isCheckedInPractice;
+              // Only offer "Check answer" once there is actually an answer to check.
+              const showCheckAnswer =
+                isPracticeMode &&
+                !isCheckedInPractice &&
+                isQuestionAnswered(currentQuestion, currentAnswer);
               return (
                 <div
                   ref={footerRef}
@@ -968,21 +1033,11 @@ export function QuizPlayer({
                     onClick={() => goToIndex(session.currentIndex - 1)}
                     disabled={session.currentIndex === 0}
                     aria-label="Previous question"
-                    className={cn(
-                      "min-h-[44px] shrink-0",
-                      showCheckAnswer
-                        ? "w-11 px-0 sm:w-auto sm:px-4"
-                        : "flex-1 sm:w-auto sm:flex-none"
-                    )}
+                    // Always a fixed icon-only circle on mobile; labelled from sm up.
+                    className="min-h-[44px] w-11 shrink-0 px-0 sm:w-auto sm:px-5"
                   >
                     <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                    <span
-                      className={
-                        showCheckAnswer ? "sr-only sm:not-sr-only" : undefined
-                      }
-                    >
-                      Previous
-                    </span>
+                    <span className="sr-only sm:not-sr-only">Previous</span>
                   </Button>
 
                   <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:flex-none sm:gap-2.5">
@@ -990,7 +1045,7 @@ export function QuizPlayer({
                       <Button
                         variant="brand"
                         onClick={handleCheckPracticeAnswer}
-                        className="min-h-[44px] min-w-0 flex-1 px-3 text-xs sm:w-auto sm:flex-none sm:px-5 sm:text-sm"
+                        className="folio-panel-reveal min-h-[44px] min-w-0 flex-1 px-3 text-xs sm:w-auto sm:flex-none sm:px-5 sm:text-sm"
                       >
                         <span className="truncate">Check answer</span>
                       </Button>
@@ -1000,8 +1055,10 @@ export function QuizPlayer({
                       <Button
                         onClick={() => goToIndex(session.currentIndex + 1)}
                         className={cn(
-                          "min-h-[44px] px-3.5 text-xs sm:w-auto sm:px-5 sm:text-sm",
-                          showCheckAnswer ? "shrink-0" : "flex-1 sm:flex-none"
+                          "min-h-[44px] px-3.5 sm:w-auto sm:px-5 sm:text-sm",
+                          showCheckAnswer
+                            ? "shrink-0 text-xs"
+                            : "min-w-0 flex-1 text-sm sm:flex-none"
                         )}
                       >
                         Next
@@ -1011,17 +1068,15 @@ export function QuizPlayer({
                       <Button
                         onClick={() => setSubmitConfirmOpen(true)}
                         className={cn(
-                          "min-h-[44px] px-3.5 text-xs sm:w-auto sm:px-5 sm:text-sm",
-                          showCheckAnswer ? "shrink-0" : "flex-1 sm:flex-none"
+                          "min-h-[44px] px-3.5 sm:w-auto sm:px-5 sm:text-sm",
+                          showCheckAnswer
+                            ? "shrink-0 text-xs"
+                            : "min-w-0 flex-1 text-sm sm:flex-none"
                         )}
                       >
                         <Send className="h-4 w-4 shrink-0" aria-hidden="true" />
                         <span>
-                          Finish
-                          <span className="hidden sm:inline">
-                            {" "}
-                            &amp; view results
-                          </span>
+                          {isPracticeMode ? "Submit quiz" : "Submit exam"}
                         </span>
                       </Button>
                     )}
