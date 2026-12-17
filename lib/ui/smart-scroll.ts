@@ -49,6 +49,12 @@ export interface ReadingStartParams {
   topPadding?: number;
   bottomPadding?: number;
   deadzonePx?: number;
+  /**
+   * When the card fits on screen but the context bar does not: "top" (default)
+   * pins the card's top edge; "bottom" scrolls all the way so the card's bottom
+   * edge (and its actions) sit at the bottom of the viewport.
+   */
+  fittingCardAnchor?: "top" | "bottom";
 }
 
 export interface SmartScrollOptions {
@@ -67,6 +73,13 @@ export interface SmartScrollOptions {
   waitForTransitionEl?: HTMLElement | null;
   /** Keep tracking live target geometry during scroll if images/panels expand */
   trackLiveBounds?: boolean;
+  /**
+   * Reading-start only: the card's settled height when it is mid-resize (e.g. a
+   * height animation), so the scroll targets the final layout, not the current frame.
+   */
+  resolveCardHeight?: () => number | null | undefined;
+  /** Reading-start only: see {@link ReadingStartParams.fittingCardAnchor}. */
+  fittingCardAnchor?: "top" | "bottom";
 }
 
 const DEFAULT_TOP_PADDING = 14;
@@ -274,6 +287,7 @@ export function computeReadingStartScrollDelta(
     topPadding = 12,
     bottomPadding = 18,
     deadzonePx = DEFAULT_DEADZONE_PX,
+    fittingCardAnchor = "top",
   } = params;
 
   const safeTop = visibleTop + topPadding;
@@ -301,6 +315,19 @@ export function computeReadingStartScrollDelta(
 
   // Card is taller or context bar wouldn't fit alongside it -> position cleanly at card start
   const cardFits = cardBottom - cardTop <= safeHeight;
+
+  if (cardFits && fittingCardAnchor === "bottom") {
+    // Show the whole card flush with the bottom so its actions are fully visible.
+    if (cardBottom >= safeBottom - deadzonePx && cardBottom <= safeBottom + deadzonePx) {
+      return 0;
+    }
+    return clampDelta(
+      cardBottom - safeBottom,
+      currentScrollTop,
+      maxScrollTop,
+      deadzonePx
+    );
+  }
   const topAlreadyAnchored =
     cardTop >= safeTop - 12 && cardTop <= safeTop + 28;
   const bottomAlreadyVisible = cardBottom <= safeBottom + deadzonePx;
@@ -861,6 +888,11 @@ export function scrollToReadingStartSmart(
         const maxScrollTop = getContainerMaxScrollTop(container);
         const bounds = measureVisibleViewportBounds(container);
         const cardRect = cardEl.getBoundingClientRect();
+        const settledHeight = options.resolveCardHeight?.();
+        const cardBottom =
+          typeof settledHeight === "number" && settledHeight > 0
+            ? cardRect.top + settledHeight
+            : cardRect.bottom;
         const ctxTop =
           contextEl && contextEl.isConnected
             ? contextEl.getBoundingClientRect().top
@@ -868,7 +900,7 @@ export function scrollToReadingStartSmart(
 
         const delta = computeReadingStartScrollDelta({
           cardTop: cardRect.top,
-          cardBottom: cardRect.bottom,
+          cardBottom,
           contextTop: ctxTop,
           visibleTop: bounds.top,
           visibleBottom: bounds.bottom,
@@ -877,6 +909,7 @@ export function scrollToReadingStartSmart(
           topPadding: options.topPadding ?? 12,
           bottomPadding: options.bottomPadding ?? 18,
           deadzonePx: options.deadzonePx,
+          fittingCardAnchor: options.fittingCardAnchor,
         });
         return currentScrollTop + delta;
       };

@@ -342,8 +342,18 @@ export function QuizPlayer({
     (b) => b.questionId === currentQuestion.id
   );
 
+  // After tapping a choice, glide down so the footer (Check answer / Next) is
+  // fully visible — long questions otherwise leave it below the fold.
+  const pendingAnswerScrollRef = React.useRef(false);
+
   const handleAnswerChange = (answer: QuizUserAnswer) => {
     if (isCheckedInPractice) return;
+    if (
+      currentQuestion.type === "multiple_choice" ||
+      currentQuestion.type === "true_or_false"
+    ) {
+      pendingAnswerScrollRef.current = true;
+    }
     onUpdateSession({
       ...session,
       elapsedSeconds: captureActiveElapsed(),
@@ -417,6 +427,10 @@ export function QuizPlayer({
     setNavigatorOpen(false);
   };
 
+  // Question card height tracking (see the height animation below).
+  const cardHeightRef = React.useRef<number | null>(null);
+  const cardHeightAnimRef = React.useRef<Animation | null>(null);
+
   // Smart Auto-scroll: position newly opened / navigated / restarted question cleanly at reading start
   // Waits until mobile question navigator sheet closes before scrolling the main container.
   React.useEffect(() => {
@@ -431,15 +445,21 @@ export function QuizPlayer({
       topBarRef.current,
       // Resolve the destination once: the card is resizing/sliding during the
       // transition, and re-measuring every frame made the scroll stutter.
-      { topPadding: 12, bottomPadding: 18, trackLiveBounds: false }
+      {
+        topPadding: 12,
+        bottomPadding: 24,
+        trackLiveBounds: false,
+        // Scroll all the way so the card's bottom edge and footer are visible.
+        fittingCardAnchor: "bottom",
+        // Use the new question's final height, not the mid-animation height.
+        resolveCardHeight: () => cardHeightRef.current,
+      }
     );
   }, [session.startedAt, session.currentIndex, navigatorOpen, smartScroll]);
 
   // Smooth question-to-question height change: the card glides from the previous
   // question's height to the new one instead of snapping (which also jerked
   // everything below it and the page scroll position).
-  const cardHeightRef = React.useRef<number | null>(null);
-  const cardHeightAnimRef = React.useRef<Animation | null>(null);
 
   React.useEffect(() => {
     const card = questionCardRef.current;
@@ -466,7 +486,10 @@ export function QuizPlayer({
     cardHeightAnimRef.current = null;
     const to = card.getBoundingClientRect().height;
     cardHeightRef.current = to;
-    if (from === null || Math.abs(from - to) < 2 || prefersReducedMotion()) {
+    // Only animate shrinking. A growing card is the last thing on the page, so
+    // snapping to its full height is invisible — and it lets the page become tall
+    // enough immediately for the scroll to reach the card's bottom edge.
+    if (from === null || from - to < 2 || prefersReducedMotion()) {
       return;
     }
     const anim = card.animate(
@@ -482,6 +505,17 @@ export function QuizPlayer({
     anim.addEventListener("finish", settle);
     anim.addEventListener("cancel", settle);
   }, [currentQuestion.id]);
+
+  React.useEffect(() => {
+    if (!pendingAnswerScrollRef.current) return;
+    pendingAnswerScrollRef.current = false;
+    // Include the card's own bottom padding/edge, not just the footer buttons.
+    smartScroll.bringIntoView(footerRef.current, {
+      topPadding: 14,
+      bottomPadding: 48,
+      trackLiveBounds: false,
+    });
+  }, [currentAnswer, smartScroll]);
 
   // Smart Auto-scroll: Practice Mode Check Answer -> smoothly bring feedback & Next into view
   React.useEffect(() => {
