@@ -15,7 +15,11 @@ import {
   XCircle,
 } from "lucide-react";
 import {
+  IMPORT_QUESTION_TYPE_LABELS,
   REQUIRED_MC_DISTRACTORS,
+  sanitizeImportSequenceData,
+  sanitizeMatchingPairs,
+  summarizeTypedImportAnswer,
   type ImportDifficulty,
   type UniversalQuestionDraft,
   type ValidatedQuestionItem,
@@ -51,6 +55,46 @@ export const ImportQuestionCard = React.memo(function ImportQuestionCard({
   const [editing, setEditing] = React.useState(false);
   const [focusDistractors, setFocusDistractors] = React.useState(false);
   const { draft } = item;
+
+  const questionType = draft.questionType ?? "";
+  const usesDistractors = questionType === "" || questionType === "multiple_choice";
+  const hasStructuredAnswer =
+    questionType === "modified_true_or_false" ||
+    questionType === "enumeration" ||
+    questionType === "matching";
+
+  // Multi-line structured fields are edited as raw text and committed on blur,
+  // so blank lines can be typed without being sanitized away mid-edit.
+  const [enumerationText, setEnumerationText] = React.useState<string | null>(null);
+  const [matchingText, setMatchingText] = React.useState<string | null>(null);
+  const [correctionText, setCorrectionText] = React.useState<string | null>(null);
+
+  const updateTyped = (next: UniversalQuestionDraft) => {
+    onUpdate(draft.draftId, { ...next, answer: summarizeTypedImportAnswer(next) });
+  };
+
+  const mtf = draft.modifiedTrueOrFalse ?? null;
+  const updateMtf = (patchData: Partial<NonNullable<typeof mtf>>) => {
+    const base = mtf ?? { isTrue: true, underlinedTerm: "", corrections: [] };
+    updateTyped({ ...draft, modifiedTrueOrFalse: { ...base, ...patchData } });
+  };
+
+  const commitEnumeration = () => {
+    if (enumerationText === null) return;
+    const sequence = sanitizeImportSequenceData({
+      items: enumerationText.split("\n"),
+      ordered: draft.sequence?.ordered ?? false,
+    });
+    setEnumerationText(null);
+    updateTyped({ ...draft, sequence });
+  };
+
+  const commitMatching = () => {
+    if (matchingText === null) return;
+    const pairs = sanitizeMatchingPairs(matchingText.split("\n"));
+    setMatchingText(null);
+    updateTyped({ ...draft, matchingPairs: pairs });
+  };
 
   const isDuplicate = item.isDuplicateInBatch || item.isDuplicateInTarget;
   const isSkipped = Boolean(isDuplicate && draft.skipDuplicate);
@@ -130,7 +174,7 @@ export const ImportQuestionCard = React.memo(function ImportQuestionCard({
                 ? "Duplicate in destination"
                 : `Duplicate of #${item.duplicateOfIndex}`}
             </Badge>
-          ) : item.isMultipleChoiceCompatible ? (
+          ) : item.isQuizCompatible ? (
             <Badge variant="success">
               <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
               All 4 modes
@@ -142,19 +186,23 @@ export const ImportQuestionCard = React.memo(function ImportQuestionCard({
             </Badge>
           )}
 
+          {questionType ? (
+            <Badge variant="brand">{IMPORT_QUESTION_TYPE_LABELS[questionType]}</Badge>
+          ) : null}
+
           {draft.difficulty ? (
             <Badge variant="outline" className="capitalize">
               {draft.difficulty}
             </Badge>
           ) : null}
 
-          {draft.answerType ? (
+          {draft.answerType && !hasStructuredAnswer ? (
             <Badge variant="outline" className="capitalize">
               {draft.answerType.replace(/_/g, " ")}
             </Badge>
           ) : null}
 
-          {draft.sequence && draft.sequence.items.length >= 2 ? (
+          {draft.sequence && draft.sequence.items.length >= 2 && questionType !== "enumeration" ? (
             <Badge variant="brand">
               {draft.sequence.ordered ? "Ordered" : "Any-order"} ({draft.sequence.items.length})
             </Badge>
@@ -264,6 +312,27 @@ export const ImportQuestionCard = React.memo(function ImportQuestionCard({
             )}
           </p>
 
+          {questionType === "modified_true_or_false" && mtf?.underlinedTerm ? (
+            <p className="text-xs text-muted-foreground break-words">
+              <span className="font-semibold text-foreground/80">Underlined term: </span>
+              <u className="text-foreground underline-offset-2">{mtf.underlinedTerm}</u>
+            </p>
+          ) : null}
+
+          {questionType === "matching" && draft.matchingPairs && draft.matchingPairs.length > 0 ? (
+            <div className="rounded-[12px] border border-success/25 bg-success-soft/50 px-3 py-2 text-xs space-y-1">
+              <p className="font-semibold text-success-text">Matching pairs:</p>
+              <ul className="space-y-0.5 text-foreground/90">
+                {draft.matchingPairs.map((pair, idx) => (
+                  <li key={`pair-${idx}`} className="break-words">
+                    {pair.prompt} <span className="text-muted-foreground">→</span> {pair.match}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {questionType === "matching" || questionType === "enumeration" ? null : (
           <div className="rounded-[12px] border border-success/25 bg-success-soft/50 px-3 py-2 text-xs sm:text-[13px]">
             <span className="font-semibold text-success-text mr-1.5">
               Answer:
@@ -276,6 +345,7 @@ export const ImportQuestionCard = React.memo(function ImportQuestionCard({
               )}
             </span>
           </div>
+          )}
 
           {draft.sequence && draft.sequence.items.length >= 2 ? (
             <div className="rounded-[12px] border border-brand/25 bg-brand-soft/30 px-3 py-2 text-xs space-y-1">
@@ -309,7 +379,7 @@ export const ImportQuestionCard = React.memo(function ImportQuestionCard({
             </p>
           ) : null}
 
-          {draft.distractors.some((d) => d.trim().length > 0) ? (
+          {usesDistractors && draft.distractors.some((d) => d.trim().length > 0) ? (
             <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
               {draft.distractors
                 .filter((d) => d.trim().length > 0)
@@ -337,7 +407,7 @@ export const ImportQuestionCard = React.memo(function ImportQuestionCard({
             </div>
           ) : null}
 
-          {!item.isMultipleChoiceCompatible && item.status !== "invalid" && !isSkipped ? (
+          {!item.isQuizCompatible && item.status !== "invalid" && !isSkipped ? (
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-[12px] border border-highlight/30 bg-highlight-soft/45 px-3 py-2.5 text-xs">
               <span className="text-highlight-text leading-relaxed">
                 {item.validDistractors.length === 0
@@ -390,6 +460,117 @@ export const ImportQuestionCard = React.memo(function ImportQuestionCard({
             />
           </div>
 
+          {questionType === "modified_true_or_false" ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="space-y-1.5">
+                <Label htmlFor={`${draft.draftId}-mtf`} className="text-xs">
+                  Statement is
+                </Label>
+                <Select
+                  value={mtf ? (mtf.isTrue ? "true" : "false") : "unset"}
+                  onValueChange={(v) => updateMtf({ isTrue: v === "true" })}
+                >
+                  <SelectTrigger id={`${draft.draftId}-mtf`} className="h-11 sm:h-10 text-base sm:text-sm">
+                    <SelectValue placeholder="Choose" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="true">True</SelectItem>
+                    <SelectItem value="false">False</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor={`${draft.draftId}-underlined`} className="text-xs">
+                  Underlined term
+                </Label>
+                <Input
+                  id={`${draft.draftId}-underlined`}
+                  value={mtf?.underlinedTerm ?? ""}
+                  onChange={(e) => updateMtf({ underlinedTerm: e.target.value })}
+                  placeholder="Word from the statement"
+                  className="h-11 sm:h-10 text-base sm:text-sm"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor={`${draft.draftId}-correction`} className="text-xs">
+                  Correction <span className="text-muted-foreground font-normal">(if False)</span>
+                </Label>
+                <Input
+                  id={`${draft.draftId}-correction`}
+                  value={correctionText ?? (mtf?.corrections ?? []).join(" | ")}
+                  disabled={!mtf || mtf.isTrue}
+                  onChange={(e) => setCorrectionText(e.target.value)}
+                  onBlur={() => {
+                    if (correctionText === null) return;
+                    const corrections = correctionText
+                      .split("|")
+                      .map((c) => c.trim())
+                      .filter(Boolean);
+                    setCorrectionText(null);
+                    updateMtf({ corrections });
+                  }}
+                  placeholder="Correct word"
+                  className="h-11 sm:h-10 text-base sm:text-sm"
+                />
+              </div>
+            </div>
+          ) : null}
+
+          {questionType === "enumeration" ? (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor={`${draft.draftId}-items`} className="text-xs">
+                  Items <span className="text-muted-foreground font-normal">(one per line)</span>
+                </Label>
+                <label className="inline-flex min-h-[36px] items-center gap-2 text-xs text-muted-foreground cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={draft.sequence?.ordered ?? false}
+                    onChange={(e) =>
+                      draft.sequence &&
+                      updateTyped({
+                        ...draft,
+                        sequence: { ...draft.sequence, ordered: e.target.checked },
+                      })
+                    }
+                    className="h-4 w-4 accent-[var(--color-brand)]"
+                  />
+                  Order matters
+                </label>
+              </div>
+              <Textarea
+                id={`${draft.draftId}-items`}
+                rows={4}
+                value={enumerationText ?? (draft.sequence?.items ?? []).join("\n")}
+                onChange={(e) => setEnumerationText(e.target.value)}
+                onBlur={commitEnumeration}
+                placeholder={"First item\nSecond item"}
+                className="text-base sm:text-sm"
+              />
+            </div>
+          ) : null}
+
+          {questionType === "matching" ? (
+            <div className="space-y-1.5">
+              <Label htmlFor={`${draft.draftId}-pairs`} className="text-xs">
+                Pairs <span className="text-muted-foreground font-normal">(one per line: item = match)</span>
+              </Label>
+              <Textarea
+                id={`${draft.draftId}-pairs`}
+                rows={4}
+                value={
+                  matchingText ??
+                  (draft.matchingPairs ?? []).map((p) => `${p.prompt} = ${p.match}`).join("\n")
+                }
+                onChange={(e) => setMatchingText(e.target.value)}
+                onBlur={commitMatching}
+                placeholder={"Router = Forwards packets between networks\nSwitch = Connects devices in a LAN"}
+                className="text-base sm:text-sm"
+              />
+            </div>
+          ) : null}
+
+          {hasStructuredAnswer ? null : (
           <div className="space-y-1.5">
             <Label htmlFor={`${draft.draftId}-answer`} className="text-xs">
               Correct answer
@@ -404,7 +585,9 @@ export const ImportQuestionCard = React.memo(function ImportQuestionCard({
               className="h-11 sm:h-10 text-base sm:text-sm"
             />
           </div>
+          )}
 
+          {usesDistractors ? (
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Label className="text-xs">
@@ -440,6 +623,7 @@ export const ImportQuestionCard = React.memo(function ImportQuestionCard({
               ))}
             </div>
           </div>
+          ) : null}
 
           <div className="space-y-1.5">
             <Label htmlFor={`${draft.draftId}-exp`} className="text-xs">

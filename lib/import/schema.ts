@@ -40,6 +40,48 @@ export const IMPORT_ANSWER_TYPES = [
 
 export type ImportAnswerType = (typeof IMPORT_ANSWER_TYPES)[number];
 
+/**
+ * Explicit question formats an import can request. Each one becomes its native
+ * Folionz question type, so it works in Practice Quiz and Exam as well as
+ * Flashcards and Memorize. Items without a type keep the automatic behavior
+ * (3 distractors -> multiple choice, otherwise a basic flashcard).
+ */
+export const IMPORT_QUESTION_TYPES = [
+  "multiple_choice",
+  "identification",
+  "modified_true_or_false",
+  "enumeration",
+  "matching",
+] as const;
+
+export type ImportQuestionType = (typeof IMPORT_QUESTION_TYPES)[number];
+
+export const IMPORT_QUESTION_TYPE_LABELS: Record<ImportQuestionType, string> = {
+  multiple_choice: "Multiple Choice",
+  identification: "Identification",
+  modified_true_or_false: "Modified True or False",
+  enumeration: "Enumeration",
+  matching: "Matching Type",
+};
+
+export const MIN_MATCHING_PAIRS = 2;
+export const MAX_MATCHING_PAIRS = 12;
+export const MAX_ENUMERATION_ITEMS = 15;
+const MAX_STRUCTURED_TEXT_LEN = 300;
+
+export interface ImportModifiedTrueOrFalseData {
+  isTrue: boolean;
+  /** The word or phrase in the statement that the student judges (shown underlined). */
+  underlinedTerm: string;
+  /** When false: the replacement(s) for the underlined term that make the statement true. */
+  corrections: string[];
+}
+
+export interface ImportMatchingPair {
+  prompt: string;
+  match: string;
+}
+
 export interface ImportSequenceData {
   items: string[];
   ordered: boolean;
@@ -61,6 +103,12 @@ export interface UniversalQuestionDraft {
   acceptedAnswers?: string[];
   /** Optional structured enumeration/sequence data — present ONLY when supported by source material. */
   sequence?: ImportSequenceData | null;
+  /** Explicit question format; empty keeps the automatic MC / flashcard behavior. */
+  questionType?: ImportQuestionType | "";
+  /** Modified True or False details (only when questionType is modified_true_or_false). */
+  modifiedTrueOrFalse?: ImportModifiedTrueOrFalseData | null;
+  /** Matching Type pairs (only when questionType is matching). */
+  matchingPairs?: ImportMatchingPair[] | null;
   /** When true on a duplicate item, it is excluded from import without deleting it from preview. */
   skipDuplicate?: boolean;
 }
@@ -88,7 +136,10 @@ export type QuestionIssueCode =
   | "explanation_too_long"
   | "source_too_long"
   | "duplicate_in_batch"
-  | "duplicate_in_target";
+  | "duplicate_in_target"
+  | "invalid_true_or_false"
+  | "invalid_enumeration"
+  | "invalid_matching";
 
 export interface QuestionIssue {
   severity: "error" | "warning";
@@ -99,7 +150,8 @@ export interface QuestionIssue {
     | "distractors"
     | "explanation"
     | "sourceReference"
-    | "duplicate";
+    | "duplicate"
+    | "structure";
   message: string;
   suggestion: string;
   distractorIndex?: number;
@@ -107,6 +159,7 @@ export interface QuestionIssue {
 
 export type ValidatedQuestionStatus =
   | "valid_mc"
+  | "valid_quiz"
   | "valid_flashcard_only"
   | "duplicate"
   | "invalid";
@@ -120,6 +173,10 @@ export interface ValidatedQuestionItem {
   isMemorizeCompatible: boolean;
   /** Strictly true only when the question has 3 distinct valid distractors != answer. */
   isMultipleChoiceCompatible: boolean;
+  /** True when the item works in Practice Quiz & Exam (valid MC or a valid typed question). */
+  isQuizCompatible: boolean;
+  /** The question format this item will be saved as. */
+  resolvedType: ImportQuestionType | "flashcard_basic";
   isDuplicateInBatch: boolean;
   duplicateOfIndex: number | null;
   isDuplicateInTarget: boolean;
@@ -141,6 +198,8 @@ export interface ImportValidationSummary {
   invalidCount: number;
   flashcardCompatibleCount: number;
   multipleChoiceCompatibleCount: number;
+  /** Ready items that work in Practice Quiz & Exam (MC plus typed questions). */
+  quizCompatibleCount: number;
   flashcardOnlyCount: number;
 }
 
@@ -427,6 +486,269 @@ export function sanitizeAcceptedAnswers(
   }
 
   return out;
+}
+
+export function normalizeImportQuestionType(
+  raw: unknown
+): ImportQuestionType | "" {
+  if (typeof raw !== "string") return "";
+  const key = raw
+    .trim()
+    .toLowerCase()
+    .replace(/&/g, "and")
+    .replace(/[\s/-]+/g, "_");
+  if ((IMPORT_QUESTION_TYPES as readonly string[]).includes(key)) {
+    return key as ImportQuestionType;
+  }
+  if (["mc", "mcq", "multiple_choice_question", "multiplechoice"].includes(key)) {
+    return "multiple_choice";
+  }
+  if (
+    ["identify", "id", "fill_in_the_blank", "fill_in_the_blanks", "short_answer"].includes(key)
+  ) {
+    return "identification";
+  }
+  if (
+    [
+      "modified_true_false",
+      "modified_true_and_false",
+      "modified_tf",
+      "modified_t_or_f",
+      "mtf",
+    ].includes(key)
+  ) {
+    return "modified_true_or_false";
+  }
+  if (["enum", "enumerate", "listing"].includes(key)) return "enumeration";
+  if (["matching_type", "match", "matching_pairs", "match_the_following"].includes(key)) {
+    return "matching";
+  }
+  return "";
+}
+
+/** Reads true/false from booleans and common words (including Filipino Tama/Mali). */
+export function parseImportBoolean(raw: unknown): boolean | null {
+  if (typeof raw === "boolean") return raw;
+  if (typeof raw !== "string") return null;
+  const key = raw.trim().toLowerCase().replace(/[.!]+$/, "");
+  if (["true", "t", "tama", "yes"].includes(key)) return true;
+  if (["false", "f", "mali", "no"].includes(key)) return false;
+  return null;
+}
+
+function cleanStructuredText(raw: unknown): string {
+  return sanitizeImportedSingleLine(cleanEducationalText(raw, "answer")).slice(
+    0,
+    MAX_STRUCTURED_TEXT_LEN
+  );
+}
+
+export function sanitizeModifiedTrueOrFalseData(
+  raw: unknown
+): ImportModifiedTrueOrFalseData | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  const isTrue = parseImportBoolean(obj.isTrue);
+  if (isTrue === null) return null;
+  const underlinedTerm = cleanStructuredText(obj.underlinedTerm ?? "").slice(0, 240);
+  const corrections = isTrue
+    ? []
+    : sanitizeAcceptedAnswers(obj.corrections).map((c) =>
+        c.slice(0, MAX_STRUCTURED_TEXT_LEN)
+      );
+  return { isTrue, underlinedTerm, corrections };
+}
+
+function splitMatchingPairText(text: string): ImportMatchingPair | null {
+  const m = text.match(/^(.+?)\s*(?:=>|->|→|=|—|–|:)\s*(.+)$/);
+  if (!m) return null;
+  return { prompt: m[1]!, match: m[2]! };
+}
+
+/**
+ * Accepts pairs as objects (`{ prompt, match }` or left/right, term/definition,
+ * columnA/columnB), two-item arrays, `"A = B"` strings, or a plain
+ * `{ "A": "B" }` map. Prompts must be unique; at most 12 pairs are kept.
+ */
+export function sanitizeMatchingPairs(raw: unknown): ImportMatchingPair[] | null {
+  let entries: unknown[] = [];
+  if (Array.isArray(raw)) {
+    entries = raw;
+  } else if (typeof raw === "string") {
+    entries = raw.split(/\s*[|;\n]\s*/);
+  } else if (raw && typeof raw === "object") {
+    entries = Object.entries(raw as Record<string, unknown>).map(([k, v]) => [k, v]);
+  } else {
+    return null;
+  }
+
+  const pairs: ImportMatchingPair[] = [];
+  const seenPrompts = new Set<string>();
+  for (const entry of entries) {
+    let candidate: { prompt: unknown; match: unknown } | null = null;
+    if (Array.isArray(entry) && entry.length >= 2) {
+      candidate = { prompt: entry[0], match: entry[1] };
+    } else if (typeof entry === "string") {
+      candidate = splitMatchingPairText(entry.trim());
+    } else if (entry && typeof entry === "object") {
+      const o = entry as Record<string, unknown>;
+      candidate = {
+        prompt: o.prompt ?? o.left ?? o.term ?? o.item ?? o.columnA ?? o.column_a ?? o.a,
+        match:
+          o.match ?? o.right ?? o.definition ?? o.answer ?? o.columnB ?? o.column_b ?? o.b,
+      };
+    }
+    if (!candidate) continue;
+    const prompt = cleanStructuredText(candidate.prompt);
+    const match = cleanStructuredText(candidate.match);
+    if (!prompt || !match) continue;
+    const key = prompt.toLowerCase();
+    if (seenPrompts.has(key)) continue;
+    seenPrompts.add(key);
+    pairs.push({ prompt, match });
+    if (pairs.length >= MAX_MATCHING_PAIRS) break;
+  }
+  return pairs.length >= MIN_MATCHING_PAIRS ? pairs : null;
+}
+
+/** Human-readable answer line for typed questions (preview, reviewer notes, Memorize). */
+export function summarizeTypedImportAnswer(draft: {
+  questionType?: ImportQuestionType | "";
+  answer: string;
+  sequence?: ImportSequenceData | null;
+  modifiedTrueOrFalse?: ImportModifiedTrueOrFalseData | null;
+  matchingPairs?: ImportMatchingPair[] | null;
+}): string {
+  let text = draft.answer;
+  if (draft.questionType === "modified_true_or_false" && draft.modifiedTrueOrFalse) {
+    const d = draft.modifiedTrueOrFalse;
+    text = d.isTrue
+      ? "True"
+      : d.corrections.length > 0
+        ? `False — ${d.corrections[0]}`
+        : "False";
+  } else if (draft.questionType === "enumeration" && draft.sequence) {
+    text = draft.sequence.items.join(draft.sequence.ordered ? " → " : ", ");
+  } else if (draft.questionType === "matching" && draft.matchingPairs) {
+    text = draft.matchingPairs.map((p) => `${p.prompt} → ${p.match}`).join("; ");
+  }
+  return text.length > MAX_ANSWER_TEXT_LEN
+    ? `${text.slice(0, MAX_ANSWER_TEXT_LEN - 1).trimEnd()}…`
+    : text;
+}
+
+export interface TypedImportQuestionInput {
+  questionType: ImportQuestionType | "";
+  isTrue?: unknown;
+  underlinedTerm?: unknown;
+  corrections?: unknown;
+  matchingPairs?: unknown;
+  enumerationItems?: unknown;
+  ordered?: unknown;
+}
+
+function hasAnyValue(raw: unknown): boolean {
+  if (raw === null || raw === undefined) return false;
+  if (typeof raw === "string") return raw.trim().length > 0;
+  if (Array.isArray(raw)) return raw.length > 0;
+  return true;
+}
+
+/**
+ * Applies an explicit question type to a parsed draft, reading the type-specific
+ * fields (shared by the JSON and Plain Text parsers). Never invents answers:
+ * missing structure is left empty so validation can flag it.
+ */
+export function applyImportQuestionType(
+  draft: UniversalQuestionDraft,
+  input: TypedImportQuestionInput
+): UniversalQuestionDraft {
+  const type = input.questionType;
+  if (!type) return draft;
+
+  const base: UniversalQuestionDraft = {
+    ...draft,
+    questionType: type,
+    modifiedTrueOrFalse: null,
+    matchingPairs: null,
+  };
+
+  switch (type) {
+    case "multiple_choice":
+      return base;
+    case "identification":
+      return { ...base, distractors: [] };
+    case "modified_true_or_false": {
+      let isTrueRaw: unknown = input.isTrue;
+      let corrections: unknown = input.corrections;
+      const answerText = draft.answer.trim();
+      const answerMatch = answerText.match(
+        /^(true|false|tama|mali|t|f)\b[\s.]*(?:[-—–:,(]\s*(.+?)\)?\s*)?$/i
+      );
+      if (parseImportBoolean(isTrueRaw) === null) {
+        if (answerMatch) {
+          isTrueRaw = answerMatch[1];
+        } else if (answerText) {
+          // A bare non-boolean answer is the correction, so the statement is false.
+          isTrueRaw = false;
+          if (!hasAnyValue(corrections)) corrections = [answerText];
+        }
+      }
+      if (!hasAnyValue(corrections) && answerMatch?.[2]) {
+        corrections = [answerMatch[2]];
+      }
+      const data = sanitizeModifiedTrueOrFalseData({
+        isTrue: isTrueRaw,
+        underlinedTerm: input.underlinedTerm,
+        corrections: Array.isArray(corrections) || typeof corrections === "string"
+          ? corrections
+          : [],
+      });
+      const next: UniversalQuestionDraft = {
+        ...base,
+        distractors: [],
+        acceptedAnswers: [],
+        sequence: null,
+        modifiedTrueOrFalse: data,
+      };
+      return { ...next, answer: data ? summarizeTypedImportAnswer(next) : "" };
+    }
+    case "enumeration": {
+      let sequence = draft.sequence ?? null;
+      if (Array.isArray(input.enumerationItems)) {
+        sequence = sanitizeImportSequenceData({
+          items: input.enumerationItems,
+          ordered: typeof input.ordered === "boolean" ? input.ordered : false,
+        });
+      } else if (sequence && typeof input.ordered === "boolean") {
+        sequence = { ...sequence, ordered: input.ordered };
+      }
+      if (sequence && sequence.items.length > MAX_ENUMERATION_ITEMS) {
+        sequence = { ...sequence, items: sequence.items.slice(0, MAX_ENUMERATION_ITEMS) };
+      }
+      const next: UniversalQuestionDraft = {
+        ...base,
+        distractors: [],
+        sequence,
+        answerType:
+          draft.answerType || (sequence?.ordered ? "ordered_sequence" : "enumeration"),
+      };
+      return { ...next, answer: sequence ? summarizeTypedImportAnswer(next) : "" };
+    }
+    case "matching": {
+      const pairs = sanitizeMatchingPairs(input.matchingPairs);
+      const next: UniversalQuestionDraft = {
+        ...base,
+        distractors: [],
+        acceptedAnswers: [],
+        sequence: null,
+        matchingPairs: pairs,
+      };
+      return { ...next, answer: pairs ? summarizeTypedImportAnswer(next) : "" };
+    }
+    default:
+      return draft;
+  }
 }
 
 const COMBINED_META_LINE_RE =
@@ -936,6 +1258,19 @@ export const universalImportQuestionSubmitSchema = z.object({
     .optional()
     .default(null)
     .transform((val) => sanitizeImportSequenceData(val)),
+  questionType: z
+    .string()
+    .optional()
+    .default("")
+    .transform((v) => normalizeImportQuestionType(v)),
+  modifiedTrueOrFalse: z
+    .unknown()
+    .optional()
+    .transform((v) => sanitizeModifiedTrueOrFalseData(v)),
+  matchingPairs: z
+    .unknown()
+    .optional()
+    .transform((v) => sanitizeMatchingPairs(v)),
 });
 
 export const universalImportSubmitSchema = z.discriminatedUnion("mode", [

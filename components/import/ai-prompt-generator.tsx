@@ -9,18 +9,23 @@ import {
   FileCode2,
   FileText,
   FileUp,
+  Plus,
 } from "lucide-react";
 import {
   DEFAULT_AI_PROMPT_CONFIG,
   DEFAULT_OUTPUT_FORMATS,
+  DEFAULT_PROMPT_QUESTION_TYPES,
   MAX_PROMPT_QUESTION_COUNT,
   MIN_PROMPT_QUESTION_COUNT,
+  PROMPT_QUESTION_TYPES,
   SELECT_ALL_OUTPUT_FORMATS,
   areAllOutputFormatsSelected,
+  distributePromptQuestionCount,
   generateExternalAiPrompt,
   getSelectedOutputFormats,
   hasAnySelectedOutputFormat,
   sanitizeOutputFormats,
+  sanitizePromptQuestionTypes,
   validateCustomQuestionCountInput,
   type AiPromptConfig,
   type OutputDeliveryMode,
@@ -28,7 +33,9 @@ import {
   type PromptDifficulty,
   type PromptOutputFormatsConfig,
   type PromptQuestionStyle,
+  type PromptQuestionType,
 } from "@/lib/import/prompt-generator";
+import { IMPORT_QUESTION_TYPE_LABELS } from "@/lib/import/schema";
 import { copyTextWithFallback } from "@/lib/import/clipboard";
 import { playSound } from "@/lib/audio/sound-engine";
 import { notifyInfo, notifySuccess } from "@/lib/ui/toast";
@@ -64,14 +71,30 @@ function normalizePromptConfig(
     initialLang && (LANGUAGE_PRESETS as readonly string[]).includes(initialLang)
       ? initialLang
       : DEFAULT_AI_PROMPT_CONFIG.language;
+  // Older saved settings could turn multiple choice off with includeDistractors.
+  const rawTypes = sanitizePromptQuestionTypes(raw?.questionTypes);
+  const questionTypes =
+    raw && !raw.questionTypes && raw.includeDistractors === false
+      ? rawTypes.filter((t) => t !== "multiple_choice")
+      : rawTypes;
   return {
     ...DEFAULT_AI_PROMPT_CONFIG,
     ...raw,
     language: safeLang,
     subjectHint: raw?.subjectHint ?? defaultSubjectHint,
     outputFormats: sanitizeOutputFormats(raw?.outputFormats),
+    questionTypes,
+    includeDistractors: questionTypes.includes("multiple_choice"),
   };
 }
+
+const QUESTION_TYPE_HINTS: Record<PromptQuestionType, string> = {
+  multiple_choice: "4 choices, 1 correct",
+  identification: "Name the term",
+  modified_true_or_false: "True, or correct the underlined word",
+  enumeration: "List the items",
+  matching: "Pair items with matches",
+};
 
 interface JsonDeliveryToggleProps {
   value: OutputDeliveryMode;
@@ -240,6 +263,29 @@ export function AiPromptGenerator({
     () => generateExternalAiPrompt(config),
     [config]
   );
+
+  const selectedTypes = config.questionTypes ?? DEFAULT_PROMPT_QUESTION_TYPES;
+  const typeDistribution = distributePromptQuestionCount(
+    config.questionCount,
+    selectedTypes
+  );
+
+  const toggleQuestionType = (type: PromptQuestionType) => {
+    const active = selectedTypes.includes(type);
+    if (active && selectedTypes.length === 1) return;
+    playSound("navTap");
+    updateConfig((prev) => {
+      const current = prev.questionTypes ?? DEFAULT_PROMPT_QUESTION_TYPES;
+      const next = PROMPT_QUESTION_TYPES.filter((t) =>
+        t === type ? !active : current.includes(t)
+      );
+      return {
+        ...prev,
+        questionTypes: next,
+        includeDistractors: next.includes("multiple_choice"),
+      };
+    });
+  };
 
   const toggleFormat = (format: "json" | "plainText") => {
     playSound("navTap");
@@ -618,29 +664,72 @@ export function AiPromptGenerator({
             />
           </div>
 
-          {/* Content Toggles */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="flex items-center justify-between gap-3 rounded-[14px] border border-border bg-surface-subtle/60 px-3.5 py-3 min-h-[56px]">
-              <div className="min-w-0">
-                <Label
-                  htmlFor="ai-toggle-distractors"
-                  className="text-sm font-medium cursor-pointer"
-                >
-                  Include 3 multiple-choice distractors
-                </Label>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Unlocks Practice Quiz &amp; Exam alongside Flashcards and Memorize.
-                </p>
-              </div>
-              <Switch
-                id="ai-toggle-distractors"
-                checked={config.includeDistractors}
-                onCheckedChange={(checked) =>
-                  updateConfig((prev) => ({ ...prev, includeDistractors: checked }))
-                }
-              />
+          {/* Question types — every format imports as its own quiz-ready question type */}
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <Label id="ai-prompt-types-label">Question types</Label>
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {typeDistribution
+                  .map((d) => `${d.count} ${IMPORT_QUESTION_TYPE_LABELS[d.type]}`)
+                  .join(" · ")}
+              </span>
             </div>
+            <div
+              role="group"
+              aria-labelledby="ai-prompt-types-label"
+              className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 lg:grid-cols-3"
+            >
+              {PROMPT_QUESTION_TYPES.map((type) => {
+                const active = selectedTypes.includes(type);
+                const isOnlySelected = active && selectedTypes.length === 1;
+                return (
+                  <button
+                    key={type}
+                    type="button"
+                    aria-pressed={active}
+                    aria-disabled={isOnlySelected}
+                    title={isOnlySelected ? "Keep at least one question type" : undefined}
+                    onClick={() => toggleQuestionType(type)}
+                    className={cn(
+                      "flex min-h-[52px] items-center gap-3 rounded-[14px] border px-3.5 py-2.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      active
+                        ? "border-brand bg-brand-soft/60"
+                        : "border-border bg-card hover:border-border-strong hover:bg-surface-subtle",
+                      isOnlySelected && "cursor-default"
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border",
+                        active
+                          ? "border-brand bg-brand text-brand-foreground"
+                          : "border-border-strong text-muted-foreground"
+                      )}
+                      aria-hidden="true"
+                    >
+                      {active ? <Check className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
+                    </span>
+                    <span className="min-w-0">
+                      <span
+                        className={cn(
+                          "block text-sm font-medium",
+                          active ? "text-brand-text" : "text-foreground"
+                        )}
+                      >
+                        {IMPORT_QUESTION_TYPE_LABELS[type]}
+                      </span>
+                      <span className="block text-xs text-muted-foreground">
+                        {QUESTION_TYPE_HINTS[type]}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
+          {/* Content Toggles */}
+          <div className="grid grid-cols-1 gap-3">
             <div className="flex items-center justify-between gap-3 rounded-[14px] border border-border bg-surface-subtle/60 px-3.5 py-3 min-h-[56px]">
               <div className="min-w-0">
                 <Label

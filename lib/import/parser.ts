@@ -3,9 +3,11 @@ import {
   MAX_IMPORT_QUESTIONS,
   SUPPORTED_SCHEMA_VERSIONS,
   UNIVERSAL_REVIEWER_SCHEMA_VERSION,
+  applyImportQuestionType,
   cleanEducationalText,
   normalizeDifficulty,
   normalizeImportAnswerType,
+  normalizeImportQuestionType,
   sanitizeAcceptedAnswers,
   sanitizeImportSequenceData,
   sanitizeImportedSingleLine,
@@ -360,7 +362,77 @@ function normalizeJsonQuestionObject(
         ),
         sequence,
         tags,
+        questionType: "identification",
       };
+    }
+
+    if (legacyType === "modified_true_or_false" && "isTrue" in ansObj) {
+      const choicesObj =
+        obj.choices && typeof obj.choices === "object" && !Array.isArray(obj.choices)
+          ? (obj.choices as Record<string, unknown>)
+          : {};
+      const separated = separateEmbeddedQuestionMetadata({
+        answer: "",
+        explanation: rawExplanation,
+        difficulty: rawDifficulty,
+        sourceReference: rawSourceReference,
+        answerType: rawAnswerType,
+      });
+      return applyImportQuestionType(
+        {
+          ...base,
+          question,
+          explanation: separated.explanation,
+          difficulty: separated.difficulty,
+          sourceReference: separated.sourceReference,
+          tags,
+        },
+        {
+          questionType: "modified_true_or_false",
+          isTrue: ansObj.isTrue,
+          underlinedTerm: choicesObj.underlinedTerm,
+          corrections: ansObj.acceptedCorrections,
+        }
+      );
+    }
+
+    if (
+      legacyType === "matching" &&
+      ansObj.pairs &&
+      typeof ansObj.pairs === "object" &&
+      obj.choices &&
+      typeof obj.choices === "object"
+    ) {
+      const choicesObj = obj.choices as {
+        prompts?: Array<{ id?: unknown; text?: unknown }>;
+        options?: Array<{ id?: unknown; text?: unknown }>;
+      };
+      const optionText = new Map(
+        (choicesObj.options ?? []).map((o) => [String(o.id ?? ""), o.text])
+      );
+      const pairMap = ansObj.pairs as Record<string, unknown>;
+      const pairs = (choicesObj.prompts ?? []).map((p) => ({
+        prompt: p.text,
+        match: optionText.get(String(pairMap[String(p.id ?? "")] ?? "")),
+      }));
+      const separated = separateEmbeddedQuestionMetadata({
+        answer: "",
+        explanation: rawExplanation,
+        difficulty: rawDifficulty,
+        sourceReference: rawSourceReference,
+        answerType: rawAnswerType,
+      });
+      return applyImportQuestionType(
+        {
+          ...base,
+          question,
+          explanation: separated.explanation,
+          difficulty: separated.difficulty,
+          sourceReference: separated.sourceReference,
+          tags,
+        },
+        { questionType: "matching", matchingPairs: pairs }
+      );
     }
 
     if (legacyType === "enumeration" && Array.isArray(ansObj.items)) {
@@ -400,6 +472,7 @@ function normalizeJsonQuestionObject(
         answerType: separated.answerType,
         sequence: seqData,
         tags,
+        questionType: "enumeration",
       };
     }
 
@@ -519,7 +592,11 @@ function normalizeJsonQuestionObject(
     sequence = extractExplicitListFromAnswerLines(separated.answer);
   }
 
-  return {
+  const explicitType = normalizeImportQuestionType(
+    obj.type ?? obj.questionType ?? obj.question_type
+  );
+
+  const universalDraft: UniversalQuestionDraft = {
     ...base,
     question,
     answer: separated.answer,
@@ -535,6 +612,30 @@ function normalizeJsonQuestionObject(
     sequence,
     tags,
   };
+
+  return applyImportQuestionType(universalDraft, {
+    questionType: explicitType,
+    isTrue:
+      obj.isTrue ??
+      obj.is_true ??
+      (typeof obj.answer === "boolean" ? obj.answer : undefined),
+    underlinedTerm: obj.underlinedTerm ?? obj.underlined_term ?? obj.underlined,
+    corrections:
+      obj.corrections ??
+      obj.correction ??
+      obj.acceptedCorrections ??
+      obj.accepted_corrections,
+    matchingPairs: obj.pairs ?? obj.matchingPairs ?? obj.matching_pairs ?? obj.matches,
+    enumerationItems:
+      obj.items ??
+      obj.entries ??
+      (Array.isArray(obj.answer)
+        ? obj.answer
+        : Array.isArray(obj.answers)
+          ? obj.answers
+          : undefined),
+    ordered: obj.ordered ?? obj.orderRequired ?? obj.order_required,
+  });
 }
 
 function extractExplicitListFromAnswerLines(
@@ -978,6 +1079,12 @@ const ACCEPTED_ANSWERS_LINE_RE =
   /^(?:[-*•]\s*)?(?:\*{0,2})(?:accepted\s+(?:answers?|variants?)|variants?)(?:\*{0,2})\s*:\*{0,2}\s*(.*)$/i;
 const SEQUENCE_LINE_RE =
   /^(?:[-*•]\s*)?(?:\*{0,2})(?:sequence(?:\s+items)?|steps|enumeration(?:\s+items)?)(?:\s*\((ordered|order\s+required|any\s+order|unordered)\))?(?:\*{0,2})\s*:\*{0,2}\s*(.*)$/i;
+const UNDERLINED_LINE_RE =
+  /^(?:[-*•]\s*)?(?:\*{0,2})(?:underlined(?:\s+(?:term|word|phrase))?|underline)(?:\*{0,2})\s*:\*{0,2}\s*(.*)$/i;
+const CORRECTION_LINE_RE =
+  /^(?:[-*•]\s*)?(?:\*{0,2})(?:corrections?|corrected\s+(?:term|word|answer))(?:\*{0,2})\s*:\*{0,2}\s*(.*)$/i;
+const PAIRS_LINE_RE =
+  /^(?:[-*•]\s*)?(?:\*{0,2})(?:pairs?(?:\s*\d+)?|matching(?:\s+pairs)?|matches)(?:\*{0,2})\s*:\*{0,2}\s*(.*)$/i;
 const ORDER_LINE_RE =
   /^(?:[-*•]\s*)?(?:\*{0,2})(?:order(?:\s+required)?|ordered)(?:\*{0,2})\s*:\*{0,2}\s*(.*)$/i;
 const DISTRACTORS_LINE_RE =
@@ -1000,6 +1107,11 @@ interface MutableTextBlock {
   sequenceOrdered: boolean | null;
   acceptedAnswersRaw: string[];
   answerTypeRaw: string;
+  /** A bare `Type:` line naming a question format (e.g. Matching). */
+  questionTypeRaw: string;
+  underlinedRaw: string;
+  correctionsRaw: string[];
+  pairsRaw: string[];
   explanationLines: string[];
   difficulty: string;
   sourceReference: string;
@@ -1040,9 +1152,14 @@ function tryParseCombinedMetaSegments(
       matched += 1;
       continue;
     }
-    const typeM = s.match(/^(?:answer\s+type|type)\s*:\s*(.+)$/i);
-    if (typeM?.[1]) {
-      target.answerTypeRaw = typeM[1].trim();
+    const typeM = s.match(/^(answer\s+type|type)\s*:\s*(.+)$/i);
+    if (typeM?.[2]) {
+      const val = typeM[2].trim();
+      if (!/^answer/i.test(typeM[1]!) && normalizeImportQuestionType(val)) {
+        target.questionTypeRaw = val;
+      } else {
+        target.answerTypeRaw = val;
+      }
       matched += 1;
       continue;
     }
@@ -1165,7 +1282,7 @@ function finalizeTextBlock(
     separated.answer
   );
 
-  return {
+  const draft: UniversalQuestionDraft = {
     draftId: createDraftId("txt"),
     sourceIndex,
     question,
@@ -1179,6 +1296,14 @@ function finalizeTextBlock(
     sequence,
     tags: [],
   };
+
+  return applyImportQuestionType(draft, {
+    questionType: normalizeImportQuestionType(block.questionTypeRaw),
+    underlinedTerm: block.underlinedRaw,
+    corrections: block.correctionsRaw,
+    matchingPairs: block.pairsRaw,
+    ordered: block.sequenceOrdered ?? undefined,
+  });
 }
 
 function unwrapStructuredTextFence(normalized: string): string {
@@ -1230,7 +1355,8 @@ function parseStructuredTextImport(
     const hasContent =
       current.questionLines.some((l) => l.trim().length > 0) ||
       current.answerLines.some((l) => l.trim().length > 0) ||
-      current.options.length > 0;
+      current.options.length > 0 ||
+      current.pairsRaw.length > 0;
     if (hasContent) {
       blocks.push(current);
     }
@@ -1246,6 +1372,10 @@ function parseStructuredTextImport(
     sequenceOrdered: null,
     acceptedAnswersRaw: [],
     answerTypeRaw: "",
+    questionTypeRaw: "",
+    underlinedRaw: "",
+    correctionsRaw: [],
+    pairsRaw: [],
     explanationLines: [],
     difficulty: "",
     sourceReference: "",
@@ -1338,7 +1468,48 @@ function parseStructuredTextImport(
 
       const ansTypeMatch = trimmed.match(ANSWER_TYPE_LINE_RE);
       if (ansTypeMatch) {
-        current.answerTypeRaw = (ansTypeMatch[1] ?? "").trim();
+        const val = (ansTypeMatch[1] ?? "").trim();
+        // "Type: Matching" names the question format; "Answer Type: …" describes the answer.
+        const isBareTypeLabel = !/^(?:[-*•]\s*)?(?:\*{0,2})answer/i.test(trimmed);
+        if (isBareTypeLabel && normalizeImportQuestionType(val)) {
+          current.questionTypeRaw = val;
+        } else {
+          current.answerTypeRaw = val;
+        }
+        continue;
+      }
+
+      const underlinedMatch = trimmed.match(UNDERLINED_LINE_RE);
+      if (underlinedMatch) {
+        current.underlinedRaw = (underlinedMatch[1] ?? "").trim();
+        continue;
+      }
+
+      const correctionMatch = trimmed.match(CORRECTION_LINE_RE);
+      if (correctionMatch) {
+        const val = (correctionMatch[1] ?? "").trim();
+        if (val) {
+          current.correctionsRaw.push(
+            ...val
+              .split(/\s*[|;]\s*/)
+              .map((s) => s.trim())
+              .filter(Boolean)
+          );
+        }
+        continue;
+      }
+
+      const pairsMatch = trimmed.match(PAIRS_LINE_RE);
+      if (pairsMatch) {
+        const val = (pairsMatch[1] ?? "").trim();
+        if (val) {
+          current.pairsRaw.push(
+            ...val
+              .split(/\s*[|;]\s*/)
+              .map((s) => s.trim())
+              .filter(Boolean)
+          );
+        }
         continue;
       }
 
@@ -1560,7 +1731,8 @@ function parseStructuredTextImport(
     (b) =>
       b.answerLines.length > 0 ||
       b.sequenceLines.length >= 2 ||
-      b.options.length >= 2
+      b.options.length >= 2 ||
+      b.pairsRaw.length >= 2
   );
   const effectiveBlocks =
     structuredBlocks.length > 0 ? structuredBlocks : blocks;

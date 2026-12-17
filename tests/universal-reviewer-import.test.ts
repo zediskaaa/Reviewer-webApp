@@ -508,6 +508,7 @@ describe("Universal Reviewer Import System — Study Mode Integration & AI Promp
 
     const promptFlashcardsOnly = generateExternalAiPrompt({
       ...DEFAULT_AI_PROMPT_CONFIG,
+      questionTypes: ["multiple_choice"],
       includeDistractors: false,
       includeExplanations: false,
     });
@@ -639,6 +640,7 @@ describe("Universal Reviewer Import System — Simplified JSON & Plain Text Outp
     // Flashcards-only + no explanations across JSON File + Plain Text
     const minimalBoth = generateExternalAiPrompt({
       ...DEFAULT_AI_PROMPT_CONFIG,
+      questionTypes: ["multiple_choice"],
       includeDistractors: false,
       includeExplanations: false,
       outputFormats: SELECT_ALL_OUTPUT_FORMATS,

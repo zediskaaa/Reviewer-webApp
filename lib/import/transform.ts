@@ -1,6 +1,7 @@
 import type { RichTextDoc, RichTextNode } from "@/types/database";
 import { normalizeDuplicateKey } from "@/lib/validation/duplicates";
 import {
+  MAX_ENUMERATION_ITEMS,
   MAX_EXPLANATION_TEXT_LEN,
   MAX_TAGS_COUNT,
   REQUIRED_MC_DISTRACTORS,
@@ -10,6 +11,9 @@ import {
   sanitizeImportedTags,
   type ImportAnswerType,
   type ImportDifficulty,
+  type ImportMatchingPair,
+  type ImportModifiedTrueOrFalseData,
+  type ImportQuestionType,
   type ImportSequenceData,
 } from "@/lib/import/schema";
 
@@ -24,19 +28,37 @@ export interface NormalizedImportQuestion {
   answerType?: ImportAnswerType | "";
   acceptedAnswers?: string[];
   sequence?: ImportSequenceData | null;
+  questionType?: ImportQuestionType | "";
+  modifiedTrueOrFalse?: ImportModifiedTrueOrFalseData | null;
+  matchingPairs?: ImportMatchingPair[] | null;
 }
+
+type ImportItem = { id: string; text: string };
 
 export interface UnifiedQuestionDbRow {
   topic_id: string;
-  type: "multiple_choice" | "flashcard_basic";
+  type:
+    | "multiple_choice"
+    | "flashcard_basic"
+    | "identification"
+    | "modified_true_or_false"
+    | "enumeration"
+    | "matching";
   question: string;
   question_json: null;
   choices:
-    | Array<{ id: string; text: string }>
-    | { reversible: boolean };
+    | ImportItem[]
+    | { reversible: boolean }
+    | { underlinedTerm: string }
+    | { prompts: ImportItem[]; options: ImportItem[] }
+    | null;
   answer:
     | { correctChoiceId: string }
-    | { backText: string; backJson: null };
+    | { backText: string; backJson: null }
+    | { acceptedAnswers: string[]; caseSensitive: false }
+    | { isTrue: boolean; acceptedCorrections?: string[]; caseSensitive: false }
+    | { items: Array<{ accepted: string[] }>; ordered: boolean; caseSensitive: false }
+    | { pairs: Record<string, string> };
   explanation: string | null;
   explanation_json: null;
   tags: string[];
@@ -117,6 +139,19 @@ export function transformUniversalQuestionToDbRow(
     item.sourceReference
   );
 
+  const typedRow = buildTypedQuestionRow(item);
+  if (typedRow) {
+    return {
+      topic_id: topicId,
+      question: item.question.trim(),
+      question_json: null,
+      explanation,
+      explanation_json: null,
+      tags: combinedTags,
+      ...typedRow,
+    };
+  }
+
   if (validDistractors.length === REQUIRED_MC_DISTRACTORS) {
     // Distribute initial correct position evenly across a–d using a deterministic slot
     const correctSlot = stableHash(`${item.question}::${item.answer}`) % 4;
@@ -165,6 +200,105 @@ export function transformUniversalQuestionToDbRow(
     explanation_json: null,
     tags: combinedTags,
   };
+}
+
+function uniqueTexts(values: readonly string[], limit: number): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of values) {
+    const text = raw.trim();
+    if (!text) continue;
+    const key = text.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(text);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+/**
+ * Builds the native record for an explicitly typed import (Identification,
+ * Modified True or False, Enumeration, Matching Type). Returns null when the
+ * item has no explicit type or its structure is incomplete, so the caller falls
+ * back to the automatic multiple-choice / flashcard behavior.
+ */
+function buildTypedQuestionRow(
+  item: NormalizedImportQuestion
+): Pick<UnifiedQuestionDbRow, "type" | "choices" | "answer"> | null {
+  switch (item.questionType) {
+    case "identification": {
+      const accepted = uniqueTexts(
+        [item.answer, ...(item.acceptedAnswers ?? [])],
+        20
+      );
+      if (accepted.length === 0) return null;
+      return {
+        type: "identification",
+        choices: null,
+        answer: { acceptedAnswers: accepted, caseSensitive: false },
+      };
+    }
+    case "modified_true_or_false": {
+      const data = item.modifiedTrueOrFalse;
+      if (!data) return null;
+      const corrections = uniqueTexts(data.corrections, 20);
+      if (!data.isTrue && corrections.length === 0) return null;
+      return {
+        type: "modified_true_or_false",
+        choices: data.underlinedTerm ? { underlinedTerm: data.underlinedTerm } : null,
+        answer: data.isTrue
+          ? { isTrue: true, caseSensitive: false }
+          : { isTrue: false, acceptedCorrections: corrections, caseSensitive: false },
+      };
+    }
+    case "enumeration": {
+      const seq = sanitizeImportSequenceData(item.sequence);
+      if (!seq) return null;
+      return {
+        type: "enumeration",
+        choices: null,
+        answer: {
+          items: seq.items
+            .slice(0, MAX_ENUMERATION_ITEMS)
+            .map((text) => ({ accepted: [text] })),
+          ordered: seq.ordered,
+          caseSensitive: false,
+        },
+      };
+    }
+    case "matching": {
+      const pairs = item.matchingPairs ?? [];
+      if (pairs.length < 2) return null;
+      const prompts = pairs.map((p, idx) => ({ id: `p${idx + 1}`, text: p.prompt }));
+      const optionTexts = uniqueTexts(
+        pairs.map((p) => p.match),
+        15
+      );
+      // Deterministic shuffle so the options are not listed in answer order.
+      const shuffled = [...optionTexts].sort(
+        (a, b) =>
+          stableHash(`${item.question}::${a}`) - stableHash(`${item.question}::${b}`)
+      );
+      const options = shuffled.map((text, idx) => ({ id: `o${idx + 1}`, text }));
+      const optionIdByKey = new Map(options.map((o) => [o.text.toLowerCase(), o.id]));
+      const answerPairs: Record<string, string> = {};
+      pairs.forEach((p, idx) => {
+        const optionId = optionIdByKey.get(p.match.trim().toLowerCase());
+        if (optionId) answerPairs[`p${idx + 1}`] = optionId;
+      });
+      if (options.length < 2 || Object.keys(answerPairs).length !== prompts.length) {
+        return null;
+      }
+      return {
+        type: "matching",
+        choices: { prompts, options },
+        answer: { pairs: answerPairs },
+      };
+    }
+    default:
+      return null;
+  }
 }
 
 const ANSWER_TYPE_DISPLAY_LABELS: Record<ImportAnswerType, string> = {
@@ -248,6 +382,10 @@ export function buildImportedReviewerMarkdown(params: {
 
     lines.push(`### ${headingSafeTitle(q.question, number)}`);
     lines.push("");
+    if (q.questionType === "modified_true_or_false" && q.modifiedTrueOrFalse?.underlinedTerm) {
+      lines.push(`**Underlined term:** ${safeMarkdownBodyText(q.modifiedTrueOrFalse.underlinedTerm)}`);
+      lines.push("");
+    }
     lines.push(`**Answer:** ${cleanAnswer}`);
 
     if (cleanSequence && cleanSequence.items.length >= 2) {

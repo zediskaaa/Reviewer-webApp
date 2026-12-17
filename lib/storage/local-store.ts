@@ -35,6 +35,8 @@ import { localStudyExportSchema } from "@/lib/validation/schemas";
 import { reviewSrsCard } from "@/lib/study/spaced-repetition";
 import {
   DEFAULT_AI_PROMPT_CONFIG,
+  DEFAULT_PROMPT_QUESTION_TYPES,
+  sanitizePromptQuestionTypes,
   sanitizeOutputFormats,
 } from "@/lib/import/prompt-generator";
 import { normalizeSubjectHexColor } from "@/lib/subjects/colors";
@@ -105,6 +107,7 @@ export const DEFAULT_IMPORT_PROMPT_PREFERENCES: ImportPromptPreferences = {
   includeExplanations: DEFAULT_AI_PROMPT_CONFIG.includeExplanations,
   includeDistractors: DEFAULT_AI_PROMPT_CONFIG.includeDistractors,
   outputFormats: DEFAULT_AI_PROMPT_CONFIG.outputFormats,
+  questionTypes: DEFAULT_PROMPT_QUESTION_TYPES,
 };
 
 const GLOBAL_SOUND_PREFS_KEY = "folionz:global_sound_prefs";
@@ -306,6 +309,7 @@ export function sanitizeImportPromptPreferences(
         ? src.includeDistractors
         : DEFAULT_IMPORT_PROMPT_PREFERENCES.includeDistractors,
     outputFormats: sanitizeOutputFormats(src.outputFormats),
+    questionTypes: sanitizePromptQuestionTypes(src.questionTypes),
   };
 }
 

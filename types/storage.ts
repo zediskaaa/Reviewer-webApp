@@ -11,6 +11,7 @@ import type {
   PromptDifficulty,
   PromptOutputFormatsConfig,
   PromptQuestionStyle,
+  PromptQuestionType,
 } from "@/lib/import/prompt-generator";
 
 export type ThemePreference = "light" | "dark" | "system";
@@ -24,6 +25,8 @@ export interface ImportPromptPreferences {
   includeExplanations: boolean;
   includeDistractors: boolean;
   outputFormats: PromptOutputFormatsConfig;
+  /** Question formats to request (missing in settings saved before this existed). */
+  questionTypes?: PromptQuestionType[];
 }
 
 export interface QuizPreferences {

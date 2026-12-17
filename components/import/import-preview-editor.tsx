@@ -196,7 +196,7 @@ export function ImportPreviewEditor({
         if (filter === "valid" && (item.status === "invalid" || isDup)) return false;
         if (
           filter === "mc" &&
-          (!item.isMultipleChoiceCompatible || isDup)
+          (!item.isQuizCompatible || isDup)
         ) {
           return false;
         }
@@ -204,7 +204,7 @@ export function ImportPreviewEditor({
           filter === "flashcard_only" &&
           (item.status === "invalid" ||
             isDup ||
-            item.isMultipleChoiceCompatible)
+            item.isQuizCompatible)
         ) {
           return false;
         }
@@ -432,7 +432,7 @@ export function ImportPreviewEditor({
                   ? `${summary.unresolvedDuplicateCount} duplicate ${summary.unresolvedDuplicateCount === 1 ? "question needs" : "questions need"} to be skipped, edited, or removed.`
                   : destinationError
                     ? destinationError
-                    : `${summary.multipleChoiceCompatibleCount} Quiz & Exam ready · ${summary.flashcardOnlyCount} Flashcards & Memorize only${
+                    : `${summary.quizCompatibleCount} Quiz & Exam ready · ${summary.flashcardOnlyCount} Flashcards & Memorize only${
                         summary.skippedDuplicateCount > 0
                           ? ` · ${summary.skippedDuplicateCount} duplicate${summary.skippedDuplicateCount === 1 ? "" : "s"} skipped`
                           : ""
@@ -824,10 +824,10 @@ export function ImportPreviewEditor({
         </div>
         <div className="rounded-[16px] border border-border bg-card p-3.5">
           <p className="text-[11px] font-medium text-muted-foreground">
-            Quiz &amp; Exam (MC)
+            Quiz &amp; Exam
           </p>
           <p className="mt-1 text-xl font-semibold text-brand-text tabular-nums">
-            {summary.multipleChoiceCompatibleCount}
+            {summary.quizCompatibleCount}
           </p>
         </div>
         <div className="rounded-[16px] border border-border bg-card p-3.5">
@@ -970,7 +970,7 @@ export function ImportPreviewEditor({
                 {
                   id: "mc",
                   label: "Quiz & Exam",
-                  count: summary.multipleChoiceCompatibleCount,
+                  count: summary.quizCompatibleCount,
                   alwaysShow: true,
                 },
                 {
@@ -1202,7 +1202,7 @@ export function ImportPreviewEditor({
         }
         description={`${destinationSummaryText} with ${summary.readyToImportCount} verified ${
           summary.readyToImportCount === 1 ? "question" : "questions"
-        } (${summary.multipleChoiceCompatibleCount} ready for Quiz & Exam, ${
+        } (${summary.quizCompatibleCount} ready for Quiz & Exam, ${
           summary.flashcardOnlyCount
         } for Flashcards & Memorize only${
           summary.skippedDuplicateCount > 0

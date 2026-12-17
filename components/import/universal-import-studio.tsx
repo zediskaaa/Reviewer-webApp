@@ -221,6 +221,9 @@ export function UniversalImportStudio() {
   const [submitting, setSubmitting] = React.useState(false);
   const [completedImport, setCompletedImport] =
     React.useState<UniversalImportResultData | null>(null);
+  const completedImportQuizReady = completedImport
+    ? (completedImport.insertedQuizReady ?? completedImport.insertedMultipleChoice)
+    : 0;
 
   const hasUnsavedWork =
     stage === "preview" || (stage === "source" && pasteText.trim().length > 0);
@@ -332,6 +335,7 @@ export function UniversalImportStudio() {
       includeExplanations: prefs.includeExplanations,
       includeDistractors: prefs.includeDistractors,
       outputFormats: sanitizeOutputFormats(prefs.outputFormats),
+      questionTypes: prefs.questionTypes,
       subjectHint: subjectHintForPrompt,
     };
   }, [sessionPromptConfig, localStudy.importPromptPreferences, subjectHintForPrompt]);
@@ -353,6 +357,7 @@ export function UniversalImportStudio() {
           includeExplanations: normalizedNext.includeExplanations,
           includeDistractors: normalizedNext.includeDistractors,
           outputFormats: normalizedNext.outputFormats,
+          questionTypes: normalizedNext.questionTypes,
         });
       }
     },
@@ -777,6 +782,9 @@ export function UniversalImportStudio() {
         answerType: item.draft.answerType ?? "",
         acceptedAnswers: item.draft.acceptedAnswers ?? [],
         sequence: item.draft.sequence ?? null,
+        questionType: item.draft.questionType ?? "",
+        modifiedTrueOrFalse: item.draft.modifiedTrueOrFalse ?? null,
+        matchingPairs: item.draft.matchingPairs ?? null,
       }));
 
     if (readyQuestions.length === 0) {
@@ -1267,7 +1275,7 @@ export function UniversalImportStudio() {
                       </strong>{" "}
                       unified study{" "}
                       {completedImport.insertedTotal === 1 ? "item" : "items"} (
-                      {completedImport.insertedMultipleChoice} Multiple Choice ·{" "}
+                      {completedImportQuizReady} quiz-ready ·{" "}
                       {completedImport.insertedFlashcardOnly} Flashcards &amp; Memorize only
                       {completedImport.skippedDuplicates > 0
                         ? ` · ${completedImport.skippedDuplicates} duplicate${
@@ -1339,7 +1347,7 @@ export function UniversalImportStudio() {
                   </div>
                 </Link>
 
-                {completedImport.insertedMultipleChoice > 0 ? (
+                {completedImportQuizReady > 0 ? (
                   <Link
                     href={`/quiz?topic=${completedImport.topicId}&mode=practice`}
                     className="group flex flex-col justify-between rounded-[18px] border border-border bg-surface-subtle/60 p-4 transition-colors hover:border-brand/45 hover:bg-brand-soft/35 min-h-[112px]"
@@ -1350,7 +1358,7 @@ export function UniversalImportStudio() {
                         aria-hidden="true"
                       />
                       <Badge variant="success" className="text-[11px]">
-                        {completedImport.insertedMultipleChoice} MC
+                        {completedImportQuizReady} Qs
                       </Badge>
                     </div>
                     <div className="mt-3">
@@ -1370,7 +1378,7 @@ export function UniversalImportStudio() {
                         aria-hidden="true"
                       />
                       <Badge variant="outline" className="text-[11px]">
-                        Needs distractors
+                        No quiz items
                       </Badge>
                     </div>
                     <div className="mt-3">
@@ -1378,13 +1386,13 @@ export function UniversalImportStudio() {
                         Practice Quiz
                       </p>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        Add 3 distractors to unlock MC
+                        Add quiz-ready questions to unlock
                       </p>
                     </div>
                   </div>
                 )}
 
-                {completedImport.insertedMultipleChoice > 0 ? (
+                {completedImportQuizReady > 0 ? (
                   <Link
                     href={`/quiz?topic=${completedImport.topicId}&mode=exam`}
                     className="group flex flex-col justify-between rounded-[18px] border border-border bg-surface-subtle/60 p-4 transition-colors hover:border-brand/45 hover:bg-brand-soft/35 min-h-[112px]"
@@ -1395,7 +1403,7 @@ export function UniversalImportStudio() {
                         aria-hidden="true"
                       />
                       <Badge variant="brand" className="text-[11px]">
-                        {completedImport.insertedMultipleChoice} MC
+                        {completedImportQuizReady} Qs
                       </Badge>
                     </div>
                     <div className="mt-3">
@@ -1415,7 +1423,7 @@ export function UniversalImportStudio() {
                         aria-hidden="true"
                       />
                       <Badge variant="outline" className="text-[11px]">
-                        Needs distractors
+                        No quiz items
                       </Badge>
                     </div>
                     <div className="mt-3">
@@ -1423,7 +1431,7 @@ export function UniversalImportStudio() {
                         Exam Mode
                       </p>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        Add 3 distractors to unlock Exam
+                        Add quiz-ready questions to unlock
                       </p>
                     </div>
                   </div>

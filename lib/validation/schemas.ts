@@ -676,6 +676,17 @@ export const importPromptPreferencesSchema = z.object({
   questionStyle: z.enum(["mixed", "conceptual", "recall", "scenario"]),
   includeExplanations: z.boolean(),
   includeDistractors: z.boolean(),
+  questionTypes: z
+    .array(
+      z.enum([
+        "multiple_choice",
+        "identification",
+        "modified_true_or_false",
+        "enumeration",
+        "matching",
+      ])
+    )
+    .optional(),
   outputFormats: z.object({
     json: z.object({
       enabled: z.boolean(),

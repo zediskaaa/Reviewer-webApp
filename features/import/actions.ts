@@ -29,6 +29,8 @@ export interface UniversalImportResultData {
   reviewerTitle: string;
   insertedTotal: number;
   insertedMultipleChoice: number;
+  /** Items usable in Practice Quiz & Exam (multiple choice plus typed questions). */
+  insertedQuizReady: number;
   insertedFlashcardOnly: number;
   skippedDuplicates: number;
   usedAtomicRpc: boolean;
@@ -416,6 +418,14 @@ export async function importUniversalReviewerAction(
       )
     );
 
+    const countRowsOfType = (type: UnifiedQuestionDbRow["type"]) =>
+      tempRows.filter((row) => row.type === type).length;
+    const rowCounts = {
+      insertedMultipleChoice: countRowsOfType("multiple_choice"),
+      insertedFlashcardOnly: countRowsOfType("flashcard_basic"),
+      insertedQuizReady: tempRows.length - countRowsOfType("flashcard_basic"),
+    };
+
     // 1. Try Atomic Postgres RPC first (single database transaction)
     const rpcPayload =
       payload.mode === "append" && targetExistingReviewer
@@ -475,8 +485,8 @@ export async function importUniversalReviewerAction(
           reviewerId: String(rec.reviewerId ?? ""),
           reviewerTitle: String(rec.reviewerTitle ?? finalReviewerTitle),
           insertedTotal: Number(rec.insertedTotal ?? accepted.length),
-          insertedMultipleChoice: Number(rec.insertedMultipleChoice ?? 0),
-          insertedFlashcardOnly: Number(rec.insertedFlashcardOnly ?? 0),
+          // The RPC only distinguishes MC from "everything else", so use the row types.
+          ...rowCounts,
           skippedDuplicates,
           usedAtomicRpc: true,
         },
@@ -650,10 +660,6 @@ export async function importUniversalReviewerAction(
         }
       }
 
-      const insertedMultipleChoice = finalRows.filter(
-        (r) => r.type === "multiple_choice"
-      ).length;
-      const insertedFlashcardOnly = finalRows.length - insertedMultipleChoice;
       const finalReviewerId =
         payload.mode === "append" && targetExistingReviewer
           ? targetExistingReviewer.id
@@ -668,8 +674,7 @@ export async function importUniversalReviewerAction(
           reviewerId: finalReviewerId,
           reviewerTitle: finalReviewerTitle,
           insertedTotal: finalRows.length,
-          insertedMultipleChoice,
-          insertedFlashcardOnly,
+          ...rowCounts,
           skippedDuplicates,
           usedAtomicRpc: false,
         },

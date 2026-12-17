@@ -1,4 +1,41 @@
-import { UNIVERSAL_REVIEWER_SCHEMA_VERSION } from "@/lib/import/schema";
+import {
+  IMPORT_QUESTION_TYPES,
+  IMPORT_QUESTION_TYPE_LABELS,
+  UNIVERSAL_REVIEWER_SCHEMA_VERSION,
+  type ImportQuestionType,
+} from "@/lib/import/schema";
+
+export type PromptQuestionType = ImportQuestionType;
+
+/** Every format, in display order. */
+export const PROMPT_QUESTION_TYPES: readonly PromptQuestionType[] = IMPORT_QUESTION_TYPES;
+
+/** Multiple choice only by default; the other formats are opt-in. */
+export const DEFAULT_PROMPT_QUESTION_TYPES: PromptQuestionType[] = ["multiple_choice"];
+
+/** Keeps known types in canonical order; never returns an empty list. */
+export function sanitizePromptQuestionTypes(raw: unknown): PromptQuestionType[] {
+  if (!Array.isArray(raw)) return [...DEFAULT_PROMPT_QUESTION_TYPES];
+  const picked = new Set(raw.filter((t): t is string => typeof t === "string"));
+  const types = PROMPT_QUESTION_TYPES.filter((t) => picked.has(t));
+  return types.length > 0 ? types : [...DEFAULT_PROMPT_QUESTION_TYPES];
+}
+
+/**
+ * Splits the question count across the selected types as evenly as possible
+ * (earlier types get the remainder). Types that would get 0 are dropped.
+ */
+export function distributePromptQuestionCount(
+  count: number,
+  types: readonly PromptQuestionType[]
+): Array<{ type: PromptQuestionType; count: number }> {
+  if (types.length === 0) return [];
+  const base = Math.floor(count / types.length);
+  const remainder = count % types.length;
+  return types
+    .map((type, idx) => ({ type, count: base + (idx < remainder ? 1 : 0) }))
+    .filter((entry) => entry.count > 0);
+}
 
 export type PromptDifficulty = "mixed" | "easy" | "medium" | "hard";
 export type PromptCoverage =
@@ -35,6 +72,8 @@ export interface AiPromptConfig {
   includeDistractors: boolean;
   subjectHint: string;
   outputFormats?: PromptOutputFormatsConfig;
+  /** Question formats to generate; defaults to multiple choice only. */
+  questionTypes?: PromptQuestionType[];
 }
 
 export const MIN_PROMPT_QUESTION_COUNT = 1;
@@ -131,6 +170,7 @@ export const DEFAULT_AI_PROMPT_CONFIG: AiPromptConfig & {
   includeDistractors: true,
   subjectHint: "",
   outputFormats: DEFAULT_OUTPUT_FORMATS,
+  questionTypes: DEFAULT_PROMPT_QUESTION_TYPES,
 };
 
 export interface SelectedOutputFormatDescriptor {
@@ -274,38 +314,117 @@ const STYLE_INSTRUCTIONS: Record<PromptQuestionStyle, string> = {
     "Frame questions around short realistic scenarios, examples, or case applications grounded in the source material.",
 };
 
-function buildJsonSpecBlock(
-  config: AiPromptConfig,
-  delivery: OutputDeliveryMode,
-  subjectHint: string
+interface PromptTypePlan {
+  /** Selected formats that will actually be generated. */
+  types: PromptQuestionType[];
+  distribution: Array<{ type: PromptQuestionType; count: number }>;
+  includeMc: boolean;
+  /** True when any non-multiple-choice format is requested. */
+  hasTypedFormats: boolean;
+  /** Legacy mode: plain question + answer flashcards without distractors. */
+  flashcardOnly: boolean;
+}
+
+function resolvePromptTypePlan(config: AiPromptConfig, count: number): PromptTypePlan {
+  let types = sanitizePromptQuestionTypes(config.questionTypes);
+  // `includeDistractors: false` turns multiple choice off (kept for older saved settings).
+  if (!config.includeDistractors) {
+    types = types.filter((t) => t !== "multiple_choice");
+  }
+  const flashcardOnly = types.length === 0;
+  return {
+    types,
+    distribution: distributePromptQuestionCount(count, types),
+    includeMc: types.includes("multiple_choice"),
+    hasTypedFormats: types.some((t) => t !== "multiple_choice"),
+    flashcardOnly,
+  };
+}
+
+function jsonExampleFor(
+  type: PromptQuestionType | "flashcard",
+  config: AiPromptConfig
 ): string {
-  const exampleQuestion = config.includeDistractors
-    ? [
-        "    {",
+  const explanationLine = config.includeExplanations
+    ? ['      "explanation": "Concise source-grounded explanation (separate from answer).",']
+    : [];
+  const tail = [
+    '      "difficulty": "medium",',
+    '      "sourceReference": "Section / Slide / Page reference"',
+  ];
+  const lines: string[] = ["    {"];
+  switch (type) {
+    case "multiple_choice":
+      lines.push(
+        '      "type": "multiple_choice",',
         '      "question": "Clear, self-contained question strictly based on the material?",',
         '      "answer": "Exact verified correct answer (clean answer ONLY — no Answer: prefix, no explanation, no metadata)",',
         '      "answerType": "short_phrase",',
-        '      "distractors": ["Plausible wrong choice 1", "Plausible wrong choice 2", "Plausible wrong choice 3"],',
-        ...(config.includeExplanations
-          ? ['      "explanation": "Concise source-grounded explanation (separate from answer).",']
-          : []),
-        '      "difficulty": "medium",',
-        '      "sourceReference": "Section / Slide / Page reference"',
-        "    }",
-      ].join("\n")
-    : [
-        "    {",
+        '      "distractors": ["Plausible wrong choice 1", "Plausible wrong choice 2", "Plausible wrong choice 3"],'
+      );
+      break;
+    case "identification":
+      lines.push(
+        '      "type": "identification",',
+        '      "question": "Clue or description whose answer is one specific term, name, or value.",',
+        '      "answer": "Exact term",',
+        '      "acceptedAnswers": ["Common abbreviation or alternate spelling"],'
+      );
+      break;
+    case "modified_true_or_false":
+      lines.push(
+        '      "type": "modified_true_or_false",',
+        '      "question": "A declarative statement that contains the underlined term.",',
+        '      "underlinedTerm": "exact word or phrase copied from the statement",',
+        '      "isTrue": false,',
+        '      "corrections": ["Word or phrase that replaces the underlined term to make the statement true"],',
+        '      "answer": "False",'
+      );
+      break;
+    case "enumeration":
+      lines.push(
+        '      "type": "enumeration",',
+        '      "question": "Enumerate the 4 … (state how many items are expected).",',
+        '      "items": ["Item 1", "Item 2", "Item 3", "Item 4"],',
+        '      "ordered": false,'
+      );
+      break;
+    case "matching":
+      lines.push(
+        '      "type": "matching",',
+        '      "question": "Match each <term> with its <description>.",',
+        '      "pairs": [',
+        '        { "prompt": "Term A", "match": "Description of A" },',
+        '        { "prompt": "Term B", "match": "Description of B" },',
+        '        { "prompt": "Term C", "match": "Description of C" }',
+        "      ],"
+      );
+      break;
+    case "flashcard":
+      lines.push(
         '      "question": "Clear, self-contained active-recall question strictly based on the material?",',
         '      "answer": "Exact verified correct answer (clean answer ONLY — no Answer: prefix, no explanation, no metadata)",',
         '      "answerType": "short_phrase",',
-        '      "distractors": [],',
-        ...(config.includeExplanations
-          ? ['      "explanation": "Concise source-grounded explanation (separate from answer).",']
-          : []),
-        '      "difficulty": "medium",',
-        '      "sourceReference": "Section / Slide / Page reference"',
-        "    }",
-      ].join("\n");
+        '      "distractors": [],'
+      );
+      break;
+  }
+  lines.push(...explanationLine, ...tail, "    }");
+  return lines.join("\n");
+}
+
+function buildJsonSpecBlock(
+  config: AiPromptConfig,
+  delivery: OutputDeliveryMode,
+  subjectHint: string,
+  plan: PromptTypePlan
+): string {
+  const exampleTypes: Array<PromptQuestionType | "flashcard"> = plan.flashcardOnly
+    ? ["flashcard"]
+    : plan.types;
+  const exampleQuestions = exampleTypes
+    .map((type) => jsonExampleFor(type, config))
+    .join(",\n");
 
   const deliveryDirective =
     delivery === "file"
@@ -322,7 +441,9 @@ function buildJsonSpecBlock(
 
   return [
     ...deliveryDirective,
-    "Required JSON structure:",
+    plan.flashcardOnly
+      ? "Required JSON structure:"
+      : "Required JSON structure (one example per requested question type; every question object MUST include its `\"type\"`):",
     "```json",
     "{",
     `  "schemaVersion": "${UNIVERSAL_REVIEWER_SCHEMA_VERSION}",`,
@@ -331,7 +452,7 @@ function buildJsonSpecBlock(
     `  "subject": "${subjectHint || "Detected Subject Name"}",`,
     '  "tags": ["tag-one", "tag-two"],',
     '  "questions": [',
-    exampleQuestion,
+    exampleQuestions,
     "  ]",
     "}",
     "```",
@@ -342,51 +463,133 @@ function buildJsonSpecBlock(
   ].join("\n");
 }
 
-function buildPlainTextSpecBlock(config: AiPromptConfig): string {
-  const exampleLines = config.includeDistractors
-    ? [
-        "Title: Concise Reviewer Title",
-        "Subject: Detected Subject Name",
-        "Description: 1-2 sentence summary of the reviewer.",
-        "Tags: tag-one, tag-two",
-        "",
-        "1. Clear, self-contained question strictly based on the material?",
+function plainTextExampleFor(
+  type: PromptQuestionType | "flashcard",
+  number: number,
+  config: AiPromptConfig,
+  labelTypes: boolean
+): string[] {
+  const typeLine = (label: string) => (labelTypes ? [`Type: ${label}`] : []);
+  const lines: string[] = [];
+  switch (type) {
+    case "multiple_choice":
+      lines.push(
+        `${number}. Clear, self-contained question strictly based on the material?`,
+        ...typeLine("Multiple Choice"),
         "A) Plausible wrong choice 1",
         "B) Exact verified correct answer",
         "C) Plausible wrong choice 2",
         "D) Plausible wrong choice 3",
-        "Answer: B",
-        ...(config.includeExplanations
-          ? ["Explanation: Concise source-grounded explanation."]
-          : []),
-        "Difficulty: medium",
-        "Source: Section / Slide / Page reference",
-      ]
-    : [
-        "Title: Concise Reviewer Title",
-        "Subject: Detected Subject Name",
-        "Description: 1-2 sentence summary of the reviewer.",
-        "Tags: tag-one, tag-two",
-        "",
-        "1. Clear, self-contained active-recall question strictly based on the material?",
-        "Answer: Exact verified correct answer",
-        ...(config.includeExplanations
-          ? ["Explanation: Concise source-grounded explanation."]
-          : []),
-        "Difficulty: medium",
-        "Source: Section / Slide / Page reference",
-      ];
+        "Answer: B"
+      );
+      break;
+    case "identification":
+      lines.push(
+        `${number}. Clue or description whose answer is one specific term.`,
+        ...typeLine("Identification"),
+        "Answer: Exact term",
+        "Accepted Answers: Abbreviation | Alternate spelling"
+      );
+      break;
+    case "modified_true_or_false":
+      lines.push(
+        `${number}. A declarative statement that contains the underlined term.`,
+        ...typeLine("Modified True or False"),
+        "Underlined: exact word or phrase copied from the statement",
+        "Answer: False",
+        "Correction: Word that replaces the underlined term to make the statement true"
+      );
+      break;
+    case "enumeration":
+      lines.push(
+        `${number}. Enumerate the 3 … (state how many items are expected).`,
+        ...typeLine("Enumeration"),
+        "Sequence: Item 1 | Item 2 | Item 3",
+        "Ordered: false"
+      );
+      break;
+    case "matching":
+      lines.push(
+        `${number}. Match each <term> with its <description>.`,
+        ...typeLine("Matching"),
+        "Pairs: Term A = Description of A | Term B = Description of B | Term C = Description of C"
+      );
+      break;
+    case "flashcard":
+      lines.push(
+        `${number}. Clear, self-contained active-recall question strictly based on the material?`,
+        "Answer: Exact verified correct answer"
+      );
+      break;
+  }
+  if (config.includeExplanations) {
+    lines.push("Explanation: Concise source-grounded explanation.");
+  }
+  lines.push("Difficulty: medium", "Source: Section / Slide / Page reference");
+  return lines;
+}
+
+function buildPlainTextSpecBlock(config: AiPromptConfig, plan: PromptTypePlan): string {
+  const exampleTypes: Array<PromptQuestionType | "flashcard"> = plan.flashcardOnly
+    ? ["flashcard"]
+    : plan.types;
+  const labelTypes = !plan.flashcardOnly;
+  const exampleLines = [
+    "Title: Concise Reviewer Title",
+    "Subject: Detected Subject Name",
+    "Description: 1-2 sentence summary of the reviewer.",
+    "Tags: tag-one, tag-two",
+    "",
+  ];
+  exampleTypes.forEach((type, idx) => {
+    if (idx > 0) exampleLines.push("");
+    exampleLines.push(...plainTextExampleFor(type, idx + 1, config, labelTypes));
+  });
+
+  const formatRules: string[] = [];
+  if (plan.flashcardOnly) {
+    formatRules.push(
+      "- Follow every question directly with an explicit `Answer:` line (do not fabricate A–D choices)."
+    );
+  } else {
+    formatRules.push(
+      "- Start each question's details with a `Type:` line (`Multiple Choice`, `Identification`, `Modified True or False`, `Enumeration`, or `Matching`), exactly as in the template."
+    );
+    if (plan.includeMc) {
+      formatRules.push(
+        "- Multiple Choice: list 4 labeled options (`A)` through `D)`) containing the 1 correct answer and 3 distinct distractors, followed by an explicit `Answer:` line (matching the correct option letter, e.g., `Answer: B`)."
+      );
+    }
+    if (plan.types.includes("identification")) {
+      formatRules.push(
+        "- Identification: `Answer:` with the exact term; optional `Accepted Answers:` separated by `|`."
+      );
+    }
+    if (plan.types.includes("modified_true_or_false")) {
+      formatRules.push(
+        "- Modified True or False: `Underlined:` (copied exactly from the statement), `Answer: True` or `Answer: False`, and a `Correction:` line whenever the answer is False."
+      );
+    }
+    if (plan.types.includes("enumeration")) {
+      formatRules.push(
+        "- Enumeration: `Sequence:` with every expected item separated by `|`, then `Ordered: true` only when the order matters (otherwise `Ordered: false`). No `Answer:` line."
+      );
+    }
+    if (plan.types.includes("matching")) {
+      formatRules.push(
+        "- Matching: one `Pairs:` line listing every `item = match` pair separated by `|`. No `Answer:` line."
+      );
+    }
+  }
 
   return [
     "#### Plain Text Deliverable (Copyable Structured Text)",
     "- Provide a clean, human-readable, copyable reviewer formatted strictly so Folionz's plain-text importer parses every field accurately.",
     "- Include top metadata lines (`Title:`, `Subject:`, `Description:`, `Tags:`), then number every question (`1.`, `2.`, ...) separated by a blank line.",
-    config.includeDistractors
-      ? "- For every question, list 4 labeled options (`A)` through `D)`) containing the 1 correct answer and 3 distinct distractors, followed by an explicit `Answer:` line (matching the correct option letter, e.g., `Answer: B`)."
-      : "- Follow every question directly with an explicit `Answer:` line (do not fabricate A–D choices).",
+    ...formatRules,
     config.includeExplanations
-      ? "- Include `Explanation:`, `Difficulty:` (`easy`, `medium`, or `hard`), and `Source:` lines after `Answer:`."
-      : "- Include `Difficulty:` (`easy`, `medium`, or `hard`) and `Source:` lines after `Answer:` (omit `Explanation:`).",
+      ? "- Include `Explanation:`, `Difficulty:` (`easy`, `medium`, or `hard`), and `Source:` lines after the answer fields."
+      : "- Include `Difficulty:` (`easy`, `medium`, or `hard`) and `Source:` lines after the answer fields (omit `Explanation:`).",
     "- Optional: Include `Answer Type:` (`single_word`, `short_phrase`, `numerical`, `definition`, `long_explanation`, `enumeration`, `ordered_sequence`, `procedure`, or `unordered_list`). For genuine ordered procedures or enumerations ONLY, add `Sequence: Item 1 | Item 2 | Item 3` and `Ordered: true` (or `false`). Never invent sequence data for normal questions.",
     "- Keep `Answer:` strictly to the clean correct answer with no raw Markdown markers (`**`, `*`), no repeated labels, and no merged explanation/metadata.",
     "Required Plain Text template:",
@@ -395,6 +598,19 @@ function buildPlainTextSpecBlock(config: AiPromptConfig): string {
     "```",
   ].join("\n");
 }
+
+const QUESTION_TYPE_RULES: Record<PromptQuestionType, string> = {
+  multiple_choice:
+    '- Multiple Choice (`"type": "multiple_choice"`): a question with one verified `answer` and EXACTLY 3 distinct, plausible incorrect `distractors`.',
+  identification:
+    '- Identification (`"type": "identification"`): a clue, definition, or description whose `answer` is ONE specific term, name, or value. Add `acceptedAnswers` for genuine equivalents (abbreviations, alternate spellings). No distractors.',
+  modified_true_or_false:
+    '- Modified True or False (`"type": "modified_true_or_false"`): `question` is a declarative statement; `underlinedTerm` is the exact word or phrase in that statement being judged (copied verbatim); `isTrue` is true or false; when false, `corrections` lists the word(s) that replace the underlined term to make the statement true. Make roughly half of these statements true and half false. No distractors.',
+  enumeration:
+    '- Enumeration (`"type": "enumeration"`): the question asks for a specific number of items and says how many; `items` lists every expected item (2–15, each short and distinct); set `ordered: true` only when the order matters (steps, stages, sequences). No distractors.',
+  matching:
+    '- Matching Type (`"type": "matching"`): the question is an instruction naming what to match and must be unique (e.g., "Match each OSI layer with its main function."); `pairs` holds 3–8 `{ "prompt", "match" }` objects where every prompt and every match is distinct. No distractors.',
+};
 
 /**
  * Dynamically compiles a concise, zero-redundancy external AI prompt strictly matching
@@ -411,23 +627,38 @@ export function generateExternalAiPrompt(config: AiPromptConfig): string {
   const safeCount = Math.min(200, Math.max(1, Math.round(config.questionCount || 25)));
   const language = config.language.trim() || "English";
   const subjectHint = config.subjectHint.trim();
+  const plan = resolvePromptTypePlan(config, safeCount);
 
   const jsonFileSelected = formats.json.enabled && formats.json.delivery === "file";
   const jsonTextSelected = formats.json.enabled && formats.json.delivery === "text";
   const plainTextSelected = formats.plainText.enabled;
   const hasMultipleFormats = selected.length > 1;
 
-  const distractorRules = config.includeDistractors
+  const distractorRules = plan.includeMc
     ? [
-        "- For EVERY question, provide EXACTLY 3 distinct, plausible incorrect distractors so it works seamlessly across Flashcards, Memorize, Practice Quiz, and Exam.",
+        plan.hasTypedFormats
+          ? "- For EVERY multiple-choice question, provide EXACTLY 3 distinct, plausible incorrect distractors."
+          : "- For EVERY question, provide EXACTLY 3 distinct, plausible incorrect distractors so it works seamlessly across Flashcards, Memorize, Practice Quiz, and Exam.",
         "- No distractor may duplicate another distractor or match the correct answer (even with different capitalization or punctuation).",
         '- Avoid weak giveaways like "All of the above", "None of the above", or jokes, and match the length/style of the correct answer.',
       ].join("\n")
-    : "- Do NOT generate multiple-choice distractors (Flashcards & Memorize mode only; never fabricate wrong choices).";
+    : plan.flashcardOnly
+      ? "- Do NOT generate multiple-choice distractors (Flashcards & Memorize mode only; never fabricate wrong choices)."
+      : "";
 
   const explanationRule = config.includeExplanations
     ? "- Include a concise, source-grounded explanation (1–3 sentences) clarifying why the answer is correct."
     : "- Omit explanations completely.";
+
+  const typeMixLine = plan.flashcardOnly
+    ? []
+    : [
+        plan.distribution.length === 1
+          ? `- Question type: ${IMPORT_QUESTION_TYPE_LABELS[plan.distribution[0]!.type]} only`
+          : `- Question types (exactly ${safeCount} in total): ${plan.distribution
+              .map((d) => `${d.count} ${IMPORT_QUESTION_TYPE_LABELS[d.type]}`)
+              .join(", ")}`,
+      ];
 
   const sections: string[] = [
     "You are an expert study designer creating a high-accuracy reviewer for Folionz.",
@@ -435,6 +666,7 @@ export function generateExternalAiPrompt(config: AiPromptConfig): string {
     "",
     "### Configuration",
     `- Target question count: ${safeCount} unique questions${subjectHint ? `\n- Subject / topic focus: ${subjectHint}` : ""}`,
+    ...typeMixLine,
     `- Language: ${language}`,
     `- Difficulty: ${DIFFICULTY_INSTRUCTIONS[config.difficulty]}`,
     `- Coverage: ${COVERAGE_INSTRUCTIONS[config.coverage]}`,
@@ -446,11 +678,20 @@ export function generateExternalAiPrompt(config: AiPromptConfig): string {
     "- Every question must have a verified, unambiguous correct answer.",
     "- Keep fields strictly separated: NEVER combine the correct answer, explanation, difficulty, or source reference into one field, and NEVER prepend labels like `Answer:` inside JSON values.",
     "- Only attach structured `sequence` items when the source genuinely establishes an enumeration, classification list, or ordered procedure — never fabricate steps from paragraphs or single answers.",
-    distractorRules,
+    ...(distractorRules ? [distractorRules] : []),
     explanationRule,
     "- Include a concise source reference (heading, slide, or page) whenever identifiable from the material; otherwise leave it blank.",
     "- Clean plain text values only — avoid raw Markdown formatting symbols (`**`, `*`, `#`) and never output HTML tags or script snippets, while preserving exact scientific notation, formulas, units, and inequalities (e.g., `4°C or below`, `CO2`, `H2O`, `<=`).",
   ];
+
+  if (!plan.flashcardOnly && (plan.hasTypedFormats || plan.types.length > 1)) {
+    sections.push(
+      "",
+      "### Question Type Rules",
+      "- Generate exactly the number of questions listed for each type, and label every question with its type.",
+      ...plan.types.map((t) => QUESTION_TYPE_RULES[t])
+    );
+  }
 
   // Unified Question Bank (only when both JSON and Plain Text are selected)
   if (hasMultipleFormats) {
@@ -458,7 +699,7 @@ export function generateExternalAiPrompt(config: AiPromptConfig): string {
       "",
       "### Unified Question Bank (Single Source of Truth)",
       `- Generate ONE canonical question bank of exactly ${safeCount} unique questions first, then serialize that EXACT same dataset into both requested formats below.`,
-      `- Both outputs must preserve identical question counts (${safeCount}), question order, question wording, correct answers${config.includeDistractors ? ", distractors" : ""}${config.includeExplanations ? ", explanations" : ""}, difficulty labels, source references, and reviewer metadata.`,
+      `- Both outputs must preserve identical question counts (${safeCount}), question order, question wording, correct answers${plan.includeMc ? ", distractors" : ""}${config.includeExplanations ? ", explanations" : ""}, difficulty labels, source references, and reviewer metadata.`,
       "- NEVER generate independent question banks or different answer mappings for separate formats."
     );
   }
@@ -501,11 +742,11 @@ export function generateExternalAiPrompt(config: AiPromptConfig): string {
   sections.push("", "### Format Specifications");
 
   if (formats.json.enabled) {
-    sections.push(buildJsonSpecBlock(config, formats.json.delivery, subjectHint));
+    sections.push(buildJsonSpecBlock(config, formats.json.delivery, subjectHint, plan));
   }
   if (formats.plainText.enabled) {
     if (formats.json.enabled) sections.push("");
-    sections.push(buildPlainTextSpecBlock(config));
+    sections.push(buildPlainTextSpecBlock(config, plan));
   }
 
   sections.push(
