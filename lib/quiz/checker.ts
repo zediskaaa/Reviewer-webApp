@@ -133,7 +133,7 @@ function matchUnorderedEnumeration(
   entries: string[],
   slots: Array<{ accepted: string[] }>,
   caseSensitive: boolean
-): { allCorrect: boolean; itemResults: boolean[] } {
+): { allCorrect: boolean; itemResults: boolean[]; missedItems: number[] } {
   const normalizedSlots = slots.map(
     (slot) => new Set(slot.accepted.map((a) => normalizeAnswerText(a, caseSensitive)))
   );
@@ -180,7 +180,8 @@ function matchUnorderedEnumeration(
 
   const itemResults = entryToSlot.map((slot) => slot !== -1);
   const allCorrect = matchedCount === normalizedSlots.length;
-  return { allCorrect, itemResults };
+  const missedItems = slotToEntry.flatMap((entry, slot) => (entry === -1 ? [slot] : []));
+  return { allCorrect, itemResults, missedItems };
 }
 
 export function checkQuestionAnswer(
@@ -312,10 +313,11 @@ export function checkQuestionAnswer(
           correctSummary,
           userSummary,
           itemResults,
+          missedItems: itemResults.flatMap((ok, index) => (ok ? [] : [index])),
         };
       }
 
-      const { allCorrect, itemResults } = matchUnorderedEnumeration(
+      const { allCorrect, itemResults, missedItems } = matchUnorderedEnumeration(
         paddedEntries,
         question.answer.items,
         caseSensitive
@@ -327,6 +329,7 @@ export function checkQuestionAnswer(
         correctSummary,
         userSummary,
         itemResults,
+        missedItems,
       };
     }
 
@@ -351,6 +354,86 @@ export function checkQuestionAnswer(
       };
     }
   }
+}
+
+export interface AnswerRow {
+  key: string;
+  /** What the text belongs to: a matching prompt or the position in a sequence. */
+  label?: string;
+  text: string;
+}
+
+/**
+ * The correct answers the learner still needs to see, one per row: parts they
+ * already got right are left out. Null for questions with a single answer.
+ */
+export function listMissedAnswers(
+  question: QuestionRecord,
+  answer: QuizUserAnswer | undefined
+): AnswerRow[] | null {
+  if (question.type === "matching") {
+    const { pairResults } = checkQuestionAnswer(question, answer);
+    const optionMap = new Map(question.choices.options.map((o) => [o.id, o.text]));
+    return question.choices.prompts
+      .filter((prompt) => !pairResults?.[prompt.id])
+      .map((prompt) => {
+        const optId = question.answer.pairs[prompt.id];
+        return {
+          key: prompt.id,
+          label: prompt.text,
+          text: optId ? optionMap.get(optId) ?? optId : "—",
+        };
+      });
+  }
+  if (question.type === "enumeration") {
+    const { missedItems } = checkQuestionAnswer(question, answer);
+    const { items, ordered } = question.answer;
+    return items.flatMap((item, index) =>
+      missedItems && !missedItems.includes(index)
+        ? []
+        : [
+            {
+              key: String(index),
+              label: ordered ? `Item ${index + 1}` : undefined,
+              text: item.accepted[0] ?? "",
+            },
+          ]
+    );
+  }
+  return null;
+}
+
+/** The learner's own multi-part answer, one part per row; null otherwise. */
+export function listUserAnswers(
+  question: QuestionRecord,
+  answer: QuizUserAnswer | undefined
+): AnswerRow[] | null {
+  if (!isQuestionAnswered(question, answer)) return null;
+  if (question.type === "matching" && answer?.type === "matching") {
+    const optionMap = new Map(question.choices.options.map((o) => [o.id, o.text]));
+    return question.choices.prompts.map((prompt) => {
+      const optId = answer.pairs[prompt.id];
+      return {
+        key: prompt.id,
+        label: prompt.text,
+        text: optId ? optionMap.get(optId) ?? optId : "—",
+      };
+    });
+  }
+  if (question.type === "enumeration" && answer?.type === "enumeration") {
+    return answer.entries.flatMap((entry, index) => {
+      const text = entry.trim();
+      if (!text && !question.answer.ordered) return [];
+      return [
+        {
+          key: String(index),
+          label: question.answer.ordered ? `Item ${index + 1}` : undefined,
+          text: text || "—",
+        },
+      ];
+    });
+  }
+  return null;
 }
 
 export type AnswerEvaluationTone = "correct" | "partial" | "incorrect";

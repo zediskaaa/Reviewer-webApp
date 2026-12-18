@@ -35,6 +35,8 @@ export interface QuestionCheckResult {
   correctSummary: string;
   userSummary: string;
   itemResults?: boolean[];
+  /** Enumeration: indexes of the required items the learner did not give. */
+  missedItems?: number[];
   pairResults?: Record<string, boolean>;
 }
 

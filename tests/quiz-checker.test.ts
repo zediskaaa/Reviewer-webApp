@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { checkQuestionAnswer, normalizeAnswerText } from "@/lib/quiz/checker";
+import {
+  checkQuestionAnswer,
+  listMissedAnswers,
+  listUserAnswers,
+  normalizeAnswerText,
+} from "@/lib/quiz/checker";
 import {
   evaluateQuizSession,
   generateQuizSession,
@@ -253,6 +258,72 @@ describe("checkQuestionAnswer (all 6 question types)", () => {
         pairs: { p1: "o2", p2: "o1" },
       }).isCorrect
     ).toBe(false);
+  });
+});
+
+describe("answer rows", () => {
+  const matching: QuestionRecord = {
+    ...BASE,
+    id: "q-rows-match",
+    type: "matching",
+    question: "Match each layer with its protocols",
+    choices: {
+      prompts: [
+        { id: "p1", text: "Application" },
+        { id: "p2", text: "Transport" },
+        { id: "p3", text: "Internet" },
+      ],
+      options: [
+        { id: "o1", text: "HTTP and DNS" },
+        { id: "o2", text: "TCP and UDP" },
+        { id: "o3", text: "IPv4 and ICMP" },
+      ],
+    },
+    answer: { pairs: { p1: "o1", p2: "o2", p3: "o3" } },
+  };
+  const enumeration = (ordered: boolean): QuestionRecord => ({
+    ...BASE,
+    id: "q-rows-enum",
+    type: "enumeration",
+    question: "Enumerate the CIA triad",
+    choices: null,
+    answer: {
+      ordered,
+      items: [
+        { accepted: ["Confidentiality"] },
+        { accepted: ["Integrity"] },
+        { accepted: ["Availability"] },
+      ],
+    },
+  });
+
+  it("lists only the matching pairs the learner got wrong", () => {
+    expect(
+      listMissedAnswers(matching, {
+        type: "matching",
+        pairs: { p1: "o3", p2: "o2", p3: "o1" },
+      })
+    ).toEqual([
+      { key: "p1", label: "Application", text: "HTTP and DNS" },
+      { key: "p3", label: "Internet", text: "IPv4 and ICMP" },
+    ]);
+  });
+
+  it("lists only the enumeration items the learner did not give", () => {
+    const entries = ["availability", "wrong", "Confidentiality"];
+    const texts = (ordered: boolean) =>
+      listMissedAnswers(enumeration(ordered), { type: "enumeration", entries })?.map(
+        (row) => row.text
+      );
+    expect(texts(false)).toEqual(["Integrity"]);
+    expect(texts(true)).toEqual(["Confidentiality", "Integrity", "Availability"]);
+  });
+
+  it("lists every answer when nothing was answered, and none for single answers", () => {
+    expect(listMissedAnswers(matching, undefined)).toHaveLength(3);
+    expect(listMissedAnswers(enumeration(false), undefined)).toHaveLength(3);
+    expect(listUserAnswers(matching, undefined)).toBeNull();
+    expect(listMissedAnswers(sampleQuestions[0]!, undefined)).toBeNull();
   });
 });
 

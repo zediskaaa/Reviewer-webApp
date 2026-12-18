@@ -21,7 +21,9 @@ import {
   checkQuestionAnswer,
   classifyAnswerFeedback,
   isQuestionAnswered,
+  listMissedAnswers,
 } from "@/lib/quiz/checker";
+import { AnswerRows } from "@/components/quiz/answer-rows";
 import { requeueQuestionForRetry } from "@/lib/quiz/engine";
 import { useCatalog } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
@@ -710,6 +712,11 @@ export function QuizPlayer({
     </p>
   ) : null;
 
+  const missedAnswers =
+    practiceFeedback && !practiceFeedback.isCorrect
+      ? listMissedAnswers(currentQuestion, currentAnswer)
+      : null;
+
   // Practice Mode Immediate Feedback Panel
   const feedbackPanel = practiceFeedback ? (
     <div
@@ -755,8 +762,15 @@ export function QuizPlayer({
         )}
       </div>
 
-      {!practiceFeedback.isCorrect &&
-      currentQuestion.type !== "multiple_choice" ? (
+      {missedAnswers ? (
+        <div className="space-y-2">
+          <p className="text-sm font-medium text-muted-foreground">
+            {missedAnswers.length === 1 ? "Correct answer" : "Correct answers"}
+          </p>
+          <AnswerRows rows={missedAnswers} />
+        </div>
+      ) : !practiceFeedback.isCorrect &&
+        currentQuestion.type !== "multiple_choice" ? (
         <p className="text-sm text-foreground">
           <span className="font-medium text-muted-foreground">
             Correct answer:{" "}

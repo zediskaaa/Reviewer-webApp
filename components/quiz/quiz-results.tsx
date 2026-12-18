@@ -11,6 +11,8 @@ import {
   XCircle,
 } from "lucide-react";
 import type { CompletedQuizReport } from "@/types/quiz";
+import { listMissedAnswers, listUserAnswers } from "@/lib/quiz/checker";
+import { AnswerRows } from "@/components/quiz/answer-rows";
 import { QUESTION_TYPE_LABELS } from "@/types/database";
 import { useCatalog } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
@@ -367,6 +369,11 @@ export function QuizResults({
           const result = report.results[question.id]!;
           const topic = topicById.get(question.topic_id);
           const isBookmarked = bookmarkedIds.has(question.id);
+          const userAnswer = report.answers[question.id];
+          const userRows = listUserAnswers(question, userAnswer);
+          const missedRows = result.isCorrect
+            ? null
+            : listMissedAnswers(question, userAnswer);
 
           return (
             <Card key={question.id}>
@@ -462,18 +469,28 @@ export function QuizResults({
                     )}
                   >
                     <p className="text-xs font-medium text-muted-foreground">Your answer</p>
-                    <p className="mt-1 font-medium text-foreground">{result.userSummary}</p>
+                    {userRows ? (
+                      <AnswerRows rows={userRows} className="mt-2" />
+                    ) : (
+                      <p className="mt-1 font-medium text-foreground">{result.userSummary}</p>
+                    )}
                   </div>
 
                   {/* Only needed when the learner got it wrong. */}
                   {!result.isCorrect ? (
                     <div className="rounded-[14px] border border-border bg-surface-subtle p-3.5 text-sm">
                       <p className="text-xs font-medium text-muted-foreground">
-                        Correct answer
+                        {missedRows && missedRows.length > 1
+                          ? "Correct answers"
+                          : "Correct answer"}
                       </p>
-                      <p className="mt-1 font-medium text-foreground">
-                        {result.correctSummary}
-                      </p>
+                      {missedRows ? (
+                        <AnswerRows rows={missedRows} className="mt-2" />
+                      ) : (
+                        <p className="mt-1 font-medium text-foreground">
+                          {result.correctSummary}
+                        </p>
+                      )}
                     </div>
                   ) : null}
                 </div>
