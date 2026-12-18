@@ -1012,21 +1012,6 @@ export function QuizPlayer({
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
-                {session.remainingSeconds !== null ? (
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "md:hidden inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums",
-                      session.remainingSeconds <= 60
-                        ? "bg-destructive-soft text-destructive-text"
-                        : "bg-highlight-soft text-highlight-text"
-                    )}
-                  >
-                    <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span>{formatDuration(session.remainingSeconds)}</span>
-                  </span>
-                ) : null}
-
                 <IconTooltip
                   label={isBookmarked ? "Remove bookmark" : "Bookmark question"}
                 >
