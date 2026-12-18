@@ -2,11 +2,13 @@
 
 import * as React from "react";
 import {
+  Bug,
   Check,
   Database,
   Download,
   History,
   Image as ImageIcon,
+  Lightbulb,
   Monitor,
   Moon,
   RotateCcw,
@@ -63,6 +65,7 @@ import { extractElementOrigin } from "@/lib/ui/motion";
 import { playSound } from "@/lib/audio/sound-engine";
 import { SoundSettingsCard } from "@/components/settings/sound-settings-card";
 import { OfflineAccessCard } from "@/components/settings/offline-access-card";
+import { SupportEmailSheet } from "@/components/settings/support-email-sheet";
 import type {
   LocalStudyExportPayload,
   QuizPreferences,
@@ -90,6 +93,7 @@ import { ConfigRow, ConfigRowGroup } from "@/components/ui/config-row";
 import { ModalActionFooter } from "@/components/ui/modal-action-footer";
 import { PAGE_STACK_CLASS, PageHeader } from "@/components/layout/page-header";
 import { cn, formatRelativeDate } from "@/lib/utils";
+import { SUPPORT_EMAIL, type SupportTopic } from "@/lib/support";
 
 const THEME_OPTIONS: Array<{
   value: ThemePreference;
@@ -108,6 +112,7 @@ type ActiveSettingsSheet =
   | "backup"
   | "storage"
   | "cache"
+  | "support"
   | "delete-account"
   | null;
 
@@ -118,6 +123,7 @@ export default function SettingsPage() {
   const study = useLocalStudy();
   const [activeSheet, setActiveSheet] =
     React.useState<ActiveSettingsSheet>(null);
+  const [supportTopic, setSupportTopic] = React.useState<SupportTopic>("bug");
   const [legalOpen, setLegalOpen] = React.useState(false);
   const [legalDoc, setLegalDoc] = React.useState<LegalDocId>("terms");
   const [deletePassword, setDeletePassword] = React.useState("");
@@ -137,6 +143,11 @@ export default function SettingsPage() {
       window.cancelAnimationFrame(frame);
     };
   }, []);
+
+  const openSupport = (topic: SupportTopic) => {
+    setSupportTopic(topic);
+    setActiveSheet("support");
+  };
 
   const openLegal = (doc: LegalDocId) => {
     setLegalDoc(doc);
@@ -448,6 +459,24 @@ export default function SettingsPage() {
         />
       </ConfigRowGroup>
 
+      {/* Help & Feedback Group */}
+      <ConfigRowGroup heading="Help & feedback">
+        <ConfigRow
+          label="Report a bug"
+          hint={SUPPORT_EMAIL}
+          value="Email"
+          icon={Bug}
+          onClick={() => openSupport("bug")}
+        />
+        <ConfigRow
+          label="Send a suggestion"
+          hint={SUPPORT_EMAIL}
+          value="Email"
+          icon={Lightbulb}
+          onClick={() => openSupport("suggestion")}
+        />
+      </ConfigRowGroup>
+
       {/* Legal & Privacy Group */}
       <ConfigRowGroup heading="Legal & privacy">
         <ConfigRow
@@ -495,6 +524,12 @@ export default function SettingsPage() {
           .
         </p>
       ) : null}
+
+      <SupportEmailSheet
+        open={activeSheet === "support"}
+        topic={supportTopic}
+        onClose={() => setActiveSheet(null)}
+      />
 
       {/* Appearance Selection Sheet */}
       <AdaptiveSheet
