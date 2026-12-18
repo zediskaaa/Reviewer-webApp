@@ -467,12 +467,10 @@ function SubjectDetailContent() {
         </CardContent>
       </Card>
 
-      {/* Topic Header & Filter */}
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="shrink-0 text-xl font-semibold tracking-tight text-foreground">
-          Topics
-        </h2>
-        <div className="relative min-w-0 flex-1 max-w-[230px] sm:max-w-xs">
+      {/* Topic Filter (the heading stays for screen readers only) */}
+      <div>
+        <h2 className="sr-only">Topics</h2>
+        <div className="relative w-full">
           <SearchIcon
             className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
             aria-hidden="true"
