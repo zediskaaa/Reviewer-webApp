@@ -346,7 +346,7 @@ function jsonExampleFor(
   config: AiPromptConfig
 ): string {
   const explanationLine = config.includeExplanations
-    ? ['      "explanation": "Concise source-grounded explanation (separate from answer).",']
+    ? ['      "explanation": "Why or how the answer is correct, adding something new — or \\"\\" when there is nothing to add.",']
     : [];
   const tail = [
     '      "difficulty": "medium",',
@@ -531,7 +531,7 @@ function plainTextExampleFor(
       break;
   }
   if (config.includeExplanations) {
-    lines.push("Explanation: Concise source-grounded explanation.");
+    lines.push("Explanation: Why or how the answer is correct, adding something new (omit this line when there is nothing to add)");
   }
   lines.push("Difficulty: medium", "Source: Section / Slide / Page reference");
   return lines;
@@ -596,7 +596,7 @@ function buildPlainTextSpecBlock(config: AiPromptConfig, plan: PromptTypePlan): 
     "- Include top metadata lines (`Title:`, `Subject:`, `Description:`, `Tags:`), then number every question (`1.`, `2.`, ...) separated by a blank line.",
     ...formatRules,
     config.includeExplanations
-      ? "- Include `Explanation:`, `Difficulty:` (`easy`, `medium`, or `hard`), and `Source:` lines after the answer fields."
+      ? "- Include `Explanation:` (only when it adds something new), `Difficulty:` (`easy`, `medium`, or `hard`), and `Source:` lines after the answer fields."
       : "- Include `Difficulty:` (`easy`, `medium`, or `hard`) and `Source:` lines after the answer fields (omit `Explanation:`).",
     ...(plan.hasTypedFormats
       ? [
@@ -663,7 +663,12 @@ export function generateExternalAiPrompt(config: AiPromptConfig): string {
       : "";
 
   const explanationRule = config.includeExplanations
-    ? "- Include a concise, source-grounded explanation (1–3 sentences) clarifying why the answer is correct."
+    ? [
+        "- Explanations must teach something the question and answer do not already say: the reason or mechanism behind it, how it differs from a commonly confused term, a concrete example, or its effect. Keep each to 1–3 clear sentences grounded in the source.",
+        "- NEVER restate or reword the question and answer as an explanation. Bad — Question: \"Which malware secretly collects information about users?\" Answer: \"Spyware\" Explanation: \"Spyware secretly gathers information about users.\" Good (when the source supports it) — \"It runs in the background without consent and sends data such as keystrokes to an attacker, while adware mainly shows unwanted ads.\"",
+        "- Not every question needs an explanation. When the source gives nothing more to add (what an acronym stands for, simple terms, names, dates, or plain recall), leave the explanation blank (`\"\"` in JSON, or omit the `Explanation:` line in Plain Text) instead of writing filler.",
+        "- Before finalizing, recheck every explanation: if removing the words already in the question and answer leaves nothing useful, rewrite it or leave it blank.",
+      ].join("\n")
     : "- Omit explanations completely.";
 
   const typeMixLine = plan.flashcardOnly

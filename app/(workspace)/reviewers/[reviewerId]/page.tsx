@@ -86,6 +86,10 @@ import {
   stripStudyMetaFromMarkdown,
   stripStudyMetaFromRichDoc,
 } from "@/lib/reviewers/study-meta";
+import {
+  stripRedundantExplanationsFromMarkdown,
+  stripRedundantExplanationsFromRichDoc,
+} from "@/lib/reviewers/explanation-quality";
 import type { FlashcardInitialDraft } from "@/components/flashcards/flashcard-editor-dialog";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -783,13 +787,17 @@ export default function ReviewerDetailPage() {
 
       {reviewer.content_json ? (
         <RichTextViewer
-          doc={stripStudyMetaFromRichDoc(reviewer.content_json)}
+          doc={stripRedundantExplanationsFromRichDoc(
+            stripStudyMetaFromRichDoc(reviewer.content_json)
+          )}
           searchQuery={inDocSearch}
           activeMatchIndex={activeMatch}
         />
       ) : (
         <MarkdownReader
-          content={stripStudyMetaFromMarkdown(reviewer.content)}
+          content={stripRedundantExplanationsFromMarkdown(
+            stripStudyMetaFromMarkdown(reviewer.content)
+          )}
           searchQuery={inDocSearch}
           activeMatchIndex={activeMatch}
           onMatchCountChange={setMatchCount}
