@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
-  History,
   Image as ImageIcon,
   RotateCcw,
   X,
@@ -77,6 +76,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { DraftRecoveryBanner } from "@/components/ui/draft-recovery-banner";
 import { ModalActionFooter } from "@/components/ui/modal-action-footer";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -872,44 +872,12 @@ function FlashcardEditorDialogInner({
             noValidate
           >
             {recoverableDraft ? (
-              <div
-                className={cn(
-                  "flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand/30 bg-brand-soft/40 px-3.5 py-2.5 text-xs",
-                  isCompactWriting && "hidden"
-                )}
-              >
-                <span className="inline-flex items-center gap-2 text-foreground">
-                  <History
-                    className="h-4 w-4 text-brand-text shrink-0"
-                    aria-hidden="true"
-                  />
-                  Unsaved local draft found from{" "}
-                  {new Date(recoverableDraft.savedAt).toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                  .
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="h-7 text-xs"
-                    onClick={applyRecoveredDraft}
-                  >
-                    Restore draft
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 text-xs"
-                    onClick={dismissRecoveredDraft}
-                  >
-                    Dismiss
-                  </Button>
-                </div>
-              </div>
+              <DraftRecoveryBanner
+                savedAt={recoverableDraft.savedAt}
+                onRestore={applyRecoveredDraft}
+                onDismiss={dismissRecoveredDraft}
+                className={isCompactWriting ? "hidden" : undefined}
+              />
             ) : null}
             {error ? (
               <div
