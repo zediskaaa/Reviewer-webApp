@@ -171,6 +171,20 @@ export function selectMatchingItems(
   return createCustomSelection(Array.from(current), allEligibleIds);
 }
 
+/**
+ * Disables options known to be empty (count 0) and lists them last, keeping
+ * the original order otherwise. Options with an unknown count stay selectable.
+ */
+export function moveEmptyOptionsLast(
+  options: readonly MultiSelectOption[]
+): MultiSelectOption[] {
+  const filled = options.filter((o) => o.count !== 0);
+  const empty = options
+    .filter((o) => o.count === 0)
+    .map((o) => ({ ...o, disabled: true }));
+  return [...filled, ...empty];
+}
+
 export function groupAndFilterOptions(
   options: readonly MultiSelectOption[],
   query: string

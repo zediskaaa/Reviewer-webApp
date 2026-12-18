@@ -74,6 +74,7 @@ import { ConfigRow, ConfigRowGroup } from "@/components/ui/config-row";
 import { ModalActionFooter } from "@/components/ui/modal-action-footer";
 import {
   classifySelection,
+  moveEmptyOptionsLast,
   resolveSelectedIds,
   selectAllItems,
   type MultiSelectOption,
@@ -414,15 +415,26 @@ function PracticeQuizContent() {
         typeCounts.set(entry.type, (typeCounts.get(entry.type) ?? 0) + 1);
       }
     }
-    return SELECTABLE_QUESTION_TYPES.map((qType) => ({
-      id: qType,
-      label: QUESTION_TYPE_LABELS[qType],
-      count:
-        hasScopedIndexForCurrentScope && scopedIndex && !scopedIndex.failed
-          ? (typeCounts.get(qType) ?? 0)
-          : undefined,
-    }));
+    // Types with no questions in this scope can't be picked and sit last.
+    return moveEmptyOptionsLast(
+      SELECTABLE_QUESTION_TYPES.map((qType) => ({
+        id: qType,
+        label: QUESTION_TYPE_LABELS[qType],
+        count:
+          hasScopedIndexForCurrentScope && scopedIndex && !scopedIndex.failed
+            ? (typeCounts.get(qType) ?? 0)
+            : undefined,
+      }))
+    );
   }, [hasScopedIndexForCurrentScope, scopedIndex]);
+
+  const availableTypes = React.useMemo(
+    () =>
+      questionTypeOptions
+        .filter((o) => !o.disabled)
+        .map((o) => o.id as QuestionType),
+    [questionTypeOptions]
+  );
 
   const subjectIdByTopic = React.useMemo(() => {
     const map = new Map<string, string>();
@@ -607,18 +619,21 @@ function PracticeQuizContent() {
   ]);
 
   const typeStatus = React.useMemo(
-    () => classifySelection(questionTypeSelection, SELECTABLE_QUESTION_TYPES),
-    [questionTypeSelection]
+    () => classifySelection(questionTypeSelection, availableTypes),
+    [questionTypeSelection, availableTypes]
   );
 
   const typeRowValue = React.useMemo(() => {
     if (typeStatus === "all") return "All types";
+    if (availableTypes.length === 0) return "None available";
     if (typeStatus === "none") return "Select types";
-    if (selectedTypes.length === 1) {
-      return QUESTION_TYPE_LABELS[selectedTypes[0]!];
-    }
-    return `${selectedTypes.length} of ${SELECTABLE_QUESTION_TYPES.length} types`;
-  }, [typeStatus, selectedTypes]);
+    const picked = resolveSelectedIds(
+      questionTypeSelection,
+      availableTypes
+    ) as QuestionType[];
+    if (picked.length === 1) return QUESTION_TYPE_LABELS[picked[0]!];
+    return `${picked.length} of ${availableTypes.length} types`;
+  }, [typeStatus, questionTypeSelection, availableTypes]);
 
   const selectionRowHint = React.useMemo(() => {
     if (poolCoverage.total <= 0) return undefined;
