@@ -410,7 +410,10 @@ export default function ReviewerDetailPage() {
   // Contextual "Convert selection to flashcard" popover when selecting text inside reviewer
   const handleReaderSelection = React.useCallback(() => {
     const container = articleRef.current;
-    if (!container || editOpen || deleteOpen || flashcardDialogOpen) {
+    // Holding a finger on text selects it, so on touch screens the pill would
+    // pop up over the notes while reading. It is for mouse selections only.
+    const isTouch = window.matchMedia("(pointer: coarse)").matches;
+    if (!container || isTouch || editOpen || deleteOpen || flashcardDialogOpen) {
       setSelectedSnippet(null);
       return;
     }
@@ -458,7 +461,7 @@ export default function ReviewerDetailPage() {
     setSelectedSnippet({ text, top, left });
   }, [editOpen, deleteOpen, flashcardDialogOpen]);
 
-  // Keep reader selection pill synced with native selection changes (mobile handles, keyboard clear)
+  // Keep reader selection pill synced with native selection changes (keyboard select and clear)
   React.useEffect(() => {
     if (typeof document === "undefined") return;
     let rafId: number | null = null;
@@ -718,7 +721,6 @@ export default function ReviewerDetailPage() {
       ref={articleRef}
       onPointerDown={() => clearSelectionDismissed(snippetDismissGuardRef.current)}
       onMouseUp={handleReaderSelection}
-      onTouchEnd={handleReaderSelection}
       className="relative mx-auto max-w-[68ch]"
     >
       {/* Floating Contextual Study Selection Pill (Memorize, Flashcard, Cloze) */}
