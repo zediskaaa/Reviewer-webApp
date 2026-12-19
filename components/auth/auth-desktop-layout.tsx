@@ -65,7 +65,7 @@ export function AuthDesktopLayout({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* Centerpiece — Dimensional Animated Official Logo */}
-        <div className="relative z-10 my-auto flex flex-1 items-center justify-center py-4 [--mark-fill:var(--card)]">
+        <div className="relative z-10 my-auto flex flex-1 items-center justify-center py-4">
           <HeroLogoCenterpiece variant="auth" />
         </div>
 

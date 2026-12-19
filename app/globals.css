@@ -24,11 +24,13 @@
   --hero-accent: #b9a5f5;
   --hero-ok: #7fd1ae;
   --hero-danger: #e58a7f;
+  --hero-warn: #f2cc60;
   --line: rgba(10, 10, 10, 0.12);
   --line-strong: rgba(10, 10, 10, 0.2);
   --line-control: rgba(10, 10, 10, 0.5);
   --ok: #23644a;
-  --danger: #a13a30;
+  --danger: #b0243c;
+  --warn: #a34700;
   --shade: #e4dff3;
 
 
@@ -130,12 +132,14 @@
   --hero-muted: #4b4560;
   --hero-accent: #5b3cc4;
   --hero-ok: #23644a;
-  --hero-danger: #a13a30;
+  --hero-danger: #b0243c;
+  --hero-warn: #a34700;
   --line: rgba(244, 242, 251, 0.1);
   --line-strong: rgba(244, 242, 251, 0.16);
   --line-control: rgba(244, 242, 251, 0.45);
   --ok: #7fd1ae;
   --danger: #e58a7f;
+  --warn: #f2cc60;
   --shade: #24212f;
 }
 
@@ -167,9 +171,9 @@
   --muted-foreground: var(--text-muted);
   --subtle-foreground: var(--text-muted);
 
-  --highlight: var(--accent);
-  --highlight-text: var(--accent);
-  --highlight-soft: color-mix(in srgb, var(--accent) 8%, transparent);
+  --highlight: var(--warn);
+  --highlight-text: var(--warn);
+  --highlight-soft: color-mix(in srgb, var(--warn) 8%, transparent);
 
   --success: var(--ok);
   --success-text: var(--ok);
@@ -198,6 +202,7 @@
   --accent-ink: var(--hero-bg);
   --ok: var(--hero-ok);
   --danger: var(--hero-danger);
+  --warn: var(--hero-warn);
   --line: color-mix(in srgb, var(--hero-text) 14%, transparent);
   --line-strong: color-mix(in srgb, var(--hero-text) 24%, transparent);
   background-color: var(--hero-bg);
@@ -1475,17 +1480,26 @@ html[data-offline] [data-requires-online] {
   -webkit-perspective: 1200px;
 }
 
-/* The emblem is drawn as a thin line sculpture: no fills, glow or shadow */
+/* The emblem uses the official logo's own colours in both themes */
 :root {
-  --folio-mark-p1-edge: color-mix(in srgb, var(--text) 30%, transparent);
-  --folio-mark-p2-edge: color-mix(in srgb, var(--text) 55%, transparent);
-  --folio-mark-p3-edge: var(--accent);
-}
+  --folio-mark-p1-top: #c9aef8;
+  --folio-mark-p1-mid: #a482ee;
+  --folio-mark-p1-bot: #7c5ce0;
+  --folio-mark-p1-edge: rgba(255, 255, 255, 0.22);
 
-.dark {
-  --folio-mark-p1-edge: color-mix(in srgb, var(--text) 30%, transparent);
-  --folio-mark-p2-edge: color-mix(in srgb, var(--text) 55%, transparent);
-  --folio-mark-p3-edge: var(--accent);
+  --folio-mark-p2-top: #dccbfd;
+  --folio-mark-p2-mid: #b89df8;
+  --folio-mark-p2-bot: #8f76f0;
+  --folio-mark-p2-edge: rgba(255, 255, 255, 0.34);
+
+  --folio-mark-p3-top: #fdfcff;
+  --folio-mark-p3-mid: #f1eafe;
+  --folio-mark-p3-bot: #d8c6fb;
+  --folio-mark-p3-edge: rgba(114, 78, 210, 0.28);
+
+  --folio-mark-lobe-top: #eadffe;
+  --folio-mark-lobe-mid: #d3bffb;
+  --folio-mark-lobe-bot: #b898f4;
 }
 
 .folio-hero-float-entrance {

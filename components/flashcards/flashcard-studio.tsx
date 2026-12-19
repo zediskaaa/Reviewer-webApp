@@ -2187,7 +2187,7 @@ export function FlashcardStudio() {
                   <button
                     type="button"
                     onClick={() => handleRate("good")}
-                    className="flex min-h-[54px] flex-col items-center justify-center rounded-[12px] border border-border px-3 py-2 text-brand-text transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] hover:bg-surface-subtle cursor-pointer"
+                    className="flex min-h-[54px] flex-col items-center justify-center rounded-[12px] border border-brand/40 px-3 py-2 text-brand-text transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] hover:bg-surface-subtle cursor-pointer"
                   >
                     <span className="text-sm font-medium">3 · Good</span>
                     <span className="text-xs">

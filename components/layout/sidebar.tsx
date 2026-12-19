@@ -111,7 +111,7 @@ export function SidebarNavigation({
   const renderGroup = (title: string, items: NavItem[]) => (
     <div className="space-y-1">
       {!collapsed ? (
-        <p className="folio-label px-3 pb-2">
+        <p className="folio-label px-3 pb-2 font-bold text-foreground">
           {title}
         </p>
       ) : (
