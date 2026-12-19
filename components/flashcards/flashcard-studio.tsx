@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -190,6 +190,90 @@ function MatchingPairFace({
     </div>
   );
 }
+
+const RATING_BUTTONS: {
+  rating: SrsRating;
+  label: string;
+  /** Keyboard shortcut */
+  shortcut: string;
+  className: string;
+}[] = [
+  {
+    rating: "easy",
+    label: "Easy",
+    shortcut: "4",
+    className: "border-success/40 text-success-text",
+  },
+  {
+    rating: "good",
+    label: "Good",
+    shortcut: "3",
+    className: "border-brand/40 text-brand-text",
+  },
+  {
+    rating: "hard",
+    label: "Hard",
+    shortcut: "2",
+    className: "border-highlight/40 text-highlight-text",
+  },
+  {
+    rating: "again",
+    label: "Again",
+    shortcut: "1",
+    className: "border-destructive/40 text-destructive-text",
+  },
+];
+
+/** The outgoing controls leave first, so the two sets never read as overlapping. */
+function controlFadeClass(visible: boolean): string {
+  return cn(
+    "transition-opacity ease-out motion-reduce:transition-none",
+    visible ? "opacity-100 delay-150 duration-300" : "opacity-0 duration-200"
+  );
+}
+
+/**
+ * Keeps its last content while inactive, so the next card's intervals don't
+ * flash on buttons that are still fading out.
+ */
+const RatingBar = memo(
+  function RatingBar({
+    intervals,
+    onRate,
+  }: {
+    active: boolean;
+    intervals: Record<SrsRating, string>;
+    onRate: (rating: SrsRating) => void;
+  }) {
+    return (
+      <div className="space-y-2.5">
+        <p className="text-center text-xs font-medium text-muted-foreground">
+          How well did you recall this card?
+        </p>
+        <div className="grid grid-cols-4 gap-2">
+          {RATING_BUTTONS.map(({ rating, label, shortcut, className }) => (
+            <button
+              key={rating}
+              type="button"
+              onClick={() => onRate(rating)}
+              className={cn(
+                "flex min-h-[54px] min-w-0 flex-col items-center justify-center rounded-[12px] border px-1 py-2 sm:px-3 transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] hover:bg-surface-subtle cursor-pointer",
+                className
+              )}
+            >
+              <span className="text-sm font-medium">
+                <span className="hidden sm:inline">{shortcut} · </span>
+                {label}
+              </span>
+              <span className="text-xs">{intervals[rating]}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  },
+  (_prev, next) => !next.active
+);
 
 function QuizQuestionFront({
   question,
@@ -2142,70 +2226,26 @@ export function FlashcardStudio() {
             </Card>
             </div>
 
-            {/* SM-2 Confidence Rating Bar (shown once answer is revealed) + Navigation */}
-            {revealed ? (
+            {/* Rating buttons and navigation share one spot and cross-fade */}
+            <div className="grid items-start *:[grid-area:1/1]">
               <div
                 ref={ratingBarRef}
-                className="folio-panel-reveal space-y-2.5"
+                inert={!revealed}
+                className={controlFadeClass(revealed)}
               >
-                <p className="text-center text-xs font-medium text-muted-foreground">
-                  How well did you recall this card?
-                </p>
-                <div className="grid grid-cols-4 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleRate("again")}
-                    className="flex min-h-[54px] min-w-0 flex-col items-center justify-center rounded-[12px] border border-destructive/40 px-1 py-2 sm:px-3 text-destructive-text transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] hover:bg-surface-subtle cursor-pointer"
-                  >
-                    <span className="text-sm font-medium">
-                      <span className="hidden sm:inline">1 · </span>Again
-                    </span>
-                    <span className="text-xs">
-                      {intervalPreview.again}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleRate("hard")}
-                    className="flex min-h-[54px] min-w-0 flex-col items-center justify-center rounded-[12px] border border-highlight/40 px-1 py-2 sm:px-3 text-highlight-text transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] hover:bg-surface-subtle cursor-pointer"
-                  >
-                    <span className="text-sm font-medium">
-                      <span className="hidden sm:inline">2 · </span>Hard
-                    </span>
-                    <span className="text-xs">
-                      {intervalPreview.hard}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleRate("good")}
-                    className="flex min-h-[54px] min-w-0 flex-col items-center justify-center rounded-[12px] border border-brand/40 px-1 py-2 sm:px-3 text-brand-text transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] hover:bg-surface-subtle cursor-pointer"
-                  >
-                    <span className="text-sm font-medium">
-                      <span className="hidden sm:inline">3 · </span>Good
-                    </span>
-                    <span className="text-xs">
-                      {intervalPreview.good}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleRate("easy")}
-                    className="flex min-h-[54px] min-w-0 flex-col items-center justify-center rounded-[12px] border border-success/40 px-1 py-2 sm:px-3 text-success-text transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] hover:bg-surface-subtle cursor-pointer"
-                  >
-                    <span className="text-sm font-medium">
-                      <span className="hidden sm:inline">4 · </span>Easy
-                    </span>
-                    <span className="text-xs">
-                      {intervalPreview.easy}
-                    </span>
-                  </button>
-                </div>
+                <RatingBar
+                  active={revealed}
+                  intervals={intervalPreview}
+                  onRate={handleRate}
+                />
               </div>
-            ) : (
               <div
                 ref={navBarRef}
-                className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:flex sm:items-center sm:justify-between"
+                inert={revealed}
+                className={cn(
+                  "grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:flex sm:items-center sm:justify-between",
+                  controlFadeClass(!revealed)
+                )}
               >
                 <Button
                   variant="outline"
@@ -2236,7 +2276,7 @@ export function FlashcardStudio() {
                   <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                 </Button>
               </div>
-            )}
+            </div>
 
             <p className="hidden sm:block text-center text-xs text-subtle-foreground">
               Shortcuts: Space reveal · 1 Again · 2 Hard · 3 Good · 4 Easy · ←/→
