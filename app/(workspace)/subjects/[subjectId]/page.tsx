@@ -620,16 +620,28 @@ function SubjectDetailContent() {
                       note&rdquo; to write one.
                     </p>
                   ) : (
-                    <div className="space-y-2">
-                      <ul className="divide-y divide-border border-t border-border">
-                        {visibleNotes.map((reviewer) => (
+                    <div className="space-y-2 border-t border-border pt-5">
+                      <p
+                        id={`topic-notes-${topic.id}`}
+                        className="folio-label font-semibold text-foreground"
+                      >
+                        Notes ({notes.length})
+                      </p>
+                      <ol
+                        aria-labelledby={`topic-notes-${topic.id}`}
+                        className="divide-y divide-border"
+                      >
+                        {visibleNotes.map((reviewer, noteIndex) => (
                           <li key={reviewer.id}>
                             <Link
                               href={`/reviewers/${reviewer.id}`}
                               prefetch={false}
                               className="group flex items-center justify-between gap-5 py-4 transition-colors duration-200 hover:bg-surface-subtle/60"
                             >
-                              <div className="flex items-center gap-3 min-w-0">
+                              <div className="flex items-baseline gap-3 min-w-0">
+                                <span className="min-w-5 shrink-0 text-[15px] tabular-nums text-muted-foreground">
+                                  {noteIndex + 1}.
+                                </span>
                                 <div className="min-w-0">
                                   <p className="truncate text-[15px] font-medium text-foreground">
                                     {reviewer.title}
@@ -642,7 +654,7 @@ function SubjectDetailContent() {
                             </Link>
                           </li>
                         ))}
-                      </ul>
+                      </ol>
                       {notes.length > 5 ? (
                         <div className="flex justify-center pt-1">
                           <Button
