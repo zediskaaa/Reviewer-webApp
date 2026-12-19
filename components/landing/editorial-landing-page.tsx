@@ -400,20 +400,6 @@ export function EditorialLandingPage({
               <p className="mx-auto mt-6 max-w-[42ch] text-base leading-relaxed text-[var(--landing-muted)] lg:mx-0">
                 Bring reviewers, flashcards, and practice quizzes into one organized workspace. Keep your subjects together, remember what you learn, and see what needs more practice.
               </p>
-              <div className="folio-editorial-reveal-3 mt-7 flex flex-col items-stretch justify-center gap-3 sm:mt-8 sm:flex-row sm:flex-wrap sm:items-center lg:justify-start">
-                <Link
-                  href="/register"
-                  className="group inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[var(--landing-cta-bg)] px-6 text-[14.5px] font-semibold text-[var(--landing-cta-fg)] shadow-[0_14px_28px_-14px_rgba(37,28,50,0.45)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--landing-cta-hover)] active:translate-y-0 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--landing-canvas)] sm:w-auto"
-                >
-                  <span>Get started</span>
-                  <ArrowUpRight
-                    className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none"
-                    aria-hidden="true"
-                  />
-                </Link>
-
-                <a href="#experience" onClick={(event) => handleSectionLinkClick(event, "experience")} className="inline-flex min-h-12 items-center justify-center rounded-full px-5 text-sm font-semibold text-[var(--landing-accent-text)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">Try the study tools <span aria-hidden="true" className="ml-2">&rarr;</span></a>
-              </div>
             </div>
 
             {/* Right Side: Borderless 3-Layer Floating Official Logo Sculpture */}
