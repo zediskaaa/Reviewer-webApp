@@ -574,16 +574,29 @@ export function QuizPlayer({
       }, MULTIPLE_CHOICE_SETTLE_MS);
       return () => window.clearTimeout(timer);
     }
-    smartScroll.bringPairIntoView(feedbackRef.current, footerRef.current, {
-      topPadding: 14,
-      bottomPadding: 22,
-      trackLiveBounds: true,
-    });
+    if (
+      currentQuestion.type === "matching" &&
+      practiceFeedback?.isCorrect &&
+      !feedbackRef.current
+    ) {
+      smartScroll.bringIntoView(footerRef.current, {
+        topPadding: 14,
+        bottomPadding: 22,
+        trackLiveBounds: true,
+      });
+    } else {
+      smartScroll.bringPairIntoView(feedbackRef.current, footerRef.current, {
+        topPadding: 14,
+        bottomPadding: 22,
+        trackLiveBounds: true,
+      });
+    }
   }, [
     isPracticeMode,
     isCheckedInPractice,
     currentQuestion.id,
     currentQuestion.type,
+    practiceFeedback,
     smartScroll,
   ]);
 
@@ -716,9 +729,20 @@ export function QuizPlayer({
     practiceFeedback && !practiceFeedback.isCorrect
       ? listMissedAnswers(currentQuestion, currentAnswer)
       : null;
+  const correctMatchingAnswer =
+    currentQuestion.type === "matching" && practiceFeedback?.isCorrect;
 
   // Practice Mode Immediate Feedback Panel
-  const feedbackPanel = practiceFeedback ? (
+  const feedbackPanel = correctMatchingAnswer ? (
+    explanationContent ? (
+      <div
+        ref={feedbackRef}
+        className="folio-panel-reveal rounded-[18px] border border-border bg-surface-subtle/60 p-4 sm:p-5"
+      >
+        {explanationContent}
+      </div>
+    ) : null
+  ) : practiceFeedback ? (
     <div
       ref={feedbackRef}
       role="status"
@@ -1090,7 +1114,14 @@ export function QuizPlayer({
                   : `Incorrect. Correct answer: ${practiceFeedback?.correctSummary ?? ""}`}
               </p>
             ) : (
-              feedbackPanel
+              <>
+                {correctMatchingAnswer ? (
+                  <p role="status" aria-live="polite" className="sr-only">
+                    Correct.
+                  </p>
+                ) : null}
+                {feedbackPanel}
+              </>
             )}
             </div>
 
