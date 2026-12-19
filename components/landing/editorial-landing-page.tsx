@@ -4,15 +4,14 @@ import * as React from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, Download } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { BrandMark } from "@/components/ui/brand-mark";
 import { ThemeToggleButton } from "@/components/ui/theme-toggle-button";
 import { MailIcon } from "@/components/icons/folion-icons";
-import { HeroLogoCenterpiece } from "@/components/landing/hero-logo-centerpiece";
+import { WorkspacePreview } from "@/components/landing/workspace-preview";
 import { ScrollReveal } from "@/components/landing/scroll-reveal";
 import { EditorialFeatureShowcases } from "@/components/landing/feature-showcases";
 import { MobileAppDownloadSection } from "@/components/landing/mobile-app-download";
-import { notifySuccess } from "@/lib/ui/toast";
 import {
   FALLBACK_ANDROID_RELEASE,
   type AndroidReleaseInfo,
@@ -25,7 +24,6 @@ import {
   type SectionPositionMetric,
 } from "@/lib/ui/landing-scroll-spy";
 import {
-  attachEditorialWheelScroll,
   cancelActiveSmoothScroll,
   smoothScrollToSection,
   smoothScrollToTop,
@@ -44,7 +42,7 @@ const InteractiveLandingDemos = dynamic(
         aria-label="Loading interactive preview"
         className="scroll-mt-20 border-t border-[var(--landing-border)]"
       >
-        <div className="mx-auto max-w-[1180px] px-6 py-24 sm:px-10 sm:py-32">
+        <div className="mx-auto max-w-[1180px] px-6 py-24 sm:px-10 sm:py-24">
           <div className="h-[460px] rounded-[28px] border border-[var(--landing-border)] bg-[var(--landing-surface)]" />
         </div>
       </section>
@@ -53,18 +51,9 @@ const InteractiveLandingDemos = dynamic(
 );
 
 const ABOUT_PRINCIPLES = [
-  {
-    label: "Private by architecture",
-    body: "Subjects, reviewer notes, flashcards, and quiz records stay isolated strictly to your authenticated workspace with row-level protection.",
-  },
-  {
-    label: "Offline-ready local cache",
-    body: "Reviewers, local drafts, mistakes, bookmarks, and SM-2 progress stay responsive in browser storage—even when your connection drops.",
-  },
-  {
-    label: "Adaptive across devices & themes",
-    body: "Switch effortlessly between daylight and deep charcoal dark mode, with a desktop workspace and floating mobile navigation dock.",
-  },
+  { label: "1. Get your AI Prompt", body: "Choose your question types in Smart Import and copy the prompt." },
+  { label: "2. Use your AI tool", body: "Send the prompt and your notes, PDF, or slides to an external AI tool, such as ChatGPT, Gemini, or Claude." },
+  { label: "3. Import and review", body: "Upload the generated JSON or structured TXT output, check the preview, and save it to your workspace." },
 ] as const;
 
 interface EditorialLandingPageProps {
@@ -101,10 +90,6 @@ export function EditorialLandingPage({
     }
   }, [router]);
 
-  // Attach silky framerate-independent manual wheel scrolling exclusively on the landing page
-  React.useEffect(() => {
-    return attachEditorialWheelScroll();
-  }, []);
 
   // Update sliding underline directly on the DOM node (zero extra React re-renders)
   const syncIndicatorGeometry = React.useCallback(
@@ -346,18 +331,18 @@ export function EditorialLandingPage({
           </nav>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
-            <ThemeToggleButton size="iconSm" withTooltip />
+            <ThemeToggleButton size="iconSm" className="h-11 w-11" withTooltip />
 
             <Link
               href="/login"
-              className="inline-flex min-h-[40px] items-center whitespace-nowrap rounded-full px-2.5 text-[13px] font-medium text-[var(--landing-muted)] transition-colors duration-200 hover:text-[var(--landing-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3.5 sm:text-[13.5px]"
+              className="inline-flex min-h-[44px] items-center whitespace-nowrap rounded-full px-2.5 text-[13px] font-medium text-[var(--landing-muted)] transition-colors duration-200 hover:text-[var(--landing-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3.5 sm:text-[13.5px]"
             >
               Sign in
             </Link>
 
             <Link
               href="/register"
-              className="group inline-flex min-h-[40px] items-center gap-1 whitespace-nowrap rounded-full bg-[var(--landing-cta-bg)] px-3.5 text-[13px] font-semibold text-[var(--landing-cta-fg)] transition-all duration-200 hover:bg-[var(--landing-cta-hover)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--landing-canvas)] sm:gap-1.5 sm:px-4.5 sm:text-[13.5px]"
+              className="group inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-full bg-[var(--landing-cta-bg)] px-3.5 text-[13px] font-semibold text-[var(--landing-cta-fg)] transition-all duration-200 hover:bg-[var(--landing-cta-hover)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--landing-canvas)] sm:gap-1.5 sm:px-4.5 sm:text-[13.5px]"
             >
               <span>Get started</span>
               <ArrowUpRight
@@ -383,7 +368,7 @@ export function EditorialLandingPage({
                   aria-current={isActive ? "location" : undefined}
                   onClick={(event) => handleSectionLinkClick(event, item.id)}
                   className={cn(
-                    "inline-flex min-h-[34px] shrink-0 items-center justify-center rounded-full px-3 text-[12.5px] font-medium whitespace-nowrap transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-full px-3 text-[12.5px] font-medium whitespace-nowrap transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     isActive
                       ? "bg-[var(--landing-accent-soft)] text-[var(--landing-accent-text)]"
                       : "text-[var(--landing-muted)] hover:text-[var(--landing-ink)]"
@@ -403,68 +388,37 @@ export function EditorialLandingPage({
             =================================================================== */}
         <section
           aria-labelledby="hero-heading"
-          className="relative mx-auto flex max-w-[1180px] items-center px-4 min-[390px]:px-[18px] py-10 sm:px-6 sm:py-16 lg:min-h-[calc(100svh-68px)] lg:px-10 lg:py-24"
+          className="relative mx-auto flex max-w-[1180px] items-center px-4 min-[390px]:px-[18px] py-10 sm:px-6 sm:py-16 lg:min-h-[640px] lg:px-10 lg:py-20"
         >
           <div className="grid w-full grid-cols-1 items-center gap-7 sm:gap-10 lg:grid-cols-12 lg:gap-8">
             {/* Left Side: Pure Expressive Editorial Typography */}
-            <div className="order-2 text-center lg:order-1 lg:col-span-6 lg:text-left">
-              <h1
-                id="hero-heading"
-                className="text-[2.65rem] leading-[1.0] tracking-[-0.045em] text-[var(--landing-ink)] sm:text-[4.2rem] lg:text-[5.1rem]"
-              >
-                <span className="folio-line-mask">
-                  <span className="folio-mask-line-1 font-landing-display font-extrabold">
-                    Make room
-                  </span>
-                </span>
-                <span className="folio-line-mask">
-                  <span className="folio-mask-line-2 font-landing-display font-extrabold">
-                    for what
-                  </span>
-                </span>
-                <span className="folio-line-mask mt-0.5">
-                  <span className="folio-mask-line-3 font-editorial text-[1.12em] font-normal italic leading-[0.96] tracking-[-0.015em] text-[var(--landing-accent)] dark:text-[var(--landing-lavender)]">
-                    matters.
-                  </span>
-                </span>
+            <div className="text-center lg:col-span-6 lg:text-left">
+              <p className="mb-5 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--landing-accent-text)]">Your personal study workspace</p>
+              <h1 id="hero-heading" className="font-landing-display text-[2.65rem] font-extrabold leading-[1.08] tracking-[-0.045em] text-[var(--landing-ink)] sm:text-[3.5rem] lg:text-[4rem]">
+                Your study materials.<br /><span className="text-[var(--landing-accent-text)]">One clear place.</span>
               </h1>
-
-              <p className="folio-editorial-reveal-3 mx-auto mt-5 max-w-[40ch] text-[15px] leading-[1.7] text-[var(--landing-muted)] sm:mt-7 sm:text-[18px] sm:leading-[1.74] lg:mx-0">
-                Your notes, flashcards, and practice quizzes. One thoughtfully
-                organized space for learning.
+              <p className="mx-auto mt-6 max-w-[42ch] text-base leading-relaxed text-[var(--landing-muted)] lg:mx-0">
+                Bring reviewers, flashcards, and practice quizzes into one organized workspace. Keep your subjects together, remember what you learn, and see what needs more practice.
               </p>
-
               <div className="folio-editorial-reveal-3 mt-7 flex flex-col items-stretch justify-center gap-3 sm:mt-8 sm:flex-row sm:flex-wrap sm:items-center lg:justify-start">
                 <Link
                   href="/register"
                   className="group inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[var(--landing-cta-bg)] px-6 text-[14.5px] font-semibold text-[var(--landing-cta-fg)] shadow-[0_14px_28px_-14px_rgba(37,28,50,0.45)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--landing-cta-hover)] active:translate-y-0 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--landing-canvas)] sm:w-auto"
                 >
-                  <span>Open workspace</span>
+                  <span>Get started</span>
                   <ArrowUpRight
                     className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none"
                     aria-hidden="true"
                   />
                 </Link>
 
-                <a
-                  href="/api/download/android"
-                  download="Folionz-Android.apk"
-                  onClick={() => {
-                    notifySuccess("Downloading Folionz for Android", {
-                      description: `Folionz v${androidRelease.versionName} APK download started.`,
-                    });
-                  }}
-                  className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full border border-[var(--landing-border-strong)] bg-[var(--landing-surface)] px-5 text-[14px] font-medium text-[var(--landing-ink)] transition-colors duration-200 hover:border-[var(--landing-accent)] hover:text-[var(--landing-accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-auto"
-                >
-                  <Download className="h-4 w-4" aria-hidden="true" />
-                  <span>Download for Android</span>
-                </a>
+                <a href="#experience" onClick={(event) => handleSectionLinkClick(event, "experience")} className="inline-flex min-h-12 items-center justify-center rounded-full px-5 text-sm font-semibold text-[var(--landing-accent-text)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">Try the study tools <span aria-hidden="true" className="ml-2">&rarr;</span></a>
               </div>
             </div>
 
             {/* Right Side: Borderless 3-Layer Floating Official Logo Sculpture */}
-            <div className="order-1 flex items-center justify-center lg:order-2 lg:col-span-6">
-              <HeroLogoCenterpiece />
+            <div className="min-w-0 lg:col-span-6">
+              <WorkspacePreview />
             </div>
           </div>
         </section>
@@ -487,15 +441,14 @@ export function EditorialLandingPage({
           aria-labelledby="about-heading"
           className="scroll-mt-20 border-t border-[var(--landing-border)]"
         >
-          <div className="mx-auto max-w-[1180px] px-4 min-[390px]:px-[18px] py-16 sm:px-6 lg:px-10 sm:py-32">
+          <div className="mx-auto max-w-[1180px] px-4 min-[390px]:px-[18px] py-16 sm:px-6 lg:px-10 sm:py-24">
             <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
               <ScrollReveal variant="rise" className="lg:col-span-4">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--landing-subtle)]">
-                  About folionz
+                  Smart Import
                 </p>
                 <p className="mt-4 max-w-[28ch] text-sm leading-[1.7] text-[var(--landing-muted)]">
-                  A personal study workspace built to remove friction between taking
-                  clear notes and remembering them when it counts.
+                  Start from your existing materials. Smart Import helps you bring AI-prepared study content into Folionz.
                 </p>
               </ScrollReveal>
 
@@ -504,11 +457,8 @@ export function EditorialLandingPage({
                   id="about-heading"
                   className="font-landing-display text-[1.75rem] font-bold leading-[1.2] tracking-[-0.03em] text-[var(--landing-ink)] sm:text-[2.35rem]"
                 >
-                  Most study tools scatter your focus across disconnected apps.{" "}
-                  <span className="font-editorial font-normal italic tracking-[-0.01em] text-[var(--landing-accent-text)]">
-                    folionz brings your library together
-                  </span>
-                  —from structured subjects to spaced recall and exam rehearsal.
+                  From your materials to a study set.<br />
+                  <span className="text-[var(--landing-accent-text)]">With your AI tool in between.</span>
                 </h2>
 
                 <dl className="mt-12 grid grid-cols-1 gap-8 border-t border-[var(--landing-border)] pt-9 sm:grid-cols-3">
@@ -540,7 +490,7 @@ export function EditorialLandingPage({
           aria-labelledby="closing-cta-heading"
           className="border-t border-[var(--landing-border)]"
         >
-          <div className="mx-auto max-w-[1180px] px-4 min-[390px]:px-[18px] py-16 sm:px-6 lg:px-10 sm:py-32">
+          <div className="mx-auto max-w-[1180px] px-4 min-[390px]:px-[18px] py-16 sm:px-6 lg:px-10 sm:py-24">
             <ScrollReveal variant="scale">
               <div className="relative overflow-hidden rounded-[30px] border border-[var(--landing-border)] bg-[var(--landing-surface)] px-7 py-16 text-center shadow-[0_28px_72px_-40px_rgba(37,28,50,0.22)] dark:shadow-[0_32px_78px_-34px_rgba(0,0,0,0.72)] sm:px-14 sm:py-22">
                 <div
@@ -550,7 +500,7 @@ export function EditorialLandingPage({
 
                 <div className="relative z-10 mx-auto max-w-[34rem]">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--landing-accent-text)]">
-                    Begin Quietly
+                    Start with one subject
                   </p>
                   <h2
                     id="closing-cta-heading"
@@ -562,7 +512,7 @@ export function EditorialLandingPage({
                     </span>
                   </h2>
                   <p className="mx-auto mt-5 max-w-[42ch] text-[15px] leading-[1.72] text-[var(--landing-muted)] sm:text-[16px]">
-                    Open your private study workspace and keep every subject,
+                    Create your study workspace and keep every subject,
                     reviewer note, flashcard, and practice quiz in one calm place.
                   </p>
 
@@ -571,7 +521,7 @@ export function EditorialLandingPage({
                       href="/register"
                       className="group inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full bg-[var(--landing-cta-bg)] px-7 text-[15px] font-semibold text-[var(--landing-cta-fg)] shadow-[0_14px_30px_-14px_rgba(37,28,50,0.45)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--landing-cta-hover)] active:translate-y-0 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--landing-surface)] sm:w-auto"
                     >
-                      <span>Open your workspace</span>
+                      <span>Get started</span>
                       <ArrowUpRight
                         className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none"
                         aria-hidden="true"

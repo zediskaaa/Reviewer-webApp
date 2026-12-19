@@ -5,8 +5,8 @@
 
 export const LANDING_NAV_SECTIONS = [
   { id: "features", label: "Features" },
-  { id: "experience", label: "Experience" },
-  { id: "about", label: "About" },
+  { id: "experience", label: "Try it" },
+  { id: "about", label: "How to start" },
   { id: "download", label: "Download" },
 ] as const;
 

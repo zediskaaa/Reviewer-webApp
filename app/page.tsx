@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: {
-    absolute: "folionz — Make room for what matters.",
+    absolute: "folionz — Your study materials. One clear place.",
   },
   description:
     "Your notes, flashcards, and practice quizzes. One thoughtfully organized personal study workspace for structured reviewer notes, spaced recall, and focused exam prep.",
@@ -28,7 +28,7 @@ export const metadata: Metadata = {
     type: "website",
     url: "https://folionz.vercel.app/",
     siteName: "folionz",
-    title: "folionz — Make room for what matters.",
+    title: "folionz — Your study materials. One clear place.",
     description:
       "Your notes, flashcards, and practice quizzes. One thoughtfully organized space for learning.",
     images: [
@@ -42,7 +42,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary",
-    title: "folionz — Make room for what matters.",
+    title: "folionz — Your study materials. One clear place.",
     description:
       "Your notes, flashcards, and practice quizzes. One thoughtfully organized space for learning.",
     images: ["/folion-logo.png"],

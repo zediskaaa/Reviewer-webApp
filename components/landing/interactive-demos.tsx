@@ -5,9 +5,7 @@ import {
   Bookmark,
   CheckCircle2,
   Eye,
-  EyeOff,
   Hash,
-  Lightbulb,
   Maximize2,
   RotateCcw,
   RotateCw,
@@ -27,7 +25,6 @@ import { ScrollReveal } from "@/components/landing/scroll-reveal";
 import { checkQuestionAnswer } from "@/lib/quiz/checker";
 import {
   buildDemoInteractiveReviewerDoc,
-  DEMO_CLOZE_CARD,
   DEMO_FLASHCARDS,
   DEMO_REAL_QUIZ_RECORDS,
   DEMO_REVIEWER_HIGHLIGHT_SWATCHES,
@@ -37,7 +34,7 @@ import { QUESTION_TYPE_LABELS } from "@/types/database";
 import type { QuizUserAnswer } from "@/types/quiz";
 import { cn } from "@/lib/utils";
 
-type DemoTabId = "flashcard" | "cloze" | "reviewer" | "quiz";
+type DemoTabId = "flashcard" | "reviewer" | "quiz";
 
 interface DemoTabConfig {
   id: DemoTabId;
@@ -49,26 +46,20 @@ interface DemoTabConfig {
 const DEMO_TABS: readonly DemoTabConfig[] = [
   {
     id: "flashcard",
-    label: "Flashcard Flip",
-    caption: "SM-2 active recall",
-    icon: FlashcardsIcon,
-  },
-  {
-    id: "cloze",
-    label: "Cloze Recall",
-    caption: "Inline c1 / c2 blanks",
+    label: "Flashcards",
+    caption: "Think, then reveal",
     icon: FlashcardsIcon,
   },
   {
     id: "reviewer",
-    label: "Reviewer Note",
+    label: "Reviewer notes",
     caption: "Focus & highlights",
     icon: ReviewersIcon,
   },
   {
     id: "quiz",
     label: "Practice Quiz",
-    caption: "Real answer checker",
+    caption: "Check your understanding",
     icon: PracticeQuizIcon,
   },
 ] as const;
@@ -87,11 +78,6 @@ export function InteractiveLandingDemos() {
   const [isFlipped, setIsFlipped] = React.useState(false);
   const [reviewedCount, setReviewedCount] = React.useState(0);
   const [cardTransitionKey, setCardTransitionKey] = React.useState(0);
-
-  // 2. Cloze Deletion state (matches real FlashcardStudio & FlashcardEditorDialog)
-  const [activeClozeGroup, setActiveClozeGroup] = React.useState<number>(1);
-  const [clozeRevealed, setClozeRevealed] = React.useState(false);
-  const [showClozeHint, setShowClozeHint] = React.useState(false);
 
   // 3. Reviewer Reading state (uses real RichTextViewer & HIGHLIGHT_PRESETS)
   const [focusMode, setFocusMode] = React.useState(false);
@@ -178,7 +164,7 @@ export function InteractiveLandingDemos() {
       aria-labelledby="experience-heading"
       className="scroll-mt-20 border-t border-[var(--landing-border)]"
     >
-      <div className="mx-auto max-w-[1180px] px-4 min-[390px]:px-[18px] py-16 sm:px-6 lg:px-10 sm:py-32">
+      <div className="mx-auto max-w-[1180px] px-4 min-[390px]:px-[18px] py-16 sm:px-6 lg:px-10 sm:py-24">
         <ScrollReveal variant="mask">
           <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
             <div className="max-w-[34rem]">
@@ -193,17 +179,15 @@ export function InteractiveLandingDemos() {
                 id="experience-heading"
                 className="font-landing-display mt-3.5 text-[2rem] font-extrabold leading-[1.08] tracking-[-0.035em] text-[var(--landing-ink)] sm:text-[2.65rem]"
               >
-                Feel the rhythm{" "}
+                Try a study session{" "}
                 <span className="font-editorial font-normal italic tracking-[-0.01em] text-[var(--landing-accent-text)]">
-                  before you sign in.
+                  before you sign up.
                 </span>
               </h2>
             </div>
 
             <p className="max-w-[38ch] text-[15px] leading-[1.7] text-[var(--landing-muted)]">
-              Try Folionz&apos;s actual study components—flip flashcards, reveal
-              Cloze groups, switch semantic highlights, or check a practice
-              question right in your browser.
+              Flip a flashcard, read a reviewer, or answer a practice question. These demos use sample content and the same study components as your workspace.
             </p>
           </div>
         </ScrollReveal>
@@ -214,7 +198,7 @@ export function InteractiveLandingDemos() {
             <div
               role="tablist"
               aria-label="Interactive study demonstrations"
-              className="grid grid-cols-2 border-b border-[var(--landing-border)] bg-[var(--landing-surface-subtle)]/75 sm:grid-cols-4"
+              className="grid grid-cols-3 border-b border-[var(--landing-border)] bg-[var(--landing-surface-subtle)]/75 sm:grid-cols-3"
             >
               {DEMO_TABS.map((tab) => {
                 const Icon = tab.icon;
@@ -227,9 +211,19 @@ export function InteractiveLandingDemos() {
                     type="button"
                     aria-selected={active}
                     aria-controls={`demo-panel-${tab.id}`}
+                    tabIndex={active ? 0 : -1}
+                    onKeyDown={(event) => {
+                      const index = DEMO_TABS.findIndex(item => item.id === tab.id);
+                      const next = event.key === "ArrowRight" ? (index + 1) % DEMO_TABS.length : event.key === "ArrowLeft" ? (index - 1 + DEMO_TABS.length) % DEMO_TABS.length : event.key === "Home" ? 0 : event.key === "End" ? DEMO_TABS.length - 1 : -1;
+                      if (next < 0) return;
+                      event.preventDefault();
+                      const nextTab = DEMO_TABS[next]!;
+                      setActiveTab(nextTab.id);
+                      document.getElementById("demo-tab-" + nextTab.id)?.focus();
+                    }}
                     onClick={() => setActiveTab(tab.id)}
                     className={cn(
-                      "group relative flex min-h-[60px] items-center gap-3 px-4 py-3.5 text-left transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring cursor-pointer sm:px-6",
+                      "group relative flex min-h-[60px] items-center flex-col gap-1 px-2 py-3.5 text-center sm:flex-row sm:gap-3 sm:text-left transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring cursor-pointer sm:px-6",
                       active
                         ? "bg-[var(--landing-surface)] text-[var(--landing-ink)]"
                         : "text-[var(--landing-muted)] hover:text-[var(--landing-ink)]"
@@ -244,8 +238,8 @@ export function InteractiveLandingDemos() {
                       )}
                     />
                     <div className="min-w-0">
-                      <p className="truncate text-xs font-semibold sm:text-[13px]">
-                        {tab.label}
+                      <p className="text-xs font-semibold sm:text-[13px]">
+                        <span className="sm:hidden">{tab.id === "flashcard" ? "Flashcards" : tab.id === "reviewer" ? "Notes" : "Quiz"}</span><span className="hidden sm:inline">{tab.label}</span>
                       </p>
                       <p className="hidden truncate text-[11px] text-[var(--landing-subtle)] lg:block">
                         {tab.caption}
@@ -271,6 +265,7 @@ export function InteractiveLandingDemos() {
                 <div
                   id="demo-panel-flashcard"
                   role="tabpanel"
+                  tabIndex={0}
                   aria-labelledby="demo-tab-flashcard"
                   className="folio-stage-enter mx-auto max-w-[680px]"
                 >
@@ -406,10 +401,10 @@ export function InteractiveLandingDemos() {
                             )}
                           >
                             <span className="text-sm font-semibold">
-                              {rating.shortcut} · {rating.label}
+                              {rating.label}
                             </span>
                             <span className="text-[11px] opacity-80 tabular-nums">
-                              {rating.interval}
+                              Next sample card
                             </span>
                           </button>
                         ))}
@@ -433,108 +428,11 @@ export function InteractiveLandingDemos() {
               {/* =============================================================
                   TAB 2 — REAL RichTextViewer CLOZE DELETION RECALL
                   ============================================================= */}
-              {activeTab === "cloze" ? (
-                <div
-                  id="demo-panel-cloze"
-                  role="tabpanel"
-                  aria-labelledby="demo-tab-cloze"
-                  className="folio-stage-enter mx-auto max-w-[680px]"
-                >
-                  <div className="rounded-[22px] border border-border bg-card p-5 sm:p-7">
-                    {/* Authentic Cloze Group Switcher (matches FlashcardEditorDialog Preview) */}
-                    <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge variant="brand">Cloze</Badge>
-                        <Badge variant="outline">{DEMO_CLOZE_CARD.subject}</Badge>
-                        <span className="ml-1 text-xs text-muted-foreground">
-                          Test group:
-                        </span>
-                        {DEMO_CLOZE_CARD.groups.map((g) => (
-                          <Button
-                            key={g.group}
-                            type="button"
-                            size="sm"
-                            variant={
-                              activeClozeGroup === g.group ? "default" : "outline"
-                            }
-                            className="h-7 px-2.5 text-xs"
-                            onClick={() => {
-                              setActiveClozeGroup(g.group);
-                              setClozeRevealed(false);
-                            }}
-                          >
-                            {g.label}
-                          </Button>
-                        ))}
-                      </div>
-
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setClozeRevealed((prev) => !prev)}
-                      >
-                        {clozeRevealed ? (
-                          <>
-                            <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-                            Hide answer
-                          </>
-                        ) : (
-                          <>
-                            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                            Reveal blank
-                          </>
-                        )}
-                      </Button>
-                    </div>
-
-                    {/* REAL Folion RichTextViewer rendering interactive Cloze marks */}
-                    <div className="py-4">
-                      <RichTextViewer
-                        doc={DEMO_CLOZE_CARD.doc}
-                        clozeMode={clozeRevealed ? "revealed" : "hidden"}
-                        activeClozeGroup={activeClozeGroup}
-                        onRevealCloze={() => setClozeRevealed(true)}
-                        interactiveImages={false}
-                        className="text-base leading-[1.9] text-foreground sm:text-lg"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setShowClozeHint((prev) => !prev)}
-                    >
-                      <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
-                      {showClozeHint ? "Hide hint" : "Show hint"}
-                    </Button>
-
-                    <span className="text-xs text-muted-foreground">
-                      Tap the highlighted blank inline or switch between c1 &amp; c2
-                    </span>
-                  </div>
-
-                  {showClozeHint ? (
-                    <p className="folio-panel-reveal mt-3 rounded-xl border border-border bg-card px-4 py-2.5 text-xs text-muted-foreground">
-                      <span className="font-semibold text-foreground">
-                        Hint:
-                      </span>{" "}
-                      {DEMO_CLOZE_CARD.hint}
-                    </p>
-                  ) : null}
-                </div>
-              ) : null}
-
-              {/* =============================================================
-                  TAB 3 — REAL RichTextViewer REVIEWER & 6 SEMANTIC HIGHLIGHTS
-                  ============================================================= */}
               {activeTab === "reviewer" ? (
                 <div
                   id="demo-panel-reviewer"
                   role="tabpanel"
+                  tabIndex={0}
                   aria-labelledby="demo-tab-reviewer"
                   className="folio-stage-enter mx-auto max-w-[740px]"
                 >
@@ -654,6 +552,7 @@ export function InteractiveLandingDemos() {
                 <div
                   id="demo-panel-quiz"
                   role="tabpanel"
+                  tabIndex={0}
                   aria-labelledby="demo-tab-quiz"
                   className="folio-stage-enter mx-auto max-w-[680px]"
                 >

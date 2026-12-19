@@ -1803,19 +1803,18 @@ html[data-offline] [data-requires-online] {
 }
 
 .folio-scroll-reveal[data-reveal-variant="rise"][data-revealed="false"] {
-  opacity: 0;
-  transform: translate3d(0, 22px, 0);
+  opacity: 1;
+  transform: none;
 }
 
 .folio-scroll-reveal[data-reveal-variant="scale"][data-revealed="false"] {
-  opacity: 0;
-  transform: translate3d(0, 18px, 0) scale(0.976);
+  opacity: 1;
+  transform: none;
 }
 
 .folio-scroll-reveal[data-reveal-variant="mask"][data-revealed="false"] {
-  opacity: 0;
-  transform: translate3d(0, 18px, 0);
-  clip-path: inset(0 0 22% 0);
+  opacity: 1;
+  transform: none;
 }
 
 .folio-scroll-reveal[data-revealed="true"] {
@@ -3014,4 +3013,12 @@ textarea {
   .folio-collapse-grid {
     transition: opacity 90ms ease-out;
   }
+}
+
+/* Essential landing content stays visible without animation or observers. */
+.folio-landing-surface :is(a, button, summary):focus-visible { outline: 2px solid var(--landing-accent-text); outline-offset: 4px; }
+.folio-landing-surface section[id] { scroll-margin-top: 8rem; }
+.folio-landing-surface #experience button { min-height: 44px; }
+@media (prefers-reduced-motion: reduce) {
+  .folio-landing-surface *, .folio-landing-surface *::before, .folio-landing-surface *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
