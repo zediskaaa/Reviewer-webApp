@@ -3,8 +3,10 @@
 import * as React from "react";
 import { RefreshCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { findNewerBuild } from "@/lib/pwa/app-version";
 
 const SW_UPDATE_CHECK_COOLDOWN_MS = 10 * 60 * 1000;
+const BUILD_CHECK_COOLDOWN_MS = 60 * 1000;
 
 /**
  * Checks whether the user is currently in an interactive editing modal, unsaved
@@ -67,6 +69,10 @@ function removeOfflineEditQueue(): void {
 export function PwaRuntime() {
   const [waitingWorker, setWaitingWorker] =
     React.useState<ServiceWorker | null>(null);
+  const [newBuildId, setNewBuildId] = React.useState<string | null>(null);
+  const [dismissedBuildId, setDismissedBuildId] = React.useState<string | null>(
+    null
+  );
   const [dismissed, setDismissed] = React.useState(false);
   const [applying, setApplying] = React.useState(false);
   const lastUpdateCheckRef = React.useRef<number>(0);
@@ -156,13 +162,52 @@ export function PwaRuntime() {
     };
   }, []);
 
+  // Most deployments leave sw.js untouched, so the worker alone cannot announce
+  // them: also compare build ids on open, on return to the app and on reconnect.
+  React.useEffect(() => {
+    let cancelled = false;
+    let lastCheck = 0;
+
+    const checkBuild = () => {
+      if (document.visibilityState !== "visible") return;
+      const now = Date.now();
+      if (now - lastCheck < BUILD_CHECK_COOLDOWN_MS) return;
+      lastCheck = now;
+      void findNewerBuild().then((buildId) => {
+        if (buildId && !cancelled) setNewBuildId(buildId);
+      });
+    };
+
+    checkBuild();
+    document.addEventListener("visibilitychange", checkBuild);
+    window.addEventListener("online", checkBuild);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", checkBuild);
+      window.removeEventListener("online", checkBuild);
+    };
+  }, []);
+
+  const workerReady = waitingWorker !== null && !dismissed;
+  const buildReady = newBuildId !== null && newBuildId !== dismissedBuildId;
+
   const handleApplyUpdate = () => {
-    if (!waitingWorker || applying) return;
-    setApplying(true);
-    waitingWorker.postMessage({ type: "SKIP_WAITING" });
+    if (applying) return;
+    if (waitingWorker) {
+      setApplying(true);
+      waitingWorker.postMessage({ type: "SKIP_WAITING" });
+      return;
+    }
+    // Forms and quizzes with unsaved work still show their own leave warning
+    window.location.reload();
   };
 
-  if (!waitingWorker || dismissed) {
+  const handleDismiss = () => {
+    setDismissed(true);
+    setDismissedBuildId(newBuildId);
+  };
+
+  if (!workerReady && !buildReady) {
     return null;
   }
 
@@ -198,7 +243,7 @@ export function PwaRuntime() {
           </Button>
           <button
             type="button"
-            onClick={() => setDismissed(true)}
+            onClick={handleDismiss}
             aria-label="Dismiss update notice"
             className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground cursor-pointer"
           >
