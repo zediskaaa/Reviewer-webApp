@@ -472,9 +472,9 @@ export function InteractiveLandingDemos() {
                     <div
                       role="group"
                       aria-label="Highlight color preset"
-                      className="flex items-center gap-1.5"
+                      className="flex flex-wrap items-center gap-0.5"
                     >
-                      <span className="mr-1 text-[11px] text-muted-foreground">
+                      <span className="mr-1 w-full text-[11px] text-muted-foreground sm:w-auto">
                         Highlight:
                       </span>
                       {DEMO_REVIEWER_HIGHLIGHT_SWATCHES.map((swatch) => (
@@ -485,13 +485,18 @@ export function InteractiveLandingDemos() {
                           aria-label={`Apply ${swatch.label} highlight`}
                           aria-pressed={swatch.id === swatchId}
                           title={swatch.label}
-                          className={cn(
-                            "h-6 w-6 rounded-full border transition-transform hover:scale-110 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                            swatch.swatchClass,
-                            swatch.id === swatchId &&
-                              "ring-2 ring-brand ring-offset-2 ring-offset-[var(--landing-surface)]"
-                          )}
-                        />
+                          className="group flex h-11 w-11 shrink-0 items-center justify-center rounded-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              "block h-6 w-6 shrink-0 rounded-full border transition-transform group-hover:scale-110 motion-reduce:transform-none",
+                              swatch.swatchClass,
+                              swatch.id === swatchId &&
+                                "ring-2 ring-brand ring-offset-2 ring-offset-[var(--landing-surface)]"
+                            )}
+                          />
+                        </button>
                       ))}
                     </div>
                   </div>
