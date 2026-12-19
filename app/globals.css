@@ -3018,7 +3018,7 @@ textarea {
 /* Essential landing content stays visible without animation or observers. */
 .folio-landing-surface :is(a, button, summary):focus-visible { outline: 2px solid var(--landing-accent-text); outline-offset: 4px; }
 .folio-landing-surface section[id] { scroll-margin-top: 8rem; }
-.folio-landing-surface #experience button { min-height: 44px; }
+.folio-landing-surface #experience button:not([data-highlight-swatch]) { min-height: 44px; }
 @media (prefers-reduced-motion: reduce) {
   .folio-landing-surface *, .folio-landing-surface *::before, .folio-landing-surface *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }

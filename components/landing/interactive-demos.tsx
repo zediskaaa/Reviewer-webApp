@@ -472,9 +472,9 @@ export function InteractiveLandingDemos() {
                     <div
                       role="group"
                       aria-label="Highlight color preset"
-                      className="flex flex-wrap items-center gap-0.5"
+                      className="flex items-center gap-1.5"
                     >
-                      <span className="mr-1 w-full text-[11px] text-muted-foreground sm:w-auto">
+                      <span className="mr-1 text-[11px] text-muted-foreground">
                         Highlight:
                       </span>
                       {DEMO_REVIEWER_HIGHLIGHT_SWATCHES.map((swatch) => (
@@ -485,7 +485,8 @@ export function InteractiveLandingDemos() {
                           aria-label={`Apply ${swatch.label} highlight`}
                           aria-pressed={swatch.id === swatchId}
                           title={swatch.label}
-                          className="group flex h-11 w-11 shrink-0 items-center justify-center rounded-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          data-highlight-swatch=""
+                          className="group flex h-6 w-6 shrink-0 items-center justify-center rounded-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <span
                             aria-hidden="true"
