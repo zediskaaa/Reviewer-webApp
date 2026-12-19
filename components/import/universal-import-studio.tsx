@@ -167,9 +167,9 @@ export function UniversalImportStudio() {
   const localStudy = useLocalStudy();
 
   const [sourceTab, setSourceTab] = React.useState<SourceTab>(() => {
-    if (initialTabParam === "prompt") return "prompt";
+    if (initialTabParam === "upload") return "upload";
     if (initialTabParam === "paste") return "paste";
-    return "upload";
+    return "prompt";
   });
   const [stage, setStage] = React.useState<WorkflowStage>("source");
 
@@ -960,12 +960,11 @@ export function UniversalImportStudio() {
           >
             <TabsList className="grid w-full grid-cols-3 gap-1 p-1 sm:inline-flex sm:w-auto">
               <TabsTrigger
-                value="upload"
+                value="prompt"
                 className="min-h-[42px] sm:min-h-[36px] min-w-0 px-2 sm:px-4 gap-1.5 text-xs sm:text-sm justify-center"
               >
-                <FileUp className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" aria-hidden="true" />
-                <span className="truncate sm:hidden">Upload</span>
-                <span className="hidden sm:inline">Upload File</span>
+                <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">AI Prompt</span>
               </TabsTrigger>
               <TabsTrigger
                 value="paste"
@@ -976,11 +975,12 @@ export function UniversalImportStudio() {
                 <span className="hidden sm:inline">Paste Text</span>
               </TabsTrigger>
               <TabsTrigger
-                value="prompt"
+                value="upload"
                 className="min-h-[42px] sm:min-h-[36px] min-w-0 px-2 sm:px-4 gap-1.5 text-xs sm:text-sm justify-center"
               >
-                <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">AI Prompt</span>
+                <FileUp className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" aria-hidden="true" />
+                <span className="truncate sm:hidden">Upload</span>
+                <span className="hidden sm:inline">Upload File</span>
               </TabsTrigger>
             </TabsList>
           </Tabs>
