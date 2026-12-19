@@ -8,7 +8,7 @@ import { ArrowUpRight } from "lucide-react";
 import { BrandMark } from "@/components/ui/brand-mark";
 import { ThemeToggleButton } from "@/components/ui/theme-toggle-button";
 import { MailIcon } from "@/components/icons/folion-icons";
-import { WorkspacePreview } from "@/components/landing/workspace-preview";
+import { HeroLogoCenterpiece } from "@/components/landing/hero-logo-centerpiece";
 import { ScrollReveal } from "@/components/landing/scroll-reveal";
 import { EditorialFeatureShowcases } from "@/components/landing/feature-showcases";
 import { MobileAppDownloadSection } from "@/components/landing/mobile-app-download";
@@ -418,7 +418,7 @@ export function EditorialLandingPage({
 
             {/* Right Side: Borderless 3-Layer Floating Official Logo Sculpture */}
             <div className="min-w-0 lg:col-span-6">
-              <WorkspacePreview />
+              <HeroLogoCenterpiece />
             </div>
           </div>
         </section>

@@ -380,8 +380,8 @@ export function InteractiveLandingDemos() {
                   </div>
 
                   {/* Authentic SM-2 Rating Controls */}
-                  <div className="mt-5">
-                    {isFlipped ? (
+                  {isFlipped ? (
+                    <div className="mt-5">
                       <div className="folio-panel-reveal grid grid-cols-2 gap-2 sm:grid-cols-4">
                         {DEMO_SM2_RATINGS.map((rating) => (
                           <button
@@ -409,19 +409,8 @@ export function InteractiveLandingDemos() {
                           </button>
                         ))}
                       </div>
-                    ) : (
-                      <div className="flex justify-end">
-                        <Button
-                          type="button"
-                          onClick={() => setIsFlipped(true)}
-                          className="min-h-[44px]"
-                        >
-                          <Eye className="h-4 w-4" aria-hidden="true" />
-                          Reveal answer
-                        </Button>
-                      </div>
-                    )}
-                  </div>
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
 
