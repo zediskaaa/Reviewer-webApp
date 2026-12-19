@@ -43,6 +43,7 @@ import { useLocalStudy } from "@/hooks/use-local-study";
 import { useBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
 import {
   MOTION_DURATIONS,
+  MOTION_EASINGS,
   classifyFlashcardRatingFeedback,
   prefersReducedMotion,
   type CardNavigationDirection,
@@ -905,7 +906,7 @@ export function FlashcardStudio() {
       [{ height: `${fromHeight}px` }, { height: `${toHeight}px` }],
       {
         duration: MOTION_DURATIONS.flipMs,
-        easing: "cubic-bezier(0.22, 0.9, 0.28, 1)",
+        easing: MOTION_EASINGS.flip,
       }
     );
     cardHeightAnimRef.current = anim;
@@ -2168,9 +2169,10 @@ export function FlashcardStudio() {
                     {renderCardStage(currentUnit)}
                   </div>
 
-                  {/* Reveal lives in the footer (Show answer); the card only offers
-                      Hide answer once the footer has turned into the rating bar. */}
-                  {revealed || ratingFeedback ? (
+                  {/* Tapping a card turns it back over. Occlusion cards use taps for
+                      their masks, so only they need a Hide answer button. */}
+                  {(revealed && currentUnit.kind === "occlusion") ||
+                  ratingFeedback ? (
                   <div className="mt-5 flex flex-col items-center gap-2.5 sm:mt-7">
                     {ratingFeedback ? (
                       <div
@@ -2208,7 +2210,7 @@ export function FlashcardStudio() {
                       </div>
                     ) : null}
 
-                    {revealed ? (
+                    {revealed && currentUnit.kind === "occlusion" ? (
                       <button
                         type="button"
                         onClick={(e) => {

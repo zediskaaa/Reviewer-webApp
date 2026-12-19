@@ -11,7 +11,7 @@ export const MOTION_DURATIONS = {
   feedbackMs: 320,
   cardAdvanceDelayMs: 240,
   navigationMs: 300,
-  flipMs: 440,
+  flipMs: 700,
   themeMs: 400,
   scoreCountMs: 520,
 } as const;
@@ -19,7 +19,7 @@ export const MOTION_DURATIONS = {
 export const MOTION_EASINGS = {
   standard: "cubic-bezier(0.22, 1, 0.36, 1)",
   spring: "cubic-bezier(0.34, 1.32, 0.64, 1)",
-  flip: "cubic-bezier(0.22, 0.9, 0.28, 1)",
+  flip: "cubic-bezier(0.45, 0, 0.55, 1)",
   /**
    * Balanced sweep curve for full-screen circular theme reveals: avoids the
    * long asymptotic stall near 96-99% that makes steep ease-out curves appear

@@ -26,8 +26,8 @@ describe("centralized folionz motion scale & timing bounds", () => {
     expect(MOTION_DURATIONS.navigationMs).toBeGreaterThanOrEqual(250);
     expect(MOTION_DURATIONS.navigationMs).toBeLessThanOrEqual(400);
 
-    expect(MOTION_DURATIONS.flipMs).toBeGreaterThanOrEqual(350);
-    expect(MOTION_DURATIONS.flipMs).toBeLessThanOrEqual(500);
+    expect(MOTION_DURATIONS.flipMs).toBeGreaterThanOrEqual(600);
+    expect(MOTION_DURATIONS.flipMs).toBeLessThanOrEqual(800);
 
     expect(MOTION_DURATIONS.themeMs).toBeGreaterThanOrEqual(350);
     expect(MOTION_DURATIONS.themeMs).toBeLessThanOrEqual(500);
