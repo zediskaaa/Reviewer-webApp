@@ -2,25 +2,12 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowRight, MoreHorizontal } from "lucide-react";
-import {
-  DeleteIcon,
-  EditIcon,
-  FOLION_ICON_TONES,
-  PracticeQuizIcon,
-  QuestionsIcon,
-  ReviewersIcon,
-  SubjectsIcon,
-} from "@/components/icons/folion-icons";
+import { MoreHorizontal } from "lucide-react";
+import { DeleteIcon, EditIcon } from "@/components/icons/folion-icons";
 import { useResolvedStudyImage } from "@/hooks/use-resolved-study-image";
 import { SUBJECT_COVER_GRADIENT } from "@/components/subjects/subject-cover-field";
-import {
-  getSubjectBadgeTintStyle,
-  getSubjectCardSurfaceStyle,
-  normalizeSubjectHexColor,
-} from "@/lib/subjects/colors";
+import { normalizeSubjectHexColor } from "@/lib/subjects/colors";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -47,7 +34,6 @@ interface SubjectCardProps {
   topicCount: number;
   reviewerCount: number;
   questionCount: number;
-  accentTintClass: string;
   onEdit: () => void;
   onDelete: () => void;
 }
@@ -58,7 +44,6 @@ export function SubjectCard({
   topicCount,
   reviewerCount,
   questionCount,
-  accentTintClass,
   onEdit,
   onDelete,
 }: SubjectCardProps) {
@@ -69,17 +54,14 @@ export function SubjectCard({
   const hasCover = Boolean(subject.cover_image_id && coverUrl);
   const isImageReady = Boolean(coverUrl && loadedUrl === coverUrl);
   const subjectColor = normalizeSubjectHexColor(subject.color);
-  const cardSurfaceStyle = getSubjectCardSurfaceStyle(subjectColor, hasCover);
-  const badgeTintStyle = getSubjectBadgeTintStyle(subjectColor, hasCover);
 
   return (
     <Card
-      style={cardSurfaceStyle}
       className={cn(
-        "group relative isolate flex flex-col justify-between overflow-hidden cursor-pointer transition-[border-color,background-color,box-shadow] duration-200 has-[a.card-stretch-link:focus-visible]:ring-2 has-[a.card-stretch-link:focus-visible]:ring-ring",
+        "group relative isolate flex min-h-[260px] flex-col justify-between overflow-hidden cursor-pointer transition-[border-color,background-color,box-shadow] duration-200 has-[a.card-stretch-link:focus-visible]:ring-2 has-[a.card-stretch-link:focus-visible]:ring-ring",
         hasCover
-          ? "border-black/10 dark:border-white/12 bg-[#121218] hover:border-black/20 dark:hover:border-white/25"
-          : "hover:border-border-strong hover:bg-surface-subtle/35"
+          ? "dark border-border bg-card text-foreground hover:border-border-strong"
+          : "hover:bg-surface-subtle"
       )}
     >
       {/* Full-card clickable overlay link — direct child of Card so filter/overflow never clips it */}
@@ -87,10 +69,10 @@ export function SubjectCard({
         href={`/subjects/${subject.id}`}
         prefetch={false}
         aria-label={`Open ${subject.name}`}
-        className="card-stretch-link absolute inset-0 z-[2] rounded-[22px] focus-visible:outline-none"
+        className="card-stretch-link absolute inset-0 z-[2] rounded-[24px] focus-visible:outline-none"
       />
 
-      {/* Full-bleed background cover image + refined bottom-darkening gradient */}
+      {/* Full-bleed background cover image + flat scrim that keeps text readable */}
       {hasCover && coverUrl ? (
         <div
           aria-hidden="true"
@@ -119,31 +101,23 @@ export function SubjectCard({
 
       <CardHeader className="pb-3">
         <div className="mb-3 flex items-center justify-between gap-2">
-          <SubjectsIcon
-            style={!hasCover && subjectColor ? { color: subjectColor } : undefined}
+          <span
             className={cn(
-              "h-7 w-7 shrink-0 transition-[transform,color] duration-200 ease-out group-hover:scale-[1.04] motion-reduce:transform-none",
-              hasCover
-                ? "text-white/95 drop-shadow-[0_1px_5px_rgba(0,0,0,0.45)]"
-                : subjectColor
-                  ? ""
-                  : accentTintClass
+              "folio-label flex min-w-0 items-center gap-2.5 tabular-nums",
+              hasCover && "text-foreground"
             )}
-            aria-hidden="true"
-          />
+          >
+            {subjectColor ? (
+              <span
+                aria-hidden="true"
+                style={{ backgroundColor: subjectColor }}
+                className="h-2 w-2 shrink-0 rounded-full"
+              />
+            ) : null}
+            {topicCount} {topicCount === 1 ? "topic" : "topics"}
+          </span>
 
           <div className="flex items-center gap-1">
-            <Badge
-              variant="default"
-              style={badgeTintStyle}
-              className={cn(
-                "mr-0.5 tabular-nums",
-                hasCover &&
-                  "border border-white/15 bg-black/55 text-white/95 backdrop-blur-md"
-              )}
-            >
-              {topicCount} {topicCount === 1 ? "topic" : "topics"}
-            </Badge>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button data-requires-online
@@ -152,7 +126,7 @@ export function SubjectCard({
                   className={cn(
                     "relative z-10 rounded-full",
                     hasCover
-                      ? "text-white/90 hover:bg-black/45 hover:text-white"
+                      ? "text-foreground"
                       : "text-muted-foreground hover:text-foreground"
                   )}
                   aria-label={`More actions for ${subject.name}`}
@@ -178,22 +152,15 @@ export function SubjectCard({
           </div>
         </div>
 
-        <CardTitle
-          className={cn(
-            "line-clamp-2 text-lg font-semibold leading-snug transition-colors",
-            hasCover
-              ? "text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.65)] group-hover:text-white/90"
-              : "group-hover:text-brand-text"
-          )}
-        >
+        <CardTitle className="line-clamp-2 break-words pb-1 font-sans text-[20px] sm:text-[22px] font-semibold leading-[1.3] tracking-[-0.015em]">
           {subject.name}
         </CardTitle>
         {subject.description ? (
           <p
             className={cn(
-              "mt-1 line-clamp-2 text-sm leading-relaxed",
+              "mt-1 line-clamp-2 max-w-[48ch] text-sm leading-relaxed",
               hasCover
-                ? "text-white/85 drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]"
+                ? "text-foreground"
                 : "text-muted-foreground"
             )}
           >
@@ -203,95 +170,33 @@ export function SubjectCard({
       </CardHeader>
 
       <CardContent className="pt-2">
-        <div
-          className={cn(
-            "flex items-center justify-between border-t pt-4",
-            hasCover ? "border-white/15" : "border-border"
-          )}
-        >
-          <div
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p
             className={cn(
-              "flex items-center gap-3.5 text-[13px] font-medium tabular-nums",
-              hasCover ? "text-white/95" : "text-foreground/85"
+              "text-sm tabular-nums",
+              hasCover ? "text-foreground" : "text-muted-foreground"
             )}
           >
-            <span
-              title={`${reviewerCount} ${reviewerCount === 1 ? "note" : "notes"}`}
-              className="inline-flex items-center gap-1.5"
-            >
-              <ReviewersIcon
-                className={cn(
-                  "h-[18px] w-[18px]",
-                  hasCover
-                    ? "text-indigo-300 drop-shadow-[0_1px_3px_rgba(0,0,0,0.45)]"
-                    : FOLION_ICON_TONES.reviewers
-                )}
-                aria-hidden="true"
-              />
-              <span>{reviewerCount}</span>
-              <span className="sr-only">
-                {reviewerCount === 1 ? "note" : "notes"}
-              </span>
-            </span>
-            <span
-              title={`${questionCount} ${questionCount === 1 ? "question" : "questions"}`}
-              className="inline-flex items-center gap-1.5"
-            >
-              <QuestionsIcon
-                className={cn(
-                  "h-[18px] w-[18px]",
-                  hasCover
-                    ? "text-sky-300 drop-shadow-[0_1px_3px_rgba(0,0,0,0.45)]"
-                    : FOLION_ICON_TONES.questions
-                )}
-                aria-hidden="true"
-              />
-              <span>{questionCount}</span>
-              <span className="sr-only">
-                {questionCount === 1 ? "question" : "questions"}
-              </span>
-            </span>
-          </div>
+            {reviewerCount} {reviewerCount === 1 ? "note" : "notes"} ·{" "}
+            {questionCount} {questionCount === 1 ? "question" : "questions"}
+          </p>
 
-          <div className="flex items-center gap-1.5">
+          <div className="ml-auto flex items-center gap-4">
             {questionCount > 0 ? (
               <Button
                 asChild
-                variant="soft"
+                variant="outline"
                 size="sm"
-                className={cn(
-                  "relative z-10 h-8 px-3",
-                  hasCover &&
-                    "border border-white/15 bg-brand/85 text-white backdrop-blur-sm hover:bg-brand"
-                )}
+                className="relative z-10 text-foreground"
               >
                 <Link
                   href={`/quiz?subject=${subject.id}`}
                   prefetch={false}
                 >
-                  <PracticeQuizIcon
-                    className="h-3.5 w-3.5"
-                    aria-hidden="true"
-                  />
                   Quiz
                 </Link>
               </Button>
             ) : null}
-            <span
-              aria-hidden="true"
-              className={cn(
-                "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors",
-                hasCover
-                  ? "border-white/25 bg-black/55 text-white backdrop-blur-md group-hover:border-white/40 group-hover:bg-black/75"
-                  : "border-border bg-card text-foreground group-hover:border-border-strong group-hover:bg-surface-subtle"
-              )}
-            >
-              Open
-              <ArrowRight
-                className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
-                aria-hidden="true"
-              />
-            </span>
           </div>
         </div>
       </CardContent>

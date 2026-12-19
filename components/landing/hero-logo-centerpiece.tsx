@@ -25,7 +25,7 @@ export interface HeroLogoCenterpieceProps {
  * `public/folion-logo.png` (256x256 coordinate space).
  *
  * Preserves every curved shoulder, diagonal isometric spine, top-right corner
- * radius, concave F-notch, and pearl-lavender lower lobe of the official mark,
+ * radius, concave F-notch, and lower lobe of the official mark,
  * separated into three true Z-axis 3D folio planes floating freely in open
  * space with zero square border box.
  */
@@ -42,22 +42,15 @@ const PAGE_3_LOWER_LOBE_PATH =
   "M 132.5 161 C 136.5 156 143 153.5 151 152 L 188 145.5 C 194.2 144.4 197 147.8 197 154 L 197 168 C 197 183 186 192 164 195.5 L 143 199.5 C 138.2 200.5 135 202.5 132.5 206 Z";
 
 /**
- * Borderless, sculpted 3-layer dimensional presentation of the exact official
- * folionz emblem floating freely in open space with soft lavender ambient
- * lighting, true Z-depth parallax separation across all three folded folio
- * planes, critically-damped cursor perspective, and viewport-aware rAF pausing.
+ * Line drawing of the official three-page folionz emblem: hairline strokes over
+ * flat page fills, with gentle cursor perspective and viewport-aware rAF pausing.
  */
 export function HeroLogoCenterpiece({
   className,
   variant = "hero",
 }: HeroLogoCenterpieceProps) {
-  const uid = React.useId().replace(/:/g, "");
   const stageRef = React.useRef<HTMLDivElement | null>(null);
   const rigRef = React.useRef<HTMLDivElement | null>(null);
-  const auraRef = React.useRef<HTMLDivElement | null>(null);
-  const shadowRef = React.useRef<HTMLDivElement | null>(null);
-  const specularGradRef = React.useRef<SVGRadialGradientElement | null>(null);
-  const specularPathRef = React.useRef<SVGPathElement | null>(null);
 
   const pointerRef = React.useRef<HeroPointerVector>({
     nx: 0,
@@ -77,37 +70,6 @@ export function HeroLogoCenterpiece({
       rig.style.transform = `perspective(1200px) translate3d(${pose.translateX.toFixed(2)}px, ${pose.translateY.toFixed(2)}px, ${pose.translateZ.toFixed(2)}px) rotateX(${pose.rotateX.toFixed(3)}deg) rotateY(${pose.rotateY.toFixed(3)}deg)`;
     }
 
-    const aura = auraRef.current;
-    if (aura) {
-      const auraX = (-pose.rotateY * 2.4).toFixed(2);
-      const auraY = (pose.rotateX * 2.4 + pose.translateY * 0.5).toFixed(2);
-      const auraScale = (1 + pose.translateZ * 0.005).toFixed(4);
-      aura.style.transform = `translate3d(${auraX}px, ${auraY}px, 0) scale(${auraScale})`;
-    }
-
-    const shadow = shadowRef.current;
-    if (shadow) {
-      const shadowX = (-pose.rotateY * 1.8).toFixed(2);
-      const liftRatio = Math.max(
-        0,
-        Math.min(1, (pose.translateZ - pose.translateY + 4) / 16)
-      );
-      const shadowScale = (1 - liftRatio * 0.07).toFixed(4);
-      const shadowOpacity = (0.92 - liftRatio * 0.18).toFixed(3);
-      shadow.style.transform = `translate3d(${shadowX}px, 0, 0) scaleX(${shadowScale})`;
-      shadow.style.opacity = shadowOpacity;
-    }
-
-    const grad = specularGradRef.current;
-    if (grad) {
-      grad.setAttribute("cx", `${pose.lightX.toFixed(1)}%`);
-      grad.setAttribute("cy", `${pose.lightY.toFixed(1)}%`);
-    }
-
-    const specPath = specularPathRef.current;
-    if (specPath) {
-      specPath.style.opacity = (0.24 + pose.sheenIntensity * 0.44).toFixed(3);
-    }
   }, []);
 
   React.useEffect(() => {
@@ -252,33 +214,6 @@ export function HeroLogoCenterpiece({
         className
       )}
     >
-      {/* Layer 0: Borderless Soft Lavender-Violet Ambient Glow */}
-      <div
-        aria-hidden="true"
-        className="folio-hero-aura-enter pointer-events-none absolute -inset-4"
-      >
-        <div
-          ref={auraRef}
-          className="folio-hero-aura h-full w-full rounded-full will-change-transform"
-        />
-      </div>
-
-      {/* Layer 1: Subtle Grounded Ambient Shadow beneath floating sculpture */}
-      <div
-        aria-hidden="true"
-        className={cn(
-          "folio-hero-shadow-enter pointer-events-none absolute flex justify-center",
-          variant === "auth"
-            ? "bottom-2 w-[clamp(132px,21vh,196px)]"
-            : "bottom-2 sm:bottom-6 w-[136px] sm:w-[210px] lg:w-[230px]"
-        )}
-      >
-        <div
-          ref={shadowRef}
-          className="folio-hero-contact-shadow h-9 w-full rounded-full will-change-[transform,opacity]"
-        />
-      </div>
-
       {/* Entrance Wrapper: choreographed rise & depth settle */}
       <div className="folio-hero-float-entrance relative flex items-center justify-center">
         {/* Interactive 3D Perspective Rig (True Z-separated official 3-page planes) */}
@@ -297,111 +232,39 @@ export function HeroLogoCenterpiece({
             viewBox="0 0 256 256"
             className="folio-mark-layer folio-mark-layer-back pointer-events-none absolute inset-0 h-full w-full overflow-visible"
           >
-            <defs>
-              <linearGradient
-                id={`${uid}-p1`}
-                x1="15%"
-                y1="10%"
-                x2="78%"
-                y2="92%"
-              >
-                <stop offset="0%" stopColor="var(--folio-mark-p1-top)" />
-                <stop offset="52%" stopColor="var(--folio-mark-p1-mid)" />
-                <stop offset="100%" stopColor="var(--folio-mark-p1-bot)" />
-              </linearGradient>
-            </defs>
             <path
               d={PAGE_1_BACK_PATH}
-              fill={`url(#${uid}-p1)`}
+              fill="var(--mark-fill, var(--background))"
               stroke="var(--folio-mark-p1-edge)"
               strokeWidth="1"
             />
           </svg>
 
-          {/* Plane 2: Middle Folded Folio Page (mid Z-plane with cast depth) */}
+          {/* Plane 2: Middle Folded Folio Page (mid Z-plane) */}
           <svg
             aria-hidden="true"
             viewBox="0 0 256 256"
             className="folio-mark-layer folio-mark-layer-mid pointer-events-none absolute inset-0 h-full w-full overflow-visible"
           >
-            <defs>
-              <linearGradient
-                id={`${uid}-p2`}
-                x1="18%"
-                y1="14%"
-                x2="82%"
-                y2="90%"
-              >
-                <stop offset="0%" stopColor="var(--folio-mark-p2-top)" />
-                <stop offset="54%" stopColor="var(--folio-mark-p2-mid)" />
-                <stop offset="100%" stopColor="var(--folio-mark-p2-bot)" />
-              </linearGradient>
-            </defs>
             <path
               d={PAGE_2_MID_PATH}
-              fill={`url(#${uid}-p2)`}
+              fill="var(--mark-fill, var(--background))"
               stroke="var(--folio-mark-p2-edge)"
               strokeWidth="1"
             />
           </svg>
 
-          {/* Plane 3: Front Sculptural "F" Folio Page + Pearl-Lavender Lobe (foreground Z-plane) */}
+          {/* Plane 3: Front Sculptural "F" Folio Page + Lobe (foreground Z-plane) */}
           <div className="folio-mark-layer folio-mark-layer-front pointer-events-none absolute inset-0 h-full w-full">
             <svg
               aria-hidden="true"
               viewBox="0 0 256 256"
               className="h-full w-full overflow-visible"
             >
-              <defs>
-                <linearGradient
-                  id={`${uid}-p3-main`}
-                  x1="20%"
-                  y1="16%"
-                  x2="78%"
-                  y2="94%"
-                >
-                  <stop offset="0%" stopColor="var(--folio-mark-p3-top)" />
-                  <stop offset="58%" stopColor="var(--folio-mark-p3-mid)" />
-                  <stop offset="100%" stopColor="var(--folio-mark-p3-bot)" />
-                </linearGradient>
-                <linearGradient
-                  id={`${uid}-p3-lobe`}
-                  x1="12%"
-                  y1="14%"
-                  x2="88%"
-                  y2="88%"
-                >
-                  <stop offset="0%" stopColor="var(--folio-mark-lobe-top)" />
-                  <stop offset="100%" stopColor="var(--folio-mark-lobe-bot)" />
-                </linearGradient>
-                <linearGradient
-                  id={`${uid}-p3-sheen`}
-                  x1="0%"
-                  y1="0%"
-                  x2="100%"
-                  y2="100%"
-                >
-                  <stop offset="0%" stopColor="#ffffff" stopOpacity="0.65" />
-                  <stop offset="45%" stopColor="#ffffff" stopOpacity="0.08" />
-                  <stop offset="100%" stopColor="#c6acee" stopOpacity="0" />
-                </linearGradient>
-                <radialGradient
-                  ref={specularGradRef}
-                  id={`${uid}-p3-specular`}
-                  cx="34%"
-                  cy="26%"
-                  r="56%"
-                >
-                  <stop offset="0%" stopColor="#ffffff" stopOpacity="0.82" />
-                  <stop offset="35%" stopColor="#ffffff" stopOpacity="0.22" />
-                  <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
-                </radialGradient>
-              </defs>
-
               {/* Lower tucked crossbar lobe */}
               <path
                 d={PAGE_3_LOWER_LOBE_PATH}
-                fill={`url(#${uid}-p3-lobe)`}
+                fill="var(--mark-fill, var(--background))"
                 stroke="var(--folio-mark-p3-edge)"
                 strokeWidth="0.9"
               />
@@ -409,25 +272,11 @@ export function HeroLogoCenterpiece({
               {/* Primary sweeping "F" front page */}
               <path
                 d={PAGE_3_FRONT_F_PATH}
-                fill={`url(#${uid}-p3-main)`}
+                fill="var(--mark-fill, var(--background))"
                 stroke="var(--folio-mark-p3-edge)"
                 strokeWidth="1"
               />
 
-              {/* Soft optical top-left bevel sheen across the front page */}
-              <path
-                d={PAGE_3_FRONT_F_PATH}
-                fill={`url(#${uid}-p3-sheen)`}
-                opacity="0.5"
-              />
-
-              {/* Cursor-reactive soft directional specular highlight (100% vector-scaled) */}
-              <path
-                ref={specularPathRef}
-                d={PAGE_3_FRONT_F_PATH}
-                fill={`url(#${uid}-p3-specular)`}
-                style={{ opacity: 0.38 }}
-              />
             </svg>
           </div>
         </div>

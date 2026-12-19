@@ -102,8 +102,8 @@ describe("Post-sign-in blank white screen regression guards", () => {
     const globalError = readProjectFile("app/global-error.tsx");
 
     expect(rootLayout).toContain("criticalThemeCanvasCss");
-    expect(rootLayout).toContain("#0e0e11");
+    expect(rootLayout).toContain("#0a0a0a");
     expect(globalError).toContain("reviewer_app:v2:theme");
-    expect(globalError).toContain("#0e0e11");
+    expect(globalError).toContain("#0a0a0a");
   });
 });

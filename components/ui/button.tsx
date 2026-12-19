@@ -5,33 +5,33 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-[color,background-color,border-color,opacity,transform] duration-150 ease-out active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 disabled:active:scale-100 cursor-pointer [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-[color,background-color,border-color,opacity,transform] duration-200 ease-out active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 disabled:active:scale-100 cursor-pointer [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
-          "rounded-full bg-primary text-primary-foreground hover:bg-primary-hover",
+          "folio-cta rounded-full bg-primary text-primary-foreground hover:bg-primary-hover",
         brand:
-          "rounded-full bg-brand text-brand-foreground hover:opacity-92",
+          "folio-cta rounded-full bg-primary text-primary-foreground hover:bg-primary-hover",
         soft:
-          "rounded-full bg-brand-soft text-brand-text hover:bg-brand-secondary/35",
+          "rounded-full border border-brand/45 bg-transparent text-brand-text hover:border-brand",
         outline:
-          "rounded-full border border-border bg-card text-foreground hover:bg-surface-subtle hover:border-border-strong",
+          "rounded-full border border-border-strong bg-transparent text-foreground hover:bg-surface-subtle hover:border-foreground/30",
         cancel:
           "rounded-full border border-border-strong bg-transparent text-foreground hover:bg-surface-subtle hover:border-foreground/30 active:bg-surface-subtle/85",
         secondary:
-          "rounded-full bg-secondary text-secondary-foreground border border-border hover:bg-muted",
+          "rounded-full border border-border-strong bg-transparent text-foreground hover:bg-surface-subtle",
         ghost:
-          "rounded-xl text-foreground hover:bg-surface-subtle",
+          "rounded-full text-foreground hover:bg-surface-subtle",
         destructive:
           "rounded-full bg-destructive text-destructive-foreground hover:opacity-92",
         destructiveOutline:
-          "rounded-full border border-destructive/30 bg-destructive-soft text-destructive-text hover:bg-destructive/15",
+          "rounded-full border border-destructive/40 bg-transparent text-destructive-text hover:bg-surface-subtle",
       },
       size: {
-        default: "h-10 px-5 py-2",
-        sm: "h-9 px-4 text-xs",
-        lg: "h-11 px-6 text-sm",
+        default: "h-11 px-5 py-3",
+        sm: "h-9 px-4 text-[13px]",
+        lg: "h-12 px-6 text-sm",
         icon: "h-10 w-10 rounded-full p-0",
         iconSm: "h-9 w-9 rounded-full p-0",
       },

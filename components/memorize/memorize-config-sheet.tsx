@@ -911,13 +911,13 @@ export function MemorizeConfigSheet({
       {subView === "main" ? (
         <div className="space-y-4">
           {sourceTab === "selection" && selectionText.trim() ? (
-            <div className="rounded-[16px] border border-brand/25 bg-brand-soft/45 px-3.5 py-3">
+            <div className="rounded-[12px] border border-border px-3.5 py-3">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-brand-text">
+                <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
                   Selected note snippet
                 </p>
                 {selectionTitle ? (
-                  <span className="truncate text-[11px] text-muted-foreground max-w-[55%]">
+                  <span className="truncate text-xs text-muted-foreground max-w-[55%]">
                     {selectionTitle}
                   </span>
                 ) : null}
@@ -1010,7 +1010,7 @@ export function MemorizeConfigSheet({
                       className={cn(
                         "min-h-[40px] rounded-[12px] border px-3 text-xs font-medium transition-colors cursor-pointer",
                         active
-                          ? "border-brand bg-brand-soft text-brand-text"
+                          ? "border-brand text-brand-text"
                           : "border-border bg-surface-subtle/40 text-muted-foreground hover:border-border-strong hover:text-foreground"
                       )}
                     >
@@ -1038,7 +1038,7 @@ export function MemorizeConfigSheet({
                       rows={5}
                       value={selectionText}
                       onChange={(e) => setSelectionText(e.target.value)}
-                      className="w-full rounded-[14px] border border-border bg-background px-3.5 py-2.5 text-sm leading-relaxed text-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
+                      className="w-full rounded-[12px] border border-border bg-background px-3.5 py-2.5 text-sm leading-relaxed text-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
                     />
                   </div>
                 </div>
@@ -1047,7 +1047,7 @@ export function MemorizeConfigSheet({
               {sourceTab === "reviewer" ? (
                 <div className="space-y-3">
                   {reviewers.length === 0 ? (
-                    <p className="rounded-[14px] border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
+                    <p className="rounded-[12px] border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
                       You have no reviewer notes yet. Create a reviewer or use
                       Manual entry.
                     </p>
@@ -1061,7 +1061,7 @@ export function MemorizeConfigSheet({
                           id="mem-single-reviewer"
                           value={singleReviewerId}
                           onChange={(e) => setSingleReviewerId(e.target.value)}
-                          className="h-11 w-full rounded-[14px] border border-border bg-background px-3.5 text-sm text-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
+                          className="h-11 w-full rounded-[12px] border border-border bg-background px-3.5 text-sm text-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
                         >
                           {reviewers.map((r) => {
                             const topic = topicById.get(r.topic_id);
@@ -1075,7 +1075,7 @@ export function MemorizeConfigSheet({
                       </div>
 
                       {singleReviewerRepairPlan?.hasIssues ? (
-                        <div data-requires-online className="flex items-center justify-between gap-2.5 rounded-[12px] border border-brand/30 bg-brand-soft/35 px-3 py-2 text-xs">
+                        <div data-requires-online className="flex items-center justify-between gap-2.5 rounded-[12px] border border-border px-3 py-2 text-xs">
                           <div className="flex items-center gap-2 min-w-0">
                             <Wrench
                               className="h-3.5 w-3.5 shrink-0 text-brand-text"
@@ -1088,7 +1088,7 @@ export function MemorizeConfigSheet({
                           <button
                             type="button"
                             onClick={() => setRepairOpen(true)}
-                            className="shrink-0 font-semibold text-brand-text hover:underline cursor-pointer"
+                            className="shrink-0 font-medium text-brand-text hover:underline cursor-pointer"
                           >
                             Preview repair
                           </button>
@@ -1127,7 +1127,7 @@ export function MemorizeConfigSheet({
                         </div>
 
                         {loadingSections ? (
-                          <div className="flex items-center justify-center gap-2 rounded-[14px] border border-border py-6 text-xs text-muted-foreground">
+                          <div className="flex items-center justify-center gap-2 rounded-[12px] border border-border py-6 text-xs text-muted-foreground">
                             <Loader2
                               className="h-4 w-4 animate-spin"
                               aria-hidden="true"
@@ -1135,7 +1135,7 @@ export function MemorizeConfigSheet({
                             Loading reviewer sections...
                           </div>
                         ) : singleReviewerItems.length === 0 ? (
-                          <p className="rounded-[14px] border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
+                          <p className="rounded-[12px] border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
                             No text blocks found in this reviewer yet.
                           </p>
                         ) : (
@@ -1160,7 +1160,7 @@ export function MemorizeConfigSheet({
                                     className={cn(
                                       "flex w-full items-start gap-2.5 rounded-[12px] border p-2.5 text-left transition-colors cursor-pointer",
                                       checked
-                                        ? "border-brand/50 bg-brand-soft/35"
+                                        ? "border-brand/50"
                                         : "border-border bg-card hover:bg-surface-subtle/60"
                                     )}
                                   >
@@ -1169,7 +1169,7 @@ export function MemorizeConfigSheet({
                                       className={cn(
                                         "mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border",
                                         checked
-                                          ? "border-brand bg-brand text-white"
+                                          ? "border-brand bg-brand text-brand-foreground"
                                           : "border-border-strong bg-card"
                                       )}
                                     >
@@ -1179,7 +1179,7 @@ export function MemorizeConfigSheet({
                                     </span>
                                     <span className="min-w-0 flex-1">
                                       <span className="flex items-center gap-1.5">
-                                        <span className="truncate text-xs font-semibold text-foreground">
+                                        <span className="truncate text-xs font-medium text-foreground">
                                           {item.title}
                                         </span>
                                         {itemCompat.modes.sequence.compatible ? (
@@ -1200,7 +1200,7 @@ export function MemorizeConfigSheet({
                                           </Badge>
                                         ) : null}
                                       </span>
-                                      <span className="mt-0.5 line-clamp-2 block text-[11px] text-muted-foreground">
+                                      <span className="mt-0.5 line-clamp-2 block text-xs text-muted-foreground">
                                         {itemCompat.effectiveText}
                                       </span>
                                     </span>
@@ -1264,7 +1264,7 @@ export function MemorizeConfigSheet({
                   </ConfigRowGroup>
 
                   {customItems.length > 0 ? (
-                    <label className="flex min-h-[44px] items-center justify-between gap-3 rounded-[14px] border border-border bg-surface-subtle/40 px-3.5 py-2 text-xs cursor-pointer">
+                    <label className="flex min-h-[44px] items-center justify-between gap-3 rounded-[12px] border border-border bg-surface-subtle/40 px-3.5 py-2 text-xs cursor-pointer">
                       <span className="font-medium text-foreground">
                         Include saved manual materials ({customItems.length})
                       </span>
@@ -1288,7 +1288,7 @@ export function MemorizeConfigSheet({
                       className={cn(
                         "min-h-[40px] rounded-[12px] border px-3 text-xs font-medium transition-colors cursor-pointer",
                         !manualIsSequence
-                          ? "border-brand bg-brand-soft text-brand-text"
+                          ? "border-brand text-brand-text"
                           : "border-border text-muted-foreground hover:text-foreground"
                       )}
                     >
@@ -1303,7 +1303,7 @@ export function MemorizeConfigSheet({
                       className={cn(
                         "min-h-[40px] rounded-[12px] border px-3 text-xs font-medium transition-colors cursor-pointer",
                         manualIsSequence
-                          ? "border-brand bg-brand-soft text-brand-text"
+                          ? "border-brand text-brand-text"
                           : "border-border text-muted-foreground hover:text-foreground"
                       )}
                     >
@@ -1341,7 +1341,7 @@ export function MemorizeConfigSheet({
                           ? "Physical\nData Link\nNetwork\nTransport\nSession\nPresentation\nApplication"
                           : "Paste a definition, formula, terminology, or paragraph..."
                       }
-                      className="w-full rounded-[14px] border border-border bg-background px-3.5 py-2.5 text-sm leading-relaxed text-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
+                      className="w-full rounded-[12px] border border-border bg-background px-3.5 py-2.5 text-sm leading-relaxed text-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
                     />
                   </div>
 
@@ -1392,9 +1392,9 @@ export function MemorizeConfigSheet({
                       setSubView("main");
                     }}
                     className={cn(
-                      "flex w-full items-center justify-between gap-3 rounded-[16px] border p-3.5 text-left transition-colors cursor-pointer",
+                      "flex w-full items-center justify-between gap-3 rounded-[12px] border p-3.5 text-left transition-colors cursor-pointer",
                       active
-                        ? "border-brand bg-brand-soft/45"
+                        ? "border-brand"
                         : "border-border bg-card hover:bg-surface-subtle/60"
                     )}
                   >
@@ -1407,7 +1407,7 @@ export function MemorizeConfigSheet({
                         aria-hidden="true"
                       />
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-foreground">
+                        <p className="text-sm font-medium text-foreground">
                           {opt.label}
                         </p>
                         <p className="mt-0.5 text-xs text-muted-foreground">
@@ -1447,9 +1447,9 @@ export function MemorizeConfigSheet({
                           setConfig((prev) => ({ ...prev, difficulty: lvl }))
                         }
                         className={cn(
-                          "min-h-[42px] rounded-[12px] border px-3 text-xs font-semibold transition-colors cursor-pointer",
+                          "min-h-[42px] rounded-[12px] border px-3 text-xs font-medium transition-colors cursor-pointer",
                           active
-                            ? "border-brand bg-brand-soft text-brand-text"
+                            ? "border-brand text-brand-text"
                             : "border-border bg-card text-foreground hover:bg-surface-subtle"
                         )}
                       >
@@ -1458,16 +1458,16 @@ export function MemorizeConfigSheet({
                     );
                   })}
                 </div>
-                <p className="text-[11px] text-subtle-foreground">
+                <p className="text-xs text-subtle-foreground">
                   Adaptive raises difficulty after clean recalls and eases up
                   after mistakes.
                 </p>
               </div>
 
-              <label className="flex min-h-[48px] items-center justify-between gap-3 rounded-[14px] border border-border px-3.5 py-2.5 text-xs cursor-pointer">
+              <label className="flex min-h-[48px] items-center justify-between gap-3 rounded-[12px] border border-border px-3.5 py-2.5 text-xs cursor-pointer">
                 <div>
                   <p className="font-medium text-foreground">Smart Shuffle</p>
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  <p className="mt-0.5 text-xs text-muted-foreground">
                     Generate a fresh hidden-word pattern on each difficulty
                     change (recommended).
                   </p>
@@ -1506,7 +1506,7 @@ export function MemorizeConfigSheet({
                         className={cn(
                           "min-h-[40px] min-w-0 rounded-[12px] border px-2 py-1.5 text-center text-xs font-medium leading-tight transition-colors cursor-pointer",
                           active
-                            ? "border-brand bg-brand-soft text-brand-text"
+                            ? "border-brand text-brand-text"
                             : "border-border text-muted-foreground hover:text-foreground"
                         )}
                       >
@@ -1515,7 +1515,7 @@ export function MemorizeConfigSheet({
                     );
                   })}
                 </div>
-                <p className="text-[11px] text-subtle-foreground">
+                <p className="text-xs text-subtle-foreground">
                   Adaptive focuses on words you previously missed or hinted and
                   falls back to random when no history exists.
                 </p>
@@ -1541,7 +1541,7 @@ export function MemorizeConfigSheet({
                         className={cn(
                           "min-h-[40px] min-w-0 rounded-[12px] border px-2 py-1.5 text-center text-xs font-medium leading-tight transition-colors cursor-pointer",
                           active
-                            ? "border-brand bg-brand-soft text-brand-text"
+                            ? "border-brand text-brand-text"
                             : "border-border text-muted-foreground hover:text-foreground"
                         )}
                       >
@@ -1550,12 +1550,12 @@ export function MemorizeConfigSheet({
                     );
                   })}
                 </div>
-                <label className="flex min-h-[44px] items-center justify-between gap-3 rounded-[14px] border border-border px-3.5 py-2 text-xs cursor-pointer">
+                <label className="flex min-h-[44px] items-center justify-between gap-3 rounded-[12px] border border-border px-3.5 py-2 text-xs cursor-pointer">
                   <div>
                     <p className="font-medium text-foreground">
                       Adaptive clue reduction
                     </p>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                    <p className="mt-0.5 text-xs text-muted-foreground">
                       Reduce first-letter clues automatically as recall improves.
                     </p>
                   </div>
@@ -1605,16 +1605,16 @@ export function MemorizeConfigSheet({
                         }))
                       }
                       className={cn(
-                        "rounded-[14px] border p-3 text-left transition-colors cursor-pointer",
+                        "rounded-[12px] border p-3 text-left transition-colors cursor-pointer",
                         active
-                          ? "border-brand bg-brand-soft/45"
+                          ? "border-brand"
                           : "border-border bg-card hover:bg-surface-subtle"
                       )}
                     >
-                      <p className="text-xs font-semibold text-foreground">
+                      <p className="text-xs font-medium text-foreground">
                         {opt.label}
                       </p>
-                      <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      <p className="mt-0.5 text-xs text-muted-foreground">
                         {opt.desc}
                       </p>
                     </button>
@@ -1633,7 +1633,7 @@ export function MemorizeConfigSheet({
                     onChange={(e) => setCustomKeywordsInput(e.target.value)}
                     placeholder="Leave blank to auto-detect key terms"
                   />
-                  <p className="rounded-[12px] border border-border bg-surface-subtle/60 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+                  <p className="rounded-[12px] border border-border bg-surface-subtle/60 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
                     Keywords-only verifies keyword presence. It does not grade
                     full sentence phrasing or conceptual understanding.
                   </p>
@@ -1662,13 +1662,13 @@ export function MemorizeConfigSheet({
                 ).map((toggle) => (
                   <label
                     key={toggle.key}
-                    className="flex min-h-[48px] items-center justify-between gap-3 rounded-[14px] border border-border px-3.5 py-2.5 text-xs cursor-pointer"
+                    className="flex min-h-[48px] items-center justify-between gap-3 rounded-[12px] border border-border px-3.5 py-2.5 text-xs cursor-pointer"
                   >
                     <div>
                       <p className="font-medium text-foreground">
                         {toggle.label}
                       </p>
-                      <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      <p className="mt-0.5 text-xs text-muted-foreground">
                         {toggle.hint}
                       </p>
                     </div>
@@ -1713,7 +1713,7 @@ export function MemorizeConfigSheet({
                           className={cn(
                             "min-h-[40px] rounded-[12px] border px-3 text-xs font-medium transition-colors cursor-pointer",
                             active
-                              ? "border-brand bg-brand-soft text-brand-text"
+                              ? "border-brand text-brand-text"
                               : "border-border text-muted-foreground hover:text-foreground"
                           )}
                         >
@@ -1768,15 +1768,15 @@ export function MemorizeConfigSheet({
                         className={cn(
                           "flex w-full items-start justify-between gap-2.5 rounded-[12px] border p-2.5 text-left transition-colors cursor-pointer",
                           active
-                            ? "border-brand bg-brand-soft/45"
+                            ? "border-brand"
                             : "border-border bg-card hover:bg-surface-subtle/60"
                         )}
                       >
                         <div className="min-w-0">
-                          <p className="text-xs font-semibold text-foreground">
+                          <p className="text-xs font-medium text-foreground">
                             {opt.label}
                           </p>
-                          <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                          <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
                             {opt.desc}
                           </p>
                         </div>
@@ -1807,9 +1807,9 @@ export function MemorizeConfigSheet({
                           setConfig((prev) => ({ ...prev, sessionSize: size }))
                         }
                         className={cn(
-                          "min-h-[40px] rounded-[12px] border text-xs font-semibold tabular-nums transition-colors cursor-pointer",
+                          "min-h-[40px] rounded-[12px] border text-xs font-medium tabular-nums transition-colors cursor-pointer",
                           active
-                            ? "border-brand bg-brand-soft text-brand-text"
+                            ? "border-brand text-brand-text"
                             : "border-border text-foreground hover:bg-surface-subtle"
                         )}
                       >

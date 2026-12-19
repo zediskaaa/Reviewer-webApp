@@ -269,13 +269,13 @@ export function QuestionInput({
               onChange({ type: "multiple_choice", choiceId: choice.id })
             }
             className={cn(
-              "flex w-full items-center gap-3.5 rounded-[16px] border p-4 text-left transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99] disabled:active:scale-100 min-h-[52px] cursor-pointer disabled:cursor-default",
+              "flex w-full items-center gap-3.5 rounded-[12px] border p-4 text-left transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99] disabled:active:scale-100 min-h-[52px] cursor-pointer disabled:cursor-default",
               isCorrectChoice
-                ? "border-success bg-success-soft text-foreground"
+                ? "border-success text-foreground"
                 : isWrongSelected
                   ? "folio-feedback-shake border-dashed border-destructive/70 bg-transparent text-muted-foreground"
                   : isSelected
-                    ? "border-brand bg-brand-soft/60 text-foreground"
+                    ? "border-brand text-foreground"
                     : cn(
                         "border-border bg-card text-foreground",
                         !disabled &&
@@ -285,9 +285,9 @@ export function QuestionInput({
           >
             <span
               className={cn(
-                "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold border transition-[color,background-color,border-color,transform] duration-150",
+                "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-medium border transition-[color,background-color,border-color,transform] duration-150",
                 isCorrectChoice
-                  ? "border-success bg-success text-white"
+                  ? "border-success bg-success text-background"
                   : isWrongSelected
                     ? "border-destructive/70 bg-transparent text-destructive-text"
                     : isSelected
@@ -310,7 +310,7 @@ export function QuestionInput({
               {choiceLabel ? (
                 <span
                   className={cn(
-                    "text-[10.5px] font-semibold uppercase tracking-[0.06em]",
+                    "text-xs font-medium uppercase tracking-[0.16em]",
                     isCorrectChoice
                       ? "text-success-text"
                       : "text-destructive-text"
@@ -459,13 +459,13 @@ export function QuestionInput({
                   onChange({ type: "true_or_false", value: opt.val })
                 }
                 className={cn(
-                  "flex items-center justify-between rounded-[16px] border px-5 py-4 text-left text-base font-medium transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985] disabled:active:scale-100 min-h-[56px] cursor-pointer disabled:cursor-default",
+                  "flex items-center justify-between rounded-[12px] border px-5 py-4 text-left text-base font-medium transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985] disabled:active:scale-100 min-h-[56px] cursor-pointer disabled:cursor-default",
                   isCorrectOpt
-                    ? "border-success bg-success-soft text-foreground"
+                    ? "border-success text-foreground"
                     : isWrongSelected
-                      ? "folio-feedback-shake border-destructive bg-destructive-soft text-foreground"
+                      ? "folio-feedback-shake border-destructive text-foreground"
                       : isSelected
-                        ? "border-brand bg-brand-soft/60 text-brand-text"
+                        ? "border-brand text-brand-text"
                         : cn(
                             "border-border bg-card text-foreground",
                             !disabled &&
@@ -499,9 +499,9 @@ export function QuestionInput({
       return (
         <div className="space-y-4">
           {question.choices?.underlinedTerm ? (
-            <div className="rounded-[14px] border border-border bg-surface-subtle px-4 py-2.5 text-sm">
+            <div className="rounded-[12px] border border-border bg-surface-subtle px-4 py-2.5 text-sm">
               <span className="text-muted-foreground">Highlighted term to evaluate: </span>
-              <span className="font-semibold underline decoration-brand decoration-2 underline-offset-4 text-foreground">
+              <span className="font-medium underline decoration-brand decoration-2 underline-offset-4 text-foreground">
                 {question.choices.underlinedTerm}
               </span>
             </div>
@@ -525,13 +525,13 @@ export function QuestionInput({
                   key={opt.label}
                   ref={showCorrection ? mtfCorrectionRef : undefined}
                   className={cn(
-                    "overflow-hidden rounded-[16px] border transition-[color,background-color,border-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                    "overflow-hidden rounded-[12px] border transition-[color,background-color,border-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]",
                     isCorrectOpt
-                      ? "border-success bg-success-soft text-foreground"
+                      ? "border-success text-foreground"
                       : isWrongSelected
-                        ? "folio-feedback-shake border-destructive bg-destructive-soft text-foreground"
+                        ? "folio-feedback-shake border-destructive text-foreground"
                         : isSelected
-                          ? "border-brand bg-brand-soft/60 text-brand-text"
+                          ? "border-brand text-brand-text"
                           : cn(
                               "border-border bg-card text-foreground",
                               !disabled &&
@@ -551,7 +551,7 @@ export function QuestionInput({
                         correction: opt.val ? "" : current.correction,
                       })
                     }
-                    className="flex min-h-[56px] w-full items-center justify-between rounded-[16px] px-5 py-4 text-left text-sm font-medium transition-transform duration-150 active:scale-[0.985] disabled:active:scale-100 cursor-pointer disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:text-base"
+                    className="flex min-h-[56px] w-full items-center justify-between rounded-[12px] px-5 py-4 text-left text-sm font-medium transition-transform duration-150 active:scale-[0.985] disabled:active:scale-100 cursor-pointer disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:text-base"
                   >
                     <span>{showCorrection ? "False" : opt.label}</span>
                     {isCorrectOpt ? (
@@ -619,11 +619,11 @@ export function QuestionInput({
                 <div key={idx} className="flex items-center gap-3">
                   <span
                     className={cn(
-                      "flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-xs font-semibold tabular-nums",
+                      "flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular-nums",
                       itemOk === true
-                        ? "border-success bg-success-soft text-success-text"
+                        ? "border-success text-success-text"
                         : itemOk === false
-                          ? "border-destructive bg-destructive-soft text-destructive-text"
+                          ? "border-destructive text-destructive-text"
                           : "border-border bg-surface-subtle text-muted-foreground"
                     )}
                   >
@@ -684,16 +684,16 @@ export function QuestionInput({
                 <div
                   key={prompt.id}
                   className={cn(
-                    "grid grid-cols-1 gap-2.5 rounded-[16px] border p-3.5 sm:grid-cols-12 sm:items-center",
+                    "grid grid-cols-1 gap-2.5 rounded-[12px] border p-3.5 sm:grid-cols-12 sm:items-center",
                     pairOk === true
-                      ? "border-success bg-success-soft/60"
+                      ? "border-success"
                       : pairOk === false
-                        ? "border-destructive bg-destructive-soft/60"
+                        ? "border-destructive"
                         : "border-border bg-surface-subtle/50"
                   )}
                 >
                   <div className="flex items-center gap-2.5 sm:col-span-6">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border bg-card text-xs font-semibold text-muted-foreground">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border bg-card text-xs font-medium text-muted-foreground">
                       {idx + 1}
                     </span>
                     <span className="text-sm font-medium text-foreground">

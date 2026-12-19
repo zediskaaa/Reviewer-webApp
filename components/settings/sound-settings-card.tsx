@@ -205,7 +205,7 @@ export function SoundSettingsCard({
             )}
             Master volume
           </Label>
-          <span className="text-sm font-semibold tabular-nums text-brand-text">
+          <span className="text-sm font-medium tabular-nums text-brand-text">
             {prefs.volume}%
           </span>
         </div>

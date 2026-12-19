@@ -51,7 +51,7 @@ export function ThemeToggleButton({
   const button = (
     <Button
       type="button"
-      variant="outline"
+      variant="ghost"
       size={size}
       onClick={handleClick}
       aria-label={label}

@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
 import {
   BookmarksIcon,
   DeleteIcon,
@@ -214,8 +213,7 @@ export default function BookmarksPage() {
         onValueChange={(v) => setActiveTab(v as "reviewers" | "questions")}
         className={PAGE_STACK_CLASS}
       >
-        <Card>
-          <CardContent className="flex flex-col gap-2.5 p-3.5 sm:p-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
             <TabsList className="grid w-full grid-cols-2 lg:inline-flex lg:w-auto">
               <TabsTrigger
                 value="reviewers"
@@ -255,7 +253,7 @@ export default function BookmarksPage() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-9 shrink-0 rounded-full px-3 text-xs font-medium text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
+                  className="h-9 shrink-0 rounded-full px-3 text-xs font-medium text-destructive-text hover:bg-surface-subtle hover:text-destructive-text"
                   onClick={() => setClearTarget("reviewers")}
                 >
                   <DeleteIcon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -268,7 +266,7 @@ export default function BookmarksPage() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-9 shrink-0 rounded-full px-3 text-xs font-medium text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
+                  className="h-9 shrink-0 rounded-full px-3 text-xs font-medium text-destructive-text hover:bg-surface-subtle hover:text-destructive-text"
                   onClick={() => setClearTarget("questions")}
                 >
                   <DeleteIcon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -277,8 +275,7 @@ export default function BookmarksPage() {
                 </Button>
               ) : null}
             </div>
-          </CardContent>
-        </Card>
+        </div>
 
         <TabsContent value="reviewers" className="mt-0">
           {filteredReviewers.length === 0 ? (
@@ -333,11 +330,11 @@ export default function BookmarksPage() {
                         href={`/reviewers/${entry.reviewerId}`}
                         prefetch={false}
                         aria-label={`Open ${reviewer.title}`}
-                        className="card-stretch-link absolute inset-0 z-[2] rounded-[22px] focus-visible:outline-none"
+                        className="card-stretch-link absolute inset-0 z-[2] rounded-[24px] focus-visible:outline-none"
                       />
                     ) : null}
-                    <CardContent className="flex h-full flex-col justify-between gap-4 p-5">
-                      <div className="space-y-2 min-w-0">
+                    <CardContent className="flex h-full flex-col justify-between gap-8 p-7 sm:p-7">
+                      <div className="space-y-4 min-w-0">
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex flex-wrap gap-1.5 min-w-0">
                             {subject ? (
@@ -351,7 +348,7 @@ export default function BookmarksPage() {
                             <Button
                               variant="ghost"
                               size="iconSm"
-                              className="relative z-10 text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
+                              className="relative z-10 text-destructive-text hover:bg-surface-subtle hover:text-destructive-text"
                               aria-label="Remove reviewer bookmark"
                               onClick={() => {
                                 toggleReviewerBookmark(userId, {
@@ -371,35 +368,23 @@ export default function BookmarksPage() {
                         </div>
 
                         {reviewer ? (
-                          <p className="text-base font-medium text-foreground group-hover:text-brand-text transition-colors break-words">
+                          <p className="text-foreground break-words font-sans text-[20px] sm:text-[22px] font-semibold leading-[1.3] tracking-[-0.015em]">
                             {reviewer.title}
                           </p>
                         ) : (
-                          <p className="text-base font-medium text-foreground break-words">
+                          <p className="font-editorial text-[28px] leading-[1.08] tracking-[-0.015em] text-foreground break-words">
                             Reviewer removed
                           </p>
                         )}
                       </div>
 
-                      <div className="flex items-center justify-between border-t border-border pt-3">
+                      <div className="flex items-center justify-between">
                         <span className="text-xs text-subtle-foreground">
                           Saved{" "}
                           {formatRelativeDate(
                             new Date(entry.savedAt).toISOString()
                           )}
                         </span>
-                        {reviewer ? (
-                          <span
-                            aria-hidden="true"
-                            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors group-hover:border-border-strong group-hover:bg-surface-subtle"
-                          >
-                            Open notes
-                            <ArrowRight
-                              className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
-                              aria-hidden="true"
-                            />
-                          </span>
-                        ) : null}
                       </div>
                     </CardContent>
                   </Card>
@@ -453,15 +438,15 @@ export default function BookmarksPage() {
               }
             />
           ) : (
-            <div className={PAGE_STACK_CLASS}>
+            <div className="border-b border-border">
               {questionsList.visibleItems.map((entry) => {
                 const question = questionsMap.get(entry.questionId);
                 const topic = topicById.get(entry.topicId);
                 const subject = subjectById.get(entry.subjectId);
 
                 return (
-                  <Card key={entry.questionId}>
-                    <CardContent className="space-y-3.5 p-5 sm:p-6">
+                  <Card key={entry.questionId} className="rounded-none border-0 border-t border-border bg-transparent">
+                    <CardContent className="space-y-3.5 p-0 py-7 sm:p-0 sm:py-7">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
                           {question ? (
@@ -488,7 +473,7 @@ export default function BookmarksPage() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
+                          className="text-destructive-text hover:bg-surface-subtle hover:text-destructive-text"
                           onClick={() => {
                             toggleQuestionBookmark(userId, {
                               questionId: entry.questionId,
@@ -505,11 +490,11 @@ export default function BookmarksPage() {
 
                       {question ? (
                         <>
-                          <p className="text-[15px] sm:text-base font-medium leading-relaxed text-foreground break-words">
+                          <p className="max-w-3xl text-foreground break-words font-sans text-lg sm:text-xl font-medium leading-[1.5] tracking-[-0.005em]">
                             {question.question}
                           </p>
-                          <div className="rounded-[14px] border border-border bg-surface-subtle p-3.5 text-sm break-words">
-                            <span className="font-medium text-muted-foreground">
+                          <div className="text-[15px] break-words">
+                            <span className="text-muted-foreground">
                               Correct answer:{" "}
                             </span>
                             <span className="font-medium text-foreground">

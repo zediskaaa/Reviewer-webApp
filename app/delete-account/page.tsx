@@ -24,16 +24,16 @@ export default async function DeleteAccountPage() {
     <div className="min-h-dvh bg-background text-foreground">
       <header
         data-folion-nav-header="true"
-        className="folio-app-header sticky top-0 z-20 border-b border-border/80 bg-background/85 backdrop-blur-md"
+        className="folio-app-header sticky top-0 z-20 border-b border-border bg-background"
       >
         <div className="folio-page-gutter-x mx-auto flex max-w-3xl items-center justify-between gap-4 py-3.5">
           <Link
             href={isAdmin ? "/admin" : isSignedIn ? "/" : "/login"}
             prefetch={false}
-            className="inline-flex items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex items-center gap-2.5 rounded-[12px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <BrandMark size="sm" />
-            <span className="text-base font-bold tracking-tight">
+            <span className="font-editorial text-[26px] leading-none tracking-[-0.02em]">
               folion<span className="text-brand">z</span>
             </span>
           </Link>
@@ -42,7 +42,7 @@ export default async function DeleteAccountPage() {
             <Link
               href={isAdmin ? "/admin" : isSignedIn ? "/settings" : "/login"}
               prefetch={false}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-medium text-foreground transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-border-strong px-4 text-xs font-medium text-foreground transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span className="min-[390px]:hidden">Back</span>
@@ -61,10 +61,10 @@ export default async function DeleteAccountPage() {
 
       <main className="folio-page-gutter-x mx-auto max-w-3xl space-y-8 pt-10 pb-[calc(2.5rem+var(--folion-safe-bottom))] sm:pt-14 sm:pb-[calc(3.5rem+var(--folion-safe-bottom))]">
         <section className="space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-text">
+          <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
             Account &amp; Data Deletion · Folionz
           </p>
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+          <h1 className="font-editorial text-[34px] sm:text-[44px] font-normal leading-[1.05] tracking-[-0.015em]">
             Delete your Folionz account
           </h1>
           <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
@@ -75,13 +75,10 @@ export default async function DeleteAccountPage() {
         </section>
 
         {/* Primary self-service deletion */}
-        <section className="rounded-[20px] border border-border bg-surface p-6 shadow-xs sm:p-7">
+        <section className="rounded-[24px] border border-border bg-surface p-6 sm:p-7">
           <div className="flex items-start gap-3.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-destructive-soft text-destructive-text">
-              <Trash2 className="h-5 w-5" aria-hidden="true" />
-            </div>
             <div className="space-y-2">
-              <h2 className="text-lg font-semibold tracking-tight">
+              <h2 className="font-editorial text-[28px] sm:text-[36px] font-normal leading-[1.08] tracking-[-0.015em]">
                 Instant self-service account deletion
               </h2>
               <p className="text-sm leading-relaxed text-muted-foreground">
@@ -91,9 +88,9 @@ export default async function DeleteAccountPage() {
             </div>
           </div>
 
-          <ol className="mt-5 space-y-3 border-t border-border/80 pt-5 text-sm text-foreground">
+          <ol className="mt-5 divide-y divide-border border-t border-border text-sm [&>li]:py-4 text-foreground">
             <li className="flex gap-3">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-xs font-semibold text-muted-foreground">
+              <span className="w-6 shrink-0 font-editorial text-[24px] leading-none text-brand-text tabular-nums">
                 1
               </span>
               <span>
@@ -105,7 +102,7 @@ export default async function DeleteAccountPage() {
               </span>
             </li>
             <li className="flex gap-3">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-xs font-semibold text-muted-foreground">
+              <span className="w-6 shrink-0 font-editorial text-[24px] leading-none text-brand-text tabular-nums">
                 2
               </span>
               <span>
@@ -113,11 +110,11 @@ export default async function DeleteAccountPage() {
               </span>
             </li>
             <li className="flex gap-3">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-xs font-semibold text-muted-foreground">
+              <span className="w-6 shrink-0 font-editorial text-[24px] leading-none text-brand-text tabular-nums">
                 3
               </span>
               <span>
-                Type <code className="rounded bg-surface-subtle px-1.5 py-0.5 font-mono text-xs font-semibold">DELETE</code>{" "}
+                Type <code className="rounded bg-surface-subtle px-1.5 py-0.5 font-mono text-xs font-medium">DELETE</code>{" "}
                 and confirm{" "}
                 <strong className="font-medium">Delete permanently</strong>.
               </span>
@@ -136,7 +133,7 @@ export default async function DeleteAccountPage() {
                 <Link
                   href={settingsDeleteHref}
                   prefetch={false}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-destructive px-5 py-2.5 text-sm font-medium text-destructive-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-destructive px-5 py-2.5 text-sm font-medium text-destructive-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                   {isSignedIn
@@ -148,7 +145,7 @@ export default async function DeleteAccountPage() {
                   <Link
                     href="/forgot-password"
                     prefetch={false}
-                    className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-border bg-surface-subtle/60 px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-border-strong px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     Forgot password? Reset first
                   </Link>
@@ -160,50 +157,50 @@ export default async function DeleteAccountPage() {
 
         {/* Data deleted vs retained */}
         <section className="space-y-4">
-          <h2 className="text-lg font-semibold tracking-tight">
+          <h2 className="font-editorial text-[28px] sm:text-[36px] font-normal leading-[1.08] tracking-[-0.015em]">
             What data is deleted and what may temporarily remain
           </h2>
 
-          <div className="overflow-hidden rounded-[18px] border border-border bg-surface">
+          <div className="border-y border-border">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-border bg-surface-subtle/60 text-xs uppercase tracking-wider text-muted-foreground">
-                  <th className="px-4 py-3 font-semibold">Data Category</th>
-                  <th className="px-4 py-3 font-semibold">Deletion Action</th>
+                <tr className="border-b border-border text-xs uppercase tracking-[0.16em] text-muted-foreground">
+                  <th className="py-4 pr-5 align-top font-medium">Data Category</th>
+                  <th className="py-4 pr-5 align-top font-medium">Deletion Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/80">
                 <tr>
-                  <td className="px-4 py-3 font-medium">
+                  <td className="py-4 pr-5 align-top font-medium">
                     Account &amp; Authentication Record
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground">
+                  <td className="py-4 align-top text-muted-foreground">
                     Permanently deleted immediately from Supabase Auth (email,
                     password hash, consent metadata, active sessions).
                   </td>
                 </tr>
                 <tr>
-                  <td className="px-4 py-3 font-medium">
+                  <td className="py-4 pr-5 align-top font-medium">
                     Subjects, Topics, Reviewers, Questions &amp; Flashcards
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground">
+                  <td className="py-4 align-top text-muted-foreground">
                     Permanently cascade-deleted immediately from PostgreSQL.
                   </td>
                 </tr>
                 <tr>
-                  <td className="px-4 py-3 font-medium">
+                  <td className="py-4 pr-5 align-top font-medium">
                     Uploaded Study Images &amp; Subject Covers
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground">
+                  <td className="py-4 align-top text-muted-foreground">
                     Permanently purged immediately from private Cloudflare R2
                     storage and any legacy Supabase Storage bucket objects.
                   </td>
                 </tr>
                 <tr>
-                  <td className="px-4 py-3 font-medium">
+                  <td className="py-4 pr-5 align-top font-medium">
                     Device-Local Study Progress &amp; Offline Caches
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground">
+                  <td className="py-4 align-top text-muted-foreground">
                     Cleared automatically on the current device (bookmarks,
                     mistakes, quiz history, drafts, IndexedDB cache, and Service
                     Worker caches). Uninstalling the app or clearing site data
@@ -211,10 +208,10 @@ export default async function DeleteAccountPage() {
                   </td>
                 </tr>
                 <tr>
-                  <td className="px-4 py-3 font-medium">
+                  <td className="py-4 pr-5 align-top font-medium">
                     Automated Infrastructure Backups &amp; Logs
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground">
+                  <td className="py-4 align-top text-muted-foreground">
                     May persist temporarily in automated database backup
                     snapshots or short-lived operational server logs maintained
                     by Supabase and Vercel until overwritten on standard
@@ -227,14 +224,14 @@ export default async function DeleteAccountPage() {
         </section>
 
         {/* Alternate request without app / password */}
-        <section className="rounded-[18px] border border-border bg-surface-subtle/50 p-5 text-sm leading-relaxed text-muted-foreground">
+        <section className="border-t border-border pt-7 text-sm leading-relaxed text-muted-foreground">
           <div className="flex items-start gap-3">
             <ShieldAlert
               className="mt-0.5 h-4 w-4 shrink-0 text-brand-text"
               aria-hidden="true"
             />
             <div className="space-y-1.5">
-              <p className="font-semibold text-foreground">
+              <p className="font-medium text-foreground">
                 Uninstalled the app or unable to sign in?
               </p>
               <p>

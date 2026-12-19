@@ -85,7 +85,7 @@ export function NativeAppBridge() {
           style: dark ? Style.Dark : Style.Light,
         }).catch(() => {});
         await StatusBar.setBackgroundColor({
-          color: dark ? "#0E0E11" : "#F2F2F2",
+          color: dark ? "#0A0A0A" : "#F4F2FB",
         }).catch(() => {});
 
         if (cancelled) return;

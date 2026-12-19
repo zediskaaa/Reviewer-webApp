@@ -120,7 +120,7 @@ export default function RegisterPage() {
       {formError ? (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-[14px] border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive-text"
+          className="flex items-start gap-2.5 rounded-[12px] border border-destructive/40 px-4 py-3 text-sm text-destructive-text"
         >
           <ErrorIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{formError}</span>

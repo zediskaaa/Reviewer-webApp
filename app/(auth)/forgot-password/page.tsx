@@ -82,7 +82,7 @@ function ForgotPasswordContent() {
       {isExpired && !rateError && !sentNotice ? (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-[14px] border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive-text"
+          className="flex items-start gap-2.5 rounded-[12px] border border-destructive/40 px-4 py-3 text-sm text-destructive-text"
         >
           <ErrorIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>
@@ -95,7 +95,7 @@ function ForgotPasswordContent() {
       {sentNotice ? (
         <div
           role="status"
-          className="flex items-start gap-2.5 rounded-[14px] border border-success/30 bg-success-soft px-4 py-3 text-sm text-success-text"
+          className="flex items-start gap-2.5 rounded-[12px] border border-success/40 px-4 py-3 text-sm text-success-text"
         >
           <SuccessIcon
             className="mt-0.5 h-4 w-4 shrink-0"
@@ -108,7 +108,7 @@ function ForgotPasswordContent() {
       {rateError ? (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-[14px] border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive-text"
+          className="flex items-start gap-2.5 rounded-[12px] border border-destructive/40 px-4 py-3 text-sm text-destructive-text"
         >
           <ErrorIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{rateError}</span>
@@ -159,7 +159,7 @@ export default function ForgotPasswordPage() {
   return (
     <React.Suspense
       fallback={
-        <Skeleton className="h-[320px] w-full rounded-[22px]" />
+        <Skeleton className="h-[320px] w-full rounded-[24px]" />
       }
     >
       <ForgotPasswordContent />

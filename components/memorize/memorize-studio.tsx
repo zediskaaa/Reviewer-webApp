@@ -3,7 +3,6 @@
 import * as React from "react";
 import {
   ArrowLeft,
-  ArrowRight,
   BookOpen,
   Check,
   CheckCircle2,
@@ -99,13 +98,13 @@ import { cn } from "@/lib/utils";
 import { stripExplanationSource } from "@/lib/study/explanation";
 
 const SEGMENTED_TRACK_CLASS =
-  "inline-flex items-center gap-0.5 rounded-full border border-border-strong/75 bg-muted/75 p-[3px] shadow-[inset_0_1px_2px_rgba(17,17,24,0.06)] dark:border-border-strong/60 dark:bg-background/85 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]";
+  "inline-flex items-center gap-0.5 rounded-full border border-border-strong/75 bg-muted/75 p-[3px] dark:border-border-strong/60 dark:bg-background";
 
 const SEGMENTED_ITEM_BASE_CLASS =
   "rounded-full leading-tight transition-[color,background-color,box-shadow] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1";
 
 const SEGMENTED_ITEM_ACTIVE_CLASS =
-  "bg-brand text-brand-foreground font-semibold shadow-[0_1px_3px_rgba(91,63,214,0.3),0_1px_1px_rgba(17,17,24,0.08)] dark:bg-brand-secondary dark:text-brand-foreground dark:shadow-[0_1px_4px_rgba(112,84,232,0.45)]";
+  "bg-brand text-brand-foreground font-medium dark:bg-brand-secondary dark:text-brand-foreground";
 
 const SEGMENTED_ITEM_INACTIVE_CLASS =
   "text-muted-foreground font-medium hover:text-foreground hover:bg-card/65 dark:hover:bg-surface-subtle/70";
@@ -2049,10 +2048,10 @@ export function MemorizeStudio({
         <Card>
           <CardContent className="space-y-6 p-6 sm:p-8">
             <div className="flex flex-col items-center text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-soft text-brand-text">
+              <div className="flex h-12 w-12 items-center justify-center rounded-[12px] text-brand-text">
                 <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
               </div>
-              <h1 className="mt-3 text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
+              <h1 className="font-editorial text-[34px] sm:text-[44px] font-normal leading-[1.05] tracking-[-0.015em] mt-3 text-foreground">
                 Memorization session complete
               </h1>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -2061,27 +2060,27 @@ export function MemorizeStudio({
             </div>
 
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 tabular-nums">
-              <div className="rounded-[16px] border border-border bg-surface-subtle/50 p-3 text-center">
-                <p className="text-[11px] text-muted-foreground">Items</p>
-                <p className="mt-1 text-lg font-semibold text-foreground">
+              <div className="rounded-[12px] border border-border bg-surface-subtle/50 p-3 text-center">
+                <p className="text-xs text-muted-foreground">Items</p>
+                <p className="mt-1 text-lg font-medium text-foreground">
                   {practicedCount}
                 </p>
               </div>
-              <div className="rounded-[16px] border border-border bg-surface-subtle/50 p-3 text-center">
-                <p className="text-[11px] text-muted-foreground">Avg recall</p>
-                <p className="mt-1 text-lg font-semibold text-brand-text">
+              <div className="rounded-[12px] border border-border bg-surface-subtle/50 p-3 text-center">
+                <p className="text-xs text-muted-foreground">Avg recall</p>
+                <p className="mt-1 text-lg font-medium text-brand-text">
                   {avgAccuracy}%
                 </p>
               </div>
-              <div className="rounded-[16px] border border-border bg-surface-subtle/50 p-3 text-center">
-                <p className="text-[11px] text-muted-foreground">Independent</p>
-                <p className="mt-1 text-lg font-semibold text-success-text">
+              <div className="rounded-[12px] border border-border bg-surface-subtle/50 p-3 text-center">
+                <p className="text-xs text-muted-foreground">Independent</p>
+                <p className="mt-1 text-lg font-medium text-success-text">
                   {independentCount}
                 </p>
               </div>
-              <div className="rounded-[16px] border border-border bg-surface-subtle/50 p-3 text-center">
-                <p className="text-[11px] text-muted-foreground">Hints used</p>
-                <p className="mt-1 text-lg font-semibold text-foreground">
+              <div className="rounded-[12px] border border-border bg-surface-subtle/50 p-3 text-center">
+                <p className="text-xs text-muted-foreground">Hints used</p>
+                <p className="mt-1 text-lg font-medium text-foreground">
                   {totalHints}
                 </p>
               </div>
@@ -2089,14 +2088,14 @@ export function MemorizeStudio({
 
             {sessionResults.length > 0 ? (
               <div className="space-y-2">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-subtle-foreground">
+                <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
                   Updated review schedule
                 </p>
                 <ul className="space-y-2">
                   {sessionResults.map((res) => (
                     <li
                       key={res.itemId}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-border bg-card px-3.5 py-2.5 text-sm"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-border bg-card px-3.5 py-2.5 text-sm"
                     >
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-medium text-foreground">
@@ -2242,7 +2241,7 @@ export function MemorizeStudio({
                 className="h-4 w-4 shrink-0 text-brand-text"
                 aria-hidden="true"
               />
-              <span className="truncate text-sm font-semibold text-foreground">
+              <span className="truncate text-sm font-medium text-foreground">
                 {isGuided ? "Guided flow" : "Memorize"}
               </span>
             </div>
@@ -2291,7 +2290,7 @@ export function MemorizeStudio({
               aria-valuemin={0}
               aria-valuemax={session.items.length}
               aria-valuenow={session.completedItemIds.length}
-              className="h-1.5 w-full overflow-hidden rounded-full bg-surface-subtle ring-1 ring-inset ring-border/70"
+              className="h-0.5 w-full overflow-hidden rounded-full bg-border ring-1 ring-inset ring-border/70"
             >
               <div
                 className="h-full rounded-full bg-brand transition-[width] duration-300 ease-out motion-reduce:transition-none"
@@ -2353,18 +2352,18 @@ export function MemorizeStudio({
                     }
                     onClick={() => advanceGuidedStage(step.targetStage)}
                     className={cn(
-                      "flex flex-col items-center rounded-[13px] border px-1.5 py-1.5 sm:py-2 text-center transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45",
+                      "flex flex-col items-center rounded-[12px] border px-1.5 py-1.5 sm:py-2 text-center transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45",
                       isCurrent
-                        ? "border-brand bg-brand-soft/65 text-brand-text"
+                        ? "border-brand text-brand-text"
                         : isPast && !stepIncompatible
                           ? "border-border bg-surface-subtle/65 text-foreground"
                           : "border-border/70 bg-card text-subtle-foreground hover:text-foreground"
                     )}
                   >
-                    <span className="text-[10px] font-semibold tabular-nums opacity-75">
+                    <span className="text-[10px] font-medium tabular-nums">
                       {step.num}
                     </span>
-                    <span className="text-[11px] font-medium truncate max-w-full">
+                    <span className="text-xs font-medium truncate max-w-full">
                       {dynamicLabel}
                     </span>
                   </button>
@@ -2372,7 +2371,7 @@ export function MemorizeStudio({
               })}
             </nav>
             {modeResolution.fellBack && modeResolution.fallbackMessage ? (
-              <p className="flex items-center gap-1.5 px-1 text-[11.5px] text-muted-foreground">
+              <p className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
                 <Info className="h-3.5 w-3.5 shrink-0 text-brand-text" aria-hidden="true" />
                 <span>{modeResolution.fallbackMessage}</span>
               </p>
@@ -2407,11 +2406,11 @@ export function MemorizeStudio({
                     }
                     onClick={() => handleSelectModeTab(m.id)}
                     className={cn(
-                      "flex min-h-[44px] min-w-0 items-center justify-center gap-1.5 rounded-[13px] border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "flex min-h-[44px] min-w-0 items-center justify-center gap-1.5 rounded-[12px] border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       !isCompatible
                         ? "border-border/60 bg-surface-subtle/40 text-subtle-foreground/80 opacity-70 hover:opacity-95 cursor-not-allowed"
                         : active
-                          ? "border-brand bg-brand-soft/65 text-brand-text shadow-2xs cursor-pointer"
+                          ? "border-brand text-brand-text cursor-pointer"
                           : "border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground cursor-pointer"
                     )}
                   >
@@ -2425,7 +2424,7 @@ export function MemorizeStudio({
                     )}
                     <span className="truncate">{m.label}</span>
                     {isCompatible && isRecommended && !active ? (
-                      <span className="hidden sm:inline-flex shrink-0 rounded-full bg-brand-soft/80 px-1.5 py-0.5 text-[9.5px] font-semibold leading-none text-brand-text">
+                      <span className="hidden sm:inline-flex shrink-0 rounded-full px-1.5 py-0.5 text-[9.5px] font-medium leading-none text-brand-text">
                         Best
                       </span>
                     ) : null}
@@ -2438,7 +2437,7 @@ export function MemorizeStudio({
               <div
                 role="status"
                 aria-live="polite"
-                className="flex flex-wrap items-center justify-between gap-2 rounded-[13px] border border-border bg-surface-subtle/70 px-3 py-2 text-xs text-muted-foreground"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-border bg-surface-subtle/70 px-3 py-2 text-xs text-muted-foreground"
               >
                 <div className="flex min-w-0 flex-1 items-start gap-2">
                   <Info
@@ -2461,7 +2460,7 @@ export function MemorizeStudio({
                       onClick={() =>
                         handleSelectModeTab(unavailableModeNotice.recommendedMode)
                       }
-                      className="h-7 rounded-full px-2.5 text-[11px]"
+                      className="h-7 rounded-full px-2.5 text-xs"
                     >
                       Use {MODE_LABELS[unavailableModeNotice.recommendedMode]}
                     </Button>
@@ -2479,7 +2478,7 @@ export function MemorizeStudio({
             ) : modeResolution.fellBack && modeResolution.fallbackMessage ? (
               <p
                 role="status"
-                className="flex items-center gap-1.5 px-1 text-[11.5px] text-muted-foreground"
+                className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground"
               >
                 <Info
                   className="h-3.5 w-3.5 shrink-0 text-brand-text"
@@ -2503,10 +2502,10 @@ export function MemorizeStudio({
             {/* Item Identity & Context Header */}
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0 space-y-1">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-subtle-foreground">
+                <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
                   {eyebrow}
                 </p>
-                <h2 className="text-lg sm:text-xl font-semibold leading-snug tracking-tight text-foreground break-words">
+                <h2 className="text-foreground break-words font-sans text-[20px] sm:text-[22px] font-semibold leading-[1.3] tracking-[-0.015em]">
                   {currentItem.title}
                 </h2>
                 {currentItem.tableHeaders &&
@@ -2518,14 +2517,14 @@ export function MemorizeStudio({
                 {currentItem.difficulty ||
                 currentItem.sourceReference ||
                 effectiveContentScope !== "answer_only" ? (
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5 text-[11px] text-subtle-foreground">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5 text-xs text-subtle-foreground">
                     {currentItem.difficulty ? (
                       <span className="inline-flex items-center rounded-full border border-border/80 bg-surface-subtle/60 px-2 py-0.5 text-[10.5px] font-medium capitalize text-muted-foreground">
                         {currentItem.difficulty}
                       </span>
                     ) : null}
                     {effectiveContentScope !== "answer_only" ? (
-                      <span className="inline-flex items-center rounded-full border border-brand/25 bg-brand-soft/45 px-2 py-0.5 text-[10.5px] font-medium text-brand-text">
+                      <span className="inline-flex items-center rounded-full border border-border px-2 py-0.5 text-[10.5px] font-medium text-brand-text">
                         {MEMORIZE_CONTENT_SCOPE_LABELS[effectiveContentScope]}
                       </span>
                     ) : null}
@@ -2567,7 +2566,7 @@ export function MemorizeStudio({
                ============================================================ */}
             {isGuided && normalizedGuidedStage === "study" ? (
               <div className="space-y-4">
-                <div className="rounded-[18px] border border-border bg-surface-subtle/45 p-4 sm:p-6">
+                <div className="rounded-[24px] border border-border bg-surface-subtle/45 p-4 sm:p-6">
                   <p className="whitespace-pre-wrap text-[15.5px] sm:text-[16.5px] leading-[1.85] text-foreground">
                     {effectiveText}
                   </p>
@@ -2596,7 +2595,6 @@ export function MemorizeStudio({
                     className="rounded-full"
                   >
                     {nextGuidedFromStudyLabel}
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Button>
                 </div>
               </div>
@@ -2604,9 +2602,9 @@ export function MemorizeStudio({
               normalizedGuidedStage === "complete" &&
               latestFeedback ? (
               <div className="space-y-4">
-                <div className="rounded-[18px] border border-brand/25 bg-brand-soft/45 p-4 sm:p-5 space-y-2.5">
+                <div className="rounded-[24px] border border-border p-4 sm:p-5 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-semibold text-foreground">
+                    <p className="text-sm font-medium text-foreground">
                       Spaced review scheduled
                     </p>
                     <div className="flex items-center gap-1.5">
@@ -2656,7 +2654,6 @@ export function MemorizeStudio({
                     {session.currentIndex + 1 < session.items.length
                       ? "Next item"
                       : "Finish session"}
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Button>
                 </div>
               </div>
@@ -2665,7 +2662,7 @@ export function MemorizeStudio({
                  MODE 1: PROGRESSIVE WORD HIDING (SMART SHUFFLE + ZERO-SHIFT)
                  ============================================================ */
               <div className="space-y-4">
-                <div className="rounded-[18px] border border-border bg-surface-subtle/45 p-4 sm:p-6">
+                <div className="rounded-[24px] border border-border bg-surface-subtle/45 p-4 sm:p-6">
                   <div className="space-y-3.5 text-[15.5px] sm:text-[16.5px] leading-[2.3] text-foreground break-words">
                     {progressiveParagraphs.map((para, paraIdx) => (
                       <p key={paraIdx} className="m-0">
@@ -2751,11 +2748,11 @@ export function MemorizeStudio({
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-medium text-muted-foreground">
                       Hidden words
-                      <span className="ml-1.5 text-[11px] text-subtle-foreground">
+                      <span className="ml-1.5 text-xs text-subtle-foreground">
                         · {strategyBadgeLabel}
                       </span>
                     </span>
-                    <span className="font-semibold text-brand-text tabular-nums">
+                    <span className="font-medium text-brand-text tabular-nums">
                       {hideLevel}%
                     </span>
                   </div>
@@ -2774,7 +2771,7 @@ export function MemorizeStudio({
                           aria-checked={active}
                           onClick={() => handleSelectHideLevel(lvl)}
                           className={cn(
-                            "min-h-[38px] rounded-full text-xs font-semibold tabular-nums transition-colors cursor-pointer",
+                            "min-h-[38px] rounded-full text-xs font-medium tabular-nums transition-colors cursor-pointer",
                             active
                               ? "bg-foreground text-background"
                               : "bg-surface-subtle/60 text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
@@ -2802,7 +2799,7 @@ export function MemorizeStudio({
                         aria-hidden="true"
                       />
                       <span>Smart Shuffle</span>
-                      <span className="hidden sm:inline text-[11px] font-normal text-subtle-foreground">
+                      <span className="hidden sm:inline text-xs font-normal text-subtle-foreground">
                         {smartShuffle
                           ? "· Fresh pattern each level"
                           : "· Stable progressive mask"}
@@ -2819,7 +2816,7 @@ export function MemorizeStudio({
 
                 {/* Guided Adaptive Step-Back Prompt when struggling at 50% / 75% */}
                 {guidedStruggledInProgressive ? (
-                  <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-[14px] border border-brand/30 bg-brand-soft/35 px-3.5 py-2.5 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-[12px] border border-border px-3.5 py-2.5 text-xs">
                     <span className="text-foreground">
                       {normalizedGuidedStage === "progressive_75"
                         ? "This level needed extra hints. Step back to 50% for a stronger round?"
@@ -2948,7 +2945,6 @@ export function MemorizeStudio({
                               : compatibility?.modes.first_letter.compatible
                                 ? "Continue to First letter"
                                 : "Continue to Recall"}
-                          <ArrowRight className="h-4 w-4" aria-hidden="true" />
                         </Button>
                       )}
                     </div>
@@ -2959,11 +2955,10 @@ export function MemorizeStudio({
                       className="min-h-[44px] w-full rounded-full sm:min-h-0 sm:w-auto"
                     >
                       Next level
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </Button>
                   ) : (
                     <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-end sm:gap-1.5">
-                      <span className="text-center text-[11px] font-medium text-subtle-foreground sm:text-right sm:text-[10px]">
+                      <span className="text-center text-xs font-medium text-subtle-foreground sm:text-right sm:text-[10px]">
                         100% hidden · Verify by typing or self-rate below
                       </span>
                       <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
@@ -3106,7 +3101,7 @@ export function MemorizeStudio({
                   </div>
                 </div>
 
-                <div className="rounded-[18px] border border-border bg-surface-subtle/45 p-4 sm:p-6">
+                <div className="rounded-[24px] border border-border bg-surface-subtle/45 p-4 sm:p-6">
                   <div className="space-y-3.5 text-[15.5px] sm:text-[16.5px] leading-[2.3] text-foreground break-words">
                     {firstLetterParagraphs.map((para, paraIdx) => (
                       <p key={paraIdx} className="m-0">
@@ -3248,12 +3243,11 @@ export function MemorizeStudio({
                       onClick={() => advanceGuidedStage("type_memory")}
                     >
                       Continue to Independent recall
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </Button>
                   </div>
                 ) : (
                   <div className="space-y-1.5 pt-1">
-                    <p className="text-center text-[11px] text-subtle-foreground">
+                    <p className="text-center text-xs text-subtle-foreground">
                       Self-reported recall
                     </p>
                     <div className="grid grid-cols-2 gap-2 min-[460px]:grid-cols-3">
@@ -3371,7 +3365,7 @@ export function MemorizeStudio({
 
                     {focusedSubPhase === "study" ? (
                       <div className="space-y-3">
-                        <div className="space-y-2.5 rounded-[16px] border border-border bg-surface-subtle/45 p-4">
+                        <div className="space-y-2.5 rounded-[12px] border border-border bg-surface-subtle/45 p-4">
                           {focusedExercise.segments.map((seg) => (
                             <div
                               key={seg.id}
@@ -3383,13 +3377,13 @@ export function MemorizeStudio({
                                 {seg.hasTrailingEllipsis ? " …" : ""}
                               </p>
                               <div className="flex flex-wrap items-center gap-1">
-                                <span className="text-[10px] font-semibold uppercase tracking-[0.05em] text-subtle-foreground mr-1">
+                                <span className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground mr-1">
                                   Focus:
                                 </span>
                                 {seg.targetWords.map((tw) => (
                                   <span
                                     key={tw}
-                                    className="rounded-full bg-brand-soft/65 px-2 py-0.5 text-[11px] font-medium text-brand-text"
+                                    className="rounded-full px-2 py-0.5 text-xs font-medium text-brand-text"
                                   >
                                     {tw}
                                   </span>
@@ -3411,13 +3405,12 @@ export function MemorizeStudio({
                             }}
                           >
                             Hide &amp; practice mistakes
-                            <ArrowRight className="h-4 w-4" aria-hidden="true" />
                           </Button>
                         </div>
                       </div>
                     ) : focusedSubPhase === "recall" ? (
                       <div className="space-y-3">
-                        <div className="rounded-[14px] border border-border bg-surface-subtle/40 px-3.5 py-2.5 text-xs text-muted-foreground space-y-1">
+                        <div className="rounded-[12px] border border-border bg-surface-subtle/40 px-3.5 py-2.5 text-xs text-muted-foreground space-y-1">
                           <p className="font-medium text-foreground">
                             Recall these contextual segments:
                           </p>
@@ -3444,7 +3437,7 @@ export function MemorizeStudio({
                           }}
                           placeholder="Type the missed contextual phrase(s) from memory..."
                           aria-label="Type focused mistake practice recall"
-                          className="w-full rounded-[16px] border border-border bg-background px-4 py-3 text-[15px] leading-relaxed text-foreground placeholder:text-subtle-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
+                          className="w-full rounded-[12px] border border-border bg-background px-4 py-3 text-[15px] leading-relaxed text-foreground placeholder:text-subtle-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
                         />
 
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -3470,8 +3463,8 @@ export function MemorizeStudio({
                       </div>
                     ) : focusedResult ? (
                       <div className="space-y-4">
-                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-border bg-surface-subtle/50 px-3.5 py-2.5 text-xs">
-                          <span className="font-semibold text-foreground tabular-nums">
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-border bg-surface-subtle/50 px-3.5 py-2.5 text-xs">
+                          <span className="font-medium text-foreground tabular-nums">
                             Focused drill accuracy: {focusedResult.accuracy}% (
                             {focusedResult.correctCount}/
                             {focusedResult.totalExpected} words)
@@ -3479,7 +3472,7 @@ export function MemorizeStudio({
                           <Badge variant="default">Separate from mastery</Badge>
                         </div>
 
-                        <div className="rounded-[16px] border border-border bg-surface-subtle/40 p-4">
+                        <div className="rounded-[12px] border border-border bg-surface-subtle/40 p-4">
                           <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1.5 text-[15px] leading-relaxed">
                             {focusedResult.segments.map((seg, idx) => {
                               if (seg.status === "correct") {
@@ -3496,7 +3489,7 @@ export function MemorizeStudio({
                                 return (
                                   <span
                                     key={idx}
-                                    className="rounded bg-brand-soft/75 px-1 text-brand-text underline decoration-dotted"
+                                    className="rounded px-1 text-brand-text underline decoration-dotted"
                                   >
                                     {seg.actual}
                                   </span>
@@ -3506,7 +3499,7 @@ export function MemorizeStudio({
                                 return (
                                   <span
                                     key={idx}
-                                    className="rounded border border-dashed border-highlight/60 bg-highlight-soft/55 px-1.5 py-0.5 text-xs font-medium text-highlight-text"
+                                    className="rounded border border-dashed border-highlight/60 px-1.5 py-0.5 text-xs font-medium text-highlight-text"
                                   >
                                     + {seg.expected}
                                   </span>
@@ -3521,7 +3514,7 @@ export function MemorizeStudio({
                                     <span className="line-through text-destructive-text">
                                       {seg.actual}
                                     </span>
-                                    <span className="font-semibold text-success-text">
+                                    <span className="font-medium text-success-text">
                                       {seg.expected}
                                     </span>
                                   </span>
@@ -3576,10 +3569,6 @@ export function MemorizeStudio({
                               onClick={handleRetryEverything}
                             >
                               Retry full material
-                              <ArrowRight
-                                className="h-4 w-4"
-                                aria-hidden="true"
-                              />
                             </Button>
                           </div>
                         </div>
@@ -3687,9 +3676,9 @@ export function MemorizeStudio({
                     </div>
 
                     {typeGradingMode === "keywords" && typePhase !== "result" ? (
-                      <div className="space-y-2 rounded-[14px] border border-border bg-surface-subtle/40 p-3">
+                      <div className="space-y-2 rounded-[12px] border border-border bg-surface-subtle/40 p-3">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-subtle-foreground">
+                          <span className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
                             Required keywords ({editableKeywords.length})
                           </span>
                         </div>
@@ -3697,7 +3686,7 @@ export function MemorizeStudio({
                           {editableKeywords.map((kw) => (
                             <span
                               key={kw}
-                              className="inline-flex items-center gap-1 rounded-full border border-brand/30 bg-brand-soft/60 px-2.5 py-0.5 text-xs font-medium text-brand-text"
+                              className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-0.5 text-xs font-medium text-brand-text"
                             >
                               {kw}
                               <button
@@ -3744,7 +3733,7 @@ export function MemorizeStudio({
 
                     {typePhase === "study" ? (
                       <div className="space-y-4">
-                        <div className="rounded-[18px] border border-border bg-surface-subtle/45 p-4 sm:p-6">
+                        <div className="rounded-[24px] border border-border bg-surface-subtle/45 p-4 sm:p-6">
                           <p className="whitespace-pre-wrap text-[15.5px] sm:text-[16.5px] leading-[1.85] text-foreground">
                             {effectiveText}
                           </p>
@@ -3779,16 +3768,16 @@ export function MemorizeStudio({
                           </div>
 
                           <div className="grid gap-3 sm:grid-cols-2">
-                            <div className="space-y-1.5 rounded-[16px] border border-border bg-card p-3.5">
-                              <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-subtle-foreground">
+                            <div className="space-y-1.5 rounded-[12px] border border-border bg-card p-3.5">
+                              <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
                                 Your response
                               </p>
                               <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
                                 {typedInput}
                               </p>
                             </div>
-                            <div className="space-y-1.5 rounded-[16px] border border-brand/25 bg-brand-soft/25 p-3.5">
-                              <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-brand-text">
+                            <div className="space-y-1.5 rounded-[12px] border border-border p-3.5">
+                              <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
                                 Reference answer
                               </p>
                               <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
@@ -3797,7 +3786,7 @@ export function MemorizeStudio({
                             </div>
                           </div>
 
-                          <p className="text-[11.5px] leading-relaxed text-muted-foreground">
+                          <p className="text-xs leading-relaxed text-muted-foreground">
                             Long-form answers aren&apos;t automatically graded
                             for semantic meaning. Compare key ideas against the
                             reference and rate your recall honestly.
@@ -3884,10 +3873,6 @@ export function MemorizeStudio({
                                         session.items.length
                                       ? "Next item"
                                       : "Finish session"}
-                                  <ArrowRight
-                                    className="h-4 w-4"
-                                    aria-hidden="true"
-                                  />
                                 </Button>
                               </div>
                             </div>
@@ -3896,8 +3881,8 @@ export function MemorizeStudio({
                       ) : (
                         <div className="space-y-3">
                           {peekOriginal ? (
-                            <div className="rounded-[14px] border border-brand/30 bg-brand-soft/35 p-3.5 text-xs leading-relaxed text-foreground">
-                              <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-brand-text">
+                            <div className="rounded-[12px] border border-border p-3.5 text-xs leading-relaxed text-foreground">
+                              <p className="mb-1 text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
                                 Reference answer (counts as assisted)
                               </p>
                               <p className="whitespace-pre-wrap">
@@ -3925,9 +3910,9 @@ export function MemorizeStudio({
                                     : "Type your answer..."
                                 }
                                 aria-label="Type your recalled answer"
-                                className="h-12 rounded-[14px] px-4 text-[15.5px] font-medium"
+                                className="h-12 rounded-[12px] px-4 text-[15.5px] font-medium"
                               />
-                              <p className="px-1 text-[11px] text-subtle-foreground">
+                              <p className="px-1 text-xs text-subtle-foreground">
                                 Press Enter to check
                                 {currentItem.acceptedAnswers &&
                                 currentItem.acceptedAnswers.length > 0 &&
@@ -3961,7 +3946,7 @@ export function MemorizeStudio({
                                     : "Type what you remember from memory..."
                               }
                               aria-label="Type your recalled answer"
-                              className="w-full rounded-[16px] border border-border bg-background px-4 py-3 text-[15px] leading-relaxed text-foreground placeholder:text-subtle-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
+                              className="w-full rounded-[12px] border border-border bg-background px-4 py-3 text-[15px] leading-relaxed text-foreground placeholder:text-subtle-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
                             />
                           )}
 
@@ -4031,13 +4016,13 @@ export function MemorizeStudio({
                         </div>
 
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 tabular-nums">
-                          <div className="rounded-[14px] border border-border bg-surface-subtle/50 p-3">
-                            <p className="text-[11px] text-muted-foreground">
+                          <div className="rounded-[12px] border border-border bg-surface-subtle/50 p-3">
+                            <p className="text-xs text-muted-foreground">
                               Accuracy
                             </p>
                             <p
                               className={cn(
-                                "mt-0.5 text-lg font-semibold",
+                                "mt-0.5 text-lg font-medium",
                                 typeResult.accuracy >= 85
                                   ? "text-success-text"
                                   : typeResult.accuracy >= 60
@@ -4048,40 +4033,40 @@ export function MemorizeStudio({
                               {typeResult.accuracy}%
                             </p>
                           </div>
-                          <div className="rounded-[14px] border border-border bg-surface-subtle/50 p-3">
-                            <p className="text-[11px] text-muted-foreground">
+                          <div className="rounded-[12px] border border-border bg-surface-subtle/50 p-3">
+                            <p className="text-xs text-muted-foreground">
                               {typeResult.method === "keywords"
                                 ? "Matched terms"
                                 : "Matched words"}
                             </p>
-                            <p className="mt-0.5 text-lg font-semibold text-foreground">
+                            <p className="mt-0.5 text-lg font-medium text-foreground">
                               {typeResult.correctCount}/
                               {typeResult.totalExpected}
                             </p>
                           </div>
-                          <div className="rounded-[14px] border border-border bg-surface-subtle/50 p-3">
-                            <p className="text-[11px] text-muted-foreground">
+                          <div className="rounded-[12px] border border-border bg-surface-subtle/50 p-3">
+                            <p className="text-xs text-muted-foreground">
                               Missing / Errors
                             </p>
-                            <p className="mt-0.5 text-lg font-semibold text-foreground">
+                            <p className="mt-0.5 text-lg font-medium text-foreground">
                               {typeResult.missingCount +
                                 typeResult.incorrectCount +
                                 typeResult.outOfOrderCount}
                             </p>
                           </div>
-                          <div className="rounded-[14px] border border-border bg-surface-subtle/50 p-3">
-                            <p className="text-[11px] text-muted-foreground">
+                          <div className="rounded-[12px] border border-border bg-surface-subtle/50 p-3">
+                            <p className="text-xs text-muted-foreground">
                               Next review
                             </p>
-                            <p className="mt-0.5 text-sm font-semibold text-brand-text">
+                            <p className="mt-0.5 text-sm font-medium text-brand-text">
                               {latestFeedback?.nextReviewLabel ?? "Scheduled"}
                             </p>
                           </div>
                         </div>
 
                         {typeResult.method === "exact" ? (
-                          <div className="space-y-2.5 rounded-[16px] border border-border bg-surface-subtle/40 p-4">
-                            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-subtle-foreground">
+                          <div className="space-y-2.5 rounded-[12px] border border-border bg-surface-subtle/40 p-4">
+                            <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
                               Word-by-word comparison
                             </p>
                             <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1.5 text-[15px] leading-relaxed">
@@ -4101,7 +4086,7 @@ export function MemorizeStudio({
                                     <span
                                       key={idx}
                                       title={`Minor spelling difference (expected: ${seg.expected})`}
-                                      className="rounded bg-brand-soft/75 px-1 text-brand-text underline decoration-dotted"
+                                      className="rounded px-1 text-brand-text underline decoration-dotted"
                                     >
                                       {seg.actual}
                                     </span>
@@ -4111,7 +4096,7 @@ export function MemorizeStudio({
                                   return (
                                     <span
                                       key={idx}
-                                      className="rounded border border-dashed border-highlight/60 bg-highlight-soft/55 px-1.5 py-0.5 text-xs font-medium text-highlight-text"
+                                      className="rounded border border-dashed border-highlight/60 px-1.5 py-0.5 text-xs font-medium text-highlight-text"
                                     >
                                       + {seg.expected}
                                     </span>
@@ -4126,7 +4111,7 @@ export function MemorizeStudio({
                                       <span className="line-through text-destructive-text">
                                         {seg.actual}
                                       </span>
-                                      <span className="font-semibold text-success-text">
+                                      <span className="font-medium text-success-text">
                                         {seg.expected}
                                       </span>
                                     </span>
@@ -4137,7 +4122,7 @@ export function MemorizeStudio({
                                     <span
                                       key={idx}
                                       title="Out of order"
-                                      className="rounded border border-brand/40 bg-brand-soft/55 px-1.5 py-0.5 text-xs font-medium text-brand-text"
+                                      className="rounded border border-border px-1.5 py-0.5 text-xs font-medium text-brand-text"
                                     >
                                       ↕ {seg.actual}
                                     </span>
@@ -4156,8 +4141,8 @@ export function MemorizeStudio({
                             </div>
                           </div>
                         ) : (
-                          <div className="space-y-3 rounded-[16px] border border-border bg-surface-subtle/40 p-4">
-                            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-subtle-foreground">
+                          <div className="space-y-3 rounded-[12px] border border-border bg-surface-subtle/40 p-4">
+                            <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
                               Required keyword coverage
                             </p>
                             <div className="flex flex-wrap gap-1.5">
@@ -4167,8 +4152,8 @@ export function MemorizeStudio({
                                   className={cn(
                                     "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium",
                                     kw.matched
-                                      ? "border-success/40 bg-success-soft/60 text-success-text"
-                                      : "border-destructive/40 bg-destructive-soft/50 text-destructive-text"
+                                      ? "border-success/40 text-success-text"
+                                      : "border-destructive/40 text-destructive-text"
                                   )}
                                 >
                                   {kw.matched ? (
@@ -4184,7 +4169,7 @@ export function MemorizeStudio({
                               ))}
                             </div>
                             {typeResult.disclaimer ? (
-                              <p className="text-[11px] leading-relaxed text-muted-foreground">
+                              <p className="text-xs leading-relaxed text-muted-foreground">
                                 {typeResult.disclaimer}
                               </p>
                             ) : null}
@@ -4219,7 +4204,7 @@ export function MemorizeStudio({
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                className="rounded-full border-brand/45 text-brand-text hover:bg-brand-soft/50"
+                                className="rounded-full border-brand/45 text-brand-text hover:bg-surface-subtle"
                                 onClick={handleStartFocusedPractice}
                               >
                                 <Sparkles
@@ -4248,10 +4233,6 @@ export function MemorizeStudio({
                               : session.currentIndex + 1 < session.items.length
                                 ? "Next item"
                                 : "Finish session"}
-                            <ArrowRight
-                              className="h-4 w-4"
-                              aria-hidden="true"
-                            />
                           </Button>
                         </div>
                       </div>
@@ -4267,7 +4248,7 @@ export function MemorizeStudio({
                  ============================================================ */
               <div className="space-y-4">
                 {sequenceParts.length < 2 ? (
-                  <div className="space-y-3 rounded-[16px] border border-dashed border-border p-5 text-center">
+                  <div className="space-y-3 rounded-[12px] border border-dashed border-border p-5 text-center">
                     <p className="text-sm font-medium text-foreground">
                       Sequence is available only for enumerations and ordered
                       procedures.
@@ -4324,7 +4305,7 @@ export function MemorizeStudio({
                               onClick={() => setSequenceInputStyle("drag")}
                               className={cn(
                                 SEGMENTED_ITEM_BASE_CLASS,
-                                "px-2.5 py-1 text-[11px]",
+                                "px-2.5 py-1 text-xs",
                                 sequenceInputStyle === "drag"
                                   ? SEGMENTED_ITEM_ACTIVE_CLASS
                                   : SEGMENTED_ITEM_INACTIVE_CLASS
@@ -4338,7 +4319,7 @@ export function MemorizeStudio({
                               onClick={() => setSequenceInputStyle("tap")}
                               className={cn(
                                 SEGMENTED_ITEM_BASE_CLASS,
-                                "px-2.5 py-1 text-[11px]",
+                                "px-2.5 py-1 text-xs",
                                 sequenceInputStyle === "tap"
                                   ? SEGMENTED_ITEM_ACTIVE_CLASS
                                   : SEGMENTED_ITEM_INACTIVE_CLASS
@@ -4362,7 +4343,7 @@ export function MemorizeStudio({
                               }}
                               className={cn(
                                 SEGMENTED_ITEM_BASE_CLASS,
-                                "px-2.5 py-1 text-[11px]",
+                                "px-2.5 py-1 text-xs",
                                 enumRecallMode === "independent"
                                   ? SEGMENTED_ITEM_ACTIVE_CLASS
                                   : SEGMENTED_ITEM_INACTIVE_CLASS
@@ -4385,7 +4366,7 @@ export function MemorizeStudio({
                               }}
                               className={cn(
                                 SEGMENTED_ITEM_BASE_CLASS,
-                                "px-2.5 py-1 text-[11px] disabled:opacity-45 disabled:cursor-not-allowed",
+                                "px-2.5 py-1 text-xs disabled:opacity-45 disabled:cursor-not-allowed",
                                 enumRecallMode === "assisted"
                                   ? SEGMENTED_ITEM_ACTIVE_CLASS
                                   : SEGMENTED_ITEM_INACTIVE_CLASS
@@ -4410,7 +4391,7 @@ export function MemorizeStudio({
                             onClick={() => setOrderRequired(true)}
                             className={cn(
                               SEGMENTED_ITEM_BASE_CLASS,
-                              "px-2.5 py-1 text-[11px] disabled:opacity-60 disabled:cursor-not-allowed",
+                              "px-2.5 py-1 text-xs disabled:opacity-60 disabled:cursor-not-allowed",
                               orderRequired
                                 ? SEGMENTED_ITEM_ACTIVE_CLASS
                                 : SEGMENTED_ITEM_INACTIVE_CLASS
@@ -4427,7 +4408,7 @@ export function MemorizeStudio({
                             onClick={() => setOrderRequired(false)}
                             className={cn(
                               SEGMENTED_ITEM_BASE_CLASS,
-                              "px-2.5 py-1 text-[11px] disabled:opacity-60 disabled:cursor-not-allowed",
+                              "px-2.5 py-1 text-xs disabled:opacity-60 disabled:cursor-not-allowed",
                               !orderRequired
                                 ? SEGMENTED_ITEM_ACTIVE_CLASS
                                 : SEGMENTED_ITEM_INACTIVE_CLASS
@@ -4450,7 +4431,7 @@ export function MemorizeStudio({
                           />
                         ) : (
                           <>
-                            <ol className="space-y-2 rounded-[18px] border border-border bg-surface-subtle/40 p-3 sm:p-4">
+                            <ol className="space-y-2 rounded-[24px] border border-border bg-surface-subtle/40 p-3 sm:p-4">
                               {tapPlacedSlots.map((origIdx, slotIdx) => {
                                 const evalSlot =
                                   sequenceResult?.slots[slotIdx];
@@ -4462,17 +4443,17 @@ export function MemorizeStudio({
                                   <li
                                     key={slotIdx}
                                     className={cn(
-                                      "flex min-h-[46px] items-center gap-2.5 rounded-[13px] border px-3 py-2 transition-colors",
+                                      "flex min-h-[46px] items-center gap-2.5 rounded-[12px] border px-3 py-2 transition-colors",
                                       evalSlot
                                         ? evalSlot.correct
-                                          ? "border-success/50 bg-success-soft/45"
-                                          : "border-destructive/50 bg-destructive-soft/45"
+                                          ? "border-success/50"
+                                          : "border-destructive/50"
                                         : itemText
                                           ? "border-brand/40 bg-card"
                                           : "border-dashed border-border bg-transparent"
                                     )}
                                   >
-                                    <span className="w-5 shrink-0 text-xs font-semibold text-subtle-foreground tabular-nums">
+                                    <span className="w-5 shrink-0 text-xs font-medium text-subtle-foreground tabular-nums">
                                       {slotIdx + 1}.
                                     </span>
                                     {itemText !== null ? (
@@ -4494,7 +4475,7 @@ export function MemorizeStudio({
                                               aria-hidden="true"
                                             />
                                           ) : (
-                                            <span className="shrink-0 text-[11px] font-medium text-destructive-text">
+                                            <span className="shrink-0 text-xs font-medium text-destructive-text">
                                               Expected: {evalSlot.expectedText}
                                             </span>
                                           )
@@ -4525,7 +4506,7 @@ export function MemorizeStudio({
                                       key={origIdx}
                                       type="button"
                                       onClick={() => handleTapBankChip(origIdx)}
-                                      className="inline-flex min-h-[40px] items-center rounded-full border border-brand/30 bg-brand-soft/65 px-3.5 py-1.5 text-xs sm:text-[13px] font-medium text-brand-text transition-all hover:bg-brand-soft active:scale-95 cursor-pointer"
+                                      className="inline-flex min-h-[40px] items-center rounded-full border border-border px-3.5 py-1.5 text-xs sm:text-[13px] font-medium text-brand-text transition-all hover:bg-surface-subtle active:scale-95 cursor-pointer"
                                     >
                                       {sequenceParts[origIdx]}
                                     </button>
@@ -4537,8 +4518,8 @@ export function MemorizeStudio({
 
                         <div ref={sequenceResultRef} className="space-y-3">
                           {sequenceResult ? (
-                            <div className="rounded-[14px] border border-border bg-surface-subtle/50 px-3.5 py-2.5 text-xs text-muted-foreground">
-                              <span className="font-semibold text-foreground">
+                            <div className="rounded-[12px] border border-border bg-surface-subtle/50 px-3.5 py-2.5 text-xs text-muted-foreground">
+                              <span className="font-medium text-foreground">
                                 {sequenceResult.correctCount} of{" "}
                                 {sequenceResult.totalCount} in exact order (
                                 {sequenceResult.accuracy}%)
@@ -4596,10 +4577,6 @@ export function MemorizeStudio({
                                     session.items.length
                                   ? "Next item"
                                   : "Finish session"}
-                              <ArrowRight
-                                className="h-4 w-4"
-                                aria-hidden="true"
-                              />
                             </Button>
                           )}
                           </div>
@@ -4616,14 +4593,14 @@ export function MemorizeStudio({
                               {sequenceParts.length}
                             </span>
                           </div>
-                          <span className="text-[11px] text-subtle-foreground">
+                          <span className="text-xs text-subtle-foreground">
                             Counts as assisted recall
                           </span>
                         </div>
 
                         {!enumBankResult ? (
                           <>
-                            <div className="rounded-[16px] border border-border bg-surface-subtle/40 p-4">
+                            <div className="rounded-[12px] border border-border bg-surface-subtle/40 p-4">
                               <div className="flex flex-wrap gap-2">
                                 {assistedEnumBank.options.map((opt) => {
                                   const selected = enumBankSelected.includes(
@@ -4640,7 +4617,7 @@ export function MemorizeStudio({
                                       className={cn(
                                         "inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs sm:text-[13px] font-medium transition-colors cursor-pointer",
                                         selected
-                                          ? "border-brand bg-brand-soft text-brand-text"
+                                          ? "border-brand text-brand-text"
                                           : "border-border bg-card text-foreground hover:border-border-strong"
                                       )}
                                     >
@@ -4685,9 +4662,9 @@ export function MemorizeStudio({
                           </>
                         ) : (
                           <div ref={sequenceResultRef} className="space-y-4">
-                            <div className="space-y-3 rounded-[16px] border border-border bg-surface-subtle/45 p-4">
+                            <div className="space-y-3 rounded-[12px] border border-border bg-surface-subtle/45 p-4">
                               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                                <span className="font-semibold text-foreground tabular-nums">
+                                <span className="font-medium text-foreground tabular-nums">
                                   Matched {enumBankResult.matchedCount} of{" "}
                                   {enumBankResult.totalCount} valid items (
                                   {enumBankResult.accuracy}%)
@@ -4704,7 +4681,7 @@ export function MemorizeStudio({
                                 {enumBankResult.matchedItems.map((m) => (
                                   <span
                                     key={`m-${m}`}
-                                    className="inline-flex items-center gap-1 rounded-full border border-success/45 bg-success-soft/45 px-2.5 py-1 text-xs font-medium text-success-text"
+                                    className="inline-flex items-center gap-1 rounded-full border border-success/40 px-2.5 py-1 text-xs font-medium text-success-text"
                                   >
                                     <Check
                                       className="h-3 w-3"
@@ -4716,7 +4693,7 @@ export function MemorizeStudio({
                                 {enumBankResult.falsePositives.map((fp) => (
                                   <span
                                     key={`fp-${fp}`}
-                                    className="inline-flex items-center gap-1 rounded-full border border-destructive/45 bg-destructive-soft/45 px-2.5 py-1 text-xs font-medium text-destructive-text"
+                                    className="inline-flex items-center gap-1 rounded-full border border-destructive/40 px-2.5 py-1 text-xs font-medium text-destructive-text"
                                   >
                                     <X className="h-3 w-3" aria-hidden="true" />
                                     {fp} (Distractor)
@@ -4726,7 +4703,7 @@ export function MemorizeStudio({
 
                               {enumBankResult.missingItems.length > 0 ? (
                                 <div className="space-y-1.5 border-t border-border/75 pt-2.5">
-                                  <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-subtle-foreground">
+                                  <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
                                     Missed items (
                                     {enumBankResult.missingItems.length})
                                   </p>
@@ -4795,10 +4772,6 @@ export function MemorizeStudio({
                                       session.items.length
                                     ? "Next item"
                                     : "Finish session"}
-                                <ArrowRight
-                                  className="h-4 w-4"
-                                  aria-hidden="true"
-                                />
                               </Button>
                             </div>
                           </div>
@@ -4809,7 +4782,7 @@ export function MemorizeStudio({
                       <div className="space-y-4">
                         {!enumResult ? (
                           <>
-                            <div className="rounded-[16px] border border-border bg-surface-subtle/40 p-4 space-y-3">
+                            <div className="rounded-[12px] border border-border bg-surface-subtle/40 p-4 space-y-3">
                               <div className="flex items-center justify-between text-xs">
                                 <span className="font-medium text-foreground tabular-nums">
                                   Entered: {enumEntries.length} /{" "}
@@ -4824,7 +4797,7 @@ export function MemorizeStudio({
                                     sequenceParts.length
                                   }
                                   onClick={handleRevealOneEnumHint}
-                                  className="h-7 rounded-full px-2.5 text-xs text-brand-text hover:bg-brand-soft/60"
+                                  className="h-7 rounded-full px-2.5 text-xs text-brand-text hover:bg-surface-subtle"
                                 >
                                   <Lightbulb
                                     className="h-3.5 w-3.5"
@@ -4839,7 +4812,7 @@ export function MemorizeStudio({
                                   {enumRevealedHints.map((hintText) => (
                                     <span
                                       key={hintText}
-                                      className="inline-flex items-center rounded-full border border-brand/30 bg-brand-soft/50 px-2.5 py-0.5 text-xs text-brand-text"
+                                      className="inline-flex items-center rounded-full border border-border px-2.5 py-0.5 text-xs text-brand-text"
                                     >
                                       Hint: {hintText}
                                     </span>
@@ -4939,9 +4912,9 @@ export function MemorizeStudio({
                           </>
                         ) : (
                           <div ref={sequenceResultRef} className="space-y-4">
-                            <div className="space-y-3 rounded-[16px] border border-border bg-surface-subtle/45 p-4">
+                            <div className="space-y-3 rounded-[12px] border border-border bg-surface-subtle/45 p-4">
                               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                                <span className="font-semibold text-foreground tabular-nums">
+                                <span className="font-medium text-foreground tabular-nums">
                                   Recalled {enumResult.matchedCount} of{" "}
                                   {enumResult.totalCount} items (
                                   {enumResult.accuracy}%)
@@ -4960,10 +4933,10 @@ export function MemorizeStudio({
                                     className={cn(
                                       "flex items-center justify-between gap-2 rounded-[12px] border px-3 py-2 text-sm",
                                       entry.status === "matched"
-                                        ? "border-success/45 bg-success-soft/45 text-foreground"
+                                        ? "border-success/45 text-foreground"
                                         : entry.status === "duplicate"
-                                          ? "border-highlight/45 bg-highlight-soft/45 text-foreground"
-                                          : "border-destructive/45 bg-destructive-soft/45 text-foreground"
+                                          ? "border-highlight/45 text-foreground"
+                                          : "border-destructive/45 text-foreground"
                                     )}
                                   >
                                     <span className="min-w-0 flex-1 break-words">
@@ -4971,7 +4944,7 @@ export function MemorizeStudio({
                                     </span>
                                     <span
                                       className={cn(
-                                        "shrink-0 text-[11px] font-medium",
+                                        "shrink-0 text-xs font-medium",
                                         entry.status === "matched"
                                           ? "text-success-text"
                                           : entry.status === "duplicate"
@@ -4991,7 +4964,7 @@ export function MemorizeStudio({
 
                               {enumResult.missingItems.length > 0 ? (
                                 <div className="space-y-1.5 border-t border-border/75 pt-3">
-                                  <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-subtle-foreground">
+                                  <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
                                     Missed items (
                                     {enumResult.missingItems.length})
                                   </p>
@@ -4999,7 +4972,7 @@ export function MemorizeStudio({
                                     {enumResult.missingItems.map((missed) => (
                                       <li
                                         key={missed}
-                                        className="rounded-[10px] border border-dashed border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground"
+                                        className="rounded-[12px] border border-dashed border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground"
                                       >
                                         {missed}
                                       </li>
@@ -5046,10 +5019,6 @@ export function MemorizeStudio({
                                       session.items.length
                                     ? "Next item"
                                     : "Finish session"}
-                                <ArrowRight
-                                  className="h-4 w-4"
-                                  aria-hidden="true"
-                                />
                               </Button>
                             </div>
                           </div>
@@ -5071,7 +5040,7 @@ export function MemorizeStudio({
                     playSound("navTap");
                     setExplanationOpen((open) => !open);
                   }}
-                  className="flex min-h-[40px] w-full items-center justify-between gap-2 rounded-[13px] border border-border/80 bg-surface-subtle/45 px-3.5 py-2 text-left text-xs font-medium text-foreground transition-colors hover:bg-surface-subtle cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex min-h-[40px] w-full items-center justify-between gap-2 rounded-[12px] border border-border/80 bg-surface-subtle/45 px-3.5 py-2 text-left text-xs font-medium text-foreground transition-colors hover:bg-surface-subtle cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span className="flex items-center gap-2">
                     <BookOpen
@@ -5080,7 +5049,7 @@ export function MemorizeStudio({
                     />
                     <span>Explanation</span>
                   </span>
-                  <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
                     <span>{explanationOpen ? "Hide" : "Show"}</span>
                     {explanationOpen ? (
                       <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
@@ -5090,7 +5059,7 @@ export function MemorizeStudio({
                   </span>
                 </button>
                 {explanationOpen ? (
-                  <div className="mt-2 rounded-[14px] border border-border/70 bg-card px-4 py-3 text-xs sm:text-[13.5px] leading-relaxed text-foreground/90 space-y-1.5">
+                  <div className="mt-2 rounded-[12px] border border-border/70 bg-card px-4 py-3 text-xs sm:text-[13.5px] leading-relaxed text-foreground/90 space-y-1.5">
                     <p className="whitespace-pre-wrap">
                       {stripExplanationSource(currentItem.explanation)}
                     </p>
@@ -5112,7 +5081,6 @@ export function MemorizeStudio({
               onClick={goToPreviousItem}
               className="rounded-full text-xs text-muted-foreground"
             >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               Previous
             </Button>
             <Button
@@ -5125,7 +5093,6 @@ export function MemorizeStudio({
               {session.currentIndex + 1 < session.items.length
                 ? "Skip to next"
                 : "End session"}
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
           </div>
         ) : null}
@@ -5150,11 +5117,11 @@ export function MemorizeStudio({
           {/* Memorization Content Scope selector */}
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-semibold uppercase tracking-[0.06em] text-subtle-foreground">
+              <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
                 Memorization content
               </p>
               {!hasItemExplanation ? (
-                <span className="text-[11px] text-subtle-foreground">
+                <span className="text-xs text-subtle-foreground">
                   No explanation on this item
                 </span>
               ) : null}
@@ -5172,15 +5139,15 @@ export function MemorizeStudio({
                     aria-pressed={active}
                     onClick={() => handleSelectContentScope(opt.id)}
                     className={cn(
-                      "flex w-full items-start justify-between gap-3 rounded-[14px] border p-3 text-left transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50",
+                      "flex w-full items-start justify-between gap-3 rounded-[12px] border p-3 text-left transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50",
                       active
-                        ? "border-brand bg-brand-soft/45"
+                        ? "border-brand"
                         : "border-border bg-card hover:bg-surface-subtle/60"
                     )}
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <p className="text-xs font-semibold text-foreground">
+                        <p className="text-xs font-medium text-foreground">
                           {opt.label}
                         </p>
                         {opt.defaultTag ? (
@@ -5189,7 +5156,7 @@ export function MemorizeStudio({
                           </span>
                         ) : null}
                       </div>
-                      <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+                      <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
                         {opt.description}
                       </p>
                     </div>
@@ -5207,7 +5174,7 @@ export function MemorizeStudio({
 
           {/* Masking strategy selector */}
           <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-[0.06em] text-subtle-foreground">
+            <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
               Word masking strategy
             </p>
             <div className="space-y-2">
@@ -5219,17 +5186,17 @@ export function MemorizeStudio({
                     type="button"
                     onClick={() => handleSelectMaskStrategy(opt.id)}
                     className={cn(
-                      "flex w-full items-start justify-between gap-3 rounded-[14px] border p-3 text-left transition-colors cursor-pointer",
+                      "flex w-full items-start justify-between gap-3 rounded-[12px] border p-3 text-left transition-colors cursor-pointer",
                       active
-                        ? "border-brand bg-brand-soft/45"
+                        ? "border-brand"
                         : "border-border bg-card hover:bg-surface-subtle/60"
                     )}
                   >
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-foreground">
+                      <p className="text-xs font-medium text-foreground">
                         {opt.label}
                       </p>
-                      <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+                      <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
                         {opt.description}
                       </p>
                     </div>
@@ -5247,15 +5214,15 @@ export function MemorizeStudio({
 
           {/* Adaptive Switches */}
           <div className="space-y-2.5">
-            <p className="text-xs font-semibold uppercase tracking-[0.06em] text-subtle-foreground">
+            <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
               Adaptive mechanics
             </p>
-            <div className="flex items-center justify-between gap-3 rounded-[14px] border border-border bg-surface-subtle/35 px-3.5 py-3">
+            <div className="flex items-center justify-between gap-3 rounded-[12px] border border-border bg-surface-subtle/35 px-3.5 py-3">
               <div className="min-w-0">
                 <p className="text-xs font-medium text-foreground">
                   Smart Shuffle
                 </p>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                <p className="mt-0.5 text-xs text-muted-foreground">
                   Vary hidden-word positions on each percentage change.
                 </p>
               </div>
@@ -5266,12 +5233,12 @@ export function MemorizeStudio({
               />
             </div>
 
-            <div className="flex items-center justify-between gap-3 rounded-[14px] border border-border bg-surface-subtle/35 px-3.5 py-3">
+            <div className="flex items-center justify-between gap-3 rounded-[12px] border border-border bg-surface-subtle/35 px-3.5 py-3">
               <div className="min-w-0">
                 <p className="text-xs font-medium text-foreground">
                   Adaptive First Letter clues
                 </p>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                <p className="mt-0.5 text-xs text-muted-foreground">
                   Automatically reduce clues as recall accuracy improves.
                 </p>
               </div>
@@ -5283,12 +5250,12 @@ export function MemorizeStudio({
             </div>
 
             {isGuided ? (
-              <div className="flex items-center justify-between gap-3 rounded-[14px] border border-border bg-surface-subtle/35 px-3.5 py-3">
+              <div className="flex items-center justify-between gap-3 rounded-[12px] border border-border bg-surface-subtle/35 px-3.5 py-3">
                 <div className="min-w-0">
                   <p className="text-xs font-medium text-foreground">
                     Guided adaptive step-back
                   </p>
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  <p className="mt-0.5 text-xs text-muted-foreground">
                     Suggest stepping back to 50% when 75% requires heavy hints.
                   </p>
                 </div>
@@ -5300,12 +5267,12 @@ export function MemorizeStudio({
               </div>
             ) : null}
 
-            <div className="flex items-center justify-between gap-3 rounded-[14px] border border-border bg-surface-subtle/35 px-3.5 py-3">
+            <div className="flex items-center justify-between gap-3 rounded-[12px] border border-border bg-surface-subtle/35 px-3.5 py-3">
               <div className="min-w-0">
                 <p className="text-xs font-medium text-foreground">
                   Smart auto-scroll
                 </p>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                <p className="mt-0.5 text-xs text-muted-foreground">
                   Bring recall results, rating controls, and next items into view.
                 </p>
               </div>
@@ -5325,14 +5292,14 @@ export function MemorizeStudio({
 
           {/* Custom Priority Keywords */}
           <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-[0.06em] text-subtle-foreground">
+            <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
               Priority keywords ({editableKeywords.length})
             </p>
             <div className="flex flex-wrap gap-1.5">
               {editableKeywords.map((kw) => (
                 <span
                   key={kw}
-                  className="inline-flex items-center gap-1 rounded-full border border-brand/30 bg-brand-soft/60 px-2.5 py-0.5 text-xs font-medium text-brand-text"
+                  className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-0.5 text-xs font-medium text-brand-text"
                 >
                   {kw}
                   <button

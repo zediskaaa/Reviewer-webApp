@@ -74,7 +74,7 @@ export function AppToaster() {
       toastOptions={{
         classNames: {
           toast:
-            "!rounded-[16px] !border !border-border !bg-card !text-foreground !shadow-md !font-sans !px-4 !py-3.5 !gap-3 !items-start",
+            "!rounded-[12px] !border !border-border-strong !bg-card !shadow-none !text-foreground !font-sans !px-4 !py-3.5 !gap-3 !items-start",
           title: "!text-sm !font-medium !leading-snug !text-foreground",
           description: "!text-xs !leading-relaxed !text-muted-foreground !mt-0.5",
           actionButton:

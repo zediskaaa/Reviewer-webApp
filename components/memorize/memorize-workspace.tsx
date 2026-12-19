@@ -3,22 +3,17 @@
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import {
-  ArrowRight,
   Clock,
   EyeOff,
   Keyboard,
   ListOrdered,
   Play,
   Plus,
-  Sparkles,
   Trash2,
   Type,
   X,
 } from "lucide-react";
-import {
-  MemorizeIcon,
-  SearchIcon,
-} from "@/components/icons/folion-icons";
+import { SearchIcon } from "@/components/icons/folion-icons";
 import { useCatalog } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
 import { loadReviewerContent } from "@/lib/cache/repository";
@@ -46,7 +41,7 @@ import {
 import { MemorizeStudio } from "@/components/memorize/memorize-studio";
 import { AdaptiveSheet } from "@/components/ui/adaptive-sheet";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FeatureCard, LineArt } from "@/components/ui/spotlight";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import {
@@ -545,7 +540,7 @@ export function MemorizeWorkspace() {
   }
 
   return (
-    <div className={cn("mx-auto w-full max-w-4xl", PAGE_STACK_CLASS)}>
+    <div className={cn("mx-auto w-full", PAGE_STACK_CLASS)}>
       {/* Minimal Header + Single Primary CTA */}
       <PageHeader
         title="Memorize"
@@ -566,7 +561,7 @@ export function MemorizeWorkspace() {
 
       {/* Unfinished Session Resume Banner */}
       {activeSession ? (
-        <div className="relative rounded-[20px] border border-brand/30 bg-brand-soft/50 p-4 sm:p-5">
+        <div className="folio-hero relative overflow-hidden rounded-[24px] p-7 sm:p-9">
           <Button
             type="button"
             variant="ghost"
@@ -574,19 +569,20 @@ export function MemorizeWorkspace() {
             aria-label="Discard active session"
             title="Discard session"
             onClick={() => handleUpdateSession(null)}
-            className="absolute right-2.5 top-2.5 h-8 w-8 rounded-full text-muted-foreground hover:bg-card/60 hover:text-foreground sm:right-3 sm:top-3"
+            className="absolute right-4 top-4 z-10 h-11 w-11 rounded-full text-foreground"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </Button>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
-            <div className="min-w-0 flex-1 space-y-1 pr-9 sm:pr-0">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-brand-text">
+          <LineArt name="quill" className="-right-12 -top-14 h-64 w-64 sm:h-80 sm:w-80" />
+          <div className="relative flex flex-col gap-7">
+            <div className="min-w-0 space-y-3">
+              <p className="folio-label mb-16 pr-12">
                 Active session
               </p>
-              <p className="truncate text-base font-semibold text-foreground sm:pr-8">
+              <p className="line-clamp-2 break-words pb-1 text-foreground font-sans text-[28px] sm:text-[36px] font-semibold leading-[1.2] tracking-[-0.02em]">
                 {activeSession.sourceLabel}
               </p>
-              <p className="text-xs text-muted-foreground tabular-nums">
+              <p className="text-[15px] text-muted-foreground tabular-nums">
                 Item {activeSession.currentIndex + 1} of{" "}
                 {activeSession.items.length} ·{" "}
                 {activeSession.completedItemIds.length} practiced
@@ -600,12 +596,11 @@ export function MemorizeWorkspace() {
                   : ""}
               </p>
             </div>
-            <div className="flex shrink-0 justify-end sm:pt-7">
+            <div>
               <Button
                 type="button"
-                size="sm"
                 onClick={() => void handleResumeActiveSession()}
-                className="min-h-[38px] rounded-full px-4 sm:min-h-0"
+                className="w-full sm:w-auto"
               >
                 <Play className="h-3.5 w-3.5" aria-hidden="true" />
                 Resume
@@ -624,25 +619,18 @@ export function MemorizeWorkspace() {
         return (
           <section
             aria-label="Memorize progress summary"
-            className="relative overflow-hidden rounded-[20px] border border-border bg-card p-4 sm:p-5 tabular-nums"
+            className="border-y border-border py-7 tabular-nums"
           >
-            {hasDue ? (
-              <span
-                className="pointer-events-none absolute -right-12 -top-16 h-44 w-44 rounded-full bg-brand/15 blur-3xl"
-                aria-hidden="true"
-              />
-            ) : null}
-
             <div className="relative flex items-end justify-between gap-4">
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                <p className="folio-label">
                   Due today
                 </p>
                 <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                   <span
                     className={cn(
-                      "text-[38px] sm:text-[44px] font-semibold leading-none tracking-tight",
-                      hasDue ? "text-foreground" : "text-subtle-foreground"
+                      "font-editorial text-[56px] leading-none tracking-[-0.02em] sm:text-[64px]",
+                      hasDue ? "text-brand-text" : "text-muted-foreground"
                     )}
                   >
                     {stats.due}
@@ -656,12 +644,12 @@ export function MemorizeWorkspace() {
               </div>
 
               <div className="shrink-0 text-right">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                <p className="folio-label">
                   Mastery
                 </p>
-                <p className="mt-1.5 text-xl sm:text-2xl font-semibold leading-none tracking-tight text-foreground">
+                <p className="mt-1.5 font-editorial text-[36px] leading-none text-foreground sm:text-[44px]">
                   {masteryPct}
-                  <span className="text-[0.6em] font-medium text-muted-foreground">
+                  <span className="text-[0.6em] text-muted-foreground">
                     %
                   </span>
                 </p>
@@ -669,7 +657,7 @@ export function MemorizeWorkspace() {
             </div>
 
             <div
-              className="relative mt-4 flex h-2 w-full gap-[3px] overflow-hidden rounded-full bg-border/50"
+              className="relative mt-6 flex h-0.5 w-full gap-[3px] overflow-hidden rounded-full bg-border"
               role="img"
               aria-label={`${stats.mastered} mastered, ${stats.learning} learning`}
             >
@@ -687,25 +675,25 @@ export function MemorizeWorkspace() {
               ) : null}
             </div>
 
-            <div className="relative mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-muted-foreground">
+            <div className="relative mt-4 flex flex-wrap items-center gap-x-6 gap-y-1.5 text-sm text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full bg-success" aria-hidden="true" />
                 Mastered
-                <strong className="font-semibold text-foreground">
+                <strong className="font-medium text-foreground">
                   {stats.mastered}
                 </strong>
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full bg-highlight" aria-hidden="true" />
                 Learning
-                <strong className="font-semibold text-foreground">
+                <strong className="font-medium text-foreground">
                   {stats.learning}
                 </strong>
               </span>
             </div>
 
             {hasDue || stats.difficult > 0 ? (
-              <div className="relative mt-4 flex gap-2 border-t border-border pt-4">
+              <div className="relative mt-6 flex gap-2.5">
                 {hasDue ? (
                   <Button
                     type="button"
@@ -715,7 +703,7 @@ export function MemorizeWorkspace() {
                       setConfigPreset({ strategy: "due" });
                       setConfigOpen(true);
                     }}
-                    className="min-h-[40px] flex-1 rounded-full sm:flex-none sm:px-5"
+                    className="min-h-[44px] flex-1 rounded-full sm:flex-none sm:px-5"
                   >
                     <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                     Review now
@@ -730,10 +718,10 @@ export function MemorizeWorkspace() {
                       setConfigPreset({ strategy: "difficult" });
                       setConfigOpen(true);
                     }}
-                    className="min-h-[40px] flex-1 rounded-full sm:flex-none sm:px-5"
+                    className="min-h-[44px] flex-1 rounded-full sm:flex-none sm:px-5"
                   >
                     Practice difficult
-                    <span className="rounded-full bg-highlight-soft px-1.5 py-0.5 text-[10.5px] font-semibold leading-none text-highlight-text tabular-nums">
+                    <span className="text-highlight-text tabular-nums">
                       {stats.difficult}
                     </span>
                   </Button>
@@ -745,11 +733,14 @@ export function MemorizeWorkspace() {
       })()}
 
       {/* Continue Learning (Max 3 Preview + View All Sheet) */}
-      <Card>
-        <CardHeader className="flex-row items-center justify-between gap-2 space-y-0 pb-3">
-          <CardTitle className="text-base sm:text-lg font-semibold">
+      <section aria-labelledby="continue-learning-title">
+        <div className="flex items-center justify-between gap-3 border-b border-border pb-4">
+          <h2
+            id="continue-learning-title"
+            className="font-editorial text-[28px] leading-[1.1] text-foreground sm:text-[36px]"
+          >
             Continue learning
-          </CardTitle>
+          </h2>
           {progressRecords.length > 0 || study.memorizeCustomItems.length > 0 ? (
             <Button
               type="button"
@@ -763,22 +754,17 @@ export function MemorizeWorkspace() {
               className="text-xs text-muted-foreground hover:text-foreground"
             >
               View all ({progressRecords.length})
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
           ) : null}
-        </CardHeader>
+        </div>
 
-        <CardContent>
+        <div>
           {continuePreview.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-[16px] border border-dashed border-border px-5 py-8 text-center">
-              <MemorizeIcon
-                className="mb-2.5 h-8 w-8 text-brand-text"
-                aria-hidden="true"
-              />
-              <p className="text-sm font-medium text-foreground">
+            <div className="py-8">
+              <p className="font-editorial text-2xl text-foreground">
                 No memorization history yet
               </p>
-              <p className="mt-1 max-w-sm text-xs text-muted-foreground">
+              <p className="mt-2 max-w-[52ch] text-sm leading-relaxed text-muted-foreground">
                 Highlight any passage in a reviewer and tap{" "}
                 <strong className="font-medium text-foreground">
                   Memorize
@@ -787,7 +773,7 @@ export function MemorizeWorkspace() {
               </p>
             </div>
           ) : (
-            <ul className="space-y-2.5">
+            <ul className="divide-y divide-border">
               {continuePreview.map((rec) => {
                 const pct = computeMemorizeProgressPercent(rec);
                 const due = isMemorizeItemDue(rec);
@@ -798,14 +784,14 @@ export function MemorizeWorkspace() {
                       type="button"
                       disabled={Boolean(openingItemId)}
                       onClick={() => void handleLaunchTrackedRecord(rec)}
-                      className="group flex w-full flex-col gap-2 rounded-[16px] border border-border bg-surface-subtle/40 p-3.5 text-left transition-colors hover:border-border-strong hover:bg-surface-subtle/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer disabled:opacity-60"
+                      className="group flex w-full flex-col gap-3 py-5 text-left transition-colors duration-200 hover:bg-surface-subtle/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-medium text-foreground group-hover:text-brand-text transition-colors">
+                          <p className="truncate text-foreground font-sans text-[17px] font-medium leading-[1.4] tracking-[-0.005em]">
                             {rec.title}
                           </p>
-                          <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                          <p className="mt-1 truncate text-sm text-muted-foreground">
                             {rec.sourceLabel || "Memorize material"} ·{" "}
                             {formatNextReviewLabel(rec.nextReviewAt)}
                           </p>
@@ -835,7 +821,7 @@ export function MemorizeWorkspace() {
                       <div className="flex items-center gap-3">
                         <div
                           aria-hidden="true"
-                          className="h-1.5 flex-1 overflow-hidden rounded-full bg-border/80"
+                          className="h-0.5 flex-1 overflow-hidden rounded-full bg-border"
                         >
                           <div
                             className={cn(
@@ -847,7 +833,7 @@ export function MemorizeWorkspace() {
                             style={{ width: `${pct}%` }}
                           />
                         </div>
-                        <span className="text-[11px] font-medium text-muted-foreground tabular-nums">
+                        <span className="text-xs font-medium text-muted-foreground tabular-nums">
                           {pct}%
                         </span>
                       </div>
@@ -857,48 +843,31 @@ export function MemorizeWorkspace() {
               })}
             </ul>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
       {/* Memorization Modes */}
-      <section aria-label="Memorization modes" className="space-y-3">
+      <section aria-label="Memorization modes" className="space-y-5 pt-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-foreground">
+          <h2 className="font-editorial text-[28px] sm:text-[36px] font-normal leading-[1.08] tracking-[-0.015em] text-foreground">
             Memorization modes
           </h2>
         </div>
 
-        {/* Guided Flow Highlight Card */}
-        <button
-          type="button"
-          onClick={() => {
-            setConfigPreset({ preferredMode: "guided" });
-            setConfigOpen(true);
-          }}
-          className="group flex w-full items-center justify-between gap-4 rounded-[20px] border border-brand/30 bg-brand-soft/35 p-4 text-left transition-colors hover:border-brand/55 hover:bg-brand-soft/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
-        >
-          <div className="flex items-start gap-3.5 min-w-0">
-            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-text">
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-foreground">
-                Guided learning flow
-              </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Study → Progressive hiding → First letter → Independent recall →
-                Spaced review
-              </p>
-            </div>
-          </div>
-          <ArrowRight
-            className="h-4 w-4 shrink-0 text-brand-text transition-transform group-hover:translate-x-0.5"
-            aria-hidden="true"
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.35fr_1fr] lg:gap-12">
+          {/* Guided flow leads; the single-mode drills follow as a plain list */}
+          <FeatureCard
+            title="Guided learning flow"
+            description="Study → Progressive hiding → First letter → Independent recall → Spaced review"
+            art="quill"
+            onClick={() => {
+              setConfigPreset({ preferredMode: "guided" });
+              setConfigOpen(true);
+            }}
+            className="min-h-[260px]"
           />
-        </button>
 
-        {/* 2x2 Mode Cards */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="divide-y divide-border border-y border-border">
           {MODE_CARDS.map((card) => {
             const Icon = card.icon;
             return (
@@ -909,29 +878,26 @@ export function MemorizeWorkspace() {
                   setConfigPreset({ preferredMode: card.id });
                   setConfigOpen(true);
                 }}
-                className="group flex items-start justify-between gap-3 rounded-[18px] border border-border bg-card p-4 text-left transition-colors hover:border-border-strong hover:bg-surface-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+                className="group flex w-full cursor-pointer items-center justify-between gap-4 py-4 text-left transition-colors duration-200 hover:bg-surface-subtle/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 <div className="flex items-start gap-3 min-w-0">
                   <Icon
-                    className="mt-0.5 h-5 w-5 shrink-0 text-brand-text"
+                    className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground"
                     aria-hidden="true"
                   />
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-foreground">
+                    <p className="text-[15px] font-medium text-foreground">
                       {card.title}
                     </p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
+                    <p className="mt-0.5 text-sm text-muted-foreground">
                       {card.description}
                     </p>
                   </div>
                 </div>
-                <ArrowRight
-                  className="mt-0.5 h-4 w-4 shrink-0 text-subtle-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
-                  aria-hidden="true"
-                />
               </button>
             );
           })}
+          </div>
         </div>
       </section>
 
@@ -1001,7 +967,7 @@ export function MemorizeWorkspace() {
                   className={cn(
                     "rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer",
                     libraryFilter === tab.id
-                      ? "border-brand bg-brand-soft text-brand-text"
+                      ? "border-brand text-brand-text"
                       : "border-border text-muted-foreground hover:text-foreground"
                   )}
                 >
@@ -1032,11 +998,11 @@ export function MemorizeWorkspace() {
               </Button>
             </div>
           ) : (
-            <ul className="space-y-2">
+            <ul className="divide-y divide-border border-y border-border">
               {filteredCustomItems.map((item) => (
                 <li
                   key={item.id}
-                  className="flex items-start justify-between gap-3 rounded-[14px] border border-border bg-card p-3.5"
+                  className="flex items-start justify-between gap-3 py-4"
                 >
                   <button
                     type="button"
@@ -1056,7 +1022,7 @@ export function MemorizeWorkspace() {
                     size="iconSm"
                     aria-label={`Delete ${item.title}`}
                     onClick={() => handleDeleteCustom(item.id, item.title)}
-                    className="h-8 w-8 shrink-0 rounded-full text-destructive-text hover:bg-destructive-soft"
+                    className="h-8 w-8 shrink-0 rounded-full text-destructive-text hover:bg-surface-subtle"
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   </Button>
@@ -1069,7 +1035,7 @@ export function MemorizeWorkspace() {
             No items match this filter yet.
           </p>
         ) : (
-          <ul className="space-y-2">
+          <ul className="divide-y divide-border border-y border-border">
             {filteredSheetRecords.map((rec) => {
               const due = isMemorizeItemDue(rec);
               return (
@@ -1078,7 +1044,7 @@ export function MemorizeWorkspace() {
                     type="button"
                     disabled={Boolean(openingItemId)}
                     onClick={() => void handleLaunchTrackedRecord(rec)}
-                    className="flex w-full items-start justify-between gap-3 rounded-[14px] border border-border bg-card p-3.5 text-left transition-colors hover:border-border-strong hover:bg-surface-subtle/60 cursor-pointer"
+                    className="flex w-full cursor-pointer items-start justify-between gap-3 py-4 text-left transition-colors duration-200 hover:bg-surface-subtle/60"
                   >
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex items-center gap-2">
@@ -1098,7 +1064,7 @@ export function MemorizeWorkspace() {
                         {rec.attempts === 1 ? "attempt" : "attempts"} ·{" "}
                         {rec.totalHintsUsed} hints
                       </p>
-                      <p className="text-[11px] text-subtle-foreground">
+                      <p className="text-xs text-subtle-foreground">
                         {rec.lastReviewedAt
                           ? `Reviewed ${formatRelativeDate(new Date(rec.lastReviewedAt).toISOString())}`
                           : "Not reviewed yet"}{" "}

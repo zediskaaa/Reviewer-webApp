@@ -251,14 +251,14 @@ export function SubjectColorField({
           type="button"
           disabled={disabled}
           onClick={openModal}
-          className="flex min-h-[44px] w-full min-w-0 flex-1 items-center justify-between gap-2.5 rounded-[14px] border border-border bg-card px-3.5 py-2 text-left transition-colors hover:border-border-strong hover:bg-surface-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer disabled:pointer-events-none disabled:opacity-60"
+          className="flex min-h-[44px] w-full min-w-0 flex-1 items-center justify-between gap-2.5 rounded-[12px] border border-border bg-card px-3.5 py-2 text-left transition-colors hover:border-border-strong hover:bg-surface-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer disabled:pointer-events-none disabled:opacity-60"
         >
           <span className="flex min-w-0 items-center gap-2.5">
             {normalizedValue ? (
               <span
                 aria-hidden="true"
                 style={{ backgroundColor: normalizedValue }}
-                className="h-5 w-5 shrink-0 rounded-full border border-black/15 shadow-xs dark:border-white/20"
+                className="h-5 w-5 shrink-0 rounded-full border border-black/15 dark:border-white/20"
               />
             ) : (
               <span
@@ -297,7 +297,7 @@ export function SubjectColorField({
             aria-label="Remove subject color"
             title="Reset to default color"
             onClick={() => onChange(null)}
-            className="h-[44px] w-[44px] shrink-0 rounded-[14px] text-muted-foreground hover:text-foreground"
+            className="h-[44px] w-[44px] shrink-0 rounded-[12px] text-muted-foreground hover:text-foreground"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </Button>
@@ -323,7 +323,7 @@ export function SubjectColorField({
             {/* Compact Live Card Preview */}
             <div
               style={draftSurfaceStyle}
-              className="relative min-w-0 w-full overflow-hidden rounded-[15px] border border-border bg-card px-3.5 py-3 transition-colors duration-150"
+              className="relative min-w-0 w-full overflow-hidden rounded-[12px] border border-border bg-card px-3.5 py-3 transition-colors duration-150"
             >
               <div className="flex min-w-0 items-center gap-2.5">
                 <SubjectsIcon
@@ -335,10 +335,10 @@ export function SubjectColorField({
                   aria-hidden="true"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-foreground">
+                  <p className="truncate text-sm font-medium text-foreground">
                     {previewTitle?.trim() || "Subject preview"}
                   </p>
-                  <p className="truncate text-[11px] text-muted-foreground">
+                  <p className="truncate text-xs text-muted-foreground">
                     {draftColor
                       ? draftPreset
                         ? `${draftLabel} · ${draftColor}`
@@ -348,7 +348,7 @@ export function SubjectColorField({
                 </div>
               </div>
               {hasCoverImage && draftColor ? (
-                <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
+                <p className="mt-1.5 text-xs leading-snug text-muted-foreground">
                   Cover photo is active — color accents the subject overview
                   indicator.
                 </p>
@@ -372,7 +372,7 @@ export function SubjectColorField({
                 onPointerCancel={handleSvPointerEnd}
                 onKeyDown={handleSvKeyDown}
                 style={{ backgroundColor: `hsl(${hsv.h}, 100%, 50%)` }}
-                className="relative h-[160px] sm:h-[176px] w-full overflow-hidden rounded-[16px] ring-1 ring-inset ring-black/10 dark:ring-white/15 select-none touch-none cursor-crosshair focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+                className="relative h-[160px] sm:h-[176px] w-full overflow-hidden rounded-[12px] ring-1 ring-inset ring-black/10 dark:ring-white/15 select-none touch-none cursor-crosshair focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
               >
                 <div
                   aria-hidden="true"
@@ -398,7 +398,7 @@ export function SubjectColorField({
                     backgroundColor: activeCanvasColor,
                   }}
                   className={cn(
-                    "pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 h-5 w-5 rounded-full border-[2.5px] border-white shadow-[0_1px_6px_rgba(0,0,0,0.45)] transition-transform duration-100",
+                    "pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 h-5 w-5 rounded-full border-[2.5px] border-white transition-transform duration-100",
                     draggingSv && "scale-125"
                   )}
                 />
@@ -429,7 +429,7 @@ export function SubjectColorField({
                     backgroundColor: `hsl(${hsv.h}, 100%, 50%)`,
                   }}
                   className={cn(
-                    "pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 h-5 w-5 rounded-full border-[2.5px] border-white shadow-[0_1px_5px_rgba(0,0,0,0.4)] transition-transform duration-100",
+                    "pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 h-5 w-5 rounded-full border-[2.5px] border-white transition-transform duration-100",
                     draggingHue && "scale-115"
                   )}
                 />
@@ -445,7 +445,7 @@ export function SubjectColorField({
                     draftColor ? { backgroundColor: draftColor } : undefined
                   }
                   className={cn(
-                    "h-10 w-10 shrink-0 rounded-[12px] border shadow-2xs transition-colors",
+                    "h-10 w-10 shrink-0 rounded-[12px] border transition-colors",
                     draftColor
                       ? "border-black/10 dark:border-white/15"
                       : "border-dashed border-border-strong bg-surface-subtle/60"
@@ -474,7 +474,7 @@ export function SubjectColorField({
                 ) : null}
               </div>
               {hexInvalid ? (
-                <p className="text-[11px] text-destructive-text">
+                <p className="text-xs text-destructive-text">
                   Enter a valid 3- or 6-digit hex code (e.g., #5B3FD6).
                 </p>
               ) : null}
@@ -482,7 +482,7 @@ export function SubjectColorField({
 
             {/* Compact Quick Swatches */}
             <div className="min-w-0 w-full space-y-2">
-              <p className="text-[11px] font-medium text-subtle-foreground">
+              <p className="text-xs font-medium text-subtle-foreground">
                 Quick accents
               </p>
               <div
@@ -509,8 +509,8 @@ export function SubjectColorField({
                     >
                       {selected ? (
                         <Check
-                          className="h-3.5 w-3.5 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]"
-                          strokeWidth={2.75}
+                          className="h-3.5 w-3.5 text-white"
+                          strokeWidth={1.5}
                           aria-hidden="true"
                         />
                       ) : null}

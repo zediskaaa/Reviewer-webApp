@@ -49,7 +49,7 @@
 ## Tech Stack
 
 - **Framework**: Next.js 16.5 (App Router, `proxy.ts`, Turbopack) + React 19.3 + Strict TypeScript 5.8
-- **Styling & UI**: Tailwind CSS v4 + customized shadcn/ui (Radix UI primitives) + Lucide React + DM Sans, Manrope & Instrument Serif (`next/font`)
+- **Styling & UI**: Tailwind CSS v4 + customized shadcn/ui (Radix UI primitives) + Lucide React + Inter & Instrument Serif (`next/font`)
 - **Rich-Text Editor**: Open-source Tiptap v3 with contextual responsive toolbars, Cloze deletion, tables, callouts, checklists, and SVG Image Occlusion
 - **Database & Auth**: Supabase PostgreSQL + Supabase Auth (`@supabase/ssr`)
 - **Object Storage**: Cloudflare R2 + AWS SDK v3 (`@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner`)

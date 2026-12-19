@@ -77,7 +77,7 @@ export function SoundMuteToggle({
           "relative rounded-full transition-[color,background-color,transform] duration-150 active:scale-95",
           isMuted
             ? "text-subtle-foreground hover:bg-surface-subtle hover:text-muted-foreground"
-            : "text-brand-text hover:bg-brand-soft/75 hover:text-brand-text",
+            : "text-brand-text hover:bg-surface-subtle hover:text-brand-text",
           className
         )}
       >

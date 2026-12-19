@@ -1,27 +1,16 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import {
-  ArrowRight,
-  Lock,
-} from "lucide-react";
-import {
-  ErrorIcon,
-  KeyIcon,
-  SuccessIcon,
-  UnsavedIcon,
-  UsersIcon,
-} from "@/components/icons/folion-icons";
+import { KeyIcon } from "@/components/icons/folion-icons";
 import { getAdminUserStats } from "@/lib/supabase/admin-users";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
-  CARD_GRID_GAP_CLASS,
   PAGE_STACK_CLASS,
   PageHeader,
   PRIMARY_ACTION_BUTTON_CLASS,
 } from "@/components/layout/page-header";
-import { cn } from "@/lib/utils";
+import { FeatureCard } from "@/components/ui/spotlight";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +29,6 @@ export default async function AdminOverviewPage() {
           <Button asChild className={PRIMARY_ACTION_BUTTON_CLASS}>
             <Link href="/admin/users" prefetch={false}>
               Manage users
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </Button>
         }
@@ -55,7 +43,7 @@ export default async function AdminOverviewPage() {
             />
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-semibold text-foreground">
+                <h2 className="font-editorial text-[28px] sm:text-[36px] font-normal leading-[1.08] tracking-[-0.015em] text-foreground">
                   Server Admin Secret Key Required
                 </h2>
                 <Badge variant="highlight">Setup required</Badge>
@@ -86,101 +74,42 @@ export default async function AdminOverviewPage() {
           </CardContent>
         </Card>
       ) : (
-        <div className={cn("grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4", CARD_GRID_GAP_CLASS)}>
-          {[
-            {
-              label: "Total registered",
-              value: result.stats.totalUsers,
-              meta: "All Supabase Auth accounts",
-              icon: UsersIcon,
-              tone: "text-brand-text",
-            },
-            {
-              label: "Active accounts",
-              value: result.stats.activeUsers,
-              meta: "Verified and active",
-              icon: SuccessIcon,
-              tone: "text-success-text",
-            },
-            {
-              label: "Unverified",
-              value: result.stats.unverifiedUsers,
-              meta: "Awaiting email verification",
-              icon: UnsavedIcon,
-              tone: "text-highlight-text",
-            },
-            {
-              label: "Suspended",
-              value: result.stats.suspendedUsers,
-              meta: "Access blocked immediately",
-              icon: ErrorIcon,
-              tone: "text-destructive-text",
-            },
-          ].map((stat) => {
-            const Icon = stat.icon;
-            return (
-              <Card key={stat.label}>
-                <CardContent className="flex items-start justify-between p-6">
-                  <div>
-                    <p className="text-sm font-medium text-muted-foreground">
-                      {stat.label}
-                    </p>
-                    <p className="mt-2.5 text-[34px] font-semibold leading-none tabular-nums text-foreground">
-                      {stat.value}
-                    </p>
-                    <p className="mt-2 text-xs text-subtle-foreground">
-                      {stat.meta}
-                    </p>
-                  </div>
-                  <Icon
-                    className={`h-7 w-7 shrink-0 ${stat.tone}`}
-                    aria-hidden="true"
-                  />
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
+        <p className="max-w-[24ch] font-editorial text-[34px] font-normal leading-[1.12] tracking-[-0.015em] text-muted-foreground sm:max-w-[30ch] sm:text-[44px]">
+          There are{" "}
+          <Link href="/admin/users" prefetch={false} className="folio-link text-brand-text">
+            {result.stats.totalUsers} registered{" "}
+            {result.stats.totalUsers === 1 ? "account" : "accounts"}
+          </Link>
+          :{" "}
+          <span className="text-foreground">{result.stats.activeUsers} active</span>,{" "}
+          <span className="text-foreground">
+            {result.stats.unverifiedUsers} unverified
+          </span>{" "}
+          and{" "}
+          <span className="text-foreground">
+            {result.stats.suspendedUsers} suspended
+          </span>
+          . <em>All accounted for.</em>
+        </p>
       )}
 
-      <div className={cn("grid grid-cols-1 md:grid-cols-2", CARD_GRID_GAP_CLASS)}>
-        <Card className="flex flex-col justify-between">
-          <CardHeader>
-            <div className="mb-2 flex items-center justify-between">
-              <Badge variant="brand">User Management</Badge>
-              <UsersIcon className="h-4 w-4 text-subtle-foreground" aria-hidden="true" />
-            </div>
-            <CardTitle className="text-lg font-semibold">
-              Search and Manage Accounts
-            </CardTitle>
-            <p className="text-sm text-muted-foreground">
-              Search by email, inspect status, suspend/reactivate, or delete accounts.
-            </p>
-          </CardHeader>
-          <CardContent>
-            <Button asChild variant="outline" className="w-full justify-between">
-              <Link href="/admin/users" prefetch={false}>
-                Open user directory
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            </Button>
-          </CardContent>
-        </Card>
-
-        <Card className="flex flex-col justify-between">
-          <CardHeader>
-            <div className="mb-2 flex items-center justify-between">
-              <Badge variant="outline">Privacy Boundary</Badge>
-              <Lock className="h-4 w-4 text-subtle-foreground" aria-hidden="true" />
-            </div>
-            <CardTitle className="text-lg font-semibold">
-              Private Study Material Isolation
-            </CardTitle>
-            <p className="text-sm text-muted-foreground">
-              Admins manage account lifecycle only. User study data stays strictly private under Row Level Security.
-            </p>
-          </CardHeader>
-        </Card>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-[1.35fr_1fr]">
+        <FeatureCard
+          title="User directory"
+          description="Search by email, inspect status, suspend or reactivate, and delete accounts."
+          href="/admin/users"
+          art="cards"
+        />
+        <section className="flex min-h-[220px] flex-col justify-end border-t border-border pt-7 md:pl-7">
+          <p className="folio-label">Privacy boundary</p>
+          <h2 className="mt-3 font-editorial text-[28px] font-normal leading-[1.08] tracking-[-0.015em] text-foreground">
+            Study material stays private
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            Admins manage the account lifecycle only. Study data stays strictly
+            private under Row Level Security.
+          </p>
+        </section>
       </div>
     </div>
   );

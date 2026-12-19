@@ -101,7 +101,7 @@ export function ReviewerRepairSheet({
       }
     >
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-brand/25 bg-brand-soft/35 px-3.5 py-2.5 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-border px-3.5 py-2.5 text-xs">
           <div className="flex items-center gap-2 text-foreground">
             <Sparkles
               className="h-4 w-4 shrink-0 text-brand-text"
@@ -146,7 +146,7 @@ export function ReviewerRepairSheet({
               <li
                 key={change.id}
                 className={cn(
-                  "rounded-[16px] border p-3.5 transition-colors",
+                  "rounded-[12px] border p-3.5 transition-colors",
                   checked
                     ? "border-brand/45 bg-card"
                     : "border-border bg-surface-subtle/40 opacity-75"
@@ -173,7 +173,7 @@ export function ReviewerRepairSheet({
 
                   <div className="min-w-0 flex-1 space-y-2">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <p className="text-xs font-semibold text-foreground break-words">
+                      <p className="text-xs font-medium text-foreground break-words">
                         {change.sectionHeading}
                       </p>
                       {change.ambiguous ? (
@@ -201,18 +201,18 @@ export function ReviewerRepairSheet({
 
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <div className="rounded-[12px] border border-border bg-surface-subtle/60 p-2.5">
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-subtle-foreground">
+                        <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
                           Before
                         </p>
-                        <pre className="mt-1 whitespace-pre-wrap break-words font-sans text-[11px] leading-relaxed text-muted-foreground">
+                        <pre className="mt-1 whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-muted-foreground">
                           {change.before}
                         </pre>
                       </div>
-                      <div className="rounded-[12px] border border-success/30 bg-success-soft/40 p-2.5">
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-success-text">
+                      <div className="rounded-[12px] border border-success/40 p-2.5">
+                        <p className="text-xs font-medium uppercase tracking-[0.16em] text-success-text">
                           After
                         </p>
-                        <pre className="mt-1 whitespace-pre-wrap break-words font-sans text-[11px] leading-relaxed text-foreground">
+                        <pre className="mt-1 whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-foreground">
                           {change.after}
                         </pre>
                       </div>

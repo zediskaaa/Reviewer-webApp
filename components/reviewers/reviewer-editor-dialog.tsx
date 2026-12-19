@@ -558,7 +558,7 @@ function ReviewerEditorDialogInner({
           style={computeAdaptiveEditorDialogStyle(viewport, isCompactWriting)}
           className={cn(
             isCompactWriting
-              ? "left-0 sm:left-1/2 top-0 flex flex-col w-full sm:w-[calc(100%-2rem)] max-w-none sm:max-w-3xl translate-x-0 sm:-translate-x-1/2 translate-y-0 gap-0 rounded-none sm:rounded-[20px] border-0 sm:border p-0 overflow-hidden"
+              ? "left-0 sm:left-1/2 top-0 flex flex-col w-full sm:w-[calc(100%-2rem)] max-w-none sm:max-w-3xl translate-x-0 sm:-translate-x-1/2 translate-y-0 gap-0 rounded-none sm:rounded-[24px] border-0 sm:border p-0 overflow-hidden"
               : cn(
                   "transition-[max-width] duration-200 max-h-[92dvh] overflow-y-auto overflow-x-hidden",
                   focusMode ? "max-w-[96vw] sm:max-w-[1180px]" : "max-w-4xl"
@@ -615,7 +615,7 @@ function ReviewerEditorDialogInner({
                       activeEditorCtx?.markChromeInteraction(450);
                     }}
                     onClick={commitNotesSession}
-                    className="shrink-0 h-8 rounded-full px-3 text-xs font-semibold"
+                    className="shrink-0 h-8 rounded-full px-3 text-xs font-medium"
                   >
                     <Check className="h-3.5 w-3.5" aria-hidden="true" />
                     Done
@@ -675,7 +675,7 @@ function ReviewerEditorDialogInner({
                 <Skeleton className="h-10 rounded-[12px]" />
               </div>
               <Skeleton className="h-9 w-44 rounded-full" />
-              <Skeleton className="h-72 w-full rounded-[16px]" />
+              <Skeleton className="h-72 w-full rounded-[12px]" />
             </div>
           ) : (
             <form
@@ -701,7 +701,7 @@ function ReviewerEditorDialogInner({
                   ref={errorAlertRef}
                   role="alert"
                   className={cn(
-                    "scroll-mt-20 rounded-[12px] border border-destructive/30 bg-destructive-soft px-3.5 py-2.5 text-sm text-destructive-text",
+                    "scroll-mt-20 rounded-[12px] border border-destructive/40 px-3.5 py-2.5 text-sm text-destructive-text",
                     isCompactWriting && "mx-3 mt-2 shrink-0 py-2 text-xs"
                   )}
                 >
@@ -866,7 +866,7 @@ function ReviewerEditorDialogInner({
                 </TabsContent>
 
                 <TabsContent value="preview" className="mt-2">
-                  <div className="max-h-[460px] overflow-y-auto rounded-2xl border border-border bg-surface-subtle/50 p-4 sm:p-5">
+                  <div className="max-h-[460px] overflow-y-auto rounded-[12px] border border-border bg-surface-subtle/50 p-4 sm:p-5">
                     <RichTextViewer doc={doc} interactiveImages={true} />
                   </div>
                 </TabsContent>

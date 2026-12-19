@@ -28,7 +28,7 @@ export default function AdminError({
             className="mb-3.5 h-10 w-10 text-destructive-text"
             aria-hidden="true"
           />
-          <h2 className="text-xl font-semibold text-foreground">
+          <h2 className="font-editorial text-[28px] sm:text-[36px] font-normal leading-[1.08] tracking-[-0.015em] text-foreground">
             Administration error
           </h2>
           <p className="mt-2 text-sm text-muted-foreground leading-relaxed">

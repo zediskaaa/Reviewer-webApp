@@ -56,7 +56,7 @@ export function CollapsibleSection({
     <div
       ref={sectionRef}
       className={cn(
-        "rounded-[20px] border border-border bg-card overflow-hidden",
+        "border-b border-border",
         className
       )}
     >
@@ -68,14 +68,14 @@ export function CollapsibleSection({
           userToggledRef.current = true;
           setOpen((prev) => !prev);
         }}
-        className="flex w-full min-h-[52px] items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-surface-subtle/50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5"
+        className="flex w-full min-h-[68px] items-center justify-between gap-3 px-1 py-4 text-left transition-colors hover:bg-surface-subtle/50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
         <div className="flex min-w-0 items-center gap-2.5">
           {Icon ? (
-            <Icon className="h-[18px] w-[18px] shrink-0 text-brand-text" />
+            <Icon className="h-[18px] w-[18px] shrink-0 text-muted-foreground" />
           ) : null}
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-foreground">{title}</p>
+            <p className="text-[15px] font-medium text-foreground">{title}</p>
             {summary && !open ? (
               <p className="mt-0.5 truncate text-xs text-muted-foreground">
                 {summary}
@@ -104,7 +104,7 @@ export function CollapsibleSection({
         <div className="overflow-hidden">
           <div
             className={cn(
-              "border-t border-border px-4 py-4 sm:px-5",
+              "px-1 pb-7 pt-2",
               contentClassName
             )}
           >

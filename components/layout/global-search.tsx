@@ -210,7 +210,7 @@ export function GlobalSearch({ className }: { className?: string }) {
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
           className={cn(
-            "h-10 min-[360px]:h-11 lg:h-10 w-full min-w-0 rounded-full border border-border bg-card pl-9 sm:pl-10 text-sm text-foreground placeholder:text-subtle-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-brand [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none [&::-webkit-search-results-button]:appearance-none [&::-webkit-search-results-decoration]:appearance-none",
+            "h-10 min-[360px]:h-11 lg:h-10 w-full min-w-0 rounded-full border border-border bg-card pl-9 sm:pl-10 text-[15px] text-foreground placeholder:text-subtle-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:border-brand [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none [&::-webkit-search-results-button]:appearance-none [&::-webkit-search-results-decoration]:appearance-none",
             query ? "pr-9 sm:pr-10" : "pr-3 sm:pr-3.5 md:pr-16"
           )}
         />
@@ -230,7 +230,7 @@ export function GlobalSearch({ className }: { className?: string }) {
         ) : (
           <kbd
             aria-hidden="true"
-            className="pointer-events-none absolute right-3 hidden md:inline-flex items-center rounded-full border border-border bg-surface-subtle px-2 py-0.5 text-[11px] font-medium text-subtle-foreground"
+            className="pointer-events-none absolute right-3 hidden md:inline-flex items-center text-xs text-subtle-foreground"
           >
             Ctrl K
           </kbd>
@@ -242,7 +242,7 @@ export function GlobalSearch({ className }: { className?: string }) {
           id="global-search-results"
           role="listbox"
           data-state={popoverPresence.state}
-          className="folio-popover absolute inset-x-3 top-[calc(100%+4px)] z-50 overflow-hidden rounded-[20px] border border-border bg-popover p-2 shadow-xl ring-1 ring-black/5 dark:ring-white/5 sm:inset-x-6 sm:mx-auto sm:max-w-[640px] lg:inset-x-auto lg:right-0 lg:mx-0 lg:top-[calc(100%+8px)] lg:w-[max(100%,34rem)]"
+          className="folio-popover absolute inset-x-3 top-[calc(100%+4px)] z-50 overflow-hidden rounded-[24px] border border-border-strong bg-popover p-2 sm:inset-x-6 sm:mx-auto sm:max-w-[640px] lg:inset-x-auto lg:right-0 lg:mx-0 lg:top-[calc(100%+8px)] lg:w-[max(100%,34rem)]"
         >
           {searching ? (
             <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
@@ -268,7 +268,7 @@ export function GlobalSearch({ className }: { className?: string }) {
                       onMouseEnter={() => setActiveIndex(idx)}
                       onClick={() => navigateToResult(item)}
                       className={cn(
-                        "flex min-h-[48px] w-full items-start gap-3 rounded-[14px] px-3 py-2.5 text-left transition-colors cursor-pointer",
+                        "flex min-h-[48px] w-full items-start gap-3 rounded-[12px] px-3 py-2.5 text-left transition-colors cursor-pointer",
                         active ? "bg-surface-subtle" : "hover:bg-surface-subtle"
                       )}
                     >
@@ -286,7 +286,7 @@ export function GlobalSearch({ className }: { className?: string }) {
                           </span>
                         ) : null}
                       </span>
-                      <span className="mt-0.5 shrink-0 rounded-full bg-surface-subtle border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                      <span className="mt-0.5 shrink-0 text-xs text-muted-foreground">
                         {meta.label}
                       </span>
                     </button>

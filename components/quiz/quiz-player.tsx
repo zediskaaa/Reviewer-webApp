@@ -667,11 +667,11 @@ export function QuizPlayer({
                 isCurrent
                   ? "border-primary bg-primary text-primary-foreground"
                   : checkRes?.isCorrect
-                    ? "border-success/40 bg-success-soft text-success-text"
+                    ? "border-success/40 text-success-text"
                     : checkRes && !checkRes.isCorrect
-                      ? "border-destructive/40 bg-destructive-soft text-destructive-text"
+                      ? "border-destructive/40 text-destructive-text"
                       : answered
-                        ? "border-brand/40 bg-brand-soft text-brand-text"
+                        ? "border-brand/40 text-brand-text"
                         : "border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground"
               )}
             >
@@ -682,7 +682,7 @@ export function QuizPlayer({
       </div>
 
       {/* Legend matches the mode: Practice colors checked items by result. */}
-      <div className="flex flex-wrap gap-x-3 gap-y-2 border-t border-border pt-3 text-[11px] text-muted-foreground">
+      <div className="flex flex-wrap gap-x-3 gap-y-2 border-t border-border pt-3 text-xs text-muted-foreground">
         {(isPracticeMode
           ? [
               { label: "Current", swatch: "bg-primary" },
@@ -737,7 +737,7 @@ export function QuizPlayer({
     explanationContent ? (
       <div
         ref={feedbackRef}
-        className="folio-panel-reveal rounded-[18px] border border-border bg-surface-subtle/60 p-4 sm:p-5"
+        className="folio-panel-reveal rounded-[24px] border border-border bg-surface-subtle/60 p-4 sm:p-5"
       >
         {explanationContent}
       </div>
@@ -748,15 +748,15 @@ export function QuizPlayer({
       role="status"
       aria-live="polite"
       className={cn(
-        "rounded-[18px] border p-4 sm:p-5 space-y-2.5",
+        "rounded-[24px] border p-4 sm:p-5 space-y-2.5",
         practiceFeedbackTone === "correct"
-          ? "folio-feedback-success folio-panel-reveal border-success/35 bg-success-soft"
+          ? "folio-feedback-success folio-panel-reveal border-success/35"
           : practiceFeedbackTone === "partial"
-            ? "folio-panel-reveal border-highlight/40 bg-highlight-soft"
-            : "folio-feedback-shake border-destructive/35 bg-destructive-soft"
+            ? "folio-panel-reveal border-highlight/40"
+            : "folio-feedback-shake border-destructive/35"
       )}
     >
-      <div className="flex items-center gap-2 font-semibold text-sm">
+      <div className="flex items-center gap-2 font-medium text-sm">
         {practiceFeedbackTone === "correct" ? (
           <>
             <CheckCircle2
@@ -817,9 +817,9 @@ export function QuizPlayer({
     promoteFeedbackUnderChoice && explanationContent ? (
       <div
         ref={feedbackRef}
-        className="folio-panel-reveal rounded-[18px] border border-border bg-surface-subtle/60 p-4 sm:p-5 space-y-2"
+        className="folio-panel-reveal rounded-[24px] border border-border bg-surface-subtle/60 p-4 sm:p-5 space-y-2"
       >
-        <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+        <div className="flex items-center gap-2 text-sm font-medium text-foreground">
           <BookOpen className="h-4 w-4 text-brand-text" aria-hidden="true" />
           <span>Explanation</span>
         </div>
@@ -833,18 +833,16 @@ export function QuizPlayer({
     <div className={cn("mx-auto w-full max-w-[1120px]", PAGE_STACK_CLASS)}>
       {/* Top Progress & Controls Bar */}
       <div ref={topBarRef}>
-      <Card className="rounded-[20px]">
-        <CardContent className="p-5 md:px-5 md:pt-[18px] md:pb-5">
+      <div>
+        <div>
           {/* Mobile Quiz Header (< md) */}
           <div className="md:hidden">
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
               <span
                 className={cn(
-                  "inline-flex items-center rounded-full px-3 py-[5px] text-xs font-semibold leading-none",
-                  isPracticeMode
-                    ? "bg-brand-soft text-brand-text"
-                    : "bg-primary text-primary-foreground"
+                  "folio-label",
+                  !isPracticeMode && "text-foreground"
                 )}
               >
                 {isPracticeMode ? "Practice Mode" : "Exam Mode"}
@@ -857,10 +855,10 @@ export function QuizPlayer({
                   aria-label={`${formatElapsedDuration(session.remainingSeconds)} remaining`}
                   title="Time remaining"
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full px-3 py-[5px] text-[13.5px] font-semibold leading-none tabular-nums",
+                    "inline-flex items-center gap-1.5 text-sm font-medium leading-none tabular-nums",
                     session.remainingSeconds <= 60
-                      ? "bg-destructive-soft text-destructive-text"
-                      : "bg-highlight-soft text-highlight-text"
+                      ? "text-destructive-text"
+                      : "text-brand-text"
                   )}
                 >
                   <Clock className="h-[15px] w-[15px] shrink-0" aria-hidden="true" />
@@ -872,14 +870,14 @@ export function QuizPlayer({
               <button
                 type="button"
                 onClick={() => setDiscardConfirmOpen(true)}
-                className="relative inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border border-destructive/30 bg-destructive-soft/65 px-3.5 text-[13.5px] font-semibold text-destructive-text transition-[background-color,border-color,transform] duration-150 after:absolute after:-inset-1 after:content-[''] hover:border-destructive/45 hover:bg-destructive-soft active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
+                className="relative inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border border-border-strong px-3.5 text-sm font-medium text-foreground transition-[background-color,border-color,transform] duration-150 after:absolute after:-inset-1 after:content-[''] hover:bg-surface-subtle active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
               >
                 <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>Exit</span>
               </button>
             </div>
 
-            <h1 className="mt-4 mb-3.5 text-[21.5px] font-semibold leading-tight tracking-[-0.02em] text-foreground tabular-nums">
+            <h1 className="mt-4 mb-3.5 font-editorial text-[28px] font-normal leading-tight tracking-[-0.01em] text-foreground tabular-nums">
               Question {session.currentIndex + 1}{" "}
               <span className="font-normal text-muted-foreground">
                 of {session.questions.length}
@@ -892,7 +890,7 @@ export function QuizPlayer({
               aria-valuemin={0}
               aria-valuemax={session.questions.length}
               aria-valuenow={session.currentIndex + 1}
-              className="h-1.5 w-full overflow-hidden rounded-full bg-surface-subtle"
+              className="h-0.5 w-full overflow-hidden rounded-full bg-border"
             >
               <div
                 className="h-full rounded-full bg-brand transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
@@ -904,20 +902,20 @@ export function QuizPlayer({
               <button
                 type="button"
                 onClick={() => setNavigatorOpen(true)}
-                className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-[12px] border border-border bg-surface-subtle px-3.5 text-[14.5px] font-medium text-foreground transition-[background-color,transform] duration-150 hover:bg-muted active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
+                className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full border border-border-strong px-3.5 text-sm font-medium text-foreground transition-[background-color,transform] duration-150 hover:bg-surface-subtle active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
               >
                 <LayoutGrid className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>Questions</span>
               </button>
 
-              <SoundMuteToggle className="h-11 w-11 shrink-0 rounded-[12px] border border-border bg-surface-subtle hover:bg-muted" />
+              <SoundMuteToggle className="h-11 w-11 shrink-0 rounded-full hover:bg-surface-subtle" />
 
               <IconTooltip label={`Restart ${quizTypeLabel}`}>
                 <button
                   type="button"
                   aria-label={`Restart ${quizTypeLabel}`}
                   onClick={() => setRestartConfirmOpen(true)}
-                  className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] border border-border bg-surface-subtle text-muted-foreground transition-[color,background-color,transform] duration-150 hover:bg-muted hover:text-foreground active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted-foreground transition-[color,background-color,transform] duration-150 hover:bg-surface-subtle hover:text-foreground active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
                 >
                   <RotateCcw className="h-[18px] w-[18px]" aria-hidden="true" />
                 </button>
@@ -932,21 +930,19 @@ export function QuizPlayer({
               <div className="flex flex-wrap items-center gap-3">
                 <span
                   className={cn(
-                    "inline-flex items-center rounded-full px-3 py-[5px] text-xs font-semibold leading-none",
-                    isPracticeMode
-                      ? "bg-brand-soft text-brand-text"
-                      : "bg-primary text-primary-foreground"
+                    "folio-label",
+                    !isPracticeMode && "text-foreground"
                   )}
                 >
                   {isPracticeMode ? "Practice Mode" : "Exam Mode"}
                 </span>
 
-                <span className="text-[17px] font-semibold tracking-[-0.01em] text-foreground tabular-nums">
+                <span className="font-editorial text-[26px] leading-none tracking-[-0.01em] text-foreground tabular-nums">
                   Question {session.currentIndex + 1} of {session.questions.length}
                 </span>
 
-                <span className="text-[13.5px] text-muted-foreground tabular-nums">
-                  <strong className="font-semibold text-foreground">
+                <span className="text-sm text-muted-foreground tabular-nums">
+                  <strong className="font-medium text-foreground">
                     {answeredCount}
                   </strong>{" "}
                   / {session.questions.length} answered
@@ -961,10 +957,10 @@ export function QuizPlayer({
                     aria-label={`${formatElapsedDuration(session.remainingSeconds)} remaining`}
                     title="Time remaining"
                     className={cn(
-                      "inline-flex h-10 items-center gap-1.5 rounded-[12px] px-3.5 text-sm font-semibold tabular-nums",
+                      "inline-flex h-10 items-center gap-1.5 px-2 text-sm font-medium tabular-nums",
                       session.remainingSeconds <= 60
-                        ? "bg-destructive-soft text-destructive-text"
-                        : "bg-highlight-soft text-highlight-text"
+                        ? "text-destructive-text"
+                        : "text-brand-text"
                     )}
                   >
                     <Clock className="h-[15px] w-[15px] shrink-0" aria-hidden="true" />
@@ -975,20 +971,20 @@ export function QuizPlayer({
                 <button
                   type="button"
                   onClick={() => setNavigatorOpen(true)}
-                  className="lg:hidden inline-flex h-10 items-center gap-2 rounded-[12px] border border-border bg-surface-subtle px-3.5 text-sm font-medium text-foreground transition-[background-color,transform] duration-150 hover:bg-muted active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
+                  className="lg:hidden inline-flex h-10 items-center gap-2 rounded-full border border-border-strong px-3.5 text-sm font-medium text-foreground transition-[background-color,transform] duration-150 hover:bg-surface-subtle active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
                 >
                   <LayoutGrid className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>Questions</span>
                 </button>
 
-                <SoundMuteToggle className="h-10 w-10 rounded-[12px] border border-border bg-surface-subtle hover:bg-muted" />
+                <SoundMuteToggle className="h-10 w-10 rounded-full hover:bg-surface-subtle" />
 
                 <IconTooltip label={`Restart ${quizTypeLabel}`}>
                   <button
                     type="button"
                     aria-label={`Restart ${quizTypeLabel}`}
                     onClick={() => setRestartConfirmOpen(true)}
-                    className="grid h-10 w-10 place-items-center rounded-[12px] border border-border bg-surface-subtle text-muted-foreground transition-[color,background-color,transform] duration-150 hover:bg-muted hover:text-foreground active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
+                    className="grid h-10 w-10 place-items-center rounded-full text-muted-foreground transition-[color,background-color,transform] duration-150 hover:bg-surface-subtle hover:text-foreground active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
                   >
                     <RotateCcw className="h-[18px] w-[18px]" aria-hidden="true" />
                   </button>
@@ -1002,7 +998,7 @@ export function QuizPlayer({
                 <button
                   type="button"
                   onClick={() => setDiscardConfirmOpen(true)}
-                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-destructive/30 bg-destructive-soft/65 px-4 text-sm font-semibold text-destructive-text transition-[background-color,border-color,transform] duration-150 hover:border-destructive/45 hover:bg-destructive-soft active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
+                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-border-strong px-4 text-sm font-medium text-foreground transition-[background-color,border-color,transform] duration-150 hover:bg-surface-subtle active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
                 >
                   <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>Exit</span>
@@ -1017,7 +1013,7 @@ export function QuizPlayer({
               aria-valuemin={0}
               aria-valuemax={session.questions.length}
               aria-valuenow={session.currentIndex + 1}
-              className="mt-[18px] h-2 w-full overflow-hidden rounded-full bg-surface-subtle"
+              className="mt-5 h-0.5 w-full overflow-hidden rounded-full bg-border"
             >
               <div
                 className="h-full rounded-full bg-brand transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
@@ -1025,14 +1021,14 @@ export function QuizPlayer({
               />
             </div>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
       </div>
 
       <div className={cn("grid grid-cols-1 lg:grid-cols-12 items-start", CARD_GRID_GAP_CLASS)}>
         {/* Active Question Card */}
         <Card ref={questionCardRef} className="lg:col-span-8 overflow-hidden">
-          <CardContent className="space-y-6 p-5 sm:p-8">
+          <CardContent className="space-y-7 p-6 sm:p-9">
             <div
               key={currentQuestion.id}
               className={cn(
@@ -1043,7 +1039,7 @@ export function QuizPlayer({
             >
             <div className="flex items-start justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="brand">
+                <Badge variant="default">
                   {QUESTION_TYPE_LABELS[currentQuestion.type]}
                 </Badge>
                 {subject ? <Badge variant="outline">{subject.name}</Badge> : null}
@@ -1078,7 +1074,7 @@ export function QuizPlayer({
                 <RichTextViewer doc={currentQuestion.question_json} />
               </div>
             ) : (
-              <h2 className="text-lg sm:text-[21px] font-medium leading-relaxed text-foreground break-words">
+              <h2 className="text-foreground break-words font-sans text-lg sm:text-xl font-medium leading-[1.5] tracking-[-0.005em]">
                 {currentQuestion.question}
               </h2>
             )}
@@ -1200,10 +1196,10 @@ export function QuizPlayer({
 
         {/* Desktop Question Navigator */}
         <aside className="hidden lg:block lg:col-span-4 sticky top-24">
-          <Card>
-            <CardContent className="p-5 space-y-4">
+          <div className="border-t border-border pt-5">
+            <div className="space-y-5">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-foreground">
+                <h3 className="font-editorial text-[24px] sm:text-[28px] font-normal leading-[1.1] tracking-[-0.01em] text-foreground">
                   Question navigator
                 </h3>
                 <span className="text-xs text-muted-foreground tabular-nums">
@@ -1211,8 +1207,8 @@ export function QuizPlayer({
                 </span>
               </div>
               {renderNavigatorGrid()}
-            </CardContent>
-          </Card>
+            </div>
+          </div>
         </aside>
       </div>
 

@@ -102,10 +102,10 @@ function OverflowTile({
       }}
       aria-pressed={active}
       className={cn(
-        "flex flex-col items-center justify-center gap-1 rounded-xl px-1.5 text-[11px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-35 disabled:pointer-events-none cursor-pointer",
+        "flex flex-col items-center justify-center gap-1 rounded-[12px] px-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-35 disabled:pointer-events-none cursor-pointer",
         compact ? "min-h-[44px] py-1.5" : "min-h-[50px] py-2",
         active
-          ? "bg-brand-soft text-brand-text"
+          ? "folio-tool-active"
           : "text-foreground/90 hover:bg-surface-subtle active:bg-muted"
       )}
     >
@@ -188,14 +188,14 @@ export function FormattingOverflowMenu({
       className={cn(
         "border border-border-strong/90 bg-popover text-popover-foreground",
         isSheet
-          ? "folio-editor-panel w-full overflow-y-auto overscroll-contain rounded-[18px] px-3 py-2.5 shadow-sm"
-          : "w-[min(360px,calc(100vw-2rem))] rounded-[18px] p-3.5 max-h-[68vh] overflow-y-auto shadow-lg",
+          ? "folio-editor-panel w-full overflow-y-auto overscroll-contain rounded-[24px] px-3 py-2.5"
+          : "w-[min(360px,calc(100vw-2rem))] rounded-[24px] p-3.5 max-h-[68vh] overflow-y-auto",
         className
       )}
     >
       {/* Compact Header */}
       <div className={cn("flex items-center justify-between gap-2", isSheet ? "mb-1.5" : "mb-2.5")}>
-        <span className="text-xs font-semibold tracking-tight text-foreground">
+        <span className="text-xs font-medium tracking-tight text-foreground">
           More formatting
         </span>
         <button
@@ -218,7 +218,7 @@ export function FormattingOverflowMenu({
 
       {/* Expandable Inline Sub-Panels */}
       {subPanel === "heading" ? (
-        <div className="mb-2 grid grid-cols-4 gap-1 rounded-xl border border-border bg-surface-subtle p-1">
+        <div className="mb-2 grid grid-cols-4 gap-1 rounded-[12px] border border-border bg-surface-subtle p-1">
           {[
             { label: "Text", level: 0 as const },
             { label: "H1", level: 1 as const },
@@ -246,7 +246,7 @@ export function FormattingOverflowMenu({
                   });
                 }}
                 className={cn(
-                  "h-8 rounded-lg text-xs font-semibold transition-colors cursor-pointer",
+                  "h-8 rounded-lg text-xs font-medium transition-colors cursor-pointer",
                   active
                     ? "bg-brand text-brand-foreground"
                     : "text-foreground hover:bg-muted"
@@ -260,8 +260,8 @@ export function FormattingOverflowMenu({
       ) : null}
 
       {subPanel === "textColor" ? (
-        <div className="mb-2 rounded-xl border border-border bg-surface-subtle px-2.5 py-2">
-          <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <div className="mb-2 rounded-[12px] border border-border bg-surface-subtle px-2.5 py-2">
+          <p className="mb-1.5 text-xs font-medium uppercase tracking-[0.16em]r text-muted-foreground">
             Text color
           </p>
           <EditorColorPicker
@@ -278,7 +278,7 @@ export function FormattingOverflowMenu({
       ) : null}
 
       {subPanel === "alignment" ? (
-        <div className="mb-2 grid grid-cols-4 gap-1 rounded-xl border border-border bg-surface-subtle p-1">
+        <div className="mb-2 grid grid-cols-4 gap-1 rounded-[12px] border border-border bg-surface-subtle p-1">
           {(
             [
               { align: "left", label: "Left", Icon: AlignLeft },
@@ -303,7 +303,7 @@ export function FormattingOverflowMenu({
                 }}
                 aria-label={`Align ${label}`}
                 className={cn(
-                  "flex h-8 items-center justify-center gap-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer",
+                  "flex h-8 items-center justify-center gap-1 rounded-lg text-xs font-medium transition-colors cursor-pointer",
                   active
                     ? "bg-brand text-brand-foreground"
                     : "text-foreground hover:bg-muted"
@@ -317,7 +317,7 @@ export function FormattingOverflowMenu({
       ) : null}
 
       {subPanel === "fontSize" ? (
-        <div className="mb-2 flex flex-wrap gap-1 rounded-xl border border-border bg-surface-subtle p-1">
+        <div className="mb-2 flex flex-wrap gap-1 rounded-[12px] border border-border bg-surface-subtle p-1">
           {FONT_SIZE_PRESETS.map((preset) => {
             const active = activeFontSize === preset.value;
             return (
@@ -351,7 +351,7 @@ export function FormattingOverflowMenu({
       ) : null}
 
       {subPanel === "callout" ? (
-        <div className="mb-2 grid grid-cols-2 gap-1 rounded-xl border border-border bg-surface-subtle p-1">
+        <div className="mb-2 grid grid-cols-2 gap-1 rounded-[12px] border border-border bg-surface-subtle p-1">
           {(Object.keys(CALLOUT_TONES) as CalloutTone[]).map((tone) => (
             <button
               key={tone}
@@ -385,7 +385,7 @@ export function FormattingOverflowMenu({
                 onBeforeInteract?.();
                 runCommand((c) => c.toggleCallout().run());
               }}
-              className="col-span-2 rounded-lg px-2.5 py-1.5 text-center text-xs text-destructive-text hover:bg-destructive-soft transition-colors cursor-pointer"
+              className="col-span-2 rounded-lg px-2.5 py-1.5 text-center text-xs text-destructive-text hover:bg-surface-subtle transition-colors cursor-pointer"
             >
               Remove callout
             </button>
@@ -394,7 +394,7 @@ export function FormattingOverflowMenu({
       ) : null}
 
       {subPanel === "table" && enableTables ? (
-        <div className="mb-2 grid grid-cols-3 gap-1 rounded-xl border border-border bg-surface-subtle p-1">
+        <div className="mb-2 grid grid-cols-3 gap-1 rounded-[12px] border border-border bg-surface-subtle p-1">
           <button
             type="button"
             onPointerDown={() => onBeforeInteract?.()}
@@ -408,7 +408,7 @@ export function FormattingOverflowMenu({
                 c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
               );
             }}
-            className="rounded-lg px-2 py-1.5 text-[11px] font-medium text-foreground hover:bg-muted cursor-pointer"
+            className="rounded-lg px-2 py-1.5 text-xs font-medium text-foreground hover:bg-muted cursor-pointer"
           >
             Insert 3×3
           </button>
@@ -424,7 +424,7 @@ export function FormattingOverflowMenu({
               onBeforeInteract?.();
               runCommand((c) => c.addRowAfter().run());
             }}
-            className="rounded-lg px-2 py-1.5 text-[11px] font-medium text-foreground hover:bg-muted disabled:opacity-40 cursor-pointer"
+            className="rounded-lg px-2 py-1.5 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-40 cursor-pointer"
           >
             + Row
           </button>
@@ -440,7 +440,7 @@ export function FormattingOverflowMenu({
               onBeforeInteract?.();
               runCommand((c) => c.addColumnAfter().run());
             }}
-            className="rounded-lg px-2 py-1.5 text-[11px] font-medium text-foreground hover:bg-muted disabled:opacity-40 cursor-pointer"
+            className="rounded-lg px-2 py-1.5 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-40 cursor-pointer"
           >
             + Column
           </button>
@@ -456,7 +456,7 @@ export function FormattingOverflowMenu({
               onBeforeInteract?.();
               runCommand((c) => c.deleteRow().run());
             }}
-            className="rounded-lg px-2 py-1.5 text-[11px] font-medium text-foreground hover:bg-muted disabled:opacity-40 cursor-pointer"
+            className="rounded-lg px-2 py-1.5 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-40 cursor-pointer"
           >
             − Row
           </button>
@@ -472,7 +472,7 @@ export function FormattingOverflowMenu({
               onBeforeInteract?.();
               runCommand((c) => c.deleteColumn().run());
             }}
-            className="rounded-lg px-2 py-1.5 text-[11px] font-medium text-foreground hover:bg-muted disabled:opacity-40 cursor-pointer"
+            className="rounded-lg px-2 py-1.5 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-40 cursor-pointer"
           >
             − Column
           </button>
@@ -488,7 +488,7 @@ export function FormattingOverflowMenu({
               onBeforeInteract?.();
               runCommand((c) => c.deleteTable().run());
             }}
-            className="rounded-lg px-2 py-1.5 text-[11px] font-medium text-destructive-text hover:bg-destructive-soft disabled:opacity-40 cursor-pointer"
+            className="rounded-lg px-2 py-1.5 text-xs font-medium text-destructive-text hover:bg-surface-subtle disabled:opacity-40 cursor-pointer"
           >
             Delete
           </button>
@@ -658,7 +658,7 @@ export function FormattingOverflowMenu({
             onClick={() => runCommand((c) => c.undo().run())}
             aria-label="Undo"
             title="Undo"
-            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-[11px] font-medium text-muted-foreground hover:bg-surface-subtle hover:text-foreground disabled:opacity-35 transition-colors cursor-pointer"
+            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-medium text-muted-foreground hover:bg-surface-subtle hover:text-foreground disabled:opacity-35 transition-colors cursor-pointer"
           >
             <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
             Undo
@@ -692,9 +692,9 @@ export function FormattingOverflowMenu({
           }}
           onClick={() => toggleSub("fontSize")}
           className={cn(
-            "inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-[11px] font-medium transition-colors cursor-pointer",
+            "inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-medium transition-colors cursor-pointer",
             subPanel === "fontSize"
-              ? "bg-brand-soft text-brand-text"
+              ? "folio-tool-active"
               : "text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
           )}
         >
@@ -745,7 +745,7 @@ export function FormattingOverflowMenu({
           className={cn(
             "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors cursor-pointer",
             editor.isActive("code")
-              ? "bg-brand-soft text-brand-text"
+              ? "folio-tool-active"
               : "text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
           )}
         >
@@ -765,7 +765,7 @@ export function FormattingOverflowMenu({
           className={cn(
             "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors cursor-pointer",
             editor.isActive("blockquote")
-              ? "bg-brand-soft text-brand-text"
+              ? "folio-tool-active"
               : "text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
           )}
         >
@@ -783,9 +783,9 @@ export function FormattingOverflowMenu({
           aria-label="Callout block"
           title="Callout block"
           className={cn(
-            "inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-[11px] font-medium transition-colors cursor-pointer",
+            "inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-medium transition-colors cursor-pointer",
             editor.isActive("callout") || subPanel === "callout"
-              ? "bg-brand-soft text-brand-text"
+              ? "folio-tool-active"
               : "text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
           )}
         >
@@ -820,7 +820,7 @@ export function FormattingOverflowMenu({
               onToggleFindBar?.();
               onClose();
             }}
-            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-[11px] font-medium text-muted-foreground hover:bg-surface-subtle hover:text-foreground transition-colors cursor-pointer"
+            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-medium text-muted-foreground hover:bg-surface-subtle hover:text-foreground transition-colors cursor-pointer"
           >
             <Search className="h-3.5 w-3.5" aria-hidden="true" />
             Find
@@ -839,7 +839,7 @@ export function FormattingOverflowMenu({
               onOpenClozeBar?.();
               onClose();
             }}
-            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-brand-soft px-2.5 text-[11px] font-semibold text-brand-text transition-colors cursor-pointer"
+            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-brand-text transition-colors cursor-pointer"
           >
             <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
             Cloze
@@ -855,7 +855,7 @@ export function FormattingOverflowMenu({
         )}
       >
         {!isSheet ? (
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+          <p className="mb-2 text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
             Highlight colors
           </p>
         ) : null}

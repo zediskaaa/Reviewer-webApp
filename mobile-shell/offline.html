@@ -10,29 +10,29 @@
     <title>Folionz — Offline</title>
     <style>
       :root {
-        --bg: #f8f6f9;
-        --surface: #ffffff;
-        --ink: #141414;
-        --muted: #595959;
-        --border: #e5e5e5;
-        --brand: #7054e8;
-        --brand-soft: #ede8fc;
-        --brand-text: #5b3fd6;
-        --primary: #141414;
-        --primary-fg: #ffffff;
+        --bg: #f4f2fb;
+        --surface: #fdfcff;
+        --ink: #0a0a0a;
+        --muted: #5d5870;
+        --border: #d9d4ea;
+        --brand: #5b3cc4;
+        --brand-soft: transparent;
+        --brand-text: #5b3cc4;
+        --primary: #0a0a0a;
+        --primary-fg: #fdfcff;
       }
       @media (prefers-color-scheme: dark) {
         :root {
-          --bg: #0e0e11;
-          --surface: #17171c;
-          --ink: #f5f5f7;
-          --muted: #b0b0bc;
-          --border: #272731;
-          --brand: #8b72f5;
-          --brand-soft: rgba(139, 114, 245, 0.16);
-          --brand-text: #c4b5fd;
-          --primary: #f5f5f7;
-          --primary-fg: #141414;
+          --bg: #0a0a0a;
+          --surface: #131219;
+          --ink: #f4f2fb;
+          --muted: #938fa5;
+          --border: #2a2833;
+          --brand: #b9a5f5;
+          --brand-soft: transparent;
+          --brand-text: #b9a5f5;
+          --primary: #f4f2fb;
+          --primary-fg: #0a0a0a;
         }
       }
       * {
@@ -71,13 +71,12 @@
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        padding: 5px 12px;
-        border-radius: 999px;
-        background: var(--brand-soft);
+        padding: 0;
         color: var(--brand-text);
         font-size: 12px;
-        font-weight: 600;
-        letter-spacing: -0.005em;
+        font-weight: 500;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
         margin-bottom: 16px;
       }
       .pill svg {
@@ -87,10 +86,11 @@
       }
       h1 {
         margin: 0 0 10px;
-        font-size: 21px;
-        font-weight: 600;
-        letter-spacing: -0.025em;
-        line-height: 1.25;
+        font-size: 36px;
+        font-weight: 400;
+        font-family: "Instrument Serif", Georgia, "Times New Roman", serif;
+        letter-spacing: -0.015em;
+        line-height: 1.05;
       }
       p {
         margin: 0;
@@ -107,7 +107,7 @@
         background: var(--primary);
         color: var(--primary-fg);
         font-size: 14px;
-        font-weight: 600;
+        font-weight: 500;
         cursor: pointer;
         transition: opacity 150ms ease, transform 120ms ease;
       }

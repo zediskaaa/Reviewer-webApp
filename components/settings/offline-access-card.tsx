@@ -72,7 +72,7 @@ export function OfflineAccessCard({ onDownloaded }: { onDownloaded?: () => void 
       : "Not downloaded yet. It starts on its own while you're online.";
 
   return (
-    <div className="flex flex-col gap-3 rounded-[14px] border border-border bg-surface-subtle/55 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-3 rounded-[12px] border border-border bg-surface-subtle/55 p-3.5 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
         <p className="text-sm font-medium text-foreground">
           {ready ? "Ready for offline" : "Offline access"}

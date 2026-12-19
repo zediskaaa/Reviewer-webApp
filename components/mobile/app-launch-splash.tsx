@@ -189,7 +189,6 @@ export function AppLaunchSplash() {
       className="folio-app-launch-splash"
     >
       <div className="folio-app-launch-stage">
-        <div className="folio-app-launch-aura" />
         <div className="folio-app-launch-card">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img

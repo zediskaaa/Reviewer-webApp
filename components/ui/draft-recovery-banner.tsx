@@ -20,7 +20,7 @@ export function DraftRecoveryBanner({
   return (
     <div
       className={cn(
-        "flex flex-col gap-3 rounded-2xl border border-brand/30 bg-brand-soft/40 px-3.5 py-3 text-xs sm:flex-row sm:items-center sm:justify-between sm:py-2.5",
+        "flex flex-col gap-3 rounded-[12px] border border-brand/35 px-3.5 py-3 text-xs sm:flex-row sm:items-center sm:justify-between sm:py-2.5",
         className
       )}
     >

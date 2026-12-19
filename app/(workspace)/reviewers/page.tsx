@@ -4,7 +4,6 @@ import * as React from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
-  ArrowRight,
   Bookmark,
   Hash,
   MoreHorizontal,
@@ -29,9 +28,7 @@ import {
   invalidateCatalogCache,
 } from "@/lib/cache/indexed-db";
 import { notifySuccess, notifyWarning } from "@/lib/ui/toast";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { IconTooltip } from "@/components/ui/tooltip";
@@ -61,7 +58,6 @@ import {
   type MultiSelectionState,
 } from "@/lib/ui/multi-select";
 import {
-  CARD_GRID_GAP_CLASS,
   PAGE_STACK_CLASS,
   PageHeader,
   PRIMARY_ACTION_BUTTON_CLASS,
@@ -329,64 +325,62 @@ export default function ReviewersPage() {
         }
       />
 
-      <Card>
-        <CardContent className="flex items-center gap-2 p-3.5 sm:p-4">
-          <div className="relative min-w-0 flex-1 md:max-w-sm">
-            <SearchIcon
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
-              aria-hidden="true"
-            />
-            <Input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search reviewers..."
-              aria-label="Search reviewers"
-              className="h-10 sm:h-9 rounded-full pl-9 pr-8 text-sm"
-            />
-            {query ? (
-              <button
-                type="button"
-                onClick={() => setQuery("")}
-                aria-label="Clear reviewer search"
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-surface-subtle hover:text-foreground transition-colors cursor-pointer"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            ) : null}
-          </div>
-
-          <div className="flex items-center gap-1.5 ml-auto shrink-0">
-            <Button
+      <div className="flex items-center gap-2">
+        <div className="relative min-w-0 flex-1 md:max-w-sm">
+          <SearchIcon
+            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search reviewers..."
+            aria-label="Search reviewers"
+            className="h-10 sm:h-9 rounded-full pl-9 pr-8 text-sm"
+          />
+          {query ? (
+            <button
               type="button"
-              variant={activeFilterCount > 0 ? "soft" : "outline"}
-              size="sm"
-              onClick={() => setFiltersOpen(true)}
-              aria-label="Filter reviewers"
-              className="h-10 sm:h-9 rounded-full px-3.5 gap-1.5 text-xs sm:text-[13px]"
+              onClick={() => setQuery("")}
+              aria-label="Clear reviewer search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-surface-subtle hover:text-foreground transition-colors cursor-pointer"
             >
-              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Filters</span>
-              {activeFilterCount > 0 ? (
-                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-semibold text-white tabular-nums">
-                  {activeFilterCount}
-                </span>
-              ) : null}
-            </Button>
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
 
-            {hasActiveFilters ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={resetFilters}
-                className="h-9 shrink-0 rounded-full px-2.5 text-xs text-muted-foreground hover:text-foreground"
-              >
-                Reset
-              </Button>
+        <div className="flex items-center gap-1.5 ml-auto shrink-0">
+          <Button
+            type="button"
+            variant={activeFilterCount > 0 ? "soft" : "outline"}
+            size="sm"
+            onClick={() => setFiltersOpen(true)}
+            aria-label="Filter reviewers"
+            className="h-10 sm:h-9 rounded-full px-3.5 gap-1.5 text-xs sm:text-[13px]"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Filters</span>
+            {activeFilterCount > 0 ? (
+              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-xs font-medium text-brand-foreground tabular-nums">
+                {activeFilterCount}
+              </span>
             ) : null}
-          </div>
-        </CardContent>
-      </Card>
+          </Button>
+
+          {hasActiveFilters ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={resetFilters}
+              className="h-9 shrink-0 rounded-full px-2.5 text-xs text-muted-foreground hover:text-foreground"
+            >
+              Reset
+            </Button>
+          ) : null}
+        </div>
+      </div>
 
       {loading && !catalog ? (
         <ReviewerGridSkeleton count={4} />
@@ -440,7 +434,7 @@ export default function ReviewersPage() {
         />
       ) : (
         <div className="space-y-4">
-          <div className={cn("grid grid-cols-1 md:grid-cols-2", CARD_GRID_GAP_CLASS)}>
+          <div className="border-t border-border">
             {reviewersList.visibleItems.map((reviewer) => {
             const topic = topicById.get(reviewer.topic_id);
             const subject = topic
@@ -449,39 +443,22 @@ export default function ReviewersPage() {
             const isBookmarked = bookmarkedIds.has(reviewer.id);
 
             return (
-              <Card
+              <article
                 key={reviewer.id}
-                className="group relative isolate overflow-hidden cursor-pointer transition-colors duration-150 hover:border-border-strong hover:bg-surface-subtle/35 has-[a.card-stretch-link:focus-visible]:ring-2 has-[a.card-stretch-link:focus-visible]:ring-ring"
+                className="group relative isolate cursor-pointer border-b border-border py-6 transition-colors duration-200 hover:bg-surface-subtle/60 has-[a.card-stretch-link:focus-visible]:outline-2 has-[a.card-stretch-link:focus-visible]:outline-offset-2 has-[a.card-stretch-link:focus-visible]:outline-ring"
               >
                 <Link
                   href={`/reviewers/${reviewer.id}`}
                   prefetch={false}
                   aria-label={`Open ${reviewer.title}`}
-                  className="card-stretch-link absolute inset-0 z-[2] rounded-[22px] focus-visible:outline-none"
+                  className="card-stretch-link absolute inset-0 z-[2] focus-visible:outline-none"
                 />
-                <CardContent className="flex h-full flex-col justify-between gap-4 p-5 sm:p-6">
+                <div className="flex flex-col gap-3">
                   <div className="space-y-2.5 min-w-0">
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-                        {subject ? (
-                          <Badge
-                            variant="brand"
-                            title={subject.name}
-                            className="max-w-full min-w-0"
-                          >
-                            <span className="truncate">{subject.name}</span>
-                          </Badge>
-                        ) : null}
-                        {topic ? (
-                          <Badge
-                            variant="default"
-                            title={topic.name}
-                            className="max-w-full min-w-0"
-                          >
-                            <span className="truncate">{topic.name}</span>
-                          </Badge>
-                        ) : null}
-                      </div>
+                      <p className="folio-label min-w-0 flex-1 break-words pt-2.5">
+                        {[subject?.name, topic?.name].filter(Boolean).join(" · ")}
+                      </p>
 
                       <div className="relative z-10 flex items-center gap-0.5 shrink-0">
                         <IconTooltip
@@ -566,7 +543,7 @@ export default function ReviewersPage() {
                       </div>
                     </div>
 
-                    <h2 className="line-clamp-2 text-lg font-medium leading-snug text-foreground group-hover:text-brand-text transition-colors break-words">
+                    <h2 className="line-clamp-2 max-w-[32ch] pb-1 text-foreground break-words font-sans text-[20px] sm:text-[22px] font-semibold leading-[1.3] tracking-[-0.015em]">
                       {reviewer.title}
                     </h2>
 
@@ -584,7 +561,7 @@ export default function ReviewersPage() {
                                 )
                               )
                             }
-                            className="relative z-10 inline-flex items-center gap-0.5 rounded-full bg-surface-subtle px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-brand-soft hover:text-brand-text transition-colors cursor-pointer"
+                            className="relative z-10 inline-flex items-center gap-0.5 py-1 pr-2 text-sm text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                           >
                             <Hash className="h-2.5 w-2.5 opacity-60" aria-hidden="true" />
                             {tag}
@@ -594,23 +571,13 @@ export default function ReviewersPage() {
                     ) : null}
                   </div>
 
-                  <div className="flex items-center justify-between border-t border-border pt-3.5">
-                    <span className="text-xs text-subtle-foreground">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-muted-foreground">
                       Updated {formatRelativeDate(reviewer.updated_at)}
                     </span>
-                    <span
-                      aria-hidden="true"
-                      className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-xs font-medium text-foreground transition-colors group-hover:border-border-strong group-hover:bg-surface-subtle"
-                    >
-                      Read notes
-                      <ArrowRight
-                        className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
-                        aria-hidden="true"
-                      />
-                    </span>
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+              </article>
             );
           })}
           </div>

@@ -312,7 +312,7 @@ export function ImageOcclusionEditor({
   return (
     <div className="space-y-4">
       {!imageId ? (
-        <div className="rounded-2xl border-2 border-dashed border-border-strong bg-surface-subtle p-6 text-center space-y-3">
+        <div className="rounded-[12px] border-2 border-dashed border-border-strong bg-surface-subtle p-6 text-center space-y-3">
           <UploadIcon
             className="mx-auto h-9 w-9 text-brand-text"
             aria-hidden="true"
@@ -407,7 +407,7 @@ export function ImageOcclusionEditor({
           ) : (
             <div
               ref={stageWrapperRef}
-              className="scroll-mt-2 rounded-2xl border border-border bg-surface-subtle p-3 flex justify-center"
+              className="scroll-mt-2 rounded-[12px] border border-border bg-surface-subtle p-3 flex justify-center"
             >
               {resolved ? (
                 <div
@@ -416,7 +416,7 @@ export function ImageOcclusionEditor({
                   onPointerMove={handleStagePointerMove}
                   onPointerUp={handleStagePointerUp}
                   onPointerCancel={() => setInteraction(null)}
-                  className="relative inline-block max-w-full cursor-crosshair touch-none select-none overflow-hidden rounded-xl border border-border"
+                  className="relative inline-block max-w-full cursor-crosshair touch-none select-none overflow-hidden rounded-[12px] border border-border"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
@@ -451,11 +451,11 @@ export function ImageOcclusionEditor({
                         className={cn(
                           "absolute flex items-center justify-center rounded-md border-2 cursor-move transition-colors",
                           isSelected
-                            ? "border-white bg-brand/85 shadow-sm ring-2 ring-brand"
-                            : "border-white/75 bg-[#26262E]/80 hover:bg-brand/75"
+                            ? "border-white bg-brand/85 ring-2 ring-brand"
+                            : "border-white/75 bg-[#1B1923]/80 hover:bg-brand/75"
                         )}
                       >
-                        <span className="pointer-events-none rounded-full bg-black/50 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                        <span className="pointer-events-none rounded-full bg-black/50 px-1.5 py-0.5 text-[10px] font-medium text-white">
                           #{index + 1}
                         </span>
 
@@ -470,7 +470,7 @@ export function ImageOcclusionEditor({
                           aria-label={`Remove mask ${index + 1}`}
                           title={`Remove mask ${index + 1}`}
                           className={cn(
-                            "absolute z-10 inline-flex h-5 w-5 items-center justify-center rounded-full border border-white/90 bg-destructive text-white shadow-sm transition-transform hover:scale-110 active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring before:absolute before:-inset-1 before:content-['']",
+                            "absolute z-10 inline-flex h-5 w-5 items-center justify-center rounded-full border border-white/90 bg-destructive text-destructive-foreground transition-transform hover:scale-110 active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring before:absolute before:-inset-1 before:content-['']",
                             nearTopEdge ? "top-0.5" : "-top-2.5",
                             isThinStrip
                               ? nearLeftEdge
@@ -481,7 +481,7 @@ export function ImageOcclusionEditor({
                                 : "-right-2.5"
                           )}
                         >
-                          <X className="h-3 w-3 stroke-[2.75]" aria-hidden="true" />
+                          <X className="h-3 w-3 stroke-[1.5]" aria-hidden="true" />
                         </button>
 
                         {/* Bottom-right resize handle */}
@@ -514,7 +514,7 @@ export function ImageOcclusionEditor({
                   ) : null}
                 </div>
               ) : (
-                <div className="folio-skeleton h-56 w-full rounded-xl" />
+                <div className="folio-skeleton h-56 w-full rounded-[12px]" />
               )}
             </div>
           )}
@@ -525,16 +525,16 @@ export function ImageOcclusionEditor({
               type="button"
               onClick={() => onChangeMode("hide_all_guess_one")}
               className={cn(
-                "rounded-xl border px-3.5 py-2.5 text-left transition-colors",
+                "rounded-[12px] border px-3.5 py-2.5 text-left transition-colors",
                 mode === "hide_all_guess_one"
-                  ? "border-brand bg-brand-soft/40"
+                  ? "border-brand"
                   : "border-border bg-card hover:bg-surface-subtle"
               )}
             >
-              <p className="text-xs font-semibold text-foreground">
+              <p className="text-xs font-medium text-foreground">
                 Hide all, test one by one
               </p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 Generates one review card per mask, highlighting the target box.
               </p>
             </button>
@@ -542,16 +542,16 @@ export function ImageOcclusionEditor({
               type="button"
               onClick={() => onChangeMode("hide_all_reveal_all")}
               className={cn(
-                "rounded-xl border px-3.5 py-2.5 text-left transition-colors",
+                "rounded-[12px] border px-3.5 py-2.5 text-left transition-colors",
                 mode === "hide_all_reveal_all"
-                  ? "border-brand bg-brand-soft/40"
+                  ? "border-brand"
                   : "border-border bg-card hover:bg-surface-subtle"
               )}
             >
-              <p className="text-xs font-semibold text-foreground">
+              <p className="text-xs font-medium text-foreground">
                 Hide all, reveal together
               </p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 Studies all hidden labels as a single interactive diagram card.
               </p>
             </button>
@@ -579,13 +579,13 @@ export function ImageOcclusionEditor({
                     }}
                     onClick={() => setSelectedMaskId(mask.id)}
                     className={cn(
-                      "grid grid-cols-[auto_1fr_1fr_auto] items-center gap-2 rounded-xl border p-2 transition-colors",
+                      "grid grid-cols-[auto_1fr_1fr_auto] items-center gap-2 rounded-[12px] border p-2 transition-colors",
                       selectedMaskId === mask.id
-                        ? "border-brand bg-brand-soft/20"
+                        ? "border-brand"
                         : "border-border bg-card"
                     )}
                   >
-                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-brand-soft text-xs font-bold text-brand-text">
+                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-medium text-brand-text">
                       {idx + 1}
                     </span>
                     <Input
@@ -610,7 +610,7 @@ export function ImageOcclusionEditor({
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="h-8 w-8 text-destructive-text hover:bg-destructive-soft"
+                      className="h-8 w-8 text-destructive-text hover:bg-surface-subtle"
                       onClick={(e) => {
                         e.stopPropagation();
                         removeMask(mask.id);

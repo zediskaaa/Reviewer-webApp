@@ -14,12 +14,12 @@ export default function SmartImportPage() {
         <div className="space-y-6">
           <Skeleton className="h-10 w-48" />
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <Skeleton className="h-11 rounded-[14px]" />
-            <Skeleton className="h-11 rounded-[14px]" />
-            <Skeleton className="h-11 rounded-[14px]" />
-            <Skeleton className="h-11 rounded-[14px]" />
+            <Skeleton className="h-11 rounded-[12px]" />
+            <Skeleton className="h-11 rounded-[12px]" />
+            <Skeleton className="h-11 rounded-[12px]" />
+            <Skeleton className="h-11 rounded-[12px]" />
           </div>
-          <Skeleton className="h-72 rounded-[22px]" />
+          <Skeleton className="h-72 rounded-[24px]" />
         </div>
       }
     >

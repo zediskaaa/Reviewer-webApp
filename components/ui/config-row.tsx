@@ -23,11 +23,11 @@ export function ConfigRowGroup({
   return (
     <div className={cn("space-y-1.5", className)}>
       {heading ? (
-        <p className="px-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-subtle-foreground">
+        <p className="folio-label">
           {heading}
         </p>
       ) : null}
-      <div className="overflow-hidden rounded-[20px] border border-border bg-card divide-y divide-border/75">
+      <div className="border-y border-border divide-y divide-border">
         {children}
       </div>
     </div>
@@ -75,7 +75,7 @@ export const ConfigRow = React.forwardRef<HTMLButtonElement, ConfigRowProps>(
         type={type}
         disabled={disabled}
         className={cn(
-          "group flex w-full min-h-[54px] items-center justify-between gap-3 px-4 py-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5",
+          "group flex w-full min-h-[68px] items-center justify-between gap-3 px-1 py-4 text-left transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
           disabled
             ? "opacity-45 cursor-not-allowed"
             : "cursor-pointer hover:bg-surface-subtle/55 active:bg-surface-subtle/80",
@@ -86,12 +86,12 @@ export const ConfigRow = React.forwardRef<HTMLButtonElement, ConfigRowProps>(
         <span className="flex min-w-0 items-center gap-3">
           {Icon ? (
             <Icon
-              className="h-[18px] w-[18px] shrink-0 text-brand-text"
+              className="h-[18px] w-[18px] shrink-0 text-muted-foreground"
               aria-hidden="true"
             />
           ) : null}
           <span className="min-w-0">
-            <span className="block truncate text-sm font-medium text-foreground">
+            <span className="block truncate text-[15px] font-medium text-foreground">
               {label}
             </span>
             {hint ? (
@@ -105,7 +105,7 @@ export const ConfigRow = React.forwardRef<HTMLButtonElement, ConfigRowProps>(
         <span className="flex max-w-[54%] shrink-0 items-center gap-1.5">
           <span
             className={cn(
-              "truncate text-[13px] tabular-nums",
+              "truncate text-sm tabular-nums",
               tone === "destructive"
                 ? "font-medium text-destructive-text"
                 : tone === "accent"

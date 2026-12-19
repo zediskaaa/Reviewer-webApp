@@ -111,7 +111,7 @@ function LibraryThumbnail({
       : "Study image");
 
   return (
-    <div className="group relative flex flex-col overflow-hidden rounded-2xl border border-border bg-surface-subtle transition-colors hover:border-brand">
+    <div className="group relative flex flex-col overflow-hidden rounded-[12px] border border-border bg-surface-subtle transition-colors hover:border-brand">
       <button
         type="button"
         onClick={onSelect}
@@ -129,7 +129,7 @@ function LibraryThumbnail({
             <div className="folio-skeleton h-full w-full" />
           )}
         </div>
-        <div className="flex w-full items-center justify-between gap-2 px-2.5 py-2 text-[11px] text-muted-foreground">
+        <div className="flex w-full items-center justify-between gap-2 px-2.5 py-2 text-xs text-muted-foreground">
           <span className="truncate font-medium text-foreground">{label}</span>
           <span className="shrink-0 tabular-nums">
             {formatBytes(image.sizeBytes)}
@@ -145,7 +145,7 @@ function LibraryThumbnail({
         }}
         title="Delete unused image"
         aria-label={`Delete ${label}`}
-        className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-full border border-destructive/30 bg-card/90 text-destructive-text shadow-sm backdrop-blur-sm transition-colors hover:border-destructive/50 hover:bg-destructive-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+        className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-full border border-destructive/30 bg-card text-destructive-text transition-colors hover:border-destructive/50 hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
       >
         <DeleteIcon className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
@@ -661,7 +661,7 @@ export function ImagePickerDialog({
           </DialogHeader>
 
           {/* Private R2 Storage Quota Meter */}
-          <div className="rounded-2xl border border-border bg-surface-subtle px-3.5 py-2.5">
+          <div className="rounded-[12px] border border-border bg-surface-subtle px-3.5 py-2.5">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="text-muted-foreground">
                 Private R2 storage quota
@@ -670,7 +670,7 @@ export function ImagePickerDialog({
                 {formatBytes(usedBytes)} / {formatBytes(quotaBytes)} ({usedPct}%)
               </span>
             </div>
-            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+            <div className="mt-1.5 h-0.5 w-full overflow-hidden rounded-full bg-border">
               <div
                 className={cn(
                   "h-full rounded-full transition-all duration-200",
@@ -721,9 +721,9 @@ export function ImagePickerDialog({
                   }
                 }}
                 className={cn(
-                  "flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-5 text-center transition-colors cursor-pointer",
+                  "flex flex-col items-center justify-center rounded-[12px] border-2 border-dashed p-5 text-center transition-colors cursor-pointer",
                   dragging
-                    ? "border-brand bg-brand-soft/40"
+                    ? "border-brand"
                     : "border-border-strong bg-surface-subtle hover:border-brand/60",
                   batchUploading && "pointer-events-none opacity-60"
                 )}
@@ -762,7 +762,7 @@ export function ImagePickerDialog({
               {notice ? (
                 <p
                   role="status"
-                  className="rounded-xl border border-border bg-surface-subtle px-3 py-2 text-xs text-muted-foreground"
+                  className="rounded-[12px] border border-border bg-surface-subtle px-3 py-2 text-xs text-muted-foreground"
                 >
                   {notice}
                 </p>
@@ -775,9 +775,9 @@ export function ImagePickerDialog({
                     <div
                       key={item.localId}
                       className={cn(
-                        "flex items-center gap-3 rounded-2xl border p-2.5 transition-colors",
+                        "flex items-center gap-3 rounded-[12px] border p-2.5 transition-colors",
                         item.status === "error" || item.status === "cancelled"
-                          ? "border-destructive/40 bg-destructive-soft/40"
+                          ? "border-destructive/40"
                           : item.status === "done"
                             ? "border-emerald-500/30 bg-emerald-500/5"
                             : "border-border bg-surface-subtle"
@@ -788,7 +788,7 @@ export function ImagePickerDialog({
                       <img
                         src={item.previewUrl}
                         alt={item.file.name}
-                        className="h-12 w-12 shrink-0 rounded-xl border border-border object-cover bg-muted"
+                        className="h-12 w-12 shrink-0 rounded-[12px] border border-border object-cover bg-muted"
                       />
 
                       <div className="min-w-0 flex-1">
@@ -796,7 +796,7 @@ export function ImagePickerDialog({
                           <p className="truncate text-xs font-medium text-foreground">
                             {item.file.name}
                           </p>
-                          <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
                             {item.result
                               ? `${formatBytes(item.file.size)} → ${formatBytes(item.result.byteSize)}`
                               : formatBytes(item.file.size)}
@@ -805,7 +805,7 @@ export function ImagePickerDialog({
 
                         {item.status === "uploading" ? (
                           <div className="mt-1.5 space-y-1">
-                            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                            <div className="flex items-center justify-between text-xs text-muted-foreground">
                               <span className="inline-flex items-center gap-1">
                                 <Loader2
                                   className="h-3 w-3 animate-spin text-brand-text"
@@ -821,7 +821,7 @@ export function ImagePickerDialog({
                                 {item.progress}%
                               </span>
                             </div>
-                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                            <div className="h-0.5 w-full overflow-hidden rounded-full bg-border">
                               <div
                                 className="h-full rounded-full bg-brand transition-all duration-150"
                                 style={{ width: `${item.progress}%` }}
@@ -829,7 +829,7 @@ export function ImagePickerDialog({
                             </div>
                           </div>
                         ) : item.status === "done" ? (
-                          <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400">
+                          <p className="mt-1 inline-flex items-center gap-1 text-xs text-success-text">
                             <CheckCircle2
                               className="h-3.5 w-3.5 shrink-0"
                               aria-hidden="true"
@@ -842,7 +842,7 @@ export function ImagePickerDialog({
                           item.status === "cancelled" ? (
                           <p
                             role="alert"
-                            className="mt-1 inline-flex items-start gap-1 text-[11px] text-destructive-text"
+                            className="mt-1 inline-flex items-start gap-1 text-xs text-destructive-text"
                           >
                             <AlertCircle
                               className="mt-0.5 h-3.5 w-3.5 shrink-0"
@@ -851,7 +851,7 @@ export function ImagePickerDialog({
                             <span className="line-clamp-2">{item.error}</span>
                           </p>
                         ) : (
-                          <p className="mt-1 text-[11px] text-muted-foreground">
+                          <p className="mt-1 text-xs text-muted-foreground">
                             Queued · Auto-compresses to under{" "}
                             {formatLimitBytes(activeMaxStoredBytes)} on upload
                           </p>
@@ -894,7 +894,7 @@ export function ImagePickerDialog({
                               onClick={() => removeQueueItem(item.localId)}
                               disabled={batchUploading}
                               aria-label={`Remove ${item.file.name}`}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-destructive-text hover:bg-destructive-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-destructive-text hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             >
                               <X className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
@@ -905,7 +905,7 @@ export function ImagePickerDialog({
                             onClick={() => removeQueueItem(item.localId)}
                             disabled={batchUploading}
                             aria-label={`Remove ${item.file.name}`}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-destructive-text hover:bg-destructive-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-destructive-text hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             <X className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
@@ -932,12 +932,12 @@ export function ImagePickerDialog({
                 </div>
               ) : null}
 
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface-subtle px-3.5 py-2.5">
+              <div className="flex items-center justify-between gap-3 rounded-[12px] border border-border bg-surface-subtle px-3.5 py-2.5">
                 <div>
                   <p className="text-xs font-medium text-foreground">
                     High-detail scientific diagram mode
                   </p>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     Uses higher resolution &amp; a larger saved limit (up to{" "}
                     {formatLimitBytes(HIGH_DETAIL_MAX_STORED_IMAGE_BYTES)} vs{" "}
                     {formatLimitBytes(DEFAULT_MAX_STORED_IMAGE_BYTES)} standard)
@@ -1005,11 +1005,11 @@ export function ImagePickerDialog({
               {libraryLoading ? (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   {Array.from({ length: 6 }).map((_, i) => (
-                    <div key={i} className="folio-skeleton h-32 rounded-2xl" />
+                    <div key={i} className="folio-skeleton h-32 rounded-[12px]" />
                   ))}
                 </div>
               ) : libraryImages.length === 0 ? (
-                <div className="rounded-2xl border border-border bg-surface-subtle p-8 text-center">
+                <div className="rounded-[12px] border border-border bg-surface-subtle p-8 text-center">
                   <p className="text-sm font-medium text-foreground">
                     No uploaded images yet
                   </p>

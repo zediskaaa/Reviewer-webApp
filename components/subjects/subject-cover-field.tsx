@@ -23,12 +23,10 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
 /**
- * Keeps the cover image at 100% opacity while applying a ~78%-weighted dark scrim
- * (60% top -> 72% upper-mid -> 84% text/pill zone -> 94% bottom footer) so white
- * foreground text and controls stay WCAG AA readable over both bright and dark photos.
+ * Flat ink scrim over cover photos. At 72% even a pure white photo stays dark
+ * enough for cream text and controls to clear WCAG AA.
  */
-export const SUBJECT_COVER_GRADIENT =
-  "linear-gradient(180deg, rgba(11, 11, 16, 0.60) 0%, rgba(11, 11, 16, 0.72) 38%, rgba(11, 11, 16, 0.84) 68%, rgba(11, 11, 16, 0.94) 100%)";
+export const SUBJECT_COVER_GRADIENT = "rgba(10, 10, 10, 0.72)";
 
 export interface SubjectCoverDraft {
   existingImageId: string | null;
@@ -298,9 +296,9 @@ export function SubjectCoverField({
             void handleSelectedFile(dropped);
           }}
           className={cn(
-            "flex min-h-[120px] w-full flex-col items-center justify-center gap-1.5 rounded-[16px] border border-dashed px-4 py-5 text-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+            "flex min-h-[120px] w-full flex-col items-center justify-center gap-1.5 rounded-[12px] border border-dashed px-4 py-5 text-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
             draggingFile
-              ? "border-brand bg-brand-soft/35"
+              ? "border-brand"
               : "border-border-strong bg-surface-subtle/55 hover:border-brand/60 hover:bg-surface-subtle",
             disabled || compressing
               ? "pointer-events-none opacity-60"
@@ -359,7 +357,7 @@ export function SubjectCoverField({
               void handleSelectedFile(dropped);
             }}
             className={cn(
-              "relative h-[156px] sm:h-[168px] w-full overflow-hidden rounded-[18px] border bg-[#121218] select-none touch-none transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+              "relative h-[156px] sm:h-[168px] w-full overflow-hidden rounded-[24px] border bg-[#121218] select-none touch-none transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
               draggingFile
                 ? "border-brand ring-2 ring-brand/40"
                 : "border-border",
@@ -393,7 +391,7 @@ export function SubjectCoverField({
             )}
 
             {/* Minimal drag hint pill */}
-            <div className="pointer-events-none absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/50 px-2.5 py-1 text-[11px] font-medium text-white/95 backdrop-blur-md">
+            <div className="pointer-events-none absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/50 px-2.5 py-1 text-xs font-medium text-white/95">
               <Move className="h-3 w-3 shrink-0" aria-hidden="true" />
               <span className="tabular-nums">
                 {repositioning
@@ -406,7 +404,7 @@ export function SubjectCoverField({
             {trimmedTitle || trimmedSubtitle ? (
               <div className="pointer-events-none absolute inset-x-3.5 bottom-3 space-y-0.5">
                 {trimmedTitle ? (
-                  <p className="truncate text-sm font-semibold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
+                  <p className="truncate text-sm font-medium text-white">
                     {trimmedTitle}
                   </p>
                 ) : null}
@@ -420,7 +418,7 @@ export function SubjectCoverField({
 
             {/* Optimizing / uploading overlay */}
             {compressing || uploadProgress !== null ? (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/55 backdrop-blur-[2px]">
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/55">
                 <Loader2
                   className="h-5 w-5 animate-spin text-white"
                   aria-hidden="true"
@@ -436,7 +434,7 @@ export function SubjectCoverField({
 
           {/* Compact cover actions bar */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] text-muted-foreground tabular-nums">
+            <span className="text-xs text-muted-foreground tabular-nums">
               {draft.pendingCompressed
                 ? `${formatBytes(draft.pendingCompressed.byteSize)} · ${
                     draft.pendingCompressed.mimeType === "image/webp"

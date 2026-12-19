@@ -48,54 +48,48 @@ export function AuthDesktopLayout({ children }: { children: React.ReactNode }) {
       {/* Left Side — Persistent Dark Editorial Branding Panel (Desktop & Laptop Only) */}
       <aside
         aria-label="folionz brand overview"
-        className="folio-auth-brand-panel"
+        className="folio-auth-brand-panel dark"
       >
-        {/* Subtle calibrated ambient lavender wash */}
-        <div
-          aria-hidden="true"
-          className="folio-auth-brand-ambient pointer-events-none absolute inset-0"
-        />
-
         {/* Top Brand Lockup (Official folion-logo.png via BrandMark) */}
         <div className="folio-editorial-reveal-1 relative z-10 flex items-center justify-between">
           <Link
             href="/"
             prefetch={false}
-            className="group inline-flex items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[#0D0C12]"
+            className="group inline-flex items-center gap-2.5 rounded-[12px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             <BrandMark size="sm" />
-            <span className="font-landing-display text-[19px] font-extrabold leading-none tracking-[-0.04em] text-[#F5F2FA] transition-opacity duration-200 group-hover:opacity-85">
-              folion<span className="text-[#A685E8]">z</span>
+            <span className="font-editorial text-[26px] leading-none tracking-[-0.02em] text-foreground">
+              folion<span className="text-brand">z</span>
             </span>
           </Link>
         </div>
 
         {/* Centerpiece — Dimensional Animated Official Logo */}
-        <div className="relative z-10 my-auto flex flex-1 items-center justify-center py-4">
+        <div className="relative z-10 my-auto flex flex-1 items-center justify-center py-4 [--mark-fill:var(--card)]">
           <HeroLogoCenterpiece variant="auth" />
         </div>
 
         {/* Bottom Editorial Copy Block */}
         <div className="relative z-10 space-y-4">
-          <h2 className="text-[clamp(1.85rem,2.65vw,2.7rem)] leading-[1.06] tracking-[-0.04em] text-[#F5F2FA]">
+          <h2 className="font-editorial text-[clamp(2.5rem,3.6vw,4rem)] font-normal leading-none tracking-[-0.02em] text-foreground">
             <span className="folio-line-mask">
-              <span className="folio-mask-line-1 font-landing-display font-extrabold">
+              <span className="folio-mask-line-1">
                 Learn with intention.
               </span>
             </span>
             <span className="folio-line-mask mt-0.5">
-              <span className="folio-mask-line-2 font-editorial text-[1.1em] font-normal italic leading-[1.02] tracking-[-0.015em] text-[#C6ACEE]">
+              <span className="folio-mask-line-2 italic text-muted-foreground">
                 Remember with clarity.
               </span>
             </span>
           </h2>
 
-          <p className="folio-editorial-reveal-3 max-w-[38ch] text-[14.5px] leading-[1.68] text-[#A9A0B8] xl:text-[15.5px]">
+          <p className="folio-editorial-reveal-3 max-w-[38ch] text-[15px] leading-relaxed text-muted-foreground">
             Your notes, flashcards, and quizzes. One thoughtfully organized study
             workspace.
           </p>
 
-          <p className="folio-editorial-reveal-4 pt-1 text-[11px] font-medium uppercase tracking-[0.22em] text-[#8B819E]">
+          <p className="folio-editorial-reveal-4 folio-label pt-1">
             Organize. Review. Remember.
           </p>
         </div>

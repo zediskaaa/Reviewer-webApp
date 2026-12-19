@@ -26,7 +26,6 @@ import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
 import { useBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
 import { notifyError, notifySuccess } from "@/lib/ui/toast";
 import type { z } from "zod";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -89,12 +88,6 @@ const SUBJECT_SORT_OPTIONS: ReadonlyArray<{
   { id: "name", label: "Name (A–Z)" },
   { id: "topics", label: "Most topics" },
   { id: "questions", label: "Most questions" },
-];
-
-const ACCENT_TINTS = [
-  "text-brand-text",
-  "text-highlight-text",
-  "text-success-text",
 ];
 
 function SubjectsContent() {
@@ -426,77 +419,75 @@ function SubjectsContent() {
         }
       />
 
-      <Card>
-        <CardContent className="flex items-center justify-between gap-2.5 p-3.5 sm:p-4">
-          <div className="relative min-w-0 flex-1 sm:max-w-sm">
-            <SearchIcon
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
-              aria-hidden="true"
-            />
-            <Input
-              type="search"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-              placeholder="Search subjects or topics..."
-              aria-label="Search subjects or topics"
-              className="h-10 sm:h-9 rounded-full pl-9 pr-8 text-sm"
-            />
-            {filter ? (
-              <button
+      <div className="flex items-center justify-between gap-2.5">
+        <div className="relative min-w-0 flex-1 sm:max-w-sm">
+          <SearchIcon
+            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            type="search"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            placeholder="Search subjects or topics..."
+            aria-label="Search subjects or topics"
+            className="h-10 sm:h-9 rounded-full pl-9 pr-8 text-sm"
+          />
+          {filter ? (
+            <button
+              type="button"
+              onClick={() => setFilter("")}
+              aria-label="Clear subject search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-surface-subtle hover:text-foreground transition-colors cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
                 type="button"
-                onClick={() => setFilter("")}
-                aria-label="Clear subject search"
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-surface-subtle hover:text-foreground transition-colors cursor-pointer"
+                variant={sortMode !== "default" ? "soft" : "outline"}
+                size="sm"
+                aria-label="Sort subjects"
+                className="h-10 sm:h-9 rounded-full px-3 gap-1.5 text-xs"
               >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            ) : null}
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant={sortMode !== "default" ? "soft" : "outline"}
-                  size="sm"
-                  aria-label="Sort subjects"
-                  className="h-10 sm:h-9 rounded-full px-3 gap-1.5 text-xs"
+                <ArrowUpDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">
+                  {SUBJECT_SORT_OPTIONS.find((o) => o.id === sortMode)?.label ??
+                    "Sort"}
+                </span>
+                <span className="sm:hidden">Sort</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-44">
+              {SUBJECT_SORT_OPTIONS.map((opt) => (
+                <DropdownMenuItem
+                  key={opt.id}
+                  onSelect={() => setSortMode(opt.id)}
+                  className="justify-between"
                 >
-                  <ArrowUpDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span className="hidden sm:inline">
-                    {SUBJECT_SORT_OPTIONS.find((o) => o.id === sortMode)?.label ??
-                      "Sort"}
-                  </span>
-                  <span className="sm:hidden">Sort</span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-44">
-                {SUBJECT_SORT_OPTIONS.map((opt) => (
-                  <DropdownMenuItem
-                    key={opt.id}
-                    onSelect={() => setSortMode(opt.id)}
-                    className="justify-between"
-                  >
-                    <span>{opt.label}</span>
-                    {sortMode === opt.id ? (
-                      <Check
-                        className="h-3.5 w-3.5 text-brand-text"
-                        aria-hidden="true"
-                      />
-                    ) : null}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
+                  <span>{opt.label}</span>
+                  {sortMode === opt.id ? (
+                    <Check
+                      className="h-3.5 w-3.5 text-brand-text"
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
 
-            <p className="hidden min-[380px]:block shrink-0 text-xs font-medium text-muted-foreground tabular-nums">
-              {filteredSubjects.length}{" "}
-              {filteredSubjects.length === 1 ? "subject" : "subjects"}
-            </p>
-          </div>
-        </CardContent>
-      </Card>
+          <p className="hidden min-[380px]:block shrink-0 text-xs font-medium text-muted-foreground tabular-nums">
+            {filteredSubjects.length}{" "}
+            {filteredSubjects.length === 1 ? "subject" : "subjects"}
+          </p>
+        </div>
+      </div>
 
       {loading && !catalog ? (
         <SubjectGridSkeleton count={6} />
@@ -524,8 +515,11 @@ function SubjectsContent() {
         />
       ) : (
         <div className="space-y-4">
-          <div className={cn("grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3", CARD_GRID_GAP_CLASS)}>
-            {subjectsList.visibleItems.map((subject, idx) => (
+          <div className={cn(
+              "grid grid-cols-1 lg:grid-cols-12 lg:[&>*]:col-span-5 lg:[&>*:nth-child(4n+1)]:col-span-7 lg:[&>*:nth-child(4n)]:col-span-7",
+              CARD_GRID_GAP_CLASS
+            )}>
+            {subjectsList.visibleItems.map((subject) => (
               <SubjectCard
                 key={subject.id}
                 userId={userId}
@@ -533,7 +527,6 @@ function SubjectsContent() {
                 topicCount={topicsBySubject.get(subject.id)?.length ?? 0}
                 reviewerCount={reviewerCountBySubject.get(subject.id) ?? 0}
                 questionCount={questionCountBySubject.get(subject.id) ?? 0}
-                accentTintClass={ACCENT_TINTS[idx % ACCENT_TINTS.length]!}
                 onEdit={() => openEdit(subject)}
                 onDelete={() => setDeleteTarget(subject)}
               />

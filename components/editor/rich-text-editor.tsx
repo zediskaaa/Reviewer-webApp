@@ -745,7 +745,7 @@ export function RichTextEditor({
         }
       }}
       className={cn(
-        "folio-tiptap-surface relative rounded-2xl border bg-card transition-[border-color,box-shadow] duration-150",
+        "folio-tiptap-surface relative rounded-[12px] border bg-card transition-[border-color,box-shadow] duration-150",
         fillHeight && "flex min-h-0 flex-1 flex-col overflow-hidden",
         isActive
           ? "border-brand ring-2 ring-brand/15"
@@ -781,7 +781,7 @@ export function RichTextEditor({
       {uploadingInline ? (
         <div
           data-editor-chrome="true"
-          className="flex items-center gap-2.5 border-b border-border bg-brand-soft/40 px-3 py-1.5 text-xs text-brand-text"
+          className="flex items-center gap-2.5 border-b border-border px-3 py-1.5 text-xs text-brand-text"
         >
           <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
           <span>Optimizing &amp; uploading image ({inlineProgress}%)...</span>
@@ -864,7 +864,7 @@ export function RichTextEditor({
           data-editor-chrome="true"
           data-state={clozeBarPresence.state}
           onClick={(e) => e.stopPropagation()}
-          className="folio-popover flex flex-wrap items-center gap-2 border-b border-border bg-brand-soft/30 px-3 py-2"
+          className="folio-popover flex flex-wrap items-center gap-2 border-b border-border px-3 py-2"
         >
           <span className="text-xs font-medium text-foreground">Group:</span>
           <div className="flex items-center gap-1">
@@ -874,7 +874,7 @@ export function RichTextEditor({
                 type="button"
                 onClick={() => setClozeGroup(g)}
                 className={cn(
-                  "h-8 rounded-lg px-2.5 text-xs font-semibold transition-colors cursor-pointer",
+                  "h-8 rounded-lg px-2.5 text-xs font-medium transition-colors cursor-pointer",
                   clozeGroup === g
                     ? "bg-brand text-brand-foreground"
                     : "bg-card border border-border text-muted-foreground hover:text-foreground"
@@ -969,7 +969,7 @@ export function RichTextEditor({
               }
             }}
           />
-          <span className="text-[11px] tabular-nums text-muted-foreground min-w-[40px] text-center">
+          <span className="text-xs tabular-nums text-muted-foreground min-w-[40px] text-center">
             {findStorage && findStorage.results.length > 0
               ? `${findStorage.currentIndex + 1}/${findStorage.results.length}`
               : "0/0"}
@@ -1106,7 +1106,7 @@ export function RichTextEditor({
           "min-w-0 overflow-x-hidden",
           fillHeight
             ? "min-h-0 flex-1 overflow-y-auto overscroll-contain [&>div]:min-h-full [&_.ProseMirror]:min-h-full"
-            : cn("rounded-b-2xl", minHeightClassName)
+            : cn("rounded-b-[12px]", minHeightClassName)
         )}
       >
         <EditorContent editor={editor} />
@@ -1116,7 +1116,7 @@ export function RichTextEditor({
       {activeStatusLabel ? (
         <div
           aria-live="polite"
-          className="shrink-0 select-none border-t border-border/40 bg-card/95 px-3.5 py-2 text-xs text-muted-foreground/85"
+          className="shrink-0 select-none border-t border-border/40 bg-card px-3.5 py-2 text-xs text-muted-foreground/85"
         >
           {activeStatusLabel}
         </div>

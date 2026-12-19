@@ -87,7 +87,7 @@ function VerifyEmailContent() {
         !errorMessage && !statusMessage ? (
           <div
             role="alert"
-            className="flex items-start gap-2.5 rounded-[14px] border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive-text"
+            className="flex items-start gap-2.5 rounded-[12px] border border-destructive/40 px-4 py-3 text-sm text-destructive-text"
           >
             <ErrorIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
@@ -97,7 +97,7 @@ function VerifyEmailContent() {
           </div>
         ) : null
       ) : (
-        <div className="flex items-start gap-3 rounded-[16px] border border-border bg-surface-subtle p-4">
+        <div className="flex items-start gap-3 rounded-[12px] border border-border bg-surface-subtle p-4">
           <MailIcon
             className="mt-0.5 h-6 w-6 shrink-0 text-brand-text"
             aria-hidden="true"
@@ -115,7 +115,7 @@ function VerifyEmailContent() {
       {statusMessage ? (
         <div
           role="status"
-          className="flex items-start gap-2.5 rounded-[14px] border border-success/30 bg-success-soft px-4 py-3 text-sm text-success-text"
+          className="flex items-start gap-2.5 rounded-[12px] border border-success/40 px-4 py-3 text-sm text-success-text"
         >
           <SuccessIcon
             className="mt-0.5 h-4 w-4 shrink-0"
@@ -128,7 +128,7 @@ function VerifyEmailContent() {
       {errorMessage ? (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-[14px] border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive-text"
+          className="flex items-start gap-2.5 rounded-[12px] border border-destructive/40 px-4 py-3 text-sm text-destructive-text"
         >
           <ErrorIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{errorMessage}</span>
@@ -177,7 +177,7 @@ export default function VerifyEmailPage() {
   return (
     <React.Suspense
       fallback={
-        <Skeleton className="h-[340px] w-full rounded-[22px]" />
+        <Skeleton className="h-[340px] w-full rounded-[24px]" />
       }
     >
       <VerifyEmailContent />

@@ -137,8 +137,7 @@ export function UsersManager({
 
   return (
     <div className={PAGE_STACK_CLASS}>
-      <Card>
-        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <form
             onSubmit={handleSearchSubmit}
             className="flex w-full max-w-md items-center gap-2"
@@ -184,8 +183,7 @@ export function UsersManager({
               ? `${totalFiltered} of ${totalAll} accounts match "${initialSearch}"`
               : `${totalAll} registered ${totalAll === 1 ? "account" : "accounts"}`}
           </p>
-        </CardContent>
-      </Card>
+      </div>
 
       {users.length === 0 ? (
         <EmptyState
@@ -213,24 +211,24 @@ export function UsersManager({
           )}
         >
           {/* Desktop table */}
-          <Card className="hidden overflow-hidden md:block">
-            <div className="overflow-x-auto">
+          <div className="hidden md:block">
+            <div className="overflow-x-auto border-b border-border">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-border bg-surface-subtle/60 text-xs font-medium text-muted-foreground">
+                <thead className="border-b border-border text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
                   <tr>
-                    <th scope="col" className="px-5 py-3.5">
+                    <th scope="col" className="py-3.5 pr-4 font-medium">
                       Email address
                     </th>
-                    <th scope="col" className="px-4 py-3.5">
+                    <th scope="col" className="px-4 py-3.5 font-medium">
                       Registered
                     </th>
-                    <th scope="col" className="px-4 py-3.5">
+                    <th scope="col" className="px-4 py-3.5 font-medium">
                       Status
                     </th>
-                    <th scope="col" className="px-4 py-3.5">
+                    <th scope="col" className="px-4 py-3.5 font-medium">
                       Role
                     </th>
-                    <th scope="col" className="px-5 py-3.5 text-right">
+                    <th scope="col" className="py-3.5 pl-4 text-right font-medium">
                       Actions
                     </th>
                   </tr>
@@ -243,7 +241,7 @@ export function UsersManager({
                         key={user.id}
                         className="transition-colors duration-150 hover:bg-surface-subtle/40"
                       >
-                        <td className="px-5 py-4">
+                        <td className="py-4 pr-4">
                           <div className="flex items-center gap-2">
                             <span className="font-medium text-foreground break-all">
                               {user.email}
@@ -262,7 +260,7 @@ export function UsersManager({
                             {user.isAdmin ? "Admin" : "User"}
                           </Badge>
                         </td>
-                        <td className="px-5 py-4 text-right">
+                        <td className="py-4 pl-4 text-right">
                           {isSelf ? (
                             <span className="text-xs text-subtle-foreground">
                               Protected (current session)
@@ -321,15 +319,15 @@ export function UsersManager({
                 </tbody>
               </table>
             </div>
-          </Card>
+          </div>
 
           {/* Mobile cards (zero horizontal overflow at 320px/375px) */}
-          <div className={cn(PAGE_STACK_CLASS, "md:hidden")}>
+          <div className="border-b border-border md:hidden">
             {users.map((user) => {
               const isSelf = user.id === currentAdminId;
               return (
-                <Card key={user.id}>
-                  <CardContent className="space-y-3 p-4">
+                <Card key={user.id} className="rounded-none border-0 border-t border-border bg-transparent">
+                  <CardContent className="space-y-3 p-0 py-5 sm:p-0 sm:py-5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="font-medium text-foreground break-all text-sm">

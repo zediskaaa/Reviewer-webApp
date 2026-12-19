@@ -95,7 +95,7 @@ export function StudyImageNodeView({
       as="figure"
       contentEditable={false}
       className={cn(
-        "group relative my-4 max-w-full select-none rounded-2xl transition-all",
+        "group relative my-4 max-w-full select-none rounded-[12px] transition-all",
         alignClass,
         selected && "ring-2 ring-brand ring-offset-2 ring-offset-card"
       )}
@@ -104,7 +104,7 @@ export function StudyImageNodeView({
       {/* Inline editor toolbar shown when selected or hovered */}
       <div
         className={cn(
-          "mb-2 flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-border bg-popover/95 px-2 py-1.5 shadow-sm backdrop-blur-sm transition-opacity",
+          "mb-2 flex flex-wrap items-center justify-between gap-1.5 rounded-[12px] border border-border bg-popover px-2 py-1.5 transition-opacity",
           selected || editingMeta
             ? "opacity-100"
             : "opacity-0 group-hover:opacity-100 focus-within:opacity-100"
@@ -117,9 +117,9 @@ export function StudyImageNodeView({
               type="button"
               onClick={() => updateAttributes({ widthPercent: pct })}
               className={cn(
-                "rounded-lg px-2 py-1 text-[11px] font-medium transition-colors",
+                "rounded-lg px-2 py-1 text-xs font-medium transition-colors",
                 clampedWidth === pct
-                  ? "bg-brand-soft text-brand-text"
+                  ? "folio-tool-active"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground"
               )}
               aria-label={`Set image width to ${pct}%`}
@@ -137,7 +137,7 @@ export function StudyImageNodeView({
             className={cn(
               "rounded-lg p-1.5 transition-colors",
               align === "left"
-                ? "bg-brand-soft text-brand-text"
+                ? "folio-tool-active"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground"
             )}
           >
@@ -150,7 +150,7 @@ export function StudyImageNodeView({
             className={cn(
               "rounded-lg p-1.5 transition-colors",
               align === "center"
-                ? "bg-brand-soft text-brand-text"
+                ? "folio-tool-active"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground"
             )}
           >
@@ -163,7 +163,7 @@ export function StudyImageNodeView({
             className={cn(
               "rounded-lg p-1.5 transition-colors",
               align === "right"
-                ? "bg-brand-soft text-brand-text"
+                ? "folio-tool-active"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground"
             )}
           >
@@ -189,7 +189,7 @@ export function StudyImageNodeView({
             className={cn(
               "rounded-lg p-1.5 transition-colors",
               editingMeta
-                ? "bg-brand-soft text-brand-text"
+                ? "folio-tool-active"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground"
             )}
           >
@@ -209,7 +209,7 @@ export function StudyImageNodeView({
             type="button"
             onClick={() => deleteNode()}
             aria-label="Remove image"
-            className="rounded-lg p-1.5 text-destructive-text hover:bg-destructive-soft transition-colors"
+            className="rounded-lg p-1.5 text-destructive-text hover:bg-surface-subtle transition-colors"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -217,7 +217,7 @@ export function StudyImageNodeView({
       </div>
 
       {/* Image surface (responsive inline preview + tap to zoom) */}
-      <div className="relative overflow-hidden rounded-2xl border border-border bg-surface-subtle">
+      <div className="relative overflow-hidden rounded-[12px] border border-border bg-surface-subtle">
         {resolved ? (
           <button
             type="button"
@@ -256,7 +256,7 @@ export function StudyImageNodeView({
 
       {/* Caption & alt metadata inputs */}
       {editingMeta ? (
-        <div className="mt-2 grid gap-2 rounded-xl border border-border bg-surface-subtle p-2.5 sm:grid-cols-2">
+        <div className="mt-2 grid gap-2 rounded-[12px] border border-border bg-surface-subtle p-2.5 sm:grid-cols-2">
           <Input
             value={caption}
             onChange={(e) => updateAttributes({ caption: e.target.value })}

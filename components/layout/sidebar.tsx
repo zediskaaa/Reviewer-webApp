@@ -111,7 +111,7 @@ export function SidebarNavigation({
   const renderGroup = (title: string, items: NavItem[]) => (
     <div className="space-y-1">
       {!collapsed ? (
-        <p className="px-3 pb-1 text-[11px] font-medium uppercase tracking-[0.06em] text-subtle-foreground">
+        <p className="folio-label px-3 pb-2">
           {title}
         </p>
       ) : (
@@ -132,22 +132,24 @@ export function SidebarNavigation({
               }}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "group relative flex items-center rounded-[14px] py-2.5 text-sm font-medium transition-[color,background-color,padding,gap] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] min-h-[44px]",
-                collapsed ? "gap-0 px-[7.5px]" : "gap-3 px-3",
+                "group relative flex items-center rounded-[12px] py-2.5 text-sm font-medium transition-[color,background-color,padding,gap] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] min-h-[44px]",
+                collapsed ? "justify-center gap-0 px-0" : "gap-3 px-3",
                 active
-                  ? "bg-brand-soft text-brand-text"
-                  : "text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
+                  ? "text-foreground"
+                  : "text-muted-foreground hover:text-foreground"
               )}
             >
               {active && !collapsed ? (
                 <span
                   aria-hidden="true"
-                  className="absolute left-1 top-1/2 h-5 w-1 -translate-y-1/2 rounded-full bg-brand"
+                  className="absolute left-0 top-1/2 h-1 w-1 -translate-y-1/2 rounded-full bg-brand"
                 />
               ) : null}
+              {/* Labels carry the open sidebar; icons stand in only when collapsed */}
               <Icon
                 className={cn(
                   "h-[19px] w-[19px] shrink-0 transition-colors",
+                  !collapsed && "hidden",
                   active
                     ? "text-brand"
                     : "text-subtle-foreground group-hover:text-foreground"
@@ -185,11 +187,11 @@ export function SidebarNavigation({
     pathname === "/settings" || pathname.startsWith("/settings/");
 
   return (
-    <div className="flex h-full flex-col justify-between p-3.5">
-      <div className="space-y-6">
+    <div className={cn("flex min-h-full flex-col justify-between gap-8 py-7", collapsed ? "px-4" : "px-6")}>
+      <div className="space-y-9">
         <div
           className={cn(
-            "flex items-center px-1.5 pt-1",
+            "flex items-center",
             collapsed ? "justify-center" : "justify-between"
           )}
         >
@@ -198,14 +200,14 @@ export function SidebarNavigation({
             prefetch={false}
             onClick={onNavigate}
             className={cn(
-              "flex items-center rounded-xl transition-[gap] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "flex items-center rounded-[12px] transition-[gap] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               collapsed ? "gap-0" : "gap-2.5"
             )}
           >
-            <BrandMark size="md" />
+            <BrandMark size="sm" />
             <span
               className={cn(
-                "overflow-hidden whitespace-nowrap text-[20px] font-bold tracking-[-0.03em] text-foreground transition-[max-width,opacity,transform] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                "overflow-hidden whitespace-nowrap font-editorial text-[26px] leading-[1.2] tracking-[-0.02em] text-foreground transition-[max-width,opacity,transform] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
                 collapsed
                   ? "max-w-0 -translate-x-1 opacity-0"
                   : "max-w-[120px] translate-x-0 opacity-100"
@@ -230,7 +232,7 @@ export function SidebarNavigation({
           ) : null}
         </div>
 
-        <nav aria-label="Main navigation" className="space-y-6">
+        <nav aria-label="Main navigation" className="space-y-8">
           {renderGroup("Workspace", WORKSPACE_ITEMS)}
           {renderGroup("Study", STUDY_ITEMS)}
         </nav>
@@ -243,7 +245,7 @@ export function SidebarNavigation({
               type="button"
               onClick={onToggleCollapse}
               aria-label="Expand sidebar"
-              className="flex h-11 w-full items-center justify-center rounded-[14px] text-muted-foreground transition-colors duration-150 hover:bg-surface-subtle hover:text-foreground cursor-pointer"
+              className="flex h-11 w-full items-center justify-center rounded-[12px] text-muted-foreground transition-colors duration-150 hover:bg-surface-subtle hover:text-foreground cursor-pointer"
             >
               <PanelLeftOpen className="h-[18px] w-[18px]" aria-hidden="true" />
             </button>
@@ -260,22 +262,23 @@ export function SidebarNavigation({
             }}
             aria-current={settingsActive ? "page" : undefined}
             className={cn(
-              "group relative flex items-center rounded-[14px] py-2.5 text-sm font-medium transition-[color,background-color,padding,gap] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] min-h-[44px]",
-              collapsed ? "gap-0 px-2" : "gap-3 px-3",
+              "group relative flex items-center rounded-[12px] py-2.5 text-sm font-medium transition-[color,background-color,padding,gap] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] min-h-[44px]",
+              collapsed ? "justify-center gap-0 px-0" : "gap-3 px-3",
               settingsActive
-                ? "bg-brand-soft text-brand-text"
-                : "text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
+                ? "text-foreground"
+                : "text-muted-foreground hover:text-foreground"
             )}
           >
             {settingsActive && !collapsed ? (
               <span
                 aria-hidden="true"
-                className="absolute left-1 top-1/2 h-5 w-1 -translate-y-1/2 rounded-full bg-brand"
+                className="absolute left-0 top-1/2 h-1 w-1 -translate-y-1/2 rounded-full bg-brand"
               />
             ) : null}
             <SettingsIcon
               className={cn(
                 "h-[19px] w-[19px] shrink-0 transition-colors",
+                !collapsed && "hidden",
                 settingsActive
                   ? "text-brand"
                   : "text-subtle-foreground group-hover:text-foreground"
@@ -308,8 +311,8 @@ export function SidebarNavigation({
             aria-busy={signingOut || undefined}
             onClick={() => setLogoutConfirmOpen(true)}
             className={cn(
-              "group flex w-full items-center rounded-[14px] py-2.5 text-sm font-medium text-muted-foreground hover:bg-destructive-soft hover:text-destructive-text transition-[color,background-color,padding,gap] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] min-h-[44px] cursor-pointer disabled:opacity-60",
-              collapsed ? "gap-0 px-2" : "gap-3 px-3"
+              "group flex w-full items-center rounded-[12px] py-2.5 text-sm font-medium text-muted-foreground hover:text-destructive-text transition-[color,background-color,padding,gap] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] min-h-[44px] cursor-pointer disabled:opacity-60",
+              collapsed ? "justify-center gap-0 px-0" : "gap-3 px-3"
             )}
           >
             {signingOut ? (
@@ -319,7 +322,10 @@ export function SidebarNavigation({
               />
             ) : (
               <LogoutIcon
-                className="h-[19px] w-[19px] shrink-0 text-subtle-foreground transition-colors group-hover:text-destructive-text"
+                className={cn(
+                  "h-[19px] w-[19px] shrink-0 text-subtle-foreground transition-colors group-hover:text-destructive-text",
+                  !collapsed && "hidden"
+                )}
                 aria-hidden="true"
               />
             )}

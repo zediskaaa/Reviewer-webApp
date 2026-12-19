@@ -170,10 +170,11 @@ function dispatchStudyStoreUpdate(key: string): void {
 }
 
 // Device-level UI preferences
+/** Spotlight is a dark-first design: without an explicit choice, use Dark. */
 export function getThemePreference(): ThemePreference {
-  const value = readStorageJson<string>(GLOBAL_STORAGE_KEYS.theme, "system");
+  const value = readStorageJson<string>(GLOBAL_STORAGE_KEYS.theme, "dark");
   if (value === "light" || value === "dark" || value === "system") return value;
-  return "system";
+  return "dark";
 }
 
 export function setThemePreference(theme: ThemePreference): void {

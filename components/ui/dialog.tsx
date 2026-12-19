@@ -17,7 +17,7 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      "folio-overlay fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]",
+      "folio-overlay fixed inset-0 z-50 bg-black/70",
       className
     )}
     {...props}
@@ -76,7 +76,7 @@ const DialogContent = React.forwardRef<
           onFocusOutside?.(event);
         }}
         className={cn(
-          "folio-dialog fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] sm:w-[calc(100%-2.5rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-3.5 rounded-[22px] sm:rounded-[24px] border border-border bg-card p-4 sm:p-5 text-card-foreground shadow-lg max-h-[90dvh] overflow-y-auto overflow-x-hidden focus:outline-none",
+          "folio-dialog fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] sm:w-[calc(100%-2.5rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-3.5 rounded-[24px] sm:rounded-[24px] border border-border-strong bg-card p-6 sm:p-8 text-card-foreground max-h-[90dvh] overflow-y-auto overflow-x-hidden focus:outline-none",
           className
         )}
         {...props}
@@ -97,7 +97,7 @@ const DialogContent = React.forwardRef<
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
 function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex flex-col gap-1 pr-8", className)} {...props} />;
+  return <div className={cn("flex flex-col gap-2 pr-8", className)} {...props} />;
 }
 
 function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
@@ -118,7 +118,7 @@ const DialogTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn("text-lg font-semibold leading-tight tracking-tight", className)}
+    className={cn("font-editorial text-[28px] sm:text-[32px] font-normal leading-[1.08] tracking-[-0.015em]", className)}
     {...props}
   />
 ));

@@ -4,7 +4,6 @@ import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
-  ArrowRight,
   CheckCircle2,
   Clipboard,
   ClipboardPaste,
@@ -929,7 +928,7 @@ export function UniversalImportStudio() {
       {restoredDraftBanner && stage !== "complete" ? (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-brand/25 bg-brand-soft/50 px-3.5 py-2.5 text-xs text-brand-text"
+          className="flex flex-wrap items-center justify-between gap-2 border-y border-border py-3 text-sm text-foreground"
         >
           <span className="inline-flex items-center gap-2 min-w-0">
             <History className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -940,7 +939,7 @@ export function UniversalImportStudio() {
             variant="ghost"
             size="sm"
             onClick={handleResetAll}
-            className="h-8 rounded-full px-2.5 text-xs text-brand-text hover:bg-brand-soft"
+            className="h-8 rounded-full px-2.5 text-xs text-brand-text hover:bg-surface-subtle"
           >
             Discard draft
           </Button>
@@ -999,16 +998,17 @@ export function UniversalImportStudio() {
                   onDragLeave={() => setIsDragging(false)}
                   onDrop={handleDrop}
                   className={cn(
-                    "flex flex-col items-center justify-center rounded-[20px] border-2 border-dashed px-4 py-8 sm:px-6 sm:py-10 text-center transition-colors",
+                    "flex flex-col items-center justify-center rounded-[24px] border-2 border-dashed px-4 py-8 sm:px-6 sm:py-10 text-center transition-colors",
                     isDragging
-                      ? "border-brand bg-brand-soft/50"
+                      ? "border-brand"
                       : "border-border-strong bg-surface-subtle/50 hover:border-brand/50"
                   )}
                 >
-                  <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-soft text-brand">
-                    <UploadIcon className="h-6 w-6" aria-hidden="true" />
-                  </div>
-                  <p className="text-base font-semibold text-foreground">
+                  <UploadIcon
+                    className="mb-4 h-8 w-8 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <p className="font-editorial text-[28px] leading-[1.1] text-foreground sm:text-[36px]">
                     {isTouchPicker
                       ? "Choose your AI-generated JSON or TXT file"
                       : "Upload or drop your AI-generated JSON or TXT file"}
@@ -1069,9 +1069,9 @@ export function UniversalImportStudio() {
                 {uploadedFile ? (
                   <div
                     className={cn(
-                      "flex flex-wrap items-center justify-between gap-3 rounded-[14px] border px-4 py-3 text-xs sm:text-sm",
+                      "flex flex-wrap items-center justify-between gap-3 rounded-[12px] border px-4 py-3 text-xs sm:text-sm",
                       uploadedFile.status === "error"
-                        ? "border-destructive/35 bg-destructive-soft/50"
+                        ? "border-destructive/35"
                         : "border-border bg-surface-subtle/70"
                     )}
                   >
@@ -1116,7 +1116,7 @@ export function UniversalImportStudio() {
                   <div className="min-w-0">
                     <Label
                       htmlFor="universal-paste-input"
-                      className="text-sm font-semibold"
+                      className="text-sm font-medium"
                     >
                       Paste AI-generated reviewer content
                     </Label>
@@ -1149,7 +1149,7 @@ export function UniversalImportStudio() {
                 {clipboardPasteHint ? (
                   <div
                     role="status"
-                    className="rounded-[12px] border border-brand/25 bg-brand-soft/50 px-3.5 py-2.5 text-xs text-brand-text"
+                    className="rounded-[12px] border border-border px-3.5 py-2.5 text-xs text-brand-text"
                   >
                     Your browser requires manual pasting for privacy. Tap and hold inside the box below, then tap <strong>Paste</strong>.
                   </div>
@@ -1176,9 +1176,9 @@ export function UniversalImportStudio() {
                 {parseError ? (
                   <div
                     role="alert"
-                    className="rounded-[14px] border border-destructive/30 bg-destructive-soft p-4 text-sm text-destructive-text space-y-1.5"
+                    className="rounded-[12px] border border-destructive/40 p-4 text-sm text-destructive-text space-y-1.5"
                   >
-                    <p className="font-semibold break-words">{parseError}</p>
+                    <p className="font-medium break-words">{parseError}</p>
                     {parseSuggestion ? (
                       <p className="text-xs opacity-90 leading-relaxed">
                         {parseSuggestion}
@@ -1223,7 +1223,6 @@ export function UniversalImportStudio() {
                     ) : (
                       <>
                         Parse &amp; Preview
-                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
                       </>
                     )}
                   </Button>
@@ -1269,13 +1268,14 @@ export function UniversalImportStudio() {
       {/* STAGE 4: SAVED & START REVIEWING */}
       {stage === "complete" && completedImport ? (
         <div className="space-y-5">
-          <Card className="border-success/35 bg-card">
+          <Card>
             <CardContent className="p-5 sm:p-7 space-y-5">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="flex items-start gap-3.5 min-w-0">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-success-soft text-success-text">
-                    <SuccessIcon className="h-6 w-6" aria-hidden="true" />
-                  </div>
+                  <SuccessIcon
+                    className="mt-1 h-6 w-6 shrink-0 text-success-text"
+                    aria-hidden="true"
+                  />
                   <div className="space-y-1 min-w-0">
                     <Badge variant="success">
                       <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
@@ -1283,7 +1283,7 @@ export function UniversalImportStudio() {
                         ? "Appended & synced"
                         : "Saved & synced"}
                     </Badge>
-                    <h2 className="text-xl font-semibold text-foreground tracking-tight break-words">
+                    <h2 className="text-foreground break-words font-sans text-[20px] sm:text-[22px] font-semibold leading-[1.3] tracking-[-0.015em]">
                       {completedImport.reviewerTitle}
                     </h2>
                     <p className="text-sm text-muted-foreground">
@@ -1320,19 +1320,19 @@ export function UniversalImportStudio() {
               <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
                 <Link
                   href={`/flashcards?topic=${completedImport.topicId}`}
-                  className="group flex flex-col justify-between rounded-[18px] border border-border bg-surface-subtle/60 p-4 transition-colors hover:border-brand/45 hover:bg-brand-soft/35 min-h-[112px]"
+                  className="group flex min-h-[112px] flex-col justify-between rounded-[12px] border border-border p-4 transition-colors duration-200 hover:border-border-strong hover:bg-surface-subtle"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <FlashcardsIcon
                       className={cn("h-5 w-5", FOLION_ICON_TONES.flashcards)}
                       aria-hidden="true"
                     />
-                    <Badge variant="success" className="text-[11px]">
+                    <Badge variant="success" className="text-xs">
                       {completedImport.insertedTotal} cards
                     </Badge>
                   </div>
                   <div className="mt-3">
-                    <p className="text-sm font-semibold text-foreground group-hover:text-brand-text">
+                    <p className="text-[15px] font-medium text-foreground">
                       Flashcards
                     </p>
                     <p className="text-xs text-muted-foreground mt-0.5">
@@ -1343,19 +1343,19 @@ export function UniversalImportStudio() {
 
                 <Link
                   href={`/memorize?reviewer=${completedImport.reviewerId}`}
-                  className="group flex flex-col justify-between rounded-[18px] border border-border bg-surface-subtle/60 p-4 transition-colors hover:border-brand/45 hover:bg-brand-soft/35 min-h-[112px]"
+                  className="group flex min-h-[112px] flex-col justify-between rounded-[12px] border border-border p-4 transition-colors duration-200 hover:border-border-strong hover:bg-surface-subtle"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <MemorizeIcon
                       className={cn("h-5 w-5", FOLION_ICON_TONES.memorize)}
                       aria-hidden="true"
                     />
-                    <Badge variant="brand" className="text-[11px]">
+                    <Badge variant="brand" className="text-xs">
                       Ready
                     </Badge>
                   </div>
                   <div className="mt-3">
-                    <p className="text-sm font-semibold text-foreground group-hover:text-brand-text">
+                    <p className="text-[15px] font-medium text-foreground">
                       Memorize
                     </p>
                     <p className="text-xs text-muted-foreground mt-0.5">
@@ -1367,19 +1367,19 @@ export function UniversalImportStudio() {
                 {completedImportQuizReady > 0 ? (
                   <Link
                     href={`/quiz?topic=${completedImport.topicId}&mode=practice`}
-                    className="group flex flex-col justify-between rounded-[18px] border border-border bg-surface-subtle/60 p-4 transition-colors hover:border-brand/45 hover:bg-brand-soft/35 min-h-[112px]"
+                    className="group flex min-h-[112px] flex-col justify-between rounded-[12px] border border-border p-4 transition-colors duration-200 hover:border-border-strong hover:bg-surface-subtle"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <PracticeQuizIcon
                         className={cn("h-5 w-5", FOLION_ICON_TONES.quiz)}
                         aria-hidden="true"
                       />
-                      <Badge variant="success" className="text-[11px]">
+                      <Badge variant="success" className="text-xs">
                         {completedImportQuizReady} Qs
                       </Badge>
                     </div>
                     <div className="mt-3">
-                      <p className="text-sm font-semibold text-foreground group-hover:text-brand-text">
+                      <p className="text-[15px] font-medium text-foreground">
                         Practice Quiz
                       </p>
                       <p className="text-xs text-muted-foreground mt-0.5">
@@ -1388,18 +1388,18 @@ export function UniversalImportStudio() {
                     </div>
                   </Link>
                 ) : (
-                  <div className="flex flex-col justify-between rounded-[18px] border border-dashed border-border bg-surface-subtle/40 p-4 opacity-70 min-h-[112px]">
+                  <div className="flex flex-col justify-between rounded-[12px] border border-dashed border-border p-4 opacity-70 min-h-[112px]">
                     <div className="flex items-center justify-between gap-2">
                       <PracticeQuizIcon
                         className="h-5 w-5 text-muted-foreground"
                         aria-hidden="true"
                       />
-                      <Badge variant="outline" className="text-[11px]">
+                      <Badge variant="outline" className="text-xs">
                         No quiz items
                       </Badge>
                     </div>
                     <div className="mt-3">
-                      <p className="text-sm font-semibold text-foreground">
+                      <p className="text-sm font-medium text-foreground">
                         Practice Quiz
                       </p>
                       <p className="text-xs text-muted-foreground mt-0.5">
@@ -1412,19 +1412,19 @@ export function UniversalImportStudio() {
                 {completedImportQuizReady > 0 ? (
                   <Link
                     href={`/quiz?topic=${completedImport.topicId}&mode=exam`}
-                    className="group flex flex-col justify-between rounded-[18px] border border-border bg-surface-subtle/60 p-4 transition-colors hover:border-brand/45 hover:bg-brand-soft/35 min-h-[112px]"
+                    className="group flex min-h-[112px] flex-col justify-between rounded-[12px] border border-border p-4 transition-colors duration-200 hover:border-border-strong hover:bg-surface-subtle"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <GraduationCap
                         className="h-5 w-5 text-brand"
                         aria-hidden="true"
                       />
-                      <Badge variant="brand" className="text-[11px]">
+                      <Badge variant="brand" className="text-xs">
                         {completedImportQuizReady} Qs
                       </Badge>
                     </div>
                     <div className="mt-3">
-                      <p className="text-sm font-semibold text-foreground group-hover:text-brand-text">
+                      <p className="text-[15px] font-medium text-foreground">
                         Exam Mode
                       </p>
                       <p className="text-xs text-muted-foreground mt-0.5">
@@ -1433,18 +1433,18 @@ export function UniversalImportStudio() {
                     </div>
                   </Link>
                 ) : (
-                  <div className="flex flex-col justify-between rounded-[18px] border border-dashed border-border bg-surface-subtle/40 p-4 opacity-70 min-h-[112px]">
+                  <div className="flex flex-col justify-between rounded-[12px] border border-dashed border-border p-4 opacity-70 min-h-[112px]">
                     <div className="flex items-center justify-between gap-2">
                       <GraduationCap
                         className="h-5 w-5 text-muted-foreground"
                         aria-hidden="true"
                       />
-                      <Badge variant="outline" className="text-[11px]">
+                      <Badge variant="outline" className="text-xs">
                         No quiz items
                       </Badge>
                     </div>
                     <div className="mt-3">
-                      <p className="text-sm font-semibold text-foreground">
+                      <p className="text-sm font-medium text-foreground">
                         Exam Mode
                       </p>
                       <p className="text-xs text-muted-foreground mt-0.5">

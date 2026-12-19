@@ -183,11 +183,11 @@ export function ConfirmDialog({
       >
         <AlertDialogHeader className="gap-2.5">
           <Icon
-            className={cn("h-8 w-8", TONE_ICON_STYLES[tone])}
+            className={cn("h-6 w-6", TONE_ICON_STYLES[tone])}
             aria-hidden="true"
           />
           <div className="space-y-1.5">
-            <AlertDialogTitle className="text-[19px] font-semibold tracking-tight text-foreground">
+            <AlertDialogTitle className="text-foreground">
               {title}
             </AlertDialogTitle>
             <AlertDialogDescription className="text-sm leading-relaxed text-muted-foreground">
@@ -205,7 +205,7 @@ export function ConfirmDialog({
               {confirmKeywordHint ?? (
                 <>
                   Type{" "}
-                  <code className="rounded-md bg-surface-subtle px-1.5 py-0.5 font-semibold text-foreground border border-border">
+                  <code className="rounded-md bg-surface-subtle px-1.5 py-0.5 font-medium text-foreground border border-border">
                     {confirmKeyword}
                   </code>{" "}
                   to confirm:
@@ -227,7 +227,7 @@ export function ConfirmDialog({
         {errorMessage ? (
           <div
             role="alert"
-            className="rounded-[14px] border border-destructive/30 bg-destructive-soft px-3.5 py-2.5 text-sm text-destructive-text"
+            className="rounded-[12px] border border-destructive/40 px-3.5 py-2.5 text-sm text-destructive-text"
           >
             {errorMessage}
           </div>

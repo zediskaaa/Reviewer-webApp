@@ -170,14 +170,14 @@ export function PwaRuntime() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-[max(16px,env(safe-area-inset-bottom))] left-1/2 z-50 w-[min(calc(100vw-24px),380px)] -translate-x-1/2 rounded-[18px] border border-border bg-card/95 p-3.5 shadow-lg backdrop-blur-md"
+      className="fixed bottom-[max(16px,env(safe-area-inset-bottom))] left-1/2 z-50 w-[min(calc(100vw-24px),380px)] -translate-x-1/2 rounded-[24px] border border-border bg-card p-3.5"
     >
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-semibold text-foreground">
+          <p className="text-xs font-medium text-foreground">
             Update ready for folionz
           </p>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Refresh when convenient to load the latest version.
           </p>
         </div>

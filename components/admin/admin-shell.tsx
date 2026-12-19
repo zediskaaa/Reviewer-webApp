@@ -7,11 +7,7 @@ import {
   Loader2,
   Menu,
 } from "lucide-react";
-import {
-  LogoutIcon,
-  OverviewIcon,
-  UsersIcon,
-} from "@/components/icons/folion-icons";
+import { LogoutIcon } from "@/components/icons/folion-icons";
 import { adminSignOutAction } from "@/features/admin/user-actions";
 import { useAuthSessionPersistence } from "@/hooks/use-auth-session-persistence";
 import { clearAllContentCache } from "@/lib/cache/indexed-db";
@@ -31,8 +27,8 @@ import { LogoutConfirmDialog } from "@/components/layout/logout-confirm-dialog";
 import { cn } from "@/lib/utils";
 
 const ADMIN_NAV = [
-  { label: "Overview", href: "/admin", icon: OverviewIcon, exact: true },
-  { label: "User Management", href: "/admin/users", icon: UsersIcon, exact: false },
+  { label: "Overview", href: "/admin", exact: true },
+  { label: "User Management", href: "/admin/users", exact: false },
 ] as const;
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
@@ -56,18 +52,18 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   const renderNav = (onNavigate?: () => void) => (
-    <div className="flex h-full flex-col justify-between p-4">
+    <div className="flex h-full flex-col justify-between gap-8 px-5 py-7">
       <div className="space-y-6">
         <div className="flex items-center gap-2.5 px-1.5 pt-1">
           <BrandMark size="md" />
           <div>
-            <p className="text-[18px] font-bold leading-tight tracking-[-0.03em] text-foreground">
+            <p className="font-editorial text-[24px] leading-none tracking-[-0.02em] text-foreground">
               folion<span className="text-brand">z</span>{" "}
-              <span className="text-sm font-semibold tracking-normal text-muted-foreground">
+              <span className="font-sans text-sm tracking-normal text-muted-foreground">
                 Admin
               </span>
             </p>
-            <p className="text-[11px] text-subtle-foreground">
+            <p className="mt-1 text-xs text-subtle-foreground">
               User Administration
             </p>
           </div>
@@ -75,7 +71,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
         <nav aria-label="Administrator navigation" className="space-y-1">
           {ADMIN_NAV.map((item) => {
-            const Icon = item.icon;
             const active = item.exact
               ? pathname === item.href
               : pathname.startsWith(item.href);
@@ -87,19 +82,18 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 onClick={onNavigate}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-3 rounded-[14px] px-3 py-2.5 text-sm font-medium transition-colors min-h-[44px]",
+                  "relative flex min-h-[44px] items-center rounded-[12px] px-3 py-2.5 text-sm font-medium transition-colors",
                   active
-                    ? "bg-brand-soft text-brand-text"
-                    : "text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
+                    ? "text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                <Icon
-                  className={cn(
-                    "h-[18px] w-[18px]",
-                    active ? "text-brand" : "text-subtle-foreground"
-                  )}
-                  aria-hidden="true"
-                />
+                {active ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-0 top-1/2 h-1 w-1 -translate-y-1/2 rounded-full bg-brand"
+                  />
+                ) : null}
                 <span>{item.label}</span>
               </Link>
             );
@@ -113,7 +107,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           onClick={() => setLogoutConfirmOpen(true)}
           disabled={signingOut}
           aria-busy={signingOut || undefined}
-          className="flex w-full items-center gap-3 rounded-[14px] px-3 py-2.5 text-sm font-medium text-destructive-text hover:bg-destructive-soft transition-colors duration-150 min-h-[44px] cursor-pointer disabled:opacity-60"
+          className="flex w-full items-center gap-3 rounded-[12px] px-3 py-2.5 text-sm font-medium text-muted-foreground hover:text-destructive-text transition-colors duration-150 min-h-[44px] cursor-pointer disabled:opacity-60"
         >
           {signingOut ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -128,8 +122,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen overflow-x-clip bg-background text-foreground">
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[256px] p-3 lg:block">
-        <div className="h-full rounded-[24px] border border-border bg-card">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[256px] border-r border-border bg-background lg:block">
+        <div className="h-full overflow-y-auto">
           {renderNav()}
         </div>
       </aside>
@@ -147,12 +141,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <div className="flex min-h-screen flex-col lg:pl-[256px]">
         <header
           data-folion-nav-header="true"
-          className="folio-app-header sticky top-0 z-30 border-b border-border bg-background/92 backdrop-blur-sm"
+          className="folio-app-header sticky top-0 z-30 border-b border-border bg-background"
         >
-          <div className="folio-page-gutter-x mx-auto flex h-16 w-full max-w-[1200px] items-center justify-between gap-2.5">
+          <div className="folio-page-gutter-x mx-auto flex h-[72px] w-full max-w-[1200px] items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
               <Button
-                variant="outline"
+                variant="ghost"
                 size="icon"
                 onClick={() => setMobileOpen(true)}
                 aria-label="Open administrator menu"
@@ -176,7 +170,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </header>
         <NetworkStatusBanner />
 
-        <main className="folio-page-gutter-x mx-auto w-full max-w-[1200px] flex-1 pt-4 pb-[calc(1.25rem+var(--folion-safe-bottom))] md:pt-5 md:pb-[calc(1.5rem+var(--folion-safe-bottom))] lg:py-6">
+        <main className="folio-page-gutter-x mx-auto w-full max-w-[1200px] flex-1 pt-4 pb-[calc(1.25rem+var(--folion-safe-bottom))] md:pt-5 md:pb-[calc(1.5rem+var(--folion-safe-bottom))] lg:pt-12 lg:pb-16">
           {children}
         </main>
       </div>

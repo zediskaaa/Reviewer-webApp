@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { DM_Sans, Instrument_Serif, Manrope } from "next/font/google";
+import { Instrument_Serif, Inter } from "next/font/google";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { AppToaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -9,17 +9,10 @@ import { NativeAppBridge } from "@/components/mobile/native-app-bridge";
 import { AppLaunchSplash } from "@/components/mobile/app-launch-splash";
 import "./globals.css";
 
-const dmSans = DM_Sans({
+const inter = Inter({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-dm-sans",
-  display: "swap",
-});
-
-const manrope = Manrope({
-  subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
-  variable: "--font-manrope",
+  weight: ["400", "500", "600"],
+  variable: "--font-inter",
   display: "swap",
 });
 
@@ -107,10 +100,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F2F2F2" },
-    { media: "(prefers-color-scheme: dark)", color: "#0E0E11" },
-  ],
+  themeColor: "#0A0A0A",
 };
 
 // Runs synchronously before first paint to prevent light/dark flicker and arm
@@ -119,16 +109,16 @@ const themeInitScript = `
 (function() {
   try {
     var raw = localStorage.getItem('reviewer_app:v2:theme') || localStorage.getItem('reviewer_app:v1:theme');
-    var pref = raw ? JSON.parse(raw) : 'system';
+    var pref = raw ? JSON.parse(raw) : 'dark';
     var isDark = pref === 'dark' || (pref !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     if (isDark) {
       document.documentElement.classList.add('dark');
       document.documentElement.style.colorScheme = 'dark';
-      document.documentElement.style.backgroundColor = '#0E0E11';
+      document.documentElement.style.backgroundColor = '#0A0A0A';
     } else {
       document.documentElement.classList.remove('dark');
       document.documentElement.style.colorScheme = 'light';
-      document.documentElement.style.backgroundColor = '#F2F2F2';
+      document.documentElement.style.backgroundColor = '#F4F2FB';
     }
     var isStandalonePwa = (window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches));
     var isCapacitorNative = Boolean(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
@@ -142,7 +132,7 @@ const themeInitScript = `
 `;
 
 // Critical pre-stylesheet canvas fallback prevents a plain white or black flash during startup & auth transitions
-const criticalThemeCanvasCss = `html{background-color:var(--background,#f2f2f2);color:var(--foreground,#141414)}html.dark{background-color:var(--background,#0e0e11);color:var(--foreground,#f5f5f7)}#folion-pwa-splash{display:none}html[data-folion-pwa-splash="active"] #folion-pwa-splash,html[data-folion-pwa-splash="exiting"] #folion-pwa-splash{display:flex}`;
+const criticalThemeCanvasCss = `html{background-color:var(--background,#0a0a0a);color:var(--foreground,#f4f2fb)}#folion-pwa-splash{display:none}html[data-folion-pwa-splash="active"] #folion-pwa-splash,html[data-folion-pwa-splash="exiting"] #folion-pwa-splash{display:flex}`;
 
 export default function RootLayout({
   children,
@@ -152,7 +142,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${dmSans.variable} ${manrope.variable} ${instrumentSerif.variable}`}
+      className={`${inter.variable} ${instrumentSerif.variable}`}
       suppressHydrationWarning
     >
       <head>

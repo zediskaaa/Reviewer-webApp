@@ -31,7 +31,6 @@ import {
   FlashcardsIcon,
   MemorizeIcon,
   OfflineIcon,
-  PracticeQuizIcon,
   ReviewersIcon,
   SearchIcon,
   UploadIcon,
@@ -91,7 +90,6 @@ import {
   stripRedundantExplanationsFromRichDoc,
 } from "@/lib/reviewers/explanation-quality";
 import type { FlashcardInitialDraft } from "@/components/flashcards/flashcard-editor-dialog";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -681,7 +679,7 @@ export default function ReviewerDetailPage() {
           className="h-9 w-9 rounded-full text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
         >
           <Link href={`/import?appendReviewer=${reviewer.id}`} prefetch={false}>
-            <UploadIcon className="h-3.5 w-3.5 text-brand-text" aria-hidden="true" />
+            <UploadIcon className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </Button>
       </IconTooltip>
@@ -706,7 +704,7 @@ export default function ReviewerDetailPage() {
         <Button
           variant="ghost"
           size="iconSm"
-          className="h-9 w-9 rounded-full text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
+          className="h-9 w-9 rounded-full text-muted-foreground hover:text-destructive-text"
           aria-label="Delete reviewer"
           onClick={() => setDeleteOpen(true)}
         >
@@ -736,7 +734,7 @@ export default function ReviewerDetailPage() {
             transform: "translateX(-50%)",
           }}
           className={cn(
-            "folio-selection-pill absolute z-20 flex max-w-[calc(100%-8px)] flex-wrap items-center justify-center gap-0.5 rounded-full border border-border-strong px-1.5 py-1 shadow-md",
+            "folio-selection-pill absolute z-20 flex max-w-[calc(100%-8px)] flex-wrap items-center justify-center gap-0.5 rounded-full border border-border-strong px-1.5 py-1",
             snippetPresence.state === "closed"
               ? "folio-selection-exit-above pointer-events-none"
               : "folio-selection-enter-above"
@@ -746,7 +744,7 @@ export default function ReviewerDetailPage() {
             type="button"
             size="sm"
             variant="ghost"
-            className="h-7 rounded-full bg-brand-soft/80 px-2.5 text-xs font-semibold text-brand-text hover:bg-brand-soft"
+            className="h-7 rounded-full px-2.5 text-xs font-medium text-brand-text hover:bg-surface-subtle"
             onPointerDown={(e) => e.preventDefault()}
             onMouseDown={(e) => e.preventDefault()}
             onClick={openMemorizeFromSelection}
@@ -759,7 +757,7 @@ export default function ReviewerDetailPage() {
             type="button"
             size="sm"
             variant="ghost"
-            className="h-7 rounded-full px-2.5 text-xs text-foreground hover:bg-brand-soft hover:text-brand-text"
+            className="h-7 rounded-full px-2.5 text-xs text-foreground hover:bg-surface-subtle hover:text-brand-text"
             onPointerDown={(e) => e.preventDefault()}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => openNoteToFlashcard("flashcard_basic")}
@@ -774,7 +772,7 @@ export default function ReviewerDetailPage() {
             type="button"
             size="sm"
             variant="ghost"
-            className="h-7 rounded-full px-2.5 text-xs text-foreground hover:bg-brand-soft hover:text-brand-text"
+            className="h-7 rounded-full px-2.5 text-xs text-foreground hover:bg-surface-subtle hover:text-brand-text"
             onPointerDown={(e) => e.preventDefault()}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => openNoteToFlashcard("flashcard_cloze")}
@@ -820,8 +818,8 @@ export default function ReviewerDetailPage() {
         <div className={cn("mx-auto max-w-[820px]", PAGE_STACK_CLASS)}>
           <div className="flex items-center justify-between gap-3 border-b border-border pb-4">
             <div className="min-w-0">
-              <p className="text-xs font-medium text-brand-text">Focus Mode</p>
-              <h1 className="truncate text-lg font-semibold text-foreground">
+              <p className="folio-label">Focus Mode</p>
+              <h1 className="truncate text-foreground font-sans text-[28px] sm:text-[36px] font-semibold leading-[1.2] tracking-[-0.02em]">
                 {reviewer.title}
               </h1>
             </div>
@@ -845,27 +843,23 @@ export default function ReviewerDetailPage() {
             </div>
           </div>
 
-          <Card>
-            <CardContent className="px-6 py-8 sm:px-12 sm:py-12">
-              {readerArticle}
-            </CardContent>
-          </Card>
+          <div className="py-6 sm:py-10">{readerArticle}</div>
         </div>
       ) : (
         <>
           {repairPlan?.hasIssues ? (
-            <div className="flex flex-col gap-2.5 rounded-[18px] border border-brand/30 bg-brand-soft/40 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-4 border-y border-border py-5 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-2.5 min-w-0">
                 <Wrench
                   className="mt-0.5 h-4 w-4 shrink-0 text-brand-text"
                   aria-hidden="true"
                 />
                 <div className="min-w-0">
-                  <p className="text-xs font-semibold text-foreground">
+                  <p className="text-sm font-medium text-foreground">
                     Structure cleanup available for Memorize ({repairPlan.changes.length}{" "}
                     {repairPlan.changes.length === 1 ? "section" : "sections"})
                   </p>
-                  <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+                  <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
                     Separate reviewer descriptions, explanations, and metadata cleanly without removing notes or study progress.
                   </p>
                 </div>
@@ -882,11 +876,10 @@ export default function ReviewerDetailPage() {
             </div>
           ) : null}
 
-          <Card>
-            <CardContent className="space-y-3.5 p-4 sm:p-5">
+          <header className="space-y-7">
               {/* Header Metadata Row (Desktop integrates right-aligned borderless utility controls here) */}
               <div className="flex items-start justify-between gap-3">
-                <div className="space-y-1.5 min-w-0 flex-1">
+                <div className="space-y-4 min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     {subject ? (
                       <Link
@@ -933,16 +926,16 @@ export default function ReviewerDetailPage() {
                       <button
                         type="button"
                         onClick={() => setDetailsSheetOpen(true)}
-                        className="inline-flex items-center rounded-full border border-border bg-surface-subtle px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground hover:border-border-strong hover:text-foreground transition-colors cursor-pointer tabular-nums"
+                        className="inline-flex items-center rounded-full border border-border px-3 py-1 text-xs font-medium text-muted-foreground hover:border-border-strong hover:text-foreground transition-colors cursor-pointer tabular-nums"
                       >
                         +{reviewerTags.length - 3} more
                       </button>
                     ) : null}
                   </div>
-                  <h1 className="text-[22px] sm:text-[28px] lg:text-[30px] font-semibold leading-tight tracking-tight text-foreground break-words">
+                  <h1 className="text-foreground break-words font-sans text-[28px] sm:text-[36px] font-semibold leading-[1.2] tracking-[-0.02em]">
                     {reviewer.title}
                   </h1>
-                  <p className="text-xs text-subtle-foreground">
+                  <p className="text-sm text-muted-foreground">
                     Updated {formatRelativeDate(reviewer.updated_at)}
                   </p>
                 </div>
@@ -1044,7 +1037,7 @@ export default function ReviewerDetailPage() {
                     className="h-10 lg:h-9 w-full lg:w-auto px-2.5 lg:px-3 text-xs sm:text-[13px] justify-center"
                   >
                     <Sparkles
-                      className="h-3.5 w-3.5 shrink-0 text-brand-text"
+                      className="h-3.5 w-3.5 shrink-0"
                       aria-hidden="true"
                     />
                     <span className="truncate">New card</span>
@@ -1104,10 +1097,6 @@ export default function ReviewerDetailPage() {
                         href={`/quiz?subject=${topic?.subject_id ?? "all"}&topic=${reviewer.topic_id}`}
                         prefetch={false}
                       >
-                        <PracticeQuizIcon
-                          className="h-4 w-4 shrink-0"
-                          aria-hidden="true"
-                        />
                         <span className="truncate">Practice quiz</span>
                       </Link>
                     </Button>
@@ -1124,10 +1113,6 @@ export default function ReviewerDetailPage() {
                         href={`/flashcards?subject=${topic?.subject_id ?? "all"}&topic=${reviewer.topic_id}`}
                         prefetch={false}
                       >
-                        <FlashcardsIcon
-                          className="h-4 w-4 shrink-0 text-brand-text"
-                          aria-hidden="true"
-                        />
                         <span className="truncate tabular-nums">
                           Flashcards ({topicFlashcardCount})
                         </span>
@@ -1137,7 +1122,7 @@ export default function ReviewerDetailPage() {
 
                   <Button
                     type="button"
-                    variant="soft"
+                    variant="outline"
                     size="sm"
                     onClick={openMemorizeReviewer}
                     className={cn(
@@ -1149,17 +1134,13 @@ export default function ReviewerDetailPage() {
                           : "w-full sm:w-auto"
                     )}
                   >
-                    <MemorizeIcon
-                      className="h-4 w-4 shrink-0 text-brand-text"
-                      aria-hidden="true"
-                    />
                     <span className="truncate">Memorize</span>
                   </Button>
                 </div>
               </div>
 
               {/* Unified Single-Row Search & Contents Bar */}
-              <div className="flex items-center gap-2 border-t border-border/80 pt-3">
+              <div className="flex items-center gap-2 border-t border-border pt-5">
                 <div
                   className={cn(
                     "flex min-w-0 flex-1 items-center gap-1.5",
@@ -1263,22 +1244,24 @@ export default function ReviewerDetailPage() {
                   </Button>
                 ) : null}
               </div>
-            </CardContent>
-          </Card>
+          </header>
 
           <div className={cn("grid grid-cols-1 xl:grid-cols-12 items-start", CARD_GRID_GAP_CLASS)}>
-            <Card className={showToc ? "xl:col-span-9" : "xl:col-span-12"}>
-              <CardContent className="px-5 py-7 sm:px-10 sm:py-10">
-                {readerArticle}
-              </CardContent>
-            </Card>
+            <div
+              className={cn(
+                "min-w-0 py-4 sm:py-8",
+                showToc ? "xl:col-span-9" : "xl:col-span-12"
+              )}
+            >
+              {readerArticle}
+            </div>
 
             {showToc ? (
               <aside className="hidden xl:block xl:col-span-3 sticky top-24">
                 {/* Never taller than the viewport: the list scrolls on its own. */}
-                <Card className="flex max-h-[calc(100dvh-7.5rem)] flex-col overflow-hidden">
-                  <CardContent className="flex min-h-0 flex-1 flex-col p-5 pr-2">
-                    <p className="mb-3 shrink-0 pr-3 text-xs font-semibold uppercase tracking-[0.06em] text-subtle-foreground">
+                <div className="flex max-h-[calc(100dvh-7.5rem)] flex-col overflow-hidden border-l border-border pl-6 pt-8">
+                  <div className="flex min-h-0 flex-1 flex-col">
+                    <p className="folio-label mb-4 shrink-0 pr-3">
                       Table of contents
                     </p>
                     <nav
@@ -1293,7 +1276,7 @@ export default function ReviewerDetailPage() {
                           >
                             <a
                               href={`#${h.id}`}
-                              className="block leading-snug text-muted-foreground hover:text-brand-text transition-colors"
+                              className="block py-0.5 leading-snug text-muted-foreground transition-colors hover:text-foreground"
                             >
                               {h.text}
                             </a>
@@ -1301,8 +1284,8 @@ export default function ReviewerDetailPage() {
                         ))}
                       </ul>
                     </nav>
-                  </CardContent>
-                </Card>
+                  </div>
+                </div>
               </aside>
             ) : null}
           </div>
@@ -1395,25 +1378,25 @@ export default function ReviewerDetailPage() {
       >
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-2 text-xs">
-            <div className="rounded-[14px] border border-border bg-surface-subtle/55 p-3">
+            <div className="rounded-[12px] border border-border bg-surface-subtle/55 p-3">
               <p className="text-muted-foreground">Created</p>
               <p className="mt-1 font-medium text-foreground">
                 {formatRelativeDate(reviewer.created_at)}
               </p>
             </div>
-            <div className="rounded-[14px] border border-border bg-surface-subtle/55 p-3">
+            <div className="rounded-[12px] border border-border bg-surface-subtle/55 p-3">
               <p className="text-muted-foreground">Last updated</p>
               <p className="mt-1 font-medium text-foreground">
                 {formatRelativeDate(reviewer.updated_at)}
               </p>
             </div>
-            <div className="rounded-[14px] border border-border bg-surface-subtle/55 p-3">
+            <div className="rounded-[12px] border border-border bg-surface-subtle/55 p-3">
               <p className="text-muted-foreground">Sections</p>
               <p className="mt-1 font-medium tabular-nums text-foreground">
                 {headings.length}
               </p>
             </div>
-            <div className="rounded-[14px] border border-border bg-surface-subtle/55 p-3">
+            <div className="rounded-[12px] border border-border bg-surface-subtle/55 p-3">
               <p className="text-muted-foreground">Embedded images</p>
               <p className="mt-1 font-medium tabular-nums text-foreground">
                 {reviewerImageIds.length}
@@ -1422,7 +1405,7 @@ export default function ReviewerDetailPage() {
           </div>
 
           <div className="space-y-2">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-subtle-foreground">
+            <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
               Tags ({reviewerTags.length})
             </p>
             {reviewerTags.length > 0 ? (

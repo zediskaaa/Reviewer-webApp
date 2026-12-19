@@ -146,7 +146,7 @@ function QuizQuestionFront({
           <RichTextViewer doc={question.question_json} />
         </div>
       ) : (
-        <p className="text-xl sm:text-[23px] font-medium leading-relaxed text-foreground">
+        <p className="text-foreground font-sans text-lg sm:text-xl font-medium leading-[1.5] tracking-[-0.005em]">
           {question.question}
         </p>
       )}
@@ -180,25 +180,25 @@ function QuizQuestionFront({
                     if (canClick) onSelectChoice?.(c.id);
                   }}
                   className={cn(
-                    "folio-mc-choice group flex min-h-[48px] w-full items-center gap-3 rounded-[14px] border px-4 py-3 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "folio-mc-choice group flex min-h-[48px] w-full items-center gap-3 rounded-[12px] border px-4 py-3 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     canClick &&
-                      "cursor-pointer border-border bg-surface-subtle/70 text-foreground hover:border-brand/55 hover:bg-brand-soft/35",
+                      "cursor-pointer border-border bg-surface-subtle/70 text-foreground hover:border-brand/55 hover:bg-surface-subtle",
                     !canClick && "cursor-default",
                     showCorrect &&
-                      "folio-mc-choice-correct border-success/65 bg-success-soft/80 text-foreground shadow-xs",
+                      "folio-mc-choice-correct border-success/65 text-foreground",
                     showWrong &&
-                      "folio-feedback-shake border-destructive/55 bg-destructive-soft/80 text-foreground",
+                      "folio-feedback-shake border-destructive/55 text-foreground",
                     isDimmed &&
                       "border-border/70 bg-surface-subtle/40 text-muted-foreground opacity-55"
                   )}
                 >
                   <span
                     className={cn(
-                      "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs font-semibold transition-colors duration-200",
+                      "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs font-medium transition-colors duration-200",
                       showCorrect
-                        ? "border-success bg-success text-white"
+                        ? "border-success bg-success text-background"
                         : showWrong
-                          ? "border-destructive bg-destructive text-white"
+                          ? "border-destructive bg-destructive text-destructive-foreground"
                           : "border-border bg-card text-muted-foreground group-hover:border-brand/60 group-hover:text-brand-text"
                     )}
                   >
@@ -225,9 +225,9 @@ function QuizQuestionFront({
             return (
               <div
                 key={c.id}
-                className="flex items-center gap-3 rounded-[14px] border border-border bg-surface-subtle/70 px-4 py-2.5 text-sm text-foreground"
+                className="flex items-center gap-3 rounded-[12px] border border-border bg-surface-subtle/70 px-4 py-2.5 text-sm text-foreground"
               >
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-border bg-card text-xs font-semibold text-muted-foreground">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-border bg-card text-xs font-medium text-muted-foreground">
                   {letter}
                 </span>
                 <span className="min-w-0 flex-1 break-words">{c.text}</span>
@@ -241,7 +241,7 @@ function QuizQuestionFront({
       question.choices?.underlinedTerm ? (
         <p className="text-sm text-muted-foreground">
           Evaluated term:{" "}
-          <span className="font-semibold underline decoration-brand decoration-2 underline-offset-4 text-foreground">
+          <span className="font-medium underline decoration-brand decoration-2 underline-offset-4 text-foreground">
             {question.choices.underlinedTerm}
           </span>
         </p>
@@ -256,8 +256,8 @@ function QuizQuestionFront({
 
       {question.type === "matching" ? (
         <div className="mx-auto max-w-xl grid grid-cols-1 gap-2 sm:grid-cols-2 text-left">
-          <div className="rounded-[14px] border border-border bg-surface-subtle/70 p-3.5">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-subtle-foreground mb-1.5">
+          <div className="rounded-[12px] border border-border bg-surface-subtle/70 p-3.5">
+            <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground mb-1.5">
               Prompts
             </p>
             <ul className="space-y-1 text-sm text-foreground">
@@ -268,8 +268,8 @@ function QuizQuestionFront({
               ))}
             </ul>
           </div>
-          <div className="rounded-[14px] border border-border bg-surface-subtle/70 p-3.5">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-subtle-foreground mb-1.5">
+          <div className="rounded-[12px] border border-border bg-surface-subtle/70 p-3.5">
+            <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground mb-1.5">
               Options
             </p>
             <ul className="space-y-1 text-sm text-foreground">
@@ -314,10 +314,10 @@ function QuizQuestionBack({
         <div className="flex justify-center">
           <span
             className={cn(
-              "folio-icon-pop inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold",
+              "folio-icon-pop inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium",
               mcPickSummary.isCorrect
-                ? "border-success/35 bg-success-soft text-success-text"
-                : "border-destructive/35 bg-destructive-soft text-destructive-text"
+                ? "border-success/35 text-success-text"
+                : "border-destructive/35 text-destructive-text"
             )}
           >
             {mcPickSummary.isCorrect ? (
@@ -335,7 +335,7 @@ function QuizQuestionBack({
         </div>
       ) : null}
 
-      <p className="text-xs font-semibold uppercase tracking-[0.06em] text-brand-text">
+      <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
         Answer
       </p>
 
@@ -344,9 +344,9 @@ function QuizQuestionBack({
           {question.answer.items.map((item, idx) => (
             <li
               key={idx}
-              className="flex items-center gap-3 rounded-[14px] border border-border bg-surface-subtle/70 px-4 py-2.5 text-base font-medium text-foreground"
+              className="flex items-center gap-3 rounded-[12px] border border-border bg-surface-subtle/70 px-4 py-2.5 text-base font-medium text-foreground"
             >
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xs font-semibold text-brand-text tabular-nums">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-medium text-brand-text tabular-nums">
                 {idx + 1}
               </span>
               <span>{item.accepted[0]}</span>
@@ -362,7 +362,7 @@ function QuizQuestionBack({
             return (
               <li
                 key={p.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-border bg-surface-subtle/70 px-4 py-2.5 text-sm"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-border bg-surface-subtle/70 px-4 py-2.5 text-sm"
               >
                 <span className="font-medium text-foreground">{p.text}</span>
                 <span className="text-brand-text font-medium">→ {optText}</span>
@@ -371,17 +371,17 @@ function QuizQuestionBack({
           })}
         </ul>
       ) : (
-        <p className="text-xl sm:text-2xl font-semibold text-foreground leading-snug">
+        <p className="text-foreground font-sans text-lg sm:text-xl font-medium leading-[1.5] tracking-[-0.005em]">
           {formatCorrectAnswer(question)}
         </p>
       )}
 
       {question.explanation_json ? (
-        <div className="mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm">
+        <div className="mx-auto max-w-xl rounded-[12px] border border-border bg-surface-subtle p-4 text-left text-sm">
           <RichTextViewer doc={question.explanation_json} />
         </div>
       ) : stripExplanationSource(question.explanation) ? (
-        <div className="mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm text-muted-foreground leading-relaxed">
+        <div className="mx-auto max-w-xl rounded-[12px] border border-border bg-surface-subtle p-4 text-left text-sm text-muted-foreground leading-relaxed">
           {stripExplanationSource(question.explanation)}
         </div>
       ) : null}
@@ -1255,7 +1255,7 @@ export function FlashcardStudio() {
     return (
       <div className="mx-auto max-w-3xl space-y-6">
         <Skeleton className="h-10 w-44" />
-        <Skeleton className="h-16 rounded-[22px]" />
+        <Skeleton className="h-16 rounded-[24px]" />
         <Skeleton className="h-96 rounded-[24px]" />
       </div>
     );
@@ -1284,7 +1284,7 @@ export function FlashcardStudio() {
       const frontContent = unit.item.question_json ? (
         <RichTextViewer doc={unit.item.question_json} />
       ) : (
-        <p className="text-xl sm:text-2xl font-medium text-foreground">
+        <p className="text-foreground font-sans text-lg sm:text-xl font-medium leading-[1.5] tracking-[-0.005em]">
           {unit.item.question}
         </p>
       );
@@ -1292,17 +1292,17 @@ export function FlashcardStudio() {
       const backContent = unit.item.answer.backJson ? (
         <RichTextViewer doc={unit.item.answer.backJson} />
       ) : (
-        <p className="text-xl sm:text-2xl font-medium text-foreground">
+        <p className="text-foreground font-sans text-lg sm:text-xl font-medium leading-[1.5] tracking-[-0.005em]">
           {unit.item.answer.backText}
         </p>
       );
 
       const notesBlock = unit.item.explanation_json ? (
-        <div className="folio-panel-reveal mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm">
+        <div className="folio-panel-reveal mx-auto max-w-xl rounded-[12px] border border-border bg-surface-subtle p-4 text-left text-sm">
           <RichTextViewer doc={unit.item.explanation_json} />
         </div>
       ) : stripExplanationSource(unit.item.explanation) ? (
-        <div className="folio-panel-reveal mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm text-muted-foreground">
+        <div className="folio-panel-reveal mx-auto max-w-xl rounded-[12px] border border-border bg-surface-subtle p-4 text-left text-sm text-muted-foreground">
           {stripExplanationSource(unit.item.explanation)}
         </div>
       ) : null;
@@ -1322,7 +1322,7 @@ export function FlashcardStudio() {
                 revealed && "folio-flip-face-parked"
               )}
             >
-              <p className="text-xs font-semibold uppercase tracking-[0.06em] text-brand-text">
+              <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
                 {flippedByDirection ? "Back (Reversed)" : "Front"}
               </p>
               <div className="text-left sm:text-center">
@@ -1339,7 +1339,7 @@ export function FlashcardStudio() {
                 !revealed && "folio-flip-face-parked"
               )}
             >
-              <p className="text-xs font-semibold uppercase tracking-[0.06em] text-brand-text">
+              <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
                 {flippedByDirection ? "Front" : "Back"}
               </p>
               <div className="text-left sm:text-center">
@@ -1355,7 +1355,7 @@ export function FlashcardStudio() {
     if (unit.kind === "cloze") {
       return (
         <div className="space-y-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.06em] text-brand-text">
+          <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
             Cloze Deletion · Group c{unit.clozeGroup}
           </p>
           <div className="text-left sm:text-center text-lg sm:text-xl leading-relaxed">
@@ -1370,11 +1370,11 @@ export function FlashcardStudio() {
             />
           </div>
           {revealed && unit.item.explanation_json ? (
-            <div className="folio-panel-reveal mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm">
+            <div className="folio-panel-reveal mx-auto max-w-xl rounded-[12px] border border-border bg-surface-subtle p-4 text-left text-sm">
               <RichTextViewer doc={unit.item.explanation_json} />
             </div>
           ) : revealed && stripExplanationSource(unit.item.explanation) ? (
-            <div className="folio-panel-reveal mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm text-muted-foreground">
+            <div className="folio-panel-reveal mx-auto max-w-xl rounded-[12px] border border-border bg-surface-subtle p-4 text-left text-sm text-muted-foreground">
               {stripExplanationSource(unit.item.explanation)}
             </div>
           ) : null}
@@ -1386,7 +1386,7 @@ export function FlashcardStudio() {
       return (
         <div className="space-y-4">
           <div className="space-y-1">
-            <p className="text-xs font-semibold uppercase tracking-[0.06em] text-brand-text">
+            <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
               Image Occlusion
               {unit.maskIndex !== null ? ` · Target #${unit.maskIndex + 1}` : ""}
             </p>
@@ -1412,11 +1412,11 @@ export function FlashcardStudio() {
             }}
           />
           {revealed && unit.item.explanation_json ? (
-            <div className="folio-panel-reveal mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm">
+            <div className="folio-panel-reveal mx-auto max-w-xl rounded-[12px] border border-border bg-surface-subtle p-4 text-left text-sm">
               <RichTextViewer doc={unit.item.explanation_json} />
             </div>
           ) : revealed && stripExplanationSource(unit.item.explanation) ? (
-            <div className="folio-panel-reveal mx-auto max-w-xl rounded-[16px] border border-border bg-surface-subtle p-4 text-left text-sm text-muted-foreground">
+            <div className="folio-panel-reveal mx-auto max-w-xl rounded-[12px] border border-border bg-surface-subtle p-4 text-left text-sm text-muted-foreground">
               {stripExplanationSource(unit.item.explanation)}
             </div>
           ) : null}
@@ -1603,6 +1603,7 @@ export function FlashcardStudio() {
               actions={
                 catalog && catalog.topics.length > 0 && allUnits.length > 0 ? (
                   <Button data-requires-online
+                    variant="outline"
                     onClick={openCreateFlashcard}
                     className={cn(PRIMARY_ACTION_BUTTON_CLASS, "hidden sm:inline-flex")}
                   >
@@ -1622,7 +1623,7 @@ export function FlashcardStudio() {
                     <button
                       type="button"
                       onClick={() => setFiltersSheetOpen(true)}
-                      className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-brand/45 bg-brand-soft/40 px-3 text-xs font-medium text-brand-text transition-colors hover:border-brand/70 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-border px-3 text-xs font-medium text-brand-text transition-colors hover:border-brand/70 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
                       {activeFilterCount} {activeFilterCount === 1 ? "filter" : "filters"}
@@ -1633,7 +1634,7 @@ export function FlashcardStudio() {
                       key={label}
                       type="button"
                       onClick={() => setStudyOptionsSheetOpen(true)}
-                      className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-brand/45 bg-brand-soft/40 px-3 text-xs font-medium text-brand-text transition-colors hover:border-brand/70 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-border px-3 text-xs font-medium text-brand-text transition-colors hover:border-brand/70 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <SettingsIcon className="h-3.5 w-3.5" aria-hidden="true" />
                       {label}
@@ -1656,7 +1657,7 @@ export function FlashcardStudio() {
               <div
                 role="group"
                 aria-label="Card queue filters"
-                className="flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto folio-no-scrollbar sm:gap-2"
+                className="flex min-w-0 flex-1 flex-nowrap items-center gap-5 overflow-x-auto folio-no-scrollbar sm:gap-7"
               >
                 {(
                   [
@@ -1681,14 +1682,14 @@ export function FlashcardStudio() {
                       resetSessionCursor();
                     }}
                     className={cn(
-                      "inline-flex min-h-[36px] flex-1 sm:flex-none shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 sm:px-4 py-1.5 text-xs font-medium transition-[color,background-color,transform] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer",
+                      "inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap border-b border-transparent text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring cursor-pointer",
                       queueFilter === q.id
-                        ? "bg-primary text-primary-foreground"
-                        : "border border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground"
+                        ? "border-brand text-foreground"
+                        : "text-muted-foreground hover:text-foreground"
                     )}
                   >
                     <span>{q.label}</span>
-                    <span className="tabular-nums opacity-75">{q.count}</span>
+                    <span className="tabular-nums">{q.count}</span>
                   </button>
                 ))}
               </div>
@@ -1697,7 +1698,7 @@ export function FlashcardStudio() {
               <div
                 role="toolbar"
                 aria-label="Deck tools"
-                className="hidden shrink-0 items-center gap-1 rounded-full border border-border bg-card p-1 sm:flex"
+                className="hidden shrink-0 items-center gap-1 sm:flex"
               >
                 <IconTooltip label={activeFilterCount > 0 ? `Filters · ${activeFilterCount} applied` : "Filters"}>
                   <button
@@ -1710,13 +1711,13 @@ export function FlashcardStudio() {
                     }
                     className={cn(
                       DECK_TOOL_BUTTON_CLASS,
-                      activeFilterCount > 0 && "bg-brand-soft/60 text-brand-text"
+                      activeFilterCount > 0 && "text-brand-text"
                     )}
                   >
                     <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span className="hidden lg:inline">Filters</span>
                     {activeFilterCount > 0 ? (
-                      <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-semibold leading-none text-brand-foreground tabular-nums">
+                      <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-medium leading-none text-brand-foreground tabular-nums">
                         {activeFilterCount}
                       </span>
                     ) : null}
@@ -1740,7 +1741,7 @@ export function FlashcardStudio() {
                     className={cn(
                       DECK_TOOL_BUTTON_CLASS,
                       activeStudyOptionLabels.length > 0 &&
-                        "bg-brand-soft/60 text-brand-text"
+                        "text-brand-text"
                     )}
                   >
                     <SettingsIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -1785,7 +1786,7 @@ export function FlashcardStudio() {
           <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
             <div className="min-w-0">
               <p className="text-xs font-medium text-brand-text">Focus Mode</p>
-              <p className="truncate text-sm font-semibold text-foreground">
+              <p className="truncate text-sm font-medium text-foreground">
                 Flashcard Review
               </p>
             </div>
@@ -1815,7 +1816,7 @@ export function FlashcardStudio() {
                 aria-hidden="true"
               />
               <div className="space-y-1">
-                <h2 className="text-xl font-semibold text-foreground">
+                <h2 className="font-editorial text-[28px] sm:text-[36px] font-normal leading-[1.08] tracking-[-0.015em] text-foreground">
                   Session complete
                 </h2>
                 <p className="text-sm text-muted-foreground">
@@ -1925,7 +1926,7 @@ export function FlashcardStudio() {
                 aria-valuenow={progressPct}
                 aria-valuemin={0}
                 aria-valuemax={100}
-                className="h-1.5 w-full overflow-hidden rounded-full bg-card border border-border"
+                className="h-0.5 w-full overflow-hidden rounded-full bg-border"
               >
                 <div
                   className="h-full rounded-full bg-brand transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
@@ -1944,14 +1945,14 @@ export function FlashcardStudio() {
                 className={cn(
                   "overflow-hidden transition-[border-color,background-color,box-shadow] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
                   ratingFeedback?.kind === "incorrect" &&
-                    "folio-feedback-shake border-destructive/45 bg-destructive-soft/20",
+                    "folio-feedback-shake border-destructive/45",
                   ratingFeedback?.kind === "hard" &&
-                    "border-highlight/45 bg-highlight-soft/20",
+                    "border-highlight/45",
                   ratingFeedback?.kind === "correct" &&
-                    "folio-feedback-success border-success/45 bg-success-soft/20"
+                    "folio-feedback-success border-success/45"
                 )}
               >
-              <CardContent className="p-0">
+              <CardContent className="p-0 sm:p-0">
                 <div className="flex items-start justify-between gap-2 border-b border-border px-4 py-3.5 sm:px-6">
                   <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
                     <Badge variant="brand">
@@ -2004,7 +2005,7 @@ export function FlashcardStudio() {
                           <Button
                             variant="ghost"
                             size="iconSm"
-                            className="text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
+                            className="text-destructive-text hover:bg-surface-subtle hover:text-destructive-text"
                             aria-label="Delete flashcard"
                             data-requires-online
                             onClick={() =>
@@ -2101,13 +2102,13 @@ export function FlashcardStudio() {
                         role="status"
                         aria-live="polite"
                         className={cn(
-                          "folio-icon-pop inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-semibold",
+                          "folio-icon-pop inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-medium",
                           ratingFeedback.kind === "correct" &&
-                            "border-success/35 bg-success-soft text-success-text",
+                            "border-success/35 text-success-text",
                           ratingFeedback.kind === "hard" &&
-                            "border-highlight/40 bg-highlight-soft text-highlight-text",
+                            "border-highlight/40 text-highlight-text",
                           ratingFeedback.kind === "incorrect" &&
-                            "border-destructive/35 bg-destructive-soft text-destructive-text"
+                            "border-destructive/35 text-destructive-text"
                         )}
                       >
                         {ratingFeedback.kind === "correct" ? (
@@ -2166,40 +2167,40 @@ export function FlashcardStudio() {
                   <button
                     type="button"
                     onClick={() => handleRate("again")}
-                    className="flex min-h-[54px] flex-col items-center justify-center rounded-2xl border border-destructive/30 bg-destructive-soft/70 px-3 py-2 text-destructive-text transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] hover:bg-destructive-soft cursor-pointer"
+                    className="flex min-h-[54px] flex-col items-center justify-center rounded-[12px] border border-destructive/40 px-3 py-2 text-destructive-text transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] hover:bg-surface-subtle cursor-pointer"
                   >
-                    <span className="text-sm font-semibold">1 · Again</span>
-                    <span className="text-[11px] opacity-80">
+                    <span className="text-sm font-medium">1 · Again</span>
+                    <span className="text-xs">
                       {intervalPreview.again}
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => handleRate("hard")}
-                    className="flex min-h-[54px] flex-col items-center justify-center rounded-2xl border border-highlight/40 bg-highlight-soft/70 px-3 py-2 text-highlight-text transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] hover:bg-highlight-soft cursor-pointer"
+                    className="flex min-h-[54px] flex-col items-center justify-center rounded-[12px] border border-highlight/40 px-3 py-2 text-highlight-text transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] hover:bg-surface-subtle cursor-pointer"
                   >
-                    <span className="text-sm font-semibold">2 · Hard</span>
-                    <span className="text-[11px] opacity-80">
+                    <span className="text-sm font-medium">2 · Hard</span>
+                    <span className="text-xs">
                       {intervalPreview.hard}
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => handleRate("good")}
-                    className="flex min-h-[54px] flex-col items-center justify-center rounded-2xl border border-brand/40 bg-brand-soft/80 px-3 py-2 text-brand-text transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] hover:bg-brand-soft cursor-pointer"
+                    className="flex min-h-[54px] flex-col items-center justify-center rounded-[12px] border border-border px-3 py-2 text-brand-text transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] hover:bg-surface-subtle cursor-pointer"
                   >
-                    <span className="text-sm font-semibold">3 · Good</span>
-                    <span className="text-[11px] opacity-80">
+                    <span className="text-sm font-medium">3 · Good</span>
+                    <span className="text-xs">
                       {intervalPreview.good}
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => handleRate("easy")}
-                    className="flex min-h-[54px] flex-col items-center justify-center rounded-2xl border border-success/40 bg-success-soft/80 px-3 py-2 text-success-text transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] hover:bg-success-soft cursor-pointer"
+                    className="flex min-h-[54px] flex-col items-center justify-center rounded-[12px] border border-success/40 px-3 py-2 text-success-text transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] hover:bg-surface-subtle cursor-pointer"
                   >
-                    <span className="text-sm font-semibold">4 · Easy</span>
-                    <span className="text-[11px] opacity-80">
+                    <span className="text-sm font-medium">4 · Easy</span>
+                    <span className="text-xs">
                       {intervalPreview.easy}
                     </span>
                   </button>
@@ -2360,7 +2361,7 @@ export function FlashcardStudio() {
         }
       >
         <div className="space-y-5">
-          <div className="divide-y divide-border/75 rounded-[18px] border border-border bg-surface-subtle/35">
+          <div className="divide-y divide-border/75 rounded-[24px] border border-border bg-surface-subtle/35">
             <label className="flex items-center justify-between gap-3 px-4 py-3.5 cursor-pointer">
               <div className="flex items-start gap-2.5 min-w-0">
                 <Flame
@@ -2471,33 +2472,33 @@ export function FlashcardStudio() {
           </div>
 
           <div className="space-y-2">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-subtle-foreground">
+            <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
               Deck statistics
             </p>
             <div className="grid grid-cols-4 gap-2 text-center tabular-nums">
-              <div className="rounded-[14px] border border-border bg-surface-subtle/55 px-2 py-2.5">
-                <p className="text-base font-semibold text-foreground">
+              <div className="rounded-[12px] border border-border bg-surface-subtle/55 px-2 py-2.5">
+                <p className="text-base font-medium text-foreground">
                   {queueCounts.all}
                 </p>
-                <p className="text-[11px] text-muted-foreground">Total</p>
+                <p className="text-xs text-muted-foreground">Total</p>
               </div>
-              <div className="rounded-[14px] border border-border bg-surface-subtle/55 px-2 py-2.5">
-                <p className="text-base font-semibold text-success-text">
+              <div className="rounded-[12px] border border-border bg-surface-subtle/55 px-2 py-2.5">
+                <p className="text-base font-medium text-success-text">
                   {queueCounts.mastered}
                 </p>
-                <p className="text-[11px] text-muted-foreground">Mastered</p>
+                <p className="text-xs text-muted-foreground">Mastered</p>
               </div>
-              <div className="rounded-[14px] border border-border bg-surface-subtle/55 px-2 py-2.5">
-                <p className="text-base font-semibold text-brand-text">
+              <div className="rounded-[12px] border border-border bg-surface-subtle/55 px-2 py-2.5">
+                <p className="text-base font-medium text-brand-text">
                   {queueCounts.due}
                 </p>
-                <p className="text-[11px] text-muted-foreground">Due</p>
+                <p className="text-xs text-muted-foreground">Due</p>
               </div>
-              <div className="rounded-[14px] border border-border bg-surface-subtle/55 px-2 py-2.5">
-                <p className="text-base font-semibold text-highlight-text">
+              <div className="rounded-[12px] border border-border bg-surface-subtle/55 px-2 py-2.5">
+                <p className="text-base font-medium text-highlight-text">
                   {queueCounts.difficult}
                 </p>
-                <p className="text-[11px] text-muted-foreground">Difficult</p>
+                <p className="text-xs text-muted-foreground">Difficult</p>
               </div>
             </div>
           </div>

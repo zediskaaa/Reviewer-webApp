@@ -96,14 +96,14 @@ export function IncrementalListFooter({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-between gap-2.5 rounded-[18px] border border-border bg-card/75 px-4 py-3 sm:flex-row",
+        "flex flex-col items-center justify-between gap-2.5 rounded-[24px] border border-border bg-card/75 px-4 py-3 sm:flex-row",
         className
       )}
     >
       <p className="text-xs text-muted-foreground tabular-nums">
         Showing{" "}
-        <span className="font-semibold text-foreground">{visibleCount}</span> of{" "}
-        <span className="font-semibold text-foreground">{totalCount}</span>{" "}
+        <span className="font-medium text-foreground">{visibleCount}</span> of{" "}
+        <span className="font-medium text-foreground">{totalCount}</span>{" "}
         {itemLabel}
       </p>
 

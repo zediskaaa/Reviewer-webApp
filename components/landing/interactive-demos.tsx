@@ -168,7 +168,7 @@ export function InteractiveLandingDemos() {
         <ScrollReveal variant="mask">
           <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
             <div className="max-w-[34rem]">
-              <div className="inline-flex items-center gap-2.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--landing-accent-text)]">
+              <div className="inline-flex items-center gap-2.5 text-xs font-medium uppercase tracking-[0.16em] text-[var(--landing-accent-text)]">
                 <span
                   aria-hidden="true"
                   className="h-1.5 w-1.5 rounded-full bg-[var(--landing-accent)]"
@@ -177,7 +177,7 @@ export function InteractiveLandingDemos() {
               </div>
               <h2
                 id="experience-heading"
-                className="font-landing-display mt-3.5 text-[2rem] font-extrabold leading-[1.08] tracking-[-0.035em] text-[var(--landing-ink)] sm:text-[2.65rem]"
+                className="font-editorial text-[28px] sm:text-[36px] font-normal leading-[1.08] tracking-[-0.015em] mt-3.5 text-[var(--landing-ink)]"
               >
                 Try a study session{" "}
                 <span className="font-editorial font-normal italic tracking-[-0.01em] text-[var(--landing-accent-text)]">
@@ -193,7 +193,7 @@ export function InteractiveLandingDemos() {
         </ScrollReveal>
 
         <ScrollReveal variant="scale" delayMs={80} className="mt-12">
-          <div className="overflow-hidden rounded-[28px] border border-[var(--landing-border)] bg-[var(--landing-surface)] shadow-[0_28px_72px_-38px_rgba(37,28,50,0.24)] dark:shadow-[0_32px_80px_-34px_rgba(0,0,0,0.72)]">
+          <div className="overflow-hidden rounded-[24px] border border-[var(--landing-border)] bg-[var(--landing-surface)]">
             {/* Studio Tab Strip */}
             <div
               role="tablist"
@@ -238,10 +238,10 @@ export function InteractiveLandingDemos() {
                       )}
                     />
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold sm:text-[13px]">
+                      <p className="text-xs font-medium sm:text-[13px]">
                         <span className="sm:hidden">{tab.id === "flashcard" ? "Flashcards" : tab.id === "reviewer" ? "Notes" : "Quiz"}</span><span className="hidden sm:inline">{tab.label}</span>
                       </p>
-                      <p className="hidden truncate text-[11px] text-[var(--landing-subtle)] lg:block">
+                      <p className="hidden truncate text-xs text-[var(--landing-subtle)] lg:block">
                         {tab.caption}
                       </p>
                     </div>
@@ -292,14 +292,14 @@ export function InteractiveLandingDemos() {
                           ? "Show flashcard question side"
                           : "Flip flashcard to reveal answer"
                       }
-                      className="block w-full rounded-[22px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-[var(--landing-surface)] cursor-pointer"
+                      className="block w-full rounded-[24px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-[var(--landing-surface)] cursor-pointer"
                     >
                       <div
                         data-flipped={isFlipped ? "true" : "false"}
                         className="folio-flip-inner min-h-[300px] sm:min-h-[290px]"
                       >
                         {/* Front Face (matches FlashcardStudio Card) */}
-                        <div className="folio-flip-face folio-flip-face-front flex flex-col justify-between rounded-[22px] border border-border bg-card p-5 sm:p-7">
+                        <div className="folio-flip-face folio-flip-face-front flex flex-col justify-between rounded-[24px] border border-border bg-card p-5 sm:p-7">
                           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3.5">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <Badge variant="brand">Basic</Badge>
@@ -345,7 +345,7 @@ export function InteractiveLandingDemos() {
                         </div>
 
                         {/* Back Face */}
-                        <div className="folio-flip-face folio-flip-face-back flex flex-col justify-between rounded-[22px] border border-brand/45 bg-card p-5 sm:p-7">
+                        <div className="folio-flip-face folio-flip-face-back flex flex-col justify-between rounded-[24px] border border-brand/45 bg-card p-5 sm:p-7">
                           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3.5">
                             <div className="flex items-center gap-1.5">
                               <Badge variant="success">Answer</Badge>
@@ -363,8 +363,8 @@ export function InteractiveLandingDemos() {
                               interactiveImages={false}
                               className="text-[15px] text-foreground sm:text-base"
                             />
-                            <div className="rounded-xl border border-border bg-surface-subtle px-3.5 py-2.5 text-left text-xs text-muted-foreground">
-                              <span className="font-semibold text-foreground">
+                            <div className="rounded-[12px] border border-border bg-surface-subtle px-3.5 py-2.5 text-left text-xs text-muted-foreground">
+                              <span className="font-medium text-foreground">
                                 Extra study notes:
                               </span>{" "}
                               {currentCard.notes}
@@ -389,21 +389,21 @@ export function InteractiveLandingDemos() {
                             type="button"
                             onClick={handleRateFlashcard}
                             className={cn(
-                              "flex min-h-[54px] flex-col items-center justify-center rounded-2xl border px-3 py-2 transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                              "flex min-h-[54px] flex-col items-center justify-center rounded-[12px] border px-3 py-2 transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                               rating.tone === "destructive" &&
-                                "border-destructive/30 bg-destructive-soft/70 text-destructive-text hover:bg-destructive-soft",
+                                "border-destructive/30 text-destructive-text hover:bg-surface-subtle",
                               rating.tone === "highlight" &&
-                                "border-highlight/40 bg-highlight-soft/70 text-highlight-text hover:bg-highlight-soft",
+                                "border-highlight/40 text-highlight-text hover:bg-surface-subtle",
                               rating.tone === "brand" &&
-                                "border-brand/40 bg-brand-soft/80 text-brand-text hover:bg-brand-soft",
+                                "border-brand/40 text-brand-text hover:bg-surface-subtle",
                               rating.tone === "success" &&
-                                "border-success/40 bg-success-soft/80 text-success-text hover:bg-success-soft"
+                                "border-success/40 text-success-text hover:bg-surface-subtle"
                             )}
                           >
-                            <span className="text-sm font-semibold">
+                            <span className="text-sm font-medium">
                               {rating.label}
                             </span>
-                            <span className="text-[11px] opacity-80 tabular-nums">
+                            <span className="text-xs tabular-nums">
                               Next sample card
                             </span>
                           </button>
@@ -474,7 +474,7 @@ export function InteractiveLandingDemos() {
                       aria-label="Highlight color preset"
                       className="flex items-center gap-1.5"
                     >
-                      <span className="mr-1 text-[11px] text-muted-foreground">
+                      <span className="mr-1 text-xs text-muted-foreground">
                         Highlight:
                       </span>
                       {DEMO_REVIEWER_HIGHLIGHT_SWATCHES.map((swatch) => (
@@ -505,9 +505,9 @@ export function InteractiveLandingDemos() {
                   {/* Interactive Reviewer Surface rendered by REAL RichTextViewer */}
                   <div
                     className={cn(
-                      "mx-auto rounded-[22px] border border-border bg-card p-4 transition-all duration-300 sm:p-8",
+                      "mx-auto rounded-[24px] border border-border bg-card p-4 transition-all duration-300 sm:p-8",
                       focusMode
-                        ? "max-w-[540px] border-brand/40 shadow-md"
+                        ? "max-w-[540px] border-brand/40"
                         : "max-w-full"
                     )}
                   >
@@ -522,12 +522,12 @@ export function InteractiveLandingDemos() {
                     />
 
                     {showDraftCard ? (
-                      <div className="folio-panel-reveal mt-5 rounded-2xl border border-brand/35 bg-surface-subtle p-4">
-                        <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-text">
+                      <div className="folio-panel-reveal mt-5 rounded-[12px] border border-brand/35 bg-surface-subtle p-4">
+                        <div className="flex items-center justify-between text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
                           <span>Note → Flashcard Draft</span>
                           <span>Basic card</span>
                         </div>
-                        <p className="mt-2 text-xs font-semibold text-foreground">
+                        <p className="mt-2 text-xs font-medium text-foreground">
                           Front: Why does spaced self-testing outperform massed restudy?
                         </p>
                         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
@@ -552,9 +552,9 @@ export function InteractiveLandingDemos() {
                   className="folio-stage-enter mx-auto max-w-[680px]"
                 >
                   {quizFinished ? (
-                    <div className="rounded-[22px] border border-border bg-card p-8 text-center">
+                    <div className="rounded-[24px] border border-border bg-card p-8 text-center">
                       <Badge variant="brand">Practice Mode · Sample Complete</Badge>
-                      <p className="font-landing-display mt-3 text-3xl font-extrabold tracking-[-0.03em] text-foreground tabular-nums">
+                      <p className="font-editorial mt-3 text-3xl font-medium tracking-[-0.03em] text-foreground tabular-nums">
                         {quizCorrectScore} / {DEMO_REAL_QUIZ_RECORDS.length} correct
                       </p>
                       <p className="mx-auto mt-2 max-w-[40ch] text-sm text-muted-foreground">
@@ -573,18 +573,18 @@ export function InteractiveLandingDemos() {
                   ) : (
                     <div className="space-y-4">
                       {/* Authentic Quiz Bar Progress Strip (matches redesigned QuizPlayer) */}
-                      <div className="rounded-[20px] border border-border bg-card px-5 py-4">
+                      <div className="rounded-[24px] border border-border bg-card px-5 py-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-2.5">
-                            <span className="inline-flex items-center rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold leading-none text-brand-text">
+                            <span className="inline-flex items-center rounded-full px-3 py-1 text-xs font-medium leading-none text-brand-text">
                               Practice Mode
                             </span>
-                            <span className="text-sm font-semibold text-foreground tabular-nums">
+                            <span className="text-sm font-medium text-foreground tabular-nums">
                               Question {quizIndex + 1} of {DEMO_REAL_QUIZ_RECORDS.length}
                             </span>
                           </div>
                           <span className="text-xs text-muted-foreground tabular-nums">
-                            <strong className="font-semibold text-foreground">
+                            <strong className="font-medium text-foreground">
                               {answeredQuizCount}
                             </strong>{" "}
                             / {DEMO_REAL_QUIZ_RECORDS.length} answered
@@ -596,7 +596,7 @@ export function InteractiveLandingDemos() {
                           aria-valuemin={0}
                           aria-valuemax={DEMO_REAL_QUIZ_RECORDS.length}
                           aria-valuenow={quizIndex + 1}
-                          className="mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-subtle"
+                          className="mt-3.5 h-0.5 w-full overflow-hidden rounded-full bg-border"
                         >
                           <div
                             className="h-full rounded-full bg-brand transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
@@ -606,7 +606,7 @@ export function InteractiveLandingDemos() {
                       </div>
 
                       {/* Authentic Active Question Card powered by REAL QuestionInput */}
-                      <div className="rounded-[22px] border border-border bg-card p-5 sm:p-7">
+                      <div className="rounded-[24px] border border-border bg-card p-5 sm:p-7">
                         <div className="mb-3 flex flex-wrap items-center gap-1.5">
                           <Badge variant="brand">
                             {QUESTION_TYPE_LABELS[currentQuizRecord.type]}
@@ -633,13 +633,13 @@ export function InteractiveLandingDemos() {
                         {currentQuizFeedback ? (
                           <div
                             className={cn(
-                              "folio-panel-reveal mt-5 rounded-2xl border p-4 text-xs leading-relaxed",
+                              "folio-panel-reveal mt-5 rounded-[12px] border p-4 text-xs leading-relaxed",
                               currentQuizFeedback.isCorrect
-                                ? "border-success/40 bg-success-soft/60 text-foreground"
-                                : "border-destructive/40 bg-destructive-soft/60 text-foreground"
+                                ? "border-success/40 text-foreground"
+                                : "border-destructive/40 text-foreground"
                             )}
                           >
-                            <div className="flex items-center gap-2 font-semibold">
+                            <div className="flex items-center gap-2 font-medium">
                               {currentQuizFeedback.isCorrect ? (
                                 <>
                                   <CheckCircle2

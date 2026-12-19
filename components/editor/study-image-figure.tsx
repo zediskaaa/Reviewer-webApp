@@ -111,14 +111,14 @@ export function StudyImageFigure({
         style={{ width: `${clampedWidth}%` }}
       >
         {resolved ? (
-          <div className="group relative overflow-hidden rounded-2xl border border-border bg-surface-subtle">
+          <div className="group relative overflow-hidden rounded-[12px] border border-border bg-surface-subtle">
             {interactive ? (
               <>
                 <button
                   type="button"
                   onClick={() => setLightboxOpen(true)}
                   aria-label={`Zoom image${caption ? `: ${caption}` : alt ? `: ${alt}` : ""}`}
-                  className="block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-2xl cursor-zoom-in"
+                  className="block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-[12px] cursor-zoom-in"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
@@ -132,7 +132,7 @@ export function StudyImageFigure({
                 </button>
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-background/85 backdrop-blur-sm border border-border px-2.5 py-1 text-[11px] font-medium text-foreground opacity-0 transition-opacity duration-150 group-hover:opacity-100"
+                  className="pointer-events-none absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-background border border-border px-2.5 py-1 text-xs font-medium text-foreground opacity-0 transition-opacity duration-150 group-hover:opacity-100"
                 >
                   <Expand className="h-3 w-3" />
                   Zoom
@@ -151,7 +151,7 @@ export function StudyImageFigure({
             )}
           </div>
         ) : error ? (
-          <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-border bg-surface-subtle px-4 py-8 text-center">
+          <div className="flex flex-col items-center justify-center gap-2 rounded-[12px] border border-border bg-surface-subtle px-4 py-8 text-center">
             <ImageOff
               className="h-5 w-5 text-muted-foreground"
               aria-hidden="true"
@@ -173,7 +173,7 @@ export function StudyImageFigure({
         ) : (
           <div
             aria-label={loading ? "Loading image" : "Preparing image"}
-            className="folio-skeleton h-48 w-full rounded-2xl border border-border"
+            className="folio-skeleton h-48 w-full rounded-[12px] border border-border"
           />
         )}
 

@@ -45,7 +45,7 @@ export function TagInput({
   return (
     <div
       className={cn(
-        "flex min-w-0 max-w-full flex-wrap items-center gap-1.5 rounded-xl border border-input bg-card px-2.5 py-2 text-sm transition-colors focus-within:border-brand/70",
+        "flex min-w-0 max-w-full flex-wrap items-center gap-1.5 rounded-[12px] border border-input bg-card px-2.5 py-2 text-sm transition-colors focus-within:border-brand/70",
         disabled && "opacity-60 pointer-events-none",
         className
       )}
@@ -53,7 +53,7 @@ export function TagInput({
       {value.map((tag) => (
         <span
           key={tag}
-          className="inline-flex max-w-full items-center gap-1 rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-medium text-brand-text"
+          className="inline-flex max-w-full items-center gap-1 rounded-full border border-border-strong px-2.5 py-0.5 text-xs font-medium text-foreground"
         >
           <Hash className="h-3 w-3 shrink-0 opacity-70" aria-hidden="true" />
           <span className="truncate">{tag}</span>

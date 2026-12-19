@@ -26,19 +26,19 @@ export function AppHeader() {
     <header
       data-folion-app-header="true"
       data-folion-nav-header="true"
-      className="folio-app-header sticky top-0 z-30 border-b border-border bg-background/92 backdrop-blur-sm transition-colors duration-200"
+      className="folio-app-header sticky top-0 z-30 border-b border-border bg-background transition-colors duration-200"
     >
-      <div className="folio-page-gutter-x mx-auto flex h-16 w-full max-w-[1320px] flex-nowrap items-center gap-2 sm:gap-2.5 lg:gap-3">
+      <div className="folio-page-gutter-x mx-auto flex h-[72px] w-full max-w-[1320px] flex-nowrap items-center gap-2 sm:gap-2.5 lg:gap-3">
         {/* Left brand (mobile/tablet) or route title (desktop) */}
         <div className="flex shrink-0 items-center gap-2">
           <Link
             href="/"
             prefetch={false}
             aria-label="folionz home"
-            className="inline-flex min-h-10 min-[360px]:min-h-11 items-center gap-2 lg:hidden shrink-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-h-10 min-[360px]:min-h-11 items-center gap-2 lg:hidden shrink-0 rounded-[12px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <BrandMark size="sm" />
-            <span className="hidden sm:inline text-[17px] font-bold tracking-[-0.03em] text-foreground">
+            <span className="hidden sm:inline font-editorial text-[24px] leading-none tracking-[-0.02em] text-foreground">
               folion<span className="text-brand">z</span>
             </span>
           </Link>
@@ -57,6 +57,7 @@ export function AppHeader() {
           {contextualAction ? (
             <Button
               size="sm"
+              data-icon-only=""
               onClick={contextualAction.onClick}
               aria-label={contextualAction.label}
               className="h-10 w-10 min-[360px]:h-11 min-[360px]:w-11 p-0 sm:w-auto sm:px-4 lg:h-10 shrink-0"
@@ -73,7 +74,7 @@ export function AppHeader() {
               <IconTooltip key={item.id} label={item.tooltip} side="bottom">
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="ghost"
                   size="icon"
                   onClick={item.onClick}
                   disabled={item.disabled}
@@ -83,7 +84,6 @@ export function AppHeader() {
                   <Icon
                     className={cn(
                       "h-4 w-4",
-                      item.accent === "brand" && "text-brand-text",
                       item.spinning && "animate-spin"
                     )}
                     aria-hidden="true"

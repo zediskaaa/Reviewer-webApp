@@ -264,7 +264,7 @@ export function AdaptiveMultiSelect({
               aria-expanded={open}
               aria-label={ariaLabel ?? label ?? sheetTitle}
               className={cn(
-                "group flex w-full min-h-[54px] items-center justify-between gap-3 px-4 py-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5",
+                "group flex w-full min-h-[68px] items-center justify-between gap-3 px-1 py-4 text-left transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                 isTriggerDisabled
                   ? "opacity-45 cursor-not-allowed"
                   : "cursor-pointer hover:bg-surface-subtle/55 active:bg-surface-subtle/80"
@@ -272,10 +272,10 @@ export function AdaptiveMultiSelect({
             >
               <span className="flex min-w-0 items-center gap-3">
                 {LeadingIcon ? (
-                  <LeadingIcon className="h-[18px] w-[18px] shrink-0 text-brand-text" />
+                  <LeadingIcon className="h-[18px] w-[18px] shrink-0 text-muted-foreground" />
                 ) : null}
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium text-foreground">
+                  <span className="block truncate text-[15px] font-medium text-foreground">
                     {label ?? sheetTitle}
                   </span>
                   {rowHint ? (
@@ -289,7 +289,7 @@ export function AdaptiveMultiSelect({
               <span className="flex max-w-[54%] shrink-0 items-center gap-1.5">
                 <span
                   className={cn(
-                    "truncate text-[13px] tabular-nums",
+                    "truncate text-sm tabular-nums",
                     confirmedSummary.status === "none"
                       ? "font-medium text-destructive-text"
                       : confirmedSummary.status === "partial"
@@ -306,7 +306,7 @@ export function AdaptiveMultiSelect({
                   className={cn(
                     "h-4 w-4 shrink-0 text-subtle-foreground transition-transform duration-150",
                     !isTriggerDisabled &&
-                      "group-hover:translate-x-0.5 group-hover:text-foreground"
+                      "group-hover:translate-x-1 group-hover:text-foreground"
                   )}
                   aria-hidden="true"
                 />
@@ -326,9 +326,9 @@ export function AdaptiveMultiSelect({
                   ? "opacity-45 cursor-not-allowed"
                   : "cursor-pointer",
                 confirmedSummary.status === "none"
-                  ? "border-destructive/45 bg-destructive-soft/30 text-destructive-text font-medium"
+                  ? "border-destructive/45 text-destructive-text font-medium"
                   : confirmedSummary.status === "partial"
-                    ? "border-brand/60 bg-brand-soft/45 text-brand-text font-medium"
+                    ? "border-brand/60 text-brand-text font-medium"
                     : cn(
                         "border-border bg-card text-foreground",
                         !isTriggerDisabled && "hover:border-border-strong"
@@ -354,18 +354,18 @@ export function AdaptiveMultiSelect({
               aria-haspopup="dialog"
               aria-expanded={open}
               className={cn(
-                "group flex w-full min-h-[54px] items-center justify-between gap-3 rounded-[16px] border px-4 py-2.5 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "group flex w-full min-h-[54px] items-center justify-between gap-3 rounded-[12px] border px-4 py-2.5 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 isTriggerDisabled
                   ? "opacity-45 cursor-not-allowed"
                   : "cursor-pointer",
                 confirmedSummary.status === "none"
                   ? cn(
-                      "border-destructive/40 bg-destructive-soft/25",
+                      "border-destructive/40",
                       !isTriggerDisabled && "hover:border-destructive/60"
                     )
                   : confirmedSummary.status === "partial"
                     ? cn(
-                        "border-brand/50 bg-brand-soft/25",
+                        "border-brand/50",
                         !isTriggerDisabled && "hover:border-brand/75"
                       )
                     : cn(
@@ -380,7 +380,7 @@ export function AdaptiveMultiSelect({
                   <LeadingIcon className="h-[18px] w-[18px] shrink-0 text-brand-text" />
                 ) : null}
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-foreground">
+                  <p className="truncate text-sm font-medium text-foreground">
                     {confirmedSummary.primary}
                   </p>
                   {resolvedSubtitle ? (
@@ -405,13 +405,13 @@ export function AdaptiveMultiSelect({
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay
             ref={overlayRef}
-            className="folio-sheet-overlay fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]"
+            className="folio-sheet-overlay fixed inset-0 z-50 bg-black/70"
           />
 
           <DialogPrimitive.Content
             ref={sheetRef}
             aria-describedby={undefined}
-            className="folio-adaptive-sheet fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-[24px] border-t border-border bg-card text-card-foreground shadow-2xl md:inset-x-auto md:bottom-auto md:left-1/2 md:top-1/2 md:max-h-[min(78dvh,620px)] md:w-[min(92vw,520px)] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[22px] md:border"
+            className="folio-adaptive-sheet fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-[24px] border-t border-border bg-card text-card-foreground md:inset-x-auto md:bottom-auto md:left-1/2 md:top-1/2 md:max-h-[min(78dvh,620px)] md:w-[min(92vw,520px)] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[24px] md:border"
           >
             {/* Mobile Interactive Grab Handle (hold & drag down to dismiss) */}
             <div
@@ -422,7 +422,7 @@ export function AdaptiveMultiSelect({
             >
               <span
                 className={cn(
-                  "h-1.5 rounded-full transition-[width,background-color] duration-150",
+                  "h-1 rounded-full transition-[width,background-color] duration-150",
                   isDragging ? "w-12 bg-brand/70" : "w-10 bg-border-strong/75"
                 )}
               />
@@ -434,7 +434,7 @@ export function AdaptiveMultiSelect({
                 {...handleProps}
                 className="flex items-center justify-between gap-2 touch-none md:touch-auto"
               >
-                <DialogPrimitive.Title className="text-base font-semibold tracking-tight text-foreground">
+                <DialogPrimitive.Title className="font-editorial text-[28px] font-normal leading-[1.1] tracking-[-0.01em] text-foreground">
                   {sheetTitle}
                 </DialogPrimitive.Title>
                 <button
@@ -508,7 +508,7 @@ export function AdaptiveMultiSelect({
                           )
                         )
                       }
-                      className="inline-flex min-h-[32px] items-center rounded-full border border-brand/50 bg-brand-soft/60 px-3 text-xs font-medium text-brand-text transition-colors hover:bg-brand-soft cursor-pointer"
+                      className="inline-flex min-h-[32px] items-center rounded-full border border-border px-3 text-xs font-medium text-brand-text transition-colors hover:bg-surface-subtle cursor-pointer"
                     >
                       Select matches ({matchedEligibleIds.length})
                     </button>
@@ -550,7 +550,7 @@ export function AdaptiveMultiSelect({
                         key={group.id}
                         className={cn(
                           showGroupHeaders &&
-                            "rounded-[16px] border border-border/80 bg-surface-subtle/35 overflow-hidden"
+                            "rounded-[12px] border border-border/80 bg-surface-subtle/35 overflow-hidden"
                         )}
                       >
                         {showGroupHeaders && group.label ? (
@@ -577,7 +577,7 @@ export function AdaptiveMultiSelect({
                                   "inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] border transition-colors cursor-pointer disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                   groupState === "all" ||
                                     groupState === "partial"
-                                    ? "border-brand bg-brand text-white"
+                                    ? "border-brand bg-brand text-brand-foreground"
                                     : "border-border-strong bg-card"
                                 )}
                               >
@@ -594,10 +594,10 @@ export function AdaptiveMultiSelect({
                                 aria-expanded={!isCollapsed}
                                 className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
                               >
-                                <span className="truncate text-xs font-semibold text-foreground">
+                                <span className="truncate text-xs font-medium text-foreground">
                                   {group.label}
                                 </span>
-                                <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground tabular-nums">
+                                <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
                                   <span>
                                     {selectedInGroup}/{group.eligibleIds.length}
                                   </span>
@@ -649,7 +649,7 @@ export function AdaptiveMultiSelect({
                                       opt.disabled
                                         ? "opacity-45 cursor-not-allowed text-foreground"
                                         : checked
-                                          ? "cursor-pointer bg-brand-soft/45 text-foreground"
+                                          ? "cursor-pointer text-foreground"
                                           : "cursor-pointer hover:bg-surface-subtle/80 text-foreground"
                                     )}
                                   >
@@ -659,7 +659,7 @@ export function AdaptiveMultiSelect({
                                         className={cn(
                                           "inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border transition-colors",
                                           checked
-                                            ? "border-brand bg-brand text-white"
+                                            ? "border-brand bg-brand text-brand-foreground"
                                             : "border-border-strong bg-card"
                                         )}
                                       >
@@ -672,7 +672,7 @@ export function AdaptiveMultiSelect({
                                           {opt.label}
                                         </span>
                                         {opt.meta && !showGroupHeaders ? (
-                                          <span className="block truncate text-[11px] text-muted-foreground">
+                                          <span className="block truncate text-xs text-muted-foreground">
                                             {opt.meta}
                                           </span>
                                         ) : null}
@@ -680,7 +680,7 @@ export function AdaptiveMultiSelect({
                                     </span>
 
                                     {opt.count !== undefined ? (
-                                      <span className="shrink-0 rounded-full bg-surface-subtle px-2 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
+                                      <span className="shrink-0 rounded-full bg-surface-subtle px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">
                                         {opt.count}
                                       </span>
                                     ) : null}
@@ -698,11 +698,11 @@ export function AdaptiveMultiSelect({
             </div>
 
             {/* Sticky Footer: Selection Summary + Cancel + Apply Selection */}
-            <div className="shrink-0 border-t border-border bg-card/95 px-4 pt-3 pb-[calc(0.85rem+env(safe-area-inset-bottom,0px))] sm:px-5 sm:pb-4">
+            <div className="shrink-0 border-t border-border bg-card px-4 pt-3 pb-[calc(0.85rem+env(safe-area-inset-bottom,0px))] sm:px-5 sm:pb-4">
               <ModalActionFooter
                 meta={
                   <p className="text-xs text-muted-foreground tabular-nums">
-                    <span className="font-semibold text-foreground">
+                    <span className="font-medium text-foreground">
                       {draftSelectedIds.length}
                     </span>{" "}
                     {draftSelectedIds.length === 1 ? singularNoun : pluralNoun}
@@ -710,7 +710,7 @@ export function AdaptiveMultiSelect({
                       <>
                         {" "}
                         ·{" "}
-                        <span className="font-semibold text-brand-text">
+                        <span className="font-medium text-brand-text">
                           {draftQuestionSum}
                         </span>{" "}
                         {draftQuestionSum === 1 ? "question" : "questions"}

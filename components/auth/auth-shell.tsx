@@ -33,11 +33,11 @@ export function AuthShell({
         <Link
           href="/"
           prefetch={false}
-          className="group inline-flex items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          className="group inline-flex items-center gap-3 rounded-[12px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           <BrandMark size="lg" />
           <div>
-            <p className="text-[20px] font-bold leading-none tracking-[-0.03em] text-foreground transition-opacity group-hover:opacity-90">
+            <p className="font-editorial text-[28px] leading-none tracking-[-0.02em] text-foreground transition-opacity group-hover:opacity-90">
               folion<span className="text-brand">z</span>
             </p>
             <p className="mt-1 text-xs text-subtle-foreground">
@@ -53,11 +53,11 @@ export function AuthShell({
       <div key={pathname} className="folio-auth-panel-switch">
         <div className="folio-auth-card-frame">
           <div className="folio-auth-card-header">
-            <h1 className="folio-auth-heading">
-              <span className="folio-auth-heading-mobile text-2xl font-semibold tracking-tight text-foreground">
+            <h1 className="font-editorial text-[34px] sm:text-[44px] font-normal leading-[1.05] tracking-[-0.015em] folio-auth-heading">
+              <span className="folio-auth-heading-mobile text-foreground">
                 {title}
               </span>
-              <span className="folio-auth-heading-desktop font-landing-display text-[2rem] font-extrabold leading-[1.1] tracking-[-0.035em] text-[var(--auth-ink)]">
+              <span className="folio-auth-heading-desktop text-foreground">
                 {resolvedDesktopTitle}
               </span>
             </h1>

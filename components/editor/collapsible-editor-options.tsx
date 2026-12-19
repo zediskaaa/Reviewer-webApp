@@ -35,7 +35,7 @@ export function CollapsibleEditorOptions({
       className={cn(
         focusPassthrough
           ? "flex min-h-0 flex-1 flex-col"
-          : "rounded-2xl border border-border bg-surface-subtle/50 transition-colors",
+          : "rounded-[12px] border border-border bg-surface-subtle/50 transition-colors",
         className
       )}
     >
@@ -45,7 +45,7 @@ export function CollapsibleEditorOptions({
         aria-expanded={open}
         aria-controls={contentId}
         className={cn(
-          "flex min-h-[46px] w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-surface-subtle rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer",
+          "flex min-h-[46px] w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-surface-subtle rounded-[12px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer",
           focusPassthrough && "hidden"
         )}
       >
@@ -61,7 +61,7 @@ export function CollapsibleEditorOptions({
             {title}
           </span>
           {!open && contentIndicator ? (
-            <span className="inline-flex shrink-0 items-center rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-medium text-brand-text">
+            <span className="inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium text-brand-text">
               {contentIndicator}
             </span>
           ) : null}

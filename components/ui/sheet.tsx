@@ -17,7 +17,7 @@ const SheetOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      "folio-sheet-overlay fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] will-change-[opacity]",
+      "folio-sheet-overlay fixed inset-0 z-50 bg-black/70 will-change-[opacity]",
       className
     )}
     {...props}
@@ -39,7 +39,7 @@ const SheetContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "folio-safe-top folio-safe-bottom fixed inset-y-0 z-50 flex w-[280px] max-w-[85vw] flex-col bg-card text-card-foreground border-border shadow-xl will-change-transform",
+        "folio-safe-top folio-safe-bottom fixed inset-y-0 z-50 flex w-[280px] max-w-[85vw] flex-col bg-card text-card-foreground border-border will-change-transform",
         side === "left"
           ? "folio-sheet-left left-0 border-r rounded-r-[24px]"
           : "folio-sheet-right right-0 border-l rounded-l-[24px]",
@@ -65,7 +65,7 @@ const SheetTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn("text-base font-semibold", className)}
+    className={cn("font-editorial text-[28px] font-normal leading-[1.1] tracking-[-0.01em]", className)}
     {...props}
   />
 ));

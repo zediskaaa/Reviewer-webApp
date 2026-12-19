@@ -249,8 +249,7 @@ export default function MistakesPage() {
         }
       />
 
-      <Card>
-        <CardContent className="flex flex-col gap-2.5 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
             <AdaptiveMultiSelect
               variant="pill"
@@ -305,15 +304,14 @@ export default function MistakesPage() {
                 variant="ghost"
                 size="sm"
                 onClick={() => setClearConfirmOpen(true)}
-                className="h-9 rounded-full px-3 text-xs font-medium text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
+                className="h-9 rounded-full px-3 text-xs font-medium text-destructive-text hover:bg-surface-subtle hover:text-destructive-text"
               >
                 <DeleteIcon className="h-3.5 w-3.5" aria-hidden="true" />
                 Clear history
               </Button>
             </div>
           ) : null}
-        </CardContent>
-      </Card>
+      </div>
 
       {loadingQuestions && questionsMap.size === 0 ? (
         <QuestionBankSkeleton count={3} />
@@ -345,15 +343,15 @@ export default function MistakesPage() {
           }
         />
       ) : (
-        <div className={PAGE_STACK_CLASS}>
+        <div className="border-b border-border">
           {mistakesList.visibleItems.map((entry) => {
             const question = questionsMap.get(entry.questionId);
             const topic = topicById.get(entry.topicId);
             const subject = subjectById.get(entry.subjectId);
 
             return (
-              <Card key={entry.questionId}>
-                <CardContent className="space-y-4 p-5 sm:p-6">
+              <Card key={entry.questionId} className="rounded-none border-0 border-t border-border bg-transparent">
+                <CardContent className="space-y-4 p-0 py-7 sm:p-0 sm:py-7">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-1.5">
                       {question ? (
@@ -393,11 +391,11 @@ export default function MistakesPage() {
 
                   {question ? (
                     <>
-                      <p className="text-[15px] sm:text-base font-medium leading-relaxed text-foreground break-words">
+                      <p className="max-w-3xl text-foreground break-words font-sans text-lg sm:text-xl font-medium leading-[1.5] tracking-[-0.005em]">
                         {question.question}
                       </p>
-                      <div className="rounded-[14px] border border-border bg-surface-subtle p-3.5 text-sm break-words">
-                        <span className="font-medium text-muted-foreground">
+                      <div className="text-[15px] break-words">
+                        <span className="text-muted-foreground">
                           Correct answer:{" "}
                         </span>
                         <span className="font-medium text-foreground">

@@ -395,7 +395,7 @@ export function ImportPreviewEditor({
       </div>
 
       {parseWarnings.length > 0 ? (
-        <div className="rounded-[14px] border border-brand/25 bg-brand-soft/50 px-4 py-3 text-xs text-brand-text space-y-1">
+        <div className="rounded-[12px] border border-border px-4 py-3 text-xs text-brand-text space-y-1">
           {parseWarnings.map((w, i) => (
             <p key={i}>• {w}</p>
           ))}
@@ -406,7 +406,7 @@ export function ImportPreviewEditor({
       <Card className="border-brand/25 bg-card">
         <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1 min-w-0">
-            <p className="text-sm font-semibold text-foreground">
+            <p className="text-sm font-medium text-foreground">
               {canProceed ? (
                 <span className="inline-flex items-center gap-1.5">
                   <CheckCircle2
@@ -467,7 +467,7 @@ export function ImportPreviewEditor({
       <Card>
         <CardHeader className="pb-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle className="text-base font-semibold">
+            <CardTitle className="">
               Destination &amp; reviewer details
             </CardTitle>
             <div
@@ -485,7 +485,7 @@ export function ImportPreviewEditor({
                 className={cn(
                   "rounded-full px-3.5 py-2 sm:py-1.5 text-xs font-medium transition-colors cursor-pointer min-h-[40px] sm:min-h-[34px]",
                   destination.mode === "create"
-                    ? "bg-card text-foreground shadow-xs"
+                    ? "bg-card text-foreground"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -507,7 +507,7 @@ export function ImportPreviewEditor({
                 className={cn(
                   "rounded-full px-3.5 py-2 sm:py-1.5 text-xs font-medium transition-colors cursor-pointer min-h-[40px] sm:min-h-[34px] disabled:opacity-45 disabled:cursor-not-allowed",
                   destination.mode === "append"
-                    ? "bg-card text-foreground shadow-xs"
+                    ? "bg-card text-foreground"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -788,7 +788,7 @@ export function ImportPreviewEditor({
                 </div>
               </div>
 
-              <div className="rounded-[12px] border border-success/25 bg-success-soft/50 px-3.5 py-2.5 text-xs text-success-text">
+              <div className="rounded-[12px] border border-success/40 px-3.5 py-2.5 text-xs text-success-text">
                 Existing reviewer notes, questions, flashcard intervals, quiz history, and bookmarks will remain completely untouched.
               </div>
             </div>
@@ -807,45 +807,45 @@ export function ImportPreviewEditor({
         aria-label="Import validation summary"
         className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6"
       >
-        <div className="rounded-[16px] border border-border bg-card p-3.5">
-          <p className="text-[11px] font-medium text-muted-foreground">
+        <div className="rounded-[12px] border border-border bg-card p-3.5">
+          <p className="text-xs font-medium text-muted-foreground">
             Total detected
           </p>
-          <p className="mt-1 text-xl font-semibold text-foreground tabular-nums">
+          <p className="mt-1 text-xl font-medium text-foreground tabular-nums">
             {summary.totalDetected}
           </p>
         </div>
-        <div className="rounded-[16px] border border-border bg-card p-3.5">
-          <p className="text-[11px] font-medium text-muted-foreground">
+        <div className="rounded-[12px] border border-border bg-card p-3.5">
+          <p className="text-xs font-medium text-muted-foreground">
             Ready to import
           </p>
-          <p className="mt-1 text-xl font-semibold text-success-text tabular-nums">
+          <p className="mt-1 text-xl font-medium text-success-text tabular-nums">
             {summary.readyToImportCount}
           </p>
         </div>
-        <div className="rounded-[16px] border border-border bg-card p-3.5">
-          <p className="text-[11px] font-medium text-muted-foreground">
+        <div className="rounded-[12px] border border-border bg-card p-3.5">
+          <p className="text-xs font-medium text-muted-foreground">
             Quiz &amp; Exam
           </p>
-          <p className="mt-1 text-xl font-semibold text-brand-text tabular-nums">
+          <p className="mt-1 text-xl font-medium text-brand-text tabular-nums">
             {summary.quizCompatibleCount}
           </p>
         </div>
-        <div className="rounded-[16px] border border-border bg-card p-3.5">
-          <p className="text-[11px] font-medium text-muted-foreground">
+        <div className="rounded-[12px] border border-border bg-card p-3.5">
+          <p className="text-xs font-medium text-muted-foreground">
             Flashcards &amp; Memorize
           </p>
-          <p className="mt-1 text-xl font-semibold text-foreground tabular-nums">
+          <p className="mt-1 text-xl font-medium text-foreground tabular-nums">
             {summary.flashcardCompatibleCount}
           </p>
         </div>
-        <div className="rounded-[16px] border border-border bg-card p-3.5">
-          <p className="text-[11px] font-medium text-muted-foreground">
+        <div className="rounded-[12px] border border-border bg-card p-3.5">
+          <p className="text-xs font-medium text-muted-foreground">
             Duplicates
           </p>
           <p
             className={cn(
-              "mt-1 text-xl font-semibold tabular-nums",
+              "mt-1 text-xl font-medium tabular-nums",
               summary.unresolvedDuplicateCount > 0
                 ? "text-highlight-text"
                 : "text-muted-foreground"
@@ -854,13 +854,13 @@ export function ImportPreviewEditor({
             {summary.duplicateCount}
           </p>
         </div>
-        <div className="rounded-[16px] border border-border bg-card p-3.5">
-          <p className="text-[11px] font-medium text-muted-foreground">
+        <div className="rounded-[12px] border border-border bg-card p-3.5">
+          <p className="text-xs font-medium text-muted-foreground">
             Invalid
           </p>
           <p
             className={cn(
-              "mt-1 text-xl font-semibold tabular-nums",
+              "mt-1 text-xl font-medium tabular-nums",
               summary.invalidCount > 0
                 ? "text-destructive-text"
                 : "text-muted-foreground"
@@ -874,7 +874,7 @@ export function ImportPreviewEditor({
       {report.batchError ? (
         <div
           role="alert"
-          className="rounded-[14px] border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive-text"
+          className="rounded-[12px] border border-destructive/40 px-4 py-3 text-sm text-destructive-text"
         >
           {report.batchError}
         </div>
@@ -942,7 +942,7 @@ export function ImportPreviewEditor({
                   variant="outline"
                   size="sm"
                   onClick={handleRemoveAllInvalid}
-                  className="min-h-[38px] sm:min-h-[34px] flex-auto sm:flex-initial justify-center rounded-full px-3.5 text-xs whitespace-nowrap text-destructive-text border-destructive/30 hover:bg-destructive-soft"
+                  className="min-h-[38px] sm:min-h-[34px] flex-auto sm:flex-initial justify-center rounded-full px-3.5 text-xs whitespace-nowrap text-destructive-text border-destructive/30 hover:bg-surface-subtle"
                 >
                   <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   Remove invalid ({summary.invalidCount})
@@ -1005,7 +1005,7 @@ export function ImportPreviewEditor({
                     className={cn(
                       "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer min-h-[36px] sm:min-h-[34px]",
                       active
-                        ? "border-brand bg-brand-soft text-brand-text"
+                        ? "border-brand text-brand-text"
                         : "border-border bg-surface-subtle/60 text-muted-foreground hover:text-foreground"
                     )}
                   >

@@ -326,14 +326,14 @@ export function BulkImportDialog({
           {parseError ? (
             <div
               role="alert"
-              className="rounded-[12px] border border-destructive/30 bg-destructive-soft px-3.5 py-2.5 text-sm text-destructive-text"
+              className="rounded-[12px] border border-destructive/40 px-3.5 py-2.5 text-sm text-destructive-text"
             >
               {parseError}
             </div>
           ) : null}
 
           {previewRows.length > 0 ? (
-            <div className="max-h-60 overflow-y-auto rounded-[16px] border border-border divide-y divide-border">
+            <div className="max-h-60 overflow-y-auto rounded-[12px] border border-border divide-y divide-border">
               {previewRows.map((row) => (
                 <div
                   key={row.index}

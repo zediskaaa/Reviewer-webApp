@@ -83,16 +83,16 @@ export function AdaptiveSheet({
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay
           ref={overlayRef}
-          className="folio-sheet-overlay fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]"
+          className="folio-sheet-overlay fixed inset-0 z-50 bg-black/70"
         />
         <DialogPrimitive.Content
           ref={sheetRef}
           className={cn(
-            "folio-adaptive-sheet fixed z-50 flex flex-col overflow-hidden border border-border bg-card shadow-2xl focus:outline-none",
+            "folio-adaptive-sheet fixed z-50 flex flex-col overflow-hidden border border-border-strong bg-card focus:outline-none",
             // Mobile: bottom sheet
             "inset-x-0 bottom-0 max-h-[85dvh] rounded-t-[24px] border-b-0",
             // Tablet / Desktop: centered floating modal
-            "md:inset-auto md:left-1/2 md:top-1/2 md:w-[calc(100%-2rem)] md:max-h-[82vh] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[22px] md:border-b",
+            "md:inset-auto md:left-1/2 md:top-1/2 md:w-[calc(100%-2rem)] md:max-h-[82vh] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[24px] md:border-b",
             DESKTOP_SIZE_CLASS[size],
             className
           )}
@@ -106,24 +106,24 @@ export function AdaptiveSheet({
           >
             <span
               className={cn(
-                "h-1.5 rounded-full transition-[width,background-color] duration-150",
+                "h-1 rounded-full transition-[width,background-color] duration-150",
                 isDragging ? "w-12 bg-brand/70" : "w-10 bg-border-strong/80"
               )}
             />
           </div>
 
           {/* Sticky header (header title row also supports drag-down on mobile) */}
-          <div className="shrink-0 space-y-2.5 border-b border-border px-4 pb-3 pt-1.5 md:px-5 md:pt-4">
+          <div className="shrink-0 space-y-2.5 border-b border-border px-5 pb-4 pt-1.5 md:px-8 md:pt-7 md:pb-5">
             <div
               {...handleProps}
               className="flex items-start justify-between gap-3 touch-none md:touch-auto"
             >
               <div className="min-w-0">
-                <DialogPrimitive.Title className="text-base font-semibold tracking-tight text-foreground">
+                <DialogPrimitive.Title className="font-editorial text-[28px] font-normal leading-[1.1] tracking-[-0.01em] text-foreground">
                   {title}
                 </DialogPrimitive.Title>
                 {description ? (
-                  <DialogPrimitive.Description className="mt-0.5 text-xs text-muted-foreground">
+                  <DialogPrimitive.Description className="mt-1.5 text-sm text-muted-foreground">
                     {description}
                   </DialogPrimitive.Description>
                 ) : (
@@ -147,7 +147,7 @@ export function AdaptiveSheet({
           {/* Internally scrollable body */}
           <div
             className={cn(
-              "min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 md:px-5",
+              "min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 md:px-8 md:py-6",
               !footer && "pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-5",
               bodyClassName
             )}
@@ -157,7 +157,7 @@ export function AdaptiveSheet({
 
           {/* Optional sticky footer */}
           {footer ? (
-            <div className="shrink-0 border-t border-border bg-card/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-5 md:py-3.5">
+            <div className="shrink-0 border-t border-border bg-card px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-8 md:py-5">
               {footer}
             </div>
           ) : null}

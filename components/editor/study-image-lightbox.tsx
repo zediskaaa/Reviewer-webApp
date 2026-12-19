@@ -56,7 +56,7 @@ export function StudyImageLightbox({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
-        className="max-w-[94vw] sm:max-w-[90vw] w-fit max-h-[92vh] p-0 overflow-hidden bg-card/98 border-border-strong gap-0"
+        className="max-w-[94vw] sm:max-w-[90vw] w-fit max-h-[92vh] p-0 overflow-hidden bg-card border-border-strong gap-0"
       >
         <DialogTitle className="sr-only">
           {alt || caption || "Study image preview"}
@@ -98,7 +98,7 @@ export function StudyImageLightbox({
               transform: `scale(${zoom})`,
               transformOrigin: "center center",
             }}
-            className="max-h-[70vh] max-w-[84vw] object-contain rounded-xl transition-transform duration-200 cursor-zoom-in"
+            className="max-h-[70vh] max-w-[84vw] object-contain rounded-[12px] transition-transform duration-200 cursor-zoom-in"
           />
         </div>
 

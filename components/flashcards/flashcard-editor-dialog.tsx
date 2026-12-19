@@ -777,7 +777,7 @@ function FlashcardEditorDialogInner({
           style={computeAdaptiveEditorDialogStyle(viewport, isCompactWriting)}
           className={cn(
             isCompactWriting
-              ? "left-0 sm:left-1/2 top-0 flex flex-col w-full sm:w-[calc(100%-2rem)] max-w-none sm:max-w-3xl translate-x-0 sm:-translate-x-1/2 translate-y-0 gap-0 rounded-none sm:rounded-[20px] border-0 sm:border p-0 overflow-hidden"
+              ? "left-0 sm:left-1/2 top-0 flex flex-col w-full sm:w-[calc(100%-2rem)] max-w-none sm:max-w-3xl translate-x-0 sm:-translate-x-1/2 translate-y-0 gap-0 rounded-none sm:rounded-[24px] border-0 sm:border p-0 overflow-hidden"
               : "max-w-5xl max-h-[92dvh] overflow-y-auto overflow-x-hidden"
           )}
           onEscapeKeyDown={(event) => {
@@ -834,7 +834,7 @@ function FlashcardEditorDialogInner({
                       activeEditorCtx?.markChromeInteraction(450);
                     }}
                     onClick={commitFieldSession}
-                    className="shrink-0 h-8 rounded-full px-3 text-xs font-semibold"
+                    className="shrink-0 h-8 rounded-full px-3 text-xs font-medium"
                   >
                     <Check className="h-3.5 w-3.5" aria-hidden="true" />
                     Done
@@ -884,7 +884,7 @@ function FlashcardEditorDialogInner({
                 ref={errorAlertRef}
                 role="alert"
                 className={cn(
-                  "scroll-mt-20 rounded-xl border border-destructive/30 bg-destructive-soft px-3.5 py-2.5 text-sm text-destructive-text",
+                  "scroll-mt-20 rounded-[12px] border border-destructive/40 px-3.5 py-2.5 text-sm text-destructive-text",
                   isCompactWriting && "mx-3 mt-2 shrink-0 py-2 text-xs"
                 )}
               >
@@ -953,7 +953,7 @@ function FlashcardEditorDialogInner({
                       onValueChange={setTopicId}
                       disabled={saving}
                     >
-                      <SelectTrigger id="fc-topic" className="h-12 rounded-xl">
+                      <SelectTrigger id="fc-topic" className="h-12 rounded-[12px]">
                         <SelectValue placeholder="Select topic" />
                       </SelectTrigger>
                       <SelectContent>
@@ -971,7 +971,7 @@ function FlashcardEditorDialogInner({
 
                   <div className="space-y-1.5">
                     <Label>Card format</Label>
-                    <div className="grid h-12 grid-cols-3 gap-1.5 rounded-xl border border-border bg-surface-subtle p-1">
+                    <div className="grid h-12 grid-cols-3 gap-1.5 rounded-[12px] border border-border bg-surface-subtle p-1">
                       <button
                         type="button"
                         disabled={saving || Boolean(editingCard)}
@@ -983,7 +983,7 @@ function FlashcardEditorDialogInner({
                         className={cn(
                           "flex h-full items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-colors cursor-pointer",
                           cardType === "flashcard_basic"
-                            ? "bg-card text-foreground shadow-xs"
+                            ? "bg-card text-foreground"
                             : "text-muted-foreground hover:text-foreground"
                         )}
                       >
@@ -1004,7 +1004,7 @@ function FlashcardEditorDialogInner({
                         className={cn(
                           "flex h-full items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-colors cursor-pointer",
                           cardType === "flashcard_cloze"
-                            ? "bg-card text-foreground shadow-xs"
+                            ? "bg-card text-foreground"
                             : "text-muted-foreground hover:text-foreground"
                         )}
                       >
@@ -1025,7 +1025,7 @@ function FlashcardEditorDialogInner({
                         className={cn(
                           "flex h-full items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-colors cursor-pointer",
                           cardType === "flashcard_occlusion"
-                            ? "bg-card text-foreground shadow-xs"
+                            ? "bg-card text-foreground"
                             : "text-muted-foreground hover:text-foreground"
                         )}
                       >
@@ -1069,7 +1069,7 @@ function FlashcardEditorDialogInner({
                           <div className="flex items-center gap-2">
                             <Label>Front (Prompt)</Label>
                             {isDirty && hasFrontContent ? (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-success-text">
+                              <span className="inline-flex items-center gap-1 text-xs font-medium text-success-text">
                                 <CheckCircle2
                                   className="h-3 w-3"
                                   aria-hidden="true"
@@ -1083,7 +1083,7 @@ function FlashcardEditorDialogInner({
                               type="button"
                               variant="ghost"
                               size="sm"
-                              className="h-7 text-[11px] text-brand-text"
+                              className="h-7 text-xs text-brand-text"
                               onClick={() =>
                                 insertSuggestedImage(
                                   "front",
@@ -1145,7 +1145,7 @@ function FlashcardEditorDialogInner({
                           <div className="flex items-center gap-2">
                             <Label>Back (Answer)</Label>
                             {isDirty && hasBackContent ? (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-success-text">
+                              <span className="inline-flex items-center gap-1 text-xs font-medium text-success-text">
                                 <CheckCircle2
                                   className="h-3 w-3"
                                   aria-hidden="true"
@@ -1159,7 +1159,7 @@ function FlashcardEditorDialogInner({
                               type="button"
                               variant="ghost"
                               size="sm"
-                              className="h-7 text-[11px] text-brand-text"
+                              className="h-7 text-xs text-brand-text"
                               onClick={() =>
                                 insertSuggestedImage(
                                   "back",
@@ -1206,7 +1206,7 @@ function FlashcardEditorDialogInner({
 
                     <div
                       className={cn(
-                        "flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface-subtle px-3.5 py-2.5",
+                        "flex items-center justify-between gap-3 rounded-[12px] border border-border bg-surface-subtle px-3.5 py-2.5",
                         isCompactWriting && "hidden"
                       )}
                     >
@@ -1241,12 +1241,12 @@ function FlashcardEditorDialogInner({
                   >
                     <div
                       className={cn(
-                        "rounded-xl border border-brand/25 bg-brand-soft/30 px-3 py-2 text-xs text-foreground",
+                        "rounded-[12px] border border-border px-3 py-2 text-xs text-foreground",
                         isCompactWriting && "hidden"
                       )}
                     >
                       Select text and tap{" "}
-                      <strong className="font-semibold text-brand-text">
+                      <strong className="font-medium text-brand-text">
                         Cloze
                       </strong>{" "}
                       to hide it.
@@ -1288,7 +1288,7 @@ function FlashcardEditorDialogInner({
 
                     <div
                       className={cn(
-                        "rounded-2xl border border-border bg-surface-subtle p-3 space-y-2",
+                        "rounded-[12px] border border-border bg-surface-subtle p-3 space-y-2",
                         isCompactWriting && "hidden"
                       )}
                     >
@@ -1437,7 +1437,7 @@ function FlashcardEditorDialogInner({
 
               {/* Full-Width Responsive Live Preview */}
               <TabsContent value="preview" className="mt-2">
-                <div className="rounded-3xl border border-border bg-surface-subtle/60 p-4 sm:p-6 min-h-[260px] flex flex-col justify-between gap-5">
+                <div className="rounded-[24px] border border-border bg-surface-subtle/60 p-4 sm:p-6 min-h-[260px] flex flex-col justify-between gap-5">
                   {cardType === "flashcard_basic" ? (
                     <>
                       <div className="flex items-center justify-between gap-2">
@@ -1483,8 +1483,8 @@ function FlashcardEditorDialogInner({
                               interactiveImages={true}
                             />
                             {previewFlipped && hasNotesContent ? (
-                              <div className="folio-panel-reveal rounded-2xl border border-border bg-card p-3.5 text-sm">
-                                <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                              <div className="folio-panel-reveal rounded-[12px] border border-border bg-card p-3.5 text-sm">
+                                <p className="mb-1 text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
                                   Extra study notes
                                 </p>
                                 <RichTextViewer doc={notesDoc} />
@@ -1547,7 +1547,7 @@ function FlashcardEditorDialogInner({
                   {cardType === "flashcard_occlusion" ? (
                     <div className="space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-sm font-semibold text-foreground">
+                        <p className="text-sm font-medium text-foreground">
                           {occlusionPrompt || "Image occlusion preview"}
                         </p>
                         <Button

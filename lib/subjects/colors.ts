@@ -238,8 +238,8 @@ export function getSubjectColorLabel(hex: string | null | undefined): string {
 
 /**
  * Returns refined light/dark-compatible inline CSS styles for a colored subject
- * card or hero surface using `color-mix`, preserving crisp foreground legibility
- * without clashing against cover photography.
+ * card or hero surface as a hairline tint only: surfaces stay flat and
+ * the subject colour never competes with the type or a cover photo.
  */
 export function getSubjectCardSurfaceStyle(
   hex: string | null | undefined,
@@ -248,8 +248,7 @@ export function getSubjectCardSurfaceStyle(
   const normalized = normalizeSubjectHexColor(hex);
   if (!normalized || hasCover) return undefined;
   return {
-    borderColor: `color-mix(in srgb, ${normalized} 32%, var(--border))`,
-    backgroundImage: `linear-gradient(155deg, color-mix(in srgb, ${normalized} 12%, var(--card)) 0%, color-mix(in srgb, ${normalized} 4%, var(--card)) 58%, var(--card) 100%)`,
+    borderColor: `color-mix(in srgb, ${normalized} 45%, var(--border))`,
   };
 }
 
@@ -260,8 +259,6 @@ export function getSubjectBadgeTintStyle(
   const normalized = normalizeSubjectHexColor(hex);
   if (!normalized || hasCover) return undefined;
   return {
-    borderColor: `color-mix(in srgb, ${normalized} 34%, transparent)`,
-    backgroundColor: `color-mix(in srgb, ${normalized} 14%, transparent)`,
-    color: `color-mix(in srgb, ${normalized} 84%, var(--foreground))`,
+    borderColor: `color-mix(in srgb, ${normalized} 60%, var(--border))`,
   };
 }

@@ -5,79 +5,39 @@ import { Skeleton } from "@/components/ui/skeleton";
 export function OverviewBentoSkeleton() {
   return (
     <div
-      className="flex flex-col gap-4 md:gap-5 lg:gap-6"
+      className="flex flex-col gap-8"
       role="status"
       aria-label="Loading workspace overview"
     >
-      {/* Row 1: Unified compact 3-column statistics strip */}
-      <Card className="overflow-hidden">
-        <div className="grid grid-cols-3">
-          {[0, 1, 2].map((i) => (
-            <div
-              key={i}
-              className={`relative flex min-h-[100px] flex-col items-center justify-center gap-2 px-2 py-4 md:min-h-[92px] md:flex-row md:justify-between md:px-6 md:py-5${
-                i > 0
-                  ? " before:pointer-events-none before:absolute before:left-0 before:top-1/2 before:h-10 md:before:h-11 before:w-px before:-translate-y-1/2 before:bg-border/90"
-                  : ""
-              }`}
-            >
-              <Skeleton className="h-6 w-6 rounded-lg md:hidden" />
-              <div className="flex flex-col items-center gap-1.5 md:items-start">
-                <Skeleton className="hidden md:block h-3.5 w-16" />
-                <Skeleton className="h-7 w-9 md:h-8 md:w-12" />
-                <Skeleton className="h-3 w-14 md:hidden" />
-              </div>
-              <Skeleton className="hidden md:block h-7 w-7 rounded-lg" />
-            </div>
-          ))}
-        </div>
-      </Card>
-
-      {/* Row 2: Continue reviewing + Mistakes/Bookmarks */}
-      <div className="grid grid-cols-1 gap-4 md:gap-5 lg:grid-cols-12 lg:gap-6">
-        <Card className="lg:col-span-7">
-          <CardHeader className="pb-3">
-            <Skeleton className="h-6 w-40" />
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <Skeleton className="h-24 w-full rounded-[18px]" />
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Skeleton className="h-[74px] w-full rounded-[18px]" />
-              <Skeleton className="h-[74px] w-full rounded-[18px]" />
-            </div>
-          </CardContent>
-        </Card>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-5 lg:col-span-5 lg:grid-cols-1 lg:gap-6">
-          <Skeleton className="h-[104px] w-full rounded-[22px]" />
-          <Skeleton className="h-[104px] w-full rounded-[22px]" />
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.35fr_1fr]">
+        <Skeleton className="h-[340px] rounded-[24px] lg:h-[440px]" />
+        <div className="flex flex-col gap-4">
+          <Skeleton className="min-h-[148px] flex-1 rounded-[24px]" />
+          <Skeleton className="min-h-[148px] flex-1 rounded-[24px]" />
         </div>
       </div>
-
-      {/* Row 3: Subject overview + Recently opened */}
-      <div className="grid grid-cols-1 gap-4 md:gap-5 lg:grid-cols-12 lg:gap-6">
-        <Card className="lg:col-span-7">
-          <CardHeader className="flex-row items-center justify-between space-y-0 pb-4">
-            <Skeleton className="h-6 w-36" />
-            <Skeleton className="h-8 w-28 rounded-full" />
-          </CardHeader>
-          <CardContent className="space-y-2.5">
-            {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-[68px] w-full rounded-[16px]" />
-            ))}
-          </CardContent>
-        </Card>
-        <Card className="lg:col-span-5">
-          <CardHeader className="flex-row items-center justify-between space-y-0 pb-4">
-            <Skeleton className="h-6 w-32" />
-            <Skeleton className="h-8 w-20 rounded-full" />
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-[62px] w-full rounded-[16px]" />
-            ))}
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-1 gap-12 pt-6 lg:grid-cols-[1.35fr_1fr] lg:gap-16">
+        {[0, 1].map((col) => (
+          <div key={col}>
+            <Skeleton className="mb-4 h-9 w-40" />
+            <HairlineRows count={3} />
+          </div>
+        ))}
       </div>
+    </div>
+  );
+}
+
+function HairlineRows({ count }: { count: number }) {
+  return (
+    <div className="divide-y divide-border border-y border-border">
+      {Array.from({ length: count }).map((_, i) => (
+        <div key={i} className="space-y-2.5 py-6">
+          <Skeleton className="h-3.5 w-40 max-w-full" />
+          <Skeleton className="h-7 w-3/5" />
+          <Skeleton className="h-3.5 w-28" />
+        </div>
+      ))}
     </div>
   );
 }
@@ -85,7 +45,7 @@ export function OverviewBentoSkeleton() {
 export function SubjectGridSkeleton({ count = 6 }: { count?: number }) {
   return (
     <div
-      className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5 xl:grid-cols-3 lg:gap-6"
+      className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:[&>*]:col-span-5 lg:[&>*:nth-child(4n+1)]:col-span-7 lg:[&>*:nth-child(4n)]:col-span-7"
       role="status"
       aria-label="Loading subjects"
     >
@@ -113,62 +73,20 @@ export function SubjectGridSkeleton({ count = 6 }: { count?: number }) {
 
 export function SubjectDetailSkeleton() {
   return (
-    <div className="space-y-6" role="status" aria-label="Loading subject details">
-      <Skeleton className="h-5 w-44" />
-      <Card>
-        <CardContent className="space-y-3 p-6">
-          <Skeleton className="h-8 w-64 max-w-full" />
-          <Skeleton className="h-4 w-96 max-w-full" />
-          <div className="flex gap-2 pt-1">
-            <Skeleton className="h-6 w-20 rounded-full" />
-            <Skeleton className="h-6 w-24 rounded-full" />
-            <Skeleton className="h-6 w-24 rounded-full" />
-          </div>
-        </CardContent>
-      </Card>
+    <div className="space-y-8" role="status" aria-label="Loading subject details">
       <div className="space-y-4">
-        {[0, 1].map((i) => (
-          <Card key={i}>
-            <CardHeader className="space-y-2">
-              <Skeleton className="h-6 w-48" />
-              <Skeleton className="h-4 w-72 max-w-full" />
-            </CardHeader>
-            <CardContent className="space-y-2">
-              <Skeleton className="h-14 w-full rounded-[16px]" />
-              <Skeleton className="h-14 w-full rounded-[16px]" />
-            </CardContent>
-          </Card>
-        ))}
+        <Skeleton className="h-12 w-72 max-w-full" />
+        <Skeleton className="h-4 w-96 max-w-full" />
       </div>
+      <HairlineRows count={3} />
     </div>
   );
 }
 
 export function ReviewerGridSkeleton({ count = 4 }: { count?: number }) {
   return (
-    <div
-      className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5 lg:gap-6"
-      role="status"
-      aria-label="Loading reviewers"
-    >
-      {Array.from({ length: count }).map((_, i) => (
-        <Card key={i}>
-          <CardContent className="space-y-4 p-5 sm:p-6">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex gap-1.5">
-                <Skeleton className="h-5 w-20 rounded-full" />
-                <Skeleton className="h-5 w-24 rounded-full" />
-              </div>
-              <Skeleton className="h-8 w-20 rounded-full" />
-            </div>
-            <Skeleton className="h-6 w-4/5" />
-            <div className="flex items-center justify-between border-t border-border pt-3.5">
-              <Skeleton className="h-3.5 w-28" />
-              <Skeleton className="h-8 w-24 rounded-full" />
-            </div>
-          </CardContent>
-        </Card>
-      ))}
+    <div role="status" aria-label="Loading reviewers">
+      <HairlineRows count={count} />
     </div>
   );
 }
@@ -200,7 +118,7 @@ export function ReviewerDetailSkeleton() {
           <Skeleton className="h-4 w-full" />
           <Skeleton className="h-4 w-11/12" />
           <Skeleton className="h-4 w-4/5" />
-          <Skeleton className="h-28 w-full rounded-[16px]" />
+          <Skeleton className="h-28 w-full rounded-[12px]" />
           <Skeleton className="h-4 w-full" />
           <Skeleton className="h-4 w-5/6" />
         </CardContent>
@@ -211,26 +129,8 @@ export function ReviewerDetailSkeleton() {
 
 export function QuestionBankSkeleton({ count = 4 }: { count?: number }) {
   return (
-    <div className="space-y-3" role="status" aria-label="Loading questions">
-      {Array.from({ length: count }).map((_, i) => (
-        <Card key={i}>
-          <CardContent className="space-y-3 p-5">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <Skeleton className="h-6 w-6 rounded-full" />
-                <Skeleton className="h-5 w-28 rounded-full" />
-              </div>
-              <div className="flex gap-1.5">
-                <Skeleton className="h-8 w-20 rounded-full" />
-                <Skeleton className="h-8 w-16 rounded-full" />
-              </div>
-            </div>
-            <Skeleton className="h-5 w-11/12" />
-            <Skeleton className="h-10 w-full rounded-[12px]" />
-            <Skeleton className="h-3.5 w-2/3" />
-          </CardContent>
-        </Card>
-      ))}
+    <div role="status" aria-label="Loading questions">
+      <HairlineRows count={count} />
     </div>
   );
 }
@@ -250,8 +150,8 @@ export function QuizSetupSkeleton() {
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Skeleton className="h-24 rounded-[18px]" />
-              <Skeleton className="h-24 rounded-[18px]" />
+              <Skeleton className="h-24 rounded-[24px]" />
+              <Skeleton className="h-24 rounded-[24px]" />
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Skeleton className="h-10 rounded-[12px]" />
@@ -273,9 +173,9 @@ export function QuizSetupSkeleton() {
             <Skeleton className="h-5 w-32" />
           </CardHeader>
           <CardContent className="space-y-2.5">
-            <Skeleton className="h-16 rounded-[16px]" />
-            <Skeleton className="h-16 rounded-[16px]" />
-            <Skeleton className="h-16 rounded-[16px]" />
+            <Skeleton className="h-16 rounded-[12px]" />
+            <Skeleton className="h-16 rounded-[12px]" />
+            <Skeleton className="h-16 rounded-[12px]" />
           </CardContent>
         </Card>
       </div>
@@ -286,7 +186,7 @@ export function QuizSetupSkeleton() {
 export function FlashcardStageSkeleton() {
   return (
     <Card role="status" aria-label="Loading flashcards">
-      <CardContent className="p-0">
+      <CardContent className="p-0 sm:p-0">
         <div className="flex items-center justify-between border-b border-border px-5 py-3.5 sm:px-6">
           <div className="flex gap-2">
             <Skeleton className="h-5 w-28 rounded-full" />
@@ -315,23 +215,13 @@ export function AdminOverviewSkeleton() {
         <Skeleton className="h-9 w-52" />
         <Skeleton className="h-11 w-full sm:h-10 sm:w-32 rounded-full" />
       </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-5 lg:grid-cols-4 lg:gap-6">
-        {[0, 1, 2, 3].map((i) => (
-          <Card key={i}>
-            <CardContent className="flex items-start justify-between p-6">
-              <div className="space-y-3">
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-9 w-14" />
-                <Skeleton className="h-3.5 w-32" />
-              </div>
-              <Skeleton className="h-7 w-7 rounded-lg" />
-            </CardContent>
-          </Card>
-        ))}
+      <div className="space-y-3">
+        <Skeleton className="h-11 w-full max-w-xl" />
+        <Skeleton className="h-11 w-2/3 max-w-md" />
       </div>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5 lg:gap-6">
-        <Skeleton className="h-48 rounded-[22px]" />
-        <Skeleton className="h-48 rounded-[22px]" />
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-[1.35fr_1fr]">
+        <Skeleton className="h-48 rounded-[24px]" />
+        <Skeleton className="h-48 rounded-[24px]" />
       </div>
     </div>
   );
@@ -344,27 +234,9 @@ export function AdminUsersTableSkeleton() {
       role="status"
       aria-label="Loading user accounts"
     >
-      <Skeleton className="h-16 w-full rounded-[22px]" />
-      <Card>
-        <CardContent className="divide-y divide-border p-0">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <div
-              key={i}
-              className="flex items-center justify-between gap-4 px-5 py-4"
-            >
-              <div className="space-y-2 flex-1">
-                <Skeleton className="h-4 w-56 max-w-full" />
-                <Skeleton className="h-3 w-32" />
-              </div>
-              <Skeleton className="h-6 w-20 rounded-full" />
-              <div className="hidden sm:flex gap-2">
-                <Skeleton className="h-9 w-24 rounded-full" />
-                <Skeleton className="h-9 w-20 rounded-full" />
-              </div>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
+      <Skeleton className="h-11 w-full max-w-md rounded-full" />
+      <div className="divide-y divide-border border-y border-border">
+$1      </div>
     </div>
   );
 }

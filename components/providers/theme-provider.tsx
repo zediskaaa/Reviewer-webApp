@@ -33,7 +33,7 @@ function applyThemeClass(resolved: "light" | "dark") {
   root.style.colorScheme = resolved;
 
   // Keep mobile browser chrome / standalone PWA status bar synced with manual theme changes
-  const themeColor = resolved === "dark" ? "#0E0E11" : "#F2F2F2";
+  const themeColor = resolved === "dark" ? "#0A0A0A" : "#F4F2FB";
   const metas = document.querySelectorAll<HTMLMetaElement>(
     'meta[name="theme-color"]'
   );
@@ -59,7 +59,7 @@ function subscribeSystemTheme(onStoreChange: () => void): () => void {
 }
 
 function getSystemTheme(): "light" | "dark" {
-  if (typeof window === "undefined" || !window.matchMedia) return "light";
+  if (typeof window === "undefined" || !window.matchMedia) return "dark";
   return window.matchMedia("(prefers-color-scheme: dark)").matches
     ? "dark"
     : "light";
@@ -69,13 +69,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const theme = React.useSyncExternalStore<ThemePreference>(
     subscribeThemePref,
     getThemePreference,
-    () => "system"
+    () => "dark"
   );
 
   const systemTheme = React.useSyncExternalStore<"light" | "dark">(
     subscribeSystemTheme,
     getSystemTheme,
-    () => "light"
+    () => "dark"
   );
 
   const resolvedTheme: "light" | "dark" =

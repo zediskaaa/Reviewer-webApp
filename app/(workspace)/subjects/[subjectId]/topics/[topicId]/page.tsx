@@ -13,9 +13,7 @@ import {
 import {
   DeleteIcon,
   EditIcon,
-  FlashcardsIcon,
   OfflineIcon,
-  PracticeQuizIcon,
   QuestionsIcon,
   SearchIcon,
   UploadIcon,
@@ -40,7 +38,6 @@ import {
   QUESTION_TYPE_LABELS,
   type QuestionRecord,
 } from "@/types/database";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -319,9 +316,8 @@ export default function TopicQuestionBankPage() {
   return (
     <div className={PAGE_STACK_CLASS}>
       {/* Topic Header Card */}
-      <Card>
-        <CardContent className="flex flex-col gap-4 p-5 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="space-y-1.5 min-w-0">
+      <div className="flex flex-col gap-6">
+          <div className="space-y-3 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <Link
                 href={`/subjects/${subject.id}`}
@@ -340,13 +336,14 @@ export default function TopicQuestionBankPage() {
                 {questions.length === 1 ? "question" : "questions"}
               </Badge>
             </div>
-            <h1 className="text-2xl sm:text-[28px] font-semibold leading-tight tracking-tight text-foreground break-words">
-              {topic.name} — Question Bank
+            <h1 className="text-foreground break-words font-sans text-[28px] sm:text-[36px] font-semibold leading-[1.2] tracking-[-0.02em]">
+              {topic.name}{" "}
+              <span className="font-normal text-muted-foreground">Question Bank</span>
             </h1>
           </div>
 
           {questions.length > 0 ? (
-            <div className="space-y-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2 sm:space-y-0 shrink-0">
+            <div className="space-y-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2 sm:space-y-0">
               <div data-requires-online className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
                 <Button
                   onClick={openAdd}
@@ -367,7 +364,6 @@ export default function TopicQuestionBankPage() {
                     href={`/import?subject=${subject.id}&topic=${topic.id}`}
                     prefetch={false}
                   >
-                    <UploadIcon className="h-4 w-4 shrink-0 text-brand-text" aria-hidden="true" />
                     <span className="truncate">Smart import</span>
                   </Link>
                 </Button>
@@ -377,7 +373,6 @@ export default function TopicQuestionBankPage() {
                   onClick={() => setBulkOpen(true)}
                   className="h-10 w-full sm:h-9 sm:w-auto px-3.5 justify-center"
                 >
-                  <UploadIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span className="truncate">Bulk import</span>
                 </Button>
               </div>
@@ -385,7 +380,7 @@ export default function TopicQuestionBankPage() {
               <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
                 <Button
                   asChild
-                  variant="soft"
+                  variant="outline"
                   size="sm"
                   className="h-10 w-full sm:h-9 sm:w-auto px-3.5 justify-center"
                 >
@@ -393,7 +388,6 @@ export default function TopicQuestionBankPage() {
                     href={`/quiz?subject=${subject.id}&topic=${topic.id}`}
                     prefetch={false}
                   >
-                    <PracticeQuizIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span className="truncate">Practice quiz</span>
                   </Link>
                 </Button>
@@ -407,111 +401,107 @@ export default function TopicQuestionBankPage() {
                     href={`/flashcards?subject=${subject.id}&topic=${topic.id}`}
                     prefetch={false}
                   >
-                    <FlashcardsIcon className="h-4 w-4 shrink-0 text-brand-text" aria-hidden="true" />
                     <span className="truncate">Flashcards</span>
                   </Link>
                 </Button>
               </div>
             </div>
           ) : null}
-        </CardContent>
-      </Card>
+      </div>
 
       {/* Search, Type Filter & Bulk Selection Card */}
-      <Card>
-        <CardContent className="flex flex-col gap-2.5 p-3.5 sm:p-4 lg:flex-row lg:items-center lg:justify-between lg:gap-2">
-          <div className="relative min-w-0 flex-1 lg:max-w-sm">
-            <SearchIcon
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
-              aria-hidden="true"
-            />
-            <Input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search questions or answers..."
-              aria-label="Search questions"
-              className="h-10 sm:h-9 rounded-full pl-9 pr-8 text-sm"
-            />
-            {search ? (
-              <button
-                type="button"
-                onClick={() => setSearch("")}
-                aria-label="Clear question search"
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-surface-subtle hover:text-foreground transition-colors cursor-pointer"
+      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-2">
+        <div className="relative min-w-0 flex-1 lg:max-w-sm">
+          <SearchIcon
+            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search questions or answers..."
+            aria-label="Search questions"
+            className="h-10 sm:h-9 rounded-full pl-9 pr-8 text-sm"
+          />
+          {search ? (
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              aria-label="Clear question search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-surface-subtle hover:text-foreground transition-colors cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 lg:flex-nowrap shrink-0">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:flex-none">
+            <Select value={typeFilter} onValueChange={setTypeFilter}>
+              <SelectTrigger
+                className="h-10 sm:h-9 min-w-0 flex-1 sm:w-48 rounded-full px-3.5 text-xs sm:text-[13px]"
+                aria-label="Filter by question type"
               >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
+                <SelectValue placeholder="All question types" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All question types</SelectItem>
+                {SELECTABLE_QUESTION_TYPES.map((t) => (
+                  <SelectItem key={t} value={t}>
+                    {QUESTION_TYPE_LABELS[t]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            {hasActiveFilters ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setSearch("");
+                  setTypeFilter("all");
+                }}
+                className="h-9 shrink-0 rounded-full px-2.5 text-xs text-muted-foreground hover:text-foreground"
+              >
+                Reset
+              </Button>
             ) : null}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 lg:flex-nowrap shrink-0">
-            <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:flex-none">
-              <Select value={typeFilter} onValueChange={setTypeFilter}>
-                <SelectTrigger
-                  className="h-10 sm:h-9 min-w-0 flex-1 sm:w-48 rounded-full px-3.5 text-xs sm:text-[13px]"
-                  aria-label="Filter by question type"
-                >
-                  <SelectValue placeholder="All question types" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All question types</SelectItem>
-                  {SELECTABLE_QUESTION_TYPES.map((t) => (
-                    <SelectItem key={t} value={t}>
-                      {QUESTION_TYPE_LABELS[t]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+          {filteredQuestions.length > 0 ? (
+            <div data-requires-online className="flex items-center gap-1.5 shrink-0">
+              <label className="inline-flex h-10 sm:h-9 items-center gap-2 px-2 text-sm text-muted-foreground hover:text-foreground cursor-pointer select-none">
+                <Checkbox
+                  checked={allVisibleSelected}
+                  onCheckedChange={toggleSelectAllVisible}
+                  aria-label="Select all visible questions"
+                />
+                <span>
+                  {allVisibleSelected
+                    ? "Unselect"
+                    : questionsList.hasMore
+                      ? `Select all (${filteredQuestions.length})`
+                      : "Select all"}
+                </span>
+              </label>
 
-              {hasActiveFilters ? (
+              {validSelectedIds.length > 0 ? (
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => {
-                    setSearch("");
-                    setTypeFilter("all");
-                  }}
-                  className="h-9 shrink-0 rounded-full px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                  onClick={() => setBulkDeleteOpen(true)}
+                  className="h-10 sm:h-9 rounded-full px-3 text-xs font-medium text-destructive-text hover:bg-surface-subtle hover:text-destructive-text"
                 >
-                  Reset
+                  <DeleteIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                  Delete ({validSelectedIds.length})
                 </Button>
               ) : null}
             </div>
-
-            {filteredQuestions.length > 0 ? (
-              <div data-requires-online className="flex items-center gap-1.5 shrink-0">
-                <label className="inline-flex h-10 sm:h-9 items-center gap-2 rounded-full border border-border bg-surface-subtle px-3 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer select-none">
-                  <Checkbox
-                    checked={allVisibleSelected}
-                    onCheckedChange={toggleSelectAllVisible}
-                    aria-label="Select all visible questions"
-                  />
-                  <span>
-                    {allVisibleSelected
-                      ? "Unselect"
-                      : questionsList.hasMore
-                        ? `Select all (${filteredQuestions.length})`
-                        : "Select all"}
-                  </span>
-                </label>
-
-                {validSelectedIds.length > 0 ? (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setBulkDeleteOpen(true)}
-                    className="h-10 sm:h-9 rounded-full px-3 text-xs font-medium text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
-                  >
-                    <DeleteIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                    Delete ({validSelectedIds.length})
-                  </Button>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
-        </CardContent>
-      </Card>
+          ) : null}
+        </div>
+      </div>
 
       {/* Question Cards */}
       {loadingQuestions ? (
@@ -567,20 +557,19 @@ export default function TopicQuestionBankPage() {
           }
         />
       ) : (
-        <div className={PAGE_STACK_CLASS}>
+        <div className="border-t border-border">
           {questionsList.visibleItems.map((question, idx) => {
             const isSelected = selectedIds.has(question.id);
             const isDuplicating = duplicatingId === question.id;
 
             return (
-              <Card
+              <article
                 key={question.id}
                 className={cn(
-                  "transition-colors duration-150",
-                  isSelected && "border-brand/60 bg-brand-soft/15"
+                  "space-y-3 border-b border-border py-6 transition-colors duration-200",
+                  isSelected && "border-brand/60"
                 )}
               >
-                <CardContent className="space-y-3 p-5">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="flex flex-wrap items-center gap-2.5">
                       <Checkbox data-requires-online
@@ -588,19 +577,19 @@ export default function TopicQuestionBankPage() {
                         onCheckedChange={() => toggleSelectOne(question.id)}
                         aria-label={`Select question ${idx + 1}`}
                       />
-                      <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-border bg-surface-subtle text-xs font-semibold tabular-nums">
+                      <span className="min-w-5 text-sm text-muted-foreground tabular-nums">
                         {idx + 1}
                       </span>
-                      <Badge variant="brand">
+                      <span className="folio-label">
                         {QUESTION_TYPE_LABELS[question.type]}
-                      </Badge>
+                      </span>
                     </div>
 
                     <div data-requires-online className="flex flex-wrap items-center gap-1.5 shrink-0">
                       <Button
-                        variant="outline"
+                        variant="ghost"
                         size="sm"
-                        className="h-8 min-w-[96px]"
+                        className="h-9 min-w-[96px] text-muted-foreground hover:text-foreground"
                         loading={isDuplicating}
                         loadingText="Copying..."
                         disabled={Boolean(duplicatingId)}
@@ -610,9 +599,9 @@ export default function TopicQuestionBankPage() {
                         Duplicate
                       </Button>
                       <Button
-                        variant="outline"
+                        variant="ghost"
                         size="sm"
-                        className="h-8"
+                        className="h-9 text-muted-foreground hover:text-foreground"
                         onClick={() => {
                           setEditingQuestion(question);
                           setFormOpen(true);
@@ -625,7 +614,7 @@ export default function TopicQuestionBankPage() {
                         <Button
                           variant="ghost"
                           size="iconSm"
-                          className="text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
+                          className="text-muted-foreground hover:text-destructive-text"
                           aria-label="Delete question"
                           onClick={() => setDeleteTarget(question)}
                         >
@@ -638,12 +627,12 @@ export default function TopicQuestionBankPage() {
                     </div>
                   </div>
 
-                  <p className="text-[15px] font-medium leading-relaxed text-foreground break-words">
+                  <p className="max-w-[72ch] break-words text-foreground font-sans text-lg sm:text-xl font-medium leading-[1.5] tracking-[-0.005em]">
                     {question.question}
                   </p>
 
-                  <div className="rounded-[12px] border border-border bg-surface-subtle/70 px-3.5 py-2.5 text-xs break-words">
-                    <span className="font-medium text-muted-foreground">
+                  <div className="max-w-[80ch] text-[15px] leading-relaxed break-words">
+                    <span className="text-muted-foreground">
                       Answer:{" "}
                     </span>
                     <span className="font-medium text-foreground">
@@ -652,12 +641,11 @@ export default function TopicQuestionBankPage() {
                   </div>
 
                   {stripExplanationSource(question.explanation) ? (
-                    <p className="text-xs text-muted-foreground leading-relaxed break-words">
+                    <p className="max-w-[80ch] text-sm text-muted-foreground leading-relaxed break-words">
                       {stripExplanationSource(question.explanation)}
                     </p>
                   ) : null}
-                </CardContent>
-              </Card>
+              </article>
             );
           })}
           <IncrementalListFooter

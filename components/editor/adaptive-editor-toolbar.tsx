@@ -307,7 +307,7 @@ export function AdaptiveEditorToolbar({
           }}
           onClick={() => runPrimaryAction((c) => c.undo().run())}
           aria-label="Undo"
-          className="inline-flex h-11 min-w-[40px] flex-1 items-center justify-center rounded-xl text-muted-foreground hover:bg-surface-subtle hover:text-foreground disabled:opacity-35 transition-colors cursor-pointer"
+          className="inline-flex h-11 min-w-[40px] flex-1 items-center justify-center rounded-[12px] text-muted-foreground hover:bg-surface-subtle hover:text-foreground disabled:opacity-35 transition-colors cursor-pointer"
         >
           <Undo2 className="h-[18px] w-[18px]" aria-hidden="true" />
         </button>
@@ -324,9 +324,9 @@ export function AdaptiveEditorToolbar({
         aria-label="Bold"
         aria-pressed={editor.isActive("bold")}
         className={cn(
-          "inline-flex h-11 min-w-[40px] flex-1 items-center justify-center rounded-xl transition-colors cursor-pointer",
+          "inline-flex h-11 min-w-[40px] flex-1 items-center justify-center rounded-[12px] transition-colors cursor-pointer",
           editor.isActive("bold")
-            ? "bg-brand-soft text-brand-text"
+            ? "folio-tool-active"
             : "text-foreground/90 hover:bg-surface-subtle"
         )}
       >
@@ -344,9 +344,9 @@ export function AdaptiveEditorToolbar({
         aria-label="Italic"
         aria-pressed={editor.isActive("italic")}
         className={cn(
-          "inline-flex h-11 min-w-[40px] flex-1 items-center justify-center rounded-xl transition-colors cursor-pointer",
+          "inline-flex h-11 min-w-[40px] flex-1 items-center justify-center rounded-[12px] transition-colors cursor-pointer",
           editor.isActive("italic")
-            ? "bg-brand-soft text-brand-text"
+            ? "folio-tool-active"
             : "text-foreground/90 hover:bg-surface-subtle"
         )}
       >
@@ -364,9 +364,9 @@ export function AdaptiveEditorToolbar({
         aria-label="Underline"
         aria-pressed={editor.isActive("underline")}
         className={cn(
-          "inline-flex h-11 min-w-[40px] flex-1 items-center justify-center rounded-xl transition-colors cursor-pointer",
+          "inline-flex h-11 min-w-[40px] flex-1 items-center justify-center rounded-[12px] transition-colors cursor-pointer",
           editor.isActive("underline")
-            ? "bg-brand-soft text-brand-text"
+            ? "folio-tool-active"
             : "text-foreground/90 hover:bg-surface-subtle"
         )}
       >
@@ -388,9 +388,9 @@ export function AdaptiveEditorToolbar({
         aria-label="Toggle highlight"
         aria-pressed={editor.isActive("highlight")}
         className={cn(
-          "relative inline-flex h-11 min-w-[40px] flex-1 items-center justify-center rounded-xl transition-colors cursor-pointer",
+          "relative inline-flex h-11 min-w-[40px] flex-1 items-center justify-center rounded-[12px] transition-colors cursor-pointer",
           editor.isActive("highlight")
-            ? "bg-brand-soft text-brand-text"
+            ? "folio-tool-active"
             : "text-foreground/90 hover:bg-surface-subtle"
         )}
       >
@@ -417,7 +417,7 @@ export function AdaptiveEditorToolbar({
             activeEditor.openImagePicker();
           }}
           aria-label={`Insert image (${activeEditor.imageCount} of ${activeEditor.maxImages})`}
-          className="relative inline-flex h-11 min-w-[40px] flex-1 items-center justify-center rounded-xl text-foreground/90 hover:bg-surface-subtle disabled:opacity-40 transition-colors cursor-pointer"
+          className="relative inline-flex h-11 min-w-[40px] flex-1 items-center justify-center rounded-[12px] text-foreground/90 hover:bg-surface-subtle disabled:opacity-40 transition-colors cursor-pointer"
         >
           {activeEditor.uploadingInline ? (
             <Loader2
@@ -428,7 +428,7 @@ export function AdaptiveEditorToolbar({
             <ImagePlus className="h-[18px] w-[18px]" aria-hidden="true" />
           )}
           {activeEditor.imageCount > 0 ? (
-            <span className="absolute right-1.5 top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[9px] font-bold text-brand-foreground">
+            <span className="absolute right-1.5 top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[9px] font-medium text-brand-foreground">
               {activeEditor.imageCount}
             </span>
           ) : null}
@@ -451,10 +451,10 @@ export function AdaptiveEditorToolbar({
           aria-label="Mark selected text as Cloze"
           aria-pressed={editor.isActive("cloze")}
           className={cn(
-            "inline-flex h-11 min-w-[40px] flex-1 items-center justify-center rounded-xl transition-colors cursor-pointer",
+            "inline-flex h-11 min-w-[40px] flex-1 items-center justify-center rounded-[12px] transition-colors cursor-pointer",
             editor.isActive("cloze")
               ? "bg-brand text-brand-foreground"
-              : "text-brand-text hover:bg-brand-soft"
+              : "text-brand-text hover:bg-surface-subtle"
           )}
         >
           <EyeOff className="h-[18px] w-[18px]" aria-hidden="true" />
@@ -478,9 +478,9 @@ export function AdaptiveEditorToolbar({
         aria-label="More formatting options"
         aria-expanded={effectiveMoreOpen}
         className={cn(
-          "inline-flex h-11 min-w-[42px] flex-1 items-center justify-center rounded-xl transition-colors cursor-pointer",
+          "inline-flex h-11 min-w-[42px] flex-1 items-center justify-center rounded-[12px] transition-colors cursor-pointer",
           effectiveMoreOpen
-            ? "bg-brand-soft text-brand-text"
+            ? "folio-tool-active"
             : "text-foreground/90 hover:bg-surface-subtle"
         )}
       >
@@ -525,7 +525,7 @@ export function AdaptiveEditorToolbar({
             ? "max(0.25rem, env(safe-area-inset-bottom, 0px))"
             : "0.25rem",
         }}
-        className="shrink-0 border-t border-border/80 bg-card/98 px-2.5 pt-1.5 outline-none backdrop-blur-md"
+        className="shrink-0 border-t border-border/80 bg-card px-2.5 pt-1.5 outline-none"
       >
         {overflowPanel ? <div className="mb-1.5">{overflowPanel}</div> : null}
         {primaryRow}
@@ -558,7 +558,7 @@ export function AdaptiveEditorToolbar({
       className="pointer-events-auto fixed inset-x-0 z-[70] mx-auto max-w-lg px-2 outline-none transition-[bottom] duration-150 ease-out"
     >
       {overflowPanel ? <div className="mb-1.5">{overflowPanel}</div> : null}
-      <div className="mb-1.5 rounded-[18px] border border-border-strong bg-popover/98 shadow-xl backdrop-blur-md">
+      <div className="mb-1.5 rounded-[24px] border border-border-strong bg-popover">
         {primaryRow}
       </div>
     </div>,
@@ -665,7 +665,7 @@ export function DesktopInlineToolbar({
       <div
         role="toolbar"
         aria-label="Formatting toolbar"
-        className="flex flex-wrap items-center justify-between gap-1 rounded-t-2xl border-b border-border bg-surface-subtle/90 px-2 py-1.5"
+        className="flex flex-wrap items-center justify-between gap-1 rounded-t-[12px] border-b border-border bg-surface-subtle/90 px-2 py-1.5"
       >
         <div className="flex flex-wrap items-center gap-0.5">
           <button
@@ -713,7 +713,7 @@ export function DesktopInlineToolbar({
             className={cn(
               "inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors cursor-pointer",
               editor.isActive("bold")
-                ? "bg-brand-soft text-brand-text"
+                ? "folio-tool-active"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground"
             )}
           >
@@ -733,7 +733,7 @@ export function DesktopInlineToolbar({
             className={cn(
               "inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors cursor-pointer",
               editor.isActive("italic")
-                ? "bg-brand-soft text-brand-text"
+                ? "folio-tool-active"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground"
             )}
           >
@@ -753,7 +753,7 @@ export function DesktopInlineToolbar({
             className={cn(
               "inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors cursor-pointer",
               editor.isActive("underline")
-                ? "bg-brand-soft text-brand-text"
+                ? "folio-tool-active"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground"
             )}
           >
@@ -783,7 +783,7 @@ export function DesktopInlineToolbar({
               className={cn(
                 "relative inline-flex h-8 w-7 items-center justify-center rounded-l-lg transition-colors cursor-pointer",
                 editor.isActive("highlight")
-                  ? "bg-brand-soft text-brand-text"
+                  ? "folio-tool-active"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground"
               )}
             >
@@ -814,7 +814,7 @@ export function DesktopInlineToolbar({
               className={cn(
                 "inline-flex h-8 w-5 items-center justify-center rounded-r-lg transition-colors cursor-pointer",
                 effectivePopover === "highlight"
-                  ? "bg-brand-soft text-brand-text"
+                  ? "folio-tool-active"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground"
               )}
             >
@@ -842,7 +842,7 @@ export function DesktopInlineToolbar({
             className={cn(
               "inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors cursor-pointer",
               effectivePopover === "textColor"
-                ? "bg-brand-soft text-brand-text"
+                ? "folio-tool-active"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground"
             )}
           >
@@ -874,7 +874,7 @@ export function DesktopInlineToolbar({
               ) : (
                 <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
               )}
-              <span className="text-[11px] tabular-nums">
+              <span className="text-xs tabular-nums">
                 {imageCount}/{maxImages}
               </span>
             </button>
@@ -899,7 +899,7 @@ export function DesktopInlineToolbar({
                 "inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium transition-colors cursor-pointer",
                 editor.isActive("cloze")
                   ? "bg-brand text-brand-foreground"
-                  : "bg-brand-soft/75 text-brand-text hover:bg-brand-soft"
+                  : "folio-tool-active hover:bg-surface-subtle"
               )}
             >
               <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
@@ -940,9 +940,9 @@ export function DesktopInlineToolbar({
         <div
           ref={popoverRef}
           data-state={popoverPresence.state}
-          className="folio-popover absolute left-2 top-full z-30 mt-1.5 w-64 rounded-2xl border border-border-strong bg-popover p-3 shadow-lg"
+          className="folio-popover absolute left-2 top-full z-30 mt-1.5 w-64 rounded-[12px] border border-border-strong bg-popover p-3"
         >
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+          <p className="mb-2 text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
             Highlight colors
           </p>
           <EditorColorPicker
@@ -962,9 +962,9 @@ export function DesktopInlineToolbar({
         <div
           ref={popoverRef}
           data-state={popoverPresence.state}
-          className="folio-popover absolute left-10 top-full z-30 mt-1.5 w-64 rounded-2xl border border-border-strong bg-popover p-3 shadow-lg"
+          className="folio-popover absolute left-10 top-full z-30 mt-1.5 w-64 rounded-[12px] border border-border-strong bg-popover p-3"
         >
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+          <p className="mb-2 text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
             Text color
           </p>
           <EditorColorPicker

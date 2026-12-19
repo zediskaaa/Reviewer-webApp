@@ -48,7 +48,7 @@ export default async function AdminUsersPage({
             />
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-semibold text-foreground">
+                <h2 className="font-editorial text-[28px] sm:text-[36px] font-normal leading-[1.08] tracking-[-0.015em] text-foreground">
                   Server Admin Secret Key Required
                 </h2>
                 <Badge variant="highlight">Setup required</Badge>

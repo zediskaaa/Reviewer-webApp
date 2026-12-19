@@ -7,9 +7,9 @@ interface BrandMarkProps {
 }
 
 const SIZE_STYLES = {
-  sm: { px: 32, box: "h-8 w-8 rounded-[10px]" },
-  md: { px: 36, box: "h-9 w-9 rounded-[11px]" },
-  lg: { px: 42, box: "h-[42px] w-[42px] rounded-[13px]" },
+  sm: { px: 32, box: "h-8 w-8 rounded-[12px]" },
+  md: { px: 36, box: "h-9 w-9 rounded-[12px]" },
+  lg: { px: 42, box: "h-[42px] w-[42px] rounded-[12px]" },
 } as const;
 
 export function BrandMark({ size = "md", className }: BrandMarkProps) {
@@ -18,7 +18,7 @@ export function BrandMark({ size = "md", className }: BrandMarkProps) {
     <span
       data-folion-brand-mark=""
       className={cn(
-        "relative inline-flex shrink-0 overflow-hidden ring-1 ring-black/10 dark:ring-white/15 shadow-xs",
+        "relative inline-flex shrink-0 overflow-hidden",
         spec.box,
         className
       )}

@@ -215,7 +215,7 @@ function NavigationProgressInner() {
         className="pointer-events-none absolute inset-x-0 -bottom-[1.5px] z-40 h-[3px] overflow-hidden bg-brand/12"
       >
         <div
-          className="h-full rounded-r-full bg-brand shadow-[0_0_8px_rgba(112,84,232,0.45)] transition-[width,opacity] duration-200 ease-out"
+          className="h-full rounded-r-full bg-brand transition-[width,opacity] duration-200 ease-out"
           style={{
             width: `${state.progress}%`,
             opacity: state.progress >= 100 ? 0 : 1,

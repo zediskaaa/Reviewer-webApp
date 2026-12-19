@@ -44,7 +44,7 @@ const DropdownMenuContent = React.forwardRef<
       ref={ref}
       sideOffset={sideOffset}
       className={cn(
-        "folio-popover z-50 min-w-[11rem] overflow-hidden rounded-[16px] border border-border bg-popover p-1.5 text-popover-foreground shadow-md",
+        "folio-popover z-50 min-w-[11rem] overflow-hidden rounded-[12px] border border-border-strong bg-popover p-1.5 text-popover-foreground",
         className
       )}
       {...props}
@@ -62,7 +62,7 @@ const DropdownMenuItem = React.forwardRef<
   <DropdownMenuPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex cursor-pointer select-none items-center gap-2 rounded-[10px] px-3 py-2 text-sm outline-none transition-colors duration-150 data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      "relative flex cursor-pointer select-none items-center gap-2 rounded-[12px] px-3 py-2 text-sm outline-none transition-colors duration-150 data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
       destructive
         ? "text-destructive-text focus:bg-destructive-soft"
         : "text-foreground focus:bg-surface-subtle",

@@ -33,28 +33,28 @@ const SELECTION_MODE_OPTIONS: readonly SelectionModeOption[] = [
     label: "Randomized",
     description: "Random questions from your selected topics.",
     icon: RotationRandomIcon,
-    iconToneClass: "text-brand-text",
+    iconToneClass: "text-muted-foreground",
   },
   {
     id: "unseen_first",
     label: "Unseen first",
     description: "Prioritize questions you haven't answered yet.",
     icon: RotationUnseenIcon,
-    iconToneClass: "text-emerald-600 dark:text-emerald-400",
+    iconToneClass: "text-muted-foreground",
   },
   {
     id: "mistakes_first",
     label: "Mistakes first",
     description: "Focus on previously incorrect answers.",
     icon: MistakesIcon,
-    iconToneClass: "text-highlight-text",
+    iconToneClass: "text-muted-foreground",
   },
   {
     id: "balanced_coverage",
     label: "Balanced coverage",
     description: "Distribute questions across selected topics.",
     icon: RotationBalancedIcon,
-    iconToneClass: "text-sky-600 dark:text-sky-400",
+    iconToneClass: "text-muted-foreground",
   },
 ] as const;
 
@@ -104,7 +104,7 @@ export function QuestionSelectionSelector({
     <section
       aria-labelledby={headingId}
       className={cn(
-        !embedded && "rounded-[20px] border border-border bg-card p-5 sm:px-6 sm:py-5",
+        !embedded && "rounded-[24px] border border-border bg-card p-5 sm:px-6 sm:py-5",
         className
       )}
     >
@@ -112,7 +112,7 @@ export function QuestionSelectionSelector({
       <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h3
           id={headingId}
-          className="text-[0.95rem] font-semibold tracking-[-0.01em] text-foreground"
+          className="font-editorial text-[24px] sm:text-[28px] font-normal leading-[1.1] tracking-[-0.01em] text-foreground"
         >
           Question selection
         </h3>
@@ -172,9 +172,9 @@ export function QuestionSelectionSelector({
               onClick={() => onChange(option.id)}
               onKeyDown={(e) => handleKeyDown(e, index)}
               className={cn(
-                "group relative flex min-h-[86px] flex-col justify-between rounded-[16px] border p-3.5 text-left transition-[border-color,background-color,box-shadow] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
+                "group relative flex min-h-[86px] flex-col justify-between rounded-[12px] border p-3.5 text-left transition-[border-color,background-color,box-shadow] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
                 selected
-                  ? "border-brand bg-brand-soft/55 shadow-[0_0_0_1px_var(--accent-brand-soft)]"
+                  ? "border-brand"
                   : "border-border bg-surface-subtle/40 hover:border-border-strong hover:bg-surface-subtle/75"
               )}
             >
@@ -210,14 +210,14 @@ export function QuestionSelectionSelector({
                 <div className="flex items-center gap-1.5">
                   <span
                     className={cn(
-                      "text-[13.5px] font-semibold tracking-[-0.01em] transition-colors",
+                      "text-[13.5px] font-medium tracking-[-0.01em] transition-colors",
                       selected ? "text-brand-text" : "text-foreground"
                     )}
                   >
                     {option.label}
                   </span>
                   {showMistakeCount ? (
-                    <span className="text-[11px] font-medium text-highlight-text tabular-nums">
+                    <span className="text-xs font-medium text-highlight-text tabular-nums">
                       ({coverage.mistakesInScope})
                     </span>
                   ) : null}

@@ -110,7 +110,7 @@ export function QuestionCountSelector({
       aria-labelledby={`${inputId}-heading`}
       className={cn(
         "folio-qc-surface",
-        !embedded && "rounded-[20px] border border-border bg-card p-5 sm:px-6 sm:py-5",
+        !embedded && "rounded-[24px] border border-border bg-card p-5 sm:px-6 sm:py-5",
         className
       )}
     >
@@ -118,7 +118,7 @@ export function QuestionCountSelector({
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h3
           id={`${inputId}-heading`}
-          className="text-[0.95rem] font-semibold tracking-[-0.01em] text-foreground"
+          className="font-editorial text-[24px] sm:text-[28px] font-normal leading-[1.1] tracking-[-0.01em] text-foreground"
         >
           Question count
         </h3>

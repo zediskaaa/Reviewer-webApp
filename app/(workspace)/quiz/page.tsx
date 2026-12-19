@@ -80,9 +80,8 @@ import {
   type MultiSelectOption,
   type MultiSelectionState,
 } from "@/lib/ui/multi-select";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { LineArt } from "@/components/ui/spotlight";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -95,10 +94,7 @@ import {
 import { QuizSetupSkeleton } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import {
-  CARD_GRID_GAP_CLASS,
-  PAGE_STACK_CLASS,
-} from "@/components/layout/page-header";
+import { PAGE_STACK_CLASS } from "@/components/layout/page-header";
 import { cn, formatElapsedDuration, formatRelativeDate } from "@/lib/utils";
 
 const TIME_LIMIT_OPTIONS: Array<{ label: string; value: string }> = [
@@ -1006,17 +1002,19 @@ function PracticeQuizContent() {
   }
 
   return (
-    <div className={cn("mx-auto w-full max-w-[1040px]", PAGE_STACK_CLASS)}>
-      <h1 className="sr-only">Practice Quiz</h1>
+    <div className={cn("mx-auto w-full", PAGE_STACK_CLASS)}>
+      <h1 className="font-editorial text-[34px] leading-[1.05] tracking-[-0.015em] text-foreground sm:text-[44px]">
+        Practice <em>Quiz</em>
+      </h1>
 
-      <div className={cn("grid grid-cols-1 lg:grid-cols-12 items-start", CARD_GRID_GAP_CLASS)}>
-        <div className="lg:col-span-8 space-y-3.5">
+      <div className={"grid grid-cols-1 items-start gap-12 lg:grid-cols-[1.35fr_1fr] lg:gap-16"}>
+        <div className="min-w-0 space-y-6">
           {/* Compact Mode Segmented Switcher */}
-          <div className="flex flex-col items-center gap-2 text-center sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2.5 sm:text-left">
+          <div className="flex flex-col items-start gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2.5">
             <div
               role="group"
               aria-label="Assessment mode"
-              className="inline-flex items-center gap-0.5 rounded-full border border-border-strong/65 bg-muted/75 p-1 shadow-[inset_0_1px_2px_rgba(17,17,24,0.05)] dark:border-border dark:bg-surface-subtle dark:shadow-none"
+              className="inline-flex items-center gap-6"
             >
               {(
                 [
@@ -1032,9 +1030,9 @@ function PracticeQuizContent() {
                     onClick={() => setModeOverride(item.id)}
                     aria-pressed={selected}
                     className={cn(
-                      "min-h-[34px] rounded-full border px-4 text-xs sm:text-[13px] transition-[color,background-color,border-color,box-shadow] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "min-h-[44px] border-b text-sm transition-colors duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                       selected
-                        ? "border-border-strong/75 bg-card font-semibold text-foreground shadow-[0_1px_3px_rgba(17,17,24,0.1)] dark:border-border-strong dark:bg-card dark:shadow-[0_1px_3px_rgba(0,0,0,0.4)]"
+                        ? "border-brand font-medium text-foreground"
                         : "border-transparent font-medium text-muted-foreground hover:text-foreground"
                     )}
                   >
@@ -1044,7 +1042,7 @@ function PracticeQuizContent() {
               })}
             </div>
 
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               {mode === "exam"
                 ? "Answers hidden until submission"
                 : "Instant feedback & explanations"}
@@ -1206,18 +1204,19 @@ function PracticeQuizContent() {
           </CollapsibleSection>
 
           {/* Compact Session Summary & Launch Bar */}
-          <div className="flex flex-col gap-3.5 rounded-[20px] border border-brand/25 bg-brand-soft/35 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-            <div className="min-w-0">
-              <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
+          <div className="folio-hero relative flex min-h-[260px] flex-col justify-between gap-10 overflow-hidden rounded-[24px] p-7 sm:p-9">
+            <LineArt name="orbit" className="-right-14 -top-14 h-64 w-64 sm:h-80 sm:w-80" />
+            <div className="relative min-w-0">
+              <p className="folio-label">
                 Session size
               </p>
-              <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                <p className="text-xl sm:text-2xl font-semibold tracking-tight text-brand-text tabular-nums">
+              <div className="mt-8 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <p className="font-editorial text-[44px] leading-none tracking-[-0.02em] text-foreground tabular-nums sm:text-[64px]">
                   {countBounds.hasQuestions
                     ? `${effectiveQuestionCount} ${effectiveQuestionCount === 1 ? "question" : "questions"}`
                     : "0 questions"}
                 </p>
-                <span className="text-xs text-muted-foreground tabular-nums">
+                <span className="text-[15px] text-muted-foreground tabular-nums">
                   {countBounds.hasQuestions
                     ? `of ${countBounds.totalAvailable} eligible`
                     : "No questions match filters"}
@@ -1236,7 +1235,7 @@ function PracticeQuizContent() {
                 isLoadingTypeAvailability
               }
               onClick={handleStartQuiz}
-              className="w-full sm:w-auto min-h-[44px] sm:min-w-[172px] shrink-0"
+              className="relative w-full min-h-[44px] shrink-0 sm:w-auto sm:min-w-[172px] sm:self-start"
             >
               <Play className="h-4 w-4" aria-hidden="true" />
               Start {mode === "exam" ? "Exam" : "Practice Quiz"}
@@ -1244,31 +1243,34 @@ function PracticeQuizContent() {
           </div>
         </div>
 
-        <Card className="lg:col-span-4">
-          <CardHeader className="flex-row items-center justify-between space-y-0 pb-3">
-            <CardTitle className="text-base font-semibold">
+        <section aria-labelledby="recent-sessions-title" className="min-w-0">
+          <div className="flex items-center justify-between gap-3 border-b border-border pb-4">
+            <h2
+              id="recent-sessions-title"
+              className="font-editorial text-[28px] leading-[1.1] text-foreground sm:text-[36px]"
+            >
               Recent sessions
-            </CardTitle>
+            </h2>
             {study.quizHistory.length > 0 ? (
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-8 px-2.5 text-xs text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
+                className="px-2.5 text-muted-foreground hover:text-destructive-text"
                 onClick={() => setClearHistoryOpen(true)}
               >
                 <DeleteIcon className="h-3.5 w-3.5" aria-hidden="true" />
                 Clear
               </Button>
             ) : null}
-          </CardHeader>
-          <CardContent>
+          </div>
+          <div>
             {study.quizHistory.length === 0 ? (
-              <div className="rounded-[16px] border border-dashed border-border px-4 py-8 text-center text-xs text-muted-foreground">
+              <p className="py-6 text-sm leading-relaxed text-muted-foreground">
                 Completed quiz scores are saved locally here (last 30 sessions).
-              </div>
+              </p>
             ) : (
               <div className="space-y-3">
-                <ul className="space-y-2.5">
+                <ul className="divide-y divide-border">
                   {study.quizHistory
                     .slice(0, showAllRecentSessions ? 10 : 3)
                     .map((item) => {
@@ -1288,23 +1290,27 @@ function PracticeQuizContent() {
                                   "This session was completed before reviews were saved, so its answers can't be reopened.",
                               })}
                           className={cn(
-                            "block w-full rounded-[16px] border border-border bg-surface-subtle/60 p-3.5 text-left",
+                            "group block w-full py-4 text-left",
                             reviewable &&
-                              "cursor-pointer transition-[background-color,border-color,transform] duration-150 hover:border-border-strong hover:bg-surface-subtle active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                              "cursor-pointer transition-colors duration-200 hover:bg-surface-subtle/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                           )}
                         >
                         <div className="flex items-center justify-between gap-2">
-                          <p className="truncate text-sm font-medium text-foreground">
+                          <p className="truncate text-[15px] font-medium text-foreground">
                             {item.subjectLabel}
                           </p>
-                          <Badge
-                            variant={item.percentage >= 75 ? "success" : "default"}
-                            className="tabular-nums shrink-0"
+                          <span
+                            className={cn(
+                              "shrink-0 font-editorial text-[26px] leading-none tabular-nums",
+                              item.percentage >= 75
+                                ? "text-success-text"
+                                : "text-foreground"
+                            )}
                           >
                             {item.percentage}%
-                          </Badge>
+                          </span>
                         </div>
-                        <div className="mt-1.5 flex items-center justify-between text-[11px] text-muted-foreground tabular-nums">
+                        <div className="mt-1.5 flex items-center justify-between text-xs text-muted-foreground tabular-nums">
                           <span>
                             {item.correctCount}/{item.totalQuestions} ·{" "}
                             {item.mode === "exam" ? "Exam" : "Practice"}
@@ -1346,8 +1352,8 @@ function PracticeQuizContent() {
                 ) : null}
               </div>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       </div>
 
       {/* Question Selection Strategy Adaptive Sheet */}

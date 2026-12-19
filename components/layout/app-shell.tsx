@@ -43,11 +43,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Desktop collapsible sidebar (desktop only; mobile & tablet use Adaptive Floating Dock) */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-40 hidden lg:block p-3 transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
-          collapsed ? "w-[88px]" : "w-[264px]"
+          "fixed inset-y-0 left-0 z-40 hidden lg:block border-r border-border bg-background transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+          collapsed ? "w-[88px]" : "w-[248px]"
         )}
       >
-        <div className="h-full overflow-hidden rounded-[24px] border border-border bg-card">
+        <div className="h-full overflow-y-auto overflow-x-hidden">
           <SidebarNavigation
             collapsed={collapsed}
             onToggleCollapse={handleToggleCollapse}
@@ -60,7 +60,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div
         className={cn(
           "flex min-h-screen flex-col transition-[padding-left] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
-          collapsed ? "lg:pl-[88px]" : "lg:pl-[264px]"
+          collapsed ? "lg:pl-[88px]" : "lg:pl-[248px]"
         )}
       >
         <AppHeader />
@@ -71,11 +71,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           className={cn(
             "folio-page-gutter-x mx-auto w-full max-w-[1320px] flex-1",
             showTopHeader
-              ? "pt-4 md:pt-5 lg:py-6"
-              : "folio-main-safe-top lg:py-6",
+              ? "pt-4 md:pt-5 lg:pt-8"
+              : "folio-main-safe-top lg:pt-12",
             dockSuppressed
               ? "pb-[max(20px,env(safe-area-inset-bottom))]"
-              : "pb-[calc(96px+env(safe-area-inset-bottom,0px))] lg:pb-6"
+              : "pb-[calc(96px+env(safe-area-inset-bottom,0px))] lg:pb-16"
           )}
         >
           {children}

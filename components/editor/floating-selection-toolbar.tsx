@@ -853,9 +853,9 @@ export function FloatingSelectionToolbar({
             onClick={() => preserveAndRun((c) => c.toggleStrike().run())}
             aria-pressed={editor.isActive("strike")}
             className={cn(
-              "flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10.5px] font-medium transition-all duration-150 active:scale-95 cursor-pointer",
+              "flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-[12px] px-1 py-1.5 text-[10.5px] font-medium transition-all duration-150 active:scale-95 cursor-pointer",
               editor.isActive("strike")
-                ? "bg-brand-soft/90 text-brand-text"
+                ? "folio-tool-active"
                 : "text-foreground/90 hover:bg-foreground/[0.06]"
             )}
           >
@@ -878,10 +878,10 @@ export function FloatingSelectionToolbar({
             aria-expanded={effectiveMoreColorSub === "highlight"}
             aria-pressed={editor.isActive("highlight")}
             className={cn(
-              "flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10.5px] font-medium transition-all duration-150 active:scale-95 cursor-pointer",
+              "flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-[12px] px-1 py-1.5 text-[10.5px] font-medium transition-all duration-150 active:scale-95 cursor-pointer",
               editor.isActive("highlight") ||
                 effectiveMoreColorSub === "highlight"
-                ? "bg-brand-soft/90 text-brand-text"
+                ? "folio-tool-active"
                 : "text-foreground/90 hover:bg-foreground/[0.06]"
             )}
           >
@@ -902,10 +902,10 @@ export function FloatingSelectionToolbar({
             aria-expanded={effectiveMoreColorSub === "text"}
             aria-pressed={Boolean(editor.getAttributes("textStyle")?.color)}
             className={cn(
-              "flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10.5px] font-medium transition-all duration-150 active:scale-95 cursor-pointer",
+              "flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-[12px] px-1 py-1.5 text-[10.5px] font-medium transition-all duration-150 active:scale-95 cursor-pointer",
               Boolean(editor.getAttributes("textStyle")?.color) ||
                 effectiveMoreColorSub === "text"
-                ? "bg-brand-soft/90 text-brand-text"
+                ? "folio-tool-active"
                 : "text-foreground/90 hover:bg-foreground/[0.06]"
             )}
           >
@@ -923,9 +923,9 @@ export function FloatingSelectionToolbar({
             onClick={() => preserveAndRun((c) => c.toggleSubscript().run())}
             aria-pressed={editor.isActive("subscript")}
             className={cn(
-              "flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10.5px] font-medium transition-all duration-150 active:scale-95 cursor-pointer",
+              "flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-[12px] px-1 py-1.5 text-[10.5px] font-medium transition-all duration-150 active:scale-95 cursor-pointer",
               editor.isActive("subscript")
-                ? "bg-brand-soft/90 text-brand-text"
+                ? "folio-tool-active"
                 : "text-foreground/90 hover:bg-foreground/[0.06]"
             )}
           >
@@ -943,9 +943,9 @@ export function FloatingSelectionToolbar({
             onClick={() => preserveAndRun((c) => c.toggleSuperscript().run())}
             aria-pressed={editor.isActive("superscript")}
             className={cn(
-              "flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10.5px] font-medium transition-all duration-150 active:scale-95 cursor-pointer",
+              "flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-[12px] px-1 py-1.5 text-[10.5px] font-medium transition-all duration-150 active:scale-95 cursor-pointer",
               editor.isActive("superscript")
-                ? "bg-brand-soft/90 text-brand-text"
+                ? "folio-tool-active"
                 : "text-foreground/90 hover:bg-foreground/[0.06]"
             )}
           >
@@ -963,9 +963,9 @@ export function FloatingSelectionToolbar({
             onClick={() => preserveAndRun((c) => c.toggleCode().run())}
             aria-pressed={editor.isActive("code")}
             className={cn(
-              "flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10.5px] font-medium transition-all duration-150 active:scale-95 cursor-pointer",
+              "flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-[12px] px-1 py-1.5 text-[10.5px] font-medium transition-all duration-150 active:scale-95 cursor-pointer",
               editor.isActive("code")
-                ? "bg-brand-soft/90 text-brand-text"
+                ? "folio-tool-active"
                 : "text-foreground/90 hover:bg-foreground/[0.06]"
             )}
           >
@@ -988,9 +988,9 @@ export function FloatingSelectionToolbar({
             }}
             aria-pressed={editor.isActive("link")}
             className={cn(
-              "flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10.5px] font-medium transition-all duration-150 active:scale-95 cursor-pointer",
+              "flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-[12px] px-1 py-1.5 text-[10.5px] font-medium transition-all duration-150 active:scale-95 cursor-pointer",
               editor.isActive("link")
-                ? "bg-brand-soft/90 text-brand-text"
+                ? "folio-tool-active"
                 : "text-foreground/90 hover:bg-foreground/[0.06]"
             )}
           >
@@ -1006,7 +1006,7 @@ export function FloatingSelectionToolbar({
             onPointerDown={preventFocusLoss}
             onMouseDown={preventFocusLoss}
             onClick={() => preserveAndRun((c) => c.unsetAllMarks().run())}
-            className="flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10.5px] font-medium text-foreground/90 hover:bg-foreground/[0.06] transition-all duration-150 active:scale-95 cursor-pointer"
+            className="flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-[12px] px-1 py-1.5 text-[10.5px] font-medium text-foreground/90 hover:bg-foreground/[0.06] transition-all duration-150 active:scale-95 cursor-pointer"
           >
             <FormatClearIcon className="h-4 w-4" />
             <span className="leading-none">Clear</span>
@@ -1040,13 +1040,13 @@ export function FloatingSelectionToolbar({
           width: `${drawerWidth}px`,
         }}
         className={cn(
-          "folio-selection-pill absolute rounded-[18px] border border-border-strong/85 p-2.5 text-popover-foreground",
+          "folio-selection-pill absolute rounded-[24px] border border-border-strong/85 p-2.5 text-popover-foreground",
           openPanelAbovePill ? "bottom-full mb-2" : "top-full mt-2",
           drawerAnimClass
         )}
       >
         <div className="mb-2 flex items-center justify-between gap-2">
-          <span className="text-[11px] font-semibold text-foreground">
+          <span className="text-xs font-medium text-foreground">
             Cloze group
           </span>
           <div className="flex items-center gap-1">
@@ -1059,7 +1059,7 @@ export function FloatingSelectionToolbar({
                 setExpandedPanel(null);
                 onOpenClozeBar();
               }}
-              className="inline-flex h-6 items-center rounded-full px-2 text-[11px] font-medium text-brand-text hover:bg-brand-soft/80 transition-colors cursor-pointer"
+              className="inline-flex h-6 items-center rounded-full px-2 text-xs font-medium text-brand-text hover:bg-surface-subtle transition-colors cursor-pointer"
             >
               {clozeState.primaryHint ? "Edit hint" : "+ Hint"}
             </button>
@@ -1068,7 +1068,7 @@ export function FloatingSelectionToolbar({
               onPointerDown={preventFocusLoss}
               onMouseDown={preventFocusLoss}
               onClick={handleRemoveCloze}
-              className="inline-flex h-6 items-center rounded-full px-2 text-[11px] font-medium text-destructive-text hover:bg-destructive-soft/80 transition-colors cursor-pointer"
+              className="inline-flex h-6 items-center rounded-full px-2 text-xs font-medium text-destructive-text hover:bg-surface-subtle transition-colors cursor-pointer"
             >
               Remove
             </button>
@@ -1087,7 +1087,7 @@ export function FloatingSelectionToolbar({
                 onClick={() => handleUpdateClozeGroup(g)}
                 aria-pressed={isCurrent}
                 className={cn(
-                  "inline-flex h-8 min-w-[36px] flex-1 items-center justify-center rounded-full px-2 text-xs font-semibold transition-all duration-150 active:scale-95 cursor-pointer",
+                  "inline-flex h-8 min-w-[36px] flex-1 items-center justify-center rounded-full px-2 text-xs font-medium transition-all duration-150 active:scale-95 cursor-pointer",
                   isCurrent
                     ? "bg-brand text-brand-foreground"
                     : "text-foreground/85 hover:bg-foreground/[0.06]"
@@ -1106,7 +1106,7 @@ export function FloatingSelectionToolbar({
               onClick={() => handleUpdateClozeGroup(nextAvailableClozeGroup)}
               aria-label={`Assign new Cloze group c${nextAvailableClozeGroup}`}
               title={`New group c${nextAvailableClozeGroup}`}
-              className="inline-flex h-8 items-center justify-center gap-0.5 rounded-full px-2 text-xs font-semibold text-brand-text hover:bg-brand-soft/80 transition-colors cursor-pointer"
+              className="inline-flex h-8 items-center justify-center gap-0.5 rounded-full px-2 text-xs font-medium text-brand-text hover:bg-surface-subtle transition-colors cursor-pointer"
             >
               <Plus className="h-3 w-3" aria-hidden="true" />c
               {nextAvailableClozeGroup}
@@ -1124,7 +1124,7 @@ export function FloatingSelectionToolbar({
           width: `${drawerWidth}px`,
         }}
         className={cn(
-          "folio-selection-pill absolute rounded-[18px] border border-border-strong/85 p-2.5 text-popover-foreground",
+          "folio-selection-pill absolute rounded-[24px] border border-border-strong/85 p-2.5 text-popover-foreground",
           openPanelAbovePill ? "bottom-full mb-2" : "top-full mt-2",
           drawerAnimClass
         )}
@@ -1167,7 +1167,7 @@ export function FloatingSelectionToolbar({
             onPointerDown={preventFocusLoss}
             onMouseDown={preventFocusLoss}
             onClick={() => void handleCopy()}
-            className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-xl px-2 text-[11px] font-medium text-foreground/90 hover:bg-foreground/[0.06] transition-all duration-150 active:scale-95 cursor-pointer"
+            className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[12px] px-2 text-xs font-medium text-foreground/90 hover:bg-foreground/[0.06] transition-all duration-150 active:scale-95 cursor-pointer"
           >
             {copiedFeedback ? (
               <Check className="h-3.5 w-3.5 text-success-text" aria-hidden="true" />
@@ -1182,7 +1182,7 @@ export function FloatingSelectionToolbar({
             onPointerDown={preventFocusLoss}
             onMouseDown={preventFocusLoss}
             onClick={() => void handleCut()}
-            className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-xl px-2 text-[11px] font-medium text-foreground/90 hover:bg-foreground/[0.06] transition-all duration-150 active:scale-95 cursor-pointer"
+            className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[12px] px-2 text-xs font-medium text-foreground/90 hover:bg-foreground/[0.06] transition-all duration-150 active:scale-95 cursor-pointer"
           >
             <ClipboardCutIcon className="h-3.5 w-3.5" />
             <span>Cut</span>
@@ -1194,7 +1194,7 @@ export function FloatingSelectionToolbar({
               onPointerDown={preventFocusLoss}
               onMouseDown={preventFocusLoss}
               onClick={() => void handlePaste()}
-              className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-xl px-2 text-[11px] font-medium text-foreground/90 hover:bg-foreground/[0.06] transition-all duration-150 active:scale-95 cursor-pointer"
+              className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[12px] px-2 text-xs font-medium text-foreground/90 hover:bg-foreground/[0.06] transition-all duration-150 active:scale-95 cursor-pointer"
             >
               <ClipboardPasteIcon className="h-3.5 w-3.5" />
               <span>Paste</span>
@@ -1242,9 +1242,9 @@ export function FloatingSelectionToolbar({
                 aria-label={`Edit Cloze group c${clozeState.primaryGroup ?? 1}`}
                 aria-expanded={effectiveExpandedPanel === "clozeGroup"}
                 className={cn(
-                  "inline-flex items-center gap-1 rounded-full px-2.5 text-xs font-semibold transition-all duration-150 active:scale-95 cursor-pointer",
+                  "inline-flex items-center gap-1 rounded-full px-2.5 text-xs font-medium transition-all duration-150 active:scale-95 cursor-pointer",
                   isTouchMode ? "h-10" : "h-8",
-                  "bg-brand-soft/90 text-brand-text hover:bg-brand-soft"
+                  "folio-tool-active hover:bg-surface-subtle"
                 )}
               >
                 <ClozeEyeOffIcon className="h-4 w-4" />
@@ -1266,7 +1266,7 @@ export function FloatingSelectionToolbar({
                 aria-label="Remove Cloze formatting"
                 title="Remove Cloze"
                 className={cn(
-                  "inline-flex items-center justify-center rounded-full text-muted-foreground hover:bg-destructive-soft/80 hover:text-destructive-text transition-all duration-150 active:scale-95 cursor-pointer",
+                  "inline-flex items-center justify-center rounded-full text-muted-foreground hover:bg-surface-subtle hover:text-destructive-text transition-all duration-150 active:scale-95 cursor-pointer",
                   isTouchMode ? "h-10 w-9" : "h-8 w-8"
                 )}
               >
@@ -1283,7 +1283,7 @@ export function FloatingSelectionToolbar({
               aria-label={`Create Cloze c${nextAvailableClozeGroup}`}
               title={`Hide selection as Cloze c${nextAvailableClozeGroup}`}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-brand-text hover:bg-brand-soft/85 transition-all duration-150 active:scale-95 disabled:opacity-40 disabled:pointer-events-none cursor-pointer",
+                "inline-flex items-center gap-1.5 rounded-full px-3 text-xs font-medium text-brand-text hover:bg-surface-subtle transition-all duration-150 active:scale-95 disabled:opacity-40 disabled:pointer-events-none cursor-pointer",
                 isTouchMode ? "h-10" : "h-8"
               )}
             >
@@ -1312,7 +1312,7 @@ export function FloatingSelectionToolbar({
           "inline-flex items-center justify-center rounded-full transition-all duration-150 active:scale-95 cursor-pointer",
           buttonSizeClass,
           editor.isActive("bold")
-            ? "bg-brand-soft/90 text-brand-text"
+            ? "folio-tool-active"
             : "text-foreground/90 hover:bg-foreground/[0.06]"
         )}
       >
@@ -1331,7 +1331,7 @@ export function FloatingSelectionToolbar({
           "inline-flex items-center justify-center rounded-full transition-all duration-150 active:scale-95 cursor-pointer",
           buttonSizeClass,
           editor.isActive("italic")
-            ? "bg-brand-soft/90 text-brand-text"
+            ? "folio-tool-active"
             : "text-foreground/90 hover:bg-foreground/[0.06]"
         )}
       >
@@ -1350,7 +1350,7 @@ export function FloatingSelectionToolbar({
           "inline-flex items-center justify-center rounded-full transition-all duration-150 active:scale-95 cursor-pointer",
           buttonSizeClass,
           editor.isActive("underline")
-            ? "bg-brand-soft/90 text-brand-text"
+            ? "folio-tool-active"
             : "text-foreground/90 hover:bg-foreground/[0.06]"
         )}
       >
@@ -1384,7 +1384,7 @@ export function FloatingSelectionToolbar({
                 "relative inline-flex items-center justify-center rounded-full transition-all duration-150 active:scale-95 cursor-pointer",
                 buttonSizeClass,
                 editor.isActive("highlight")
-                  ? "bg-brand-soft/90 text-brand-text"
+                  ? "folio-tool-active"
                   : "text-foreground/90 hover:bg-foreground/[0.06]"
               )}
             >
@@ -1417,7 +1417,7 @@ export function FloatingSelectionToolbar({
                 "inline-flex items-center justify-center rounded-full transition-all duration-150 active:scale-95 cursor-pointer",
                 buttonSizeClass,
                 editor.isActive("link")
-                  ? "bg-brand-soft/90 text-brand-text"
+                  ? "folio-tool-active"
                   : "text-foreground/90 hover:bg-foreground/[0.06]"
               )}
             >
@@ -1451,7 +1451,7 @@ export function FloatingSelectionToolbar({
             aria-label="Memorize selected text"
             title="Memorize selected text"
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-full bg-brand-soft/85 px-2.5 text-xs font-semibold text-brand-text hover:bg-brand-soft transition-all duration-150 active:scale-95 cursor-pointer",
+              "inline-flex items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-brand-text hover:bg-surface-subtle transition-all duration-150 active:scale-95 cursor-pointer",
               isTouchMode ? "h-10" : "h-8"
             )}
           >
@@ -1480,7 +1480,7 @@ export function FloatingSelectionToolbar({
           "inline-flex items-center justify-center rounded-full transition-all duration-150 active:scale-95 cursor-pointer",
           buttonSizeClass,
           effectiveExpandedPanel === "more"
-            ? "bg-brand-soft/90 text-brand-text"
+            ? "folio-tool-active"
             : "text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
         )}
       >
@@ -1494,7 +1494,7 @@ export function FloatingSelectionToolbar({
           aria-hidden="true"
           style={{ left: `${renderedLayout.caretLeftPx}px` }}
           className={cn(
-            "pointer-events-none absolute -ml-1.5 h-3 w-3 rotate-45 border-border-strong/85 bg-popover/95",
+            "pointer-events-none absolute -ml-1.5 h-3 w-3 rotate-45 border-border-strong/85 bg-popover",
             renderedLayout.placement === "above"
               ? "-bottom-[6px] border-b border-r"
               : "-top-[6px] border-l border-t"

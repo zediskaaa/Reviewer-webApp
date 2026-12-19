@@ -7,22 +7,12 @@ import { useSearchParams } from "next/navigation";
 import { useRouteParams } from "@/hooks/use-route-params";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  ArrowRight,
-  FilePlus2,
-  MoreHorizontal,
-  Plus,
-  X,
-} from "lucide-react";
+import { FilePlus2, MoreHorizontal, Plus, X } from "lucide-react";
 import {
   DeleteIcon,
   DiscardIcon,
   EditIcon,
-  FlashcardsIcon,
-  FOLION_ICON_TONES,
-  PracticeQuizIcon,
   QuestionsIcon,
-  ReviewersIcon,
   SearchIcon,
   SubjectsIcon,
 } from "@/components/icons/folion-icons";
@@ -44,7 +34,6 @@ import { notifyError, notifySuccess } from "@/lib/ui/toast";
 import type { z } from "zod";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -74,10 +63,7 @@ import { formatRelativeDate, cn } from "@/lib/utils";
 import { recordRecentSubject } from "@/lib/storage/local-store";
 import { useResolvedStudyImage } from "@/hooks/use-resolved-study-image";
 import { SUBJECT_COVER_GRADIENT } from "@/components/subjects/subject-cover-field";
-import {
-  getSubjectCardSurfaceStyle,
-  normalizeSubjectHexColor,
-} from "@/lib/subjects/colors";
+import { normalizeSubjectHexColor } from "@/lib/subjects/colors";
 import { PAGE_STACK_CLASS } from "@/components/layout/page-header";
 
 const ReviewerEditorDialog = dynamic(
@@ -313,7 +299,6 @@ function SubjectDetailContent() {
   const hasCover = Boolean(subject.cover_image_id && coverUrl);
   const isCoverReady = Boolean(coverUrl && loadedCoverUrl === coverUrl);
   const subjectColor = normalizeSubjectHexColor(subject.color);
-  const heroColorStyle = getSubjectCardSurfaceStyle(subjectColor, hasCover);
   const deleteNoteCount = deleteTarget
     ? (reviewersByTopic.get(deleteTarget.id)?.length ?? 0)
     : 0;
@@ -325,10 +310,11 @@ function SubjectDetailContent() {
     <div className={PAGE_STACK_CLASS}>
       {/* Subject Hero Card */}
       <Card
-        style={heroColorStyle}
         className={cn(
-          "relative isolate overflow-hidden",
-          hasCover && "border-black/10 dark:border-white/12 bg-[#121218]"
+          "relative isolate",
+          hasCover
+            ? "dark overflow-hidden border-border bg-card text-foreground"
+            : "rounded-none border-0 bg-transparent"
         )}
       >
         {hasCover && coverUrl ? (
@@ -356,59 +342,49 @@ function SubjectDetailContent() {
             />
           </div>
         ) : null}
-        <CardContent className="flex flex-col gap-4 p-5 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="space-y-2 max-w-2xl min-w-0">
-            <h1
-              className={cn(
-                "text-2xl sm:text-[30px] font-semibold leading-tight tracking-tight break-words",
-                hasCover
-                  ? "text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.4)]"
-                  : "text-foreground"
-              )}
-            >
+        <CardContent
+          className={cn(
+            "flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between",
+            hasCover ? "p-7 pt-24 sm:p-9 sm:pt-36" : "p-0 sm:p-0"
+          )}
+        >
+          <div className="max-w-2xl min-w-0 space-y-3">
+            <h1 className="break-words text-foreground font-sans text-[28px] sm:text-[36px] font-semibold leading-[1.2] tracking-[-0.02em]">
               {subject.name}
             </h1>
             {subject.description ? (
               <p
                 className={cn(
-                  "text-sm sm:text-base leading-relaxed",
-                  hasCover ? "text-white/80" : "text-muted-foreground"
+                  "text-[15px] leading-relaxed",
+                  hasCover ? "text-foreground" : "text-muted-foreground"
                 )}
               >
                 {subject.description}
               </p>
             ) : null}
-            <div className="flex flex-wrap items-center gap-2 pt-1 tabular-nums">
-              <Badge
-                variant="default"
-                className={cn(
-                  hasCover &&
-                    "border border-white/15 bg-black/45 text-white/95 backdrop-blur-md"
-                )}
-              >
-                {topics.length} {topics.length === 1 ? "topic" : "topics"}
-              </Badge>
-              <Badge
-                variant="default"
-                className={cn(
-                  hasCover &&
-                    "border border-white/15 bg-black/45 text-white/95 backdrop-blur-md"
-                )}
-              >
+            <p
+              className={cn(
+                "flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm tabular-nums",
+                hasCover ? "text-foreground" : "text-muted-foreground"
+              )}
+            >
+              {subjectColor ? (
+                <span
+                  aria-hidden="true"
+                  style={{ backgroundColor: subjectColor }}
+                  className="h-2 w-2 shrink-0 rounded-full"
+                />
+              ) : null}
+              <span>
+                {topics.length} {topics.length === 1 ? "topic" : "topics"} ·{" "}
                 {totalReviewers}{" "}
-                {totalReviewers === 1 ? "reviewer" : "reviewers"}
-              </Badge>
-              <Badge
-                variant="brand"
-                className={cn(
-                  hasCover &&
-                    "border border-white/15 bg-brand/80 text-white backdrop-blur-md"
-                )}
-              >
-                {totalQuestions}{" "}
-                {totalQuestions === 1 ? "question" : "questions"}
-              </Badge>
-            </div>
+                {totalReviewers === 1 ? "reviewer" : "reviewers"} ·{" "}
+                <span className="text-brand-text">
+                  {totalQuestions}{" "}
+                  {totalQuestions === 1 ? "question" : "questions"}
+                </span>
+              </span>
+            </p>
           </div>
 
           {topics.length > 0 ? (
@@ -416,11 +392,7 @@ function SubjectDetailContent() {
               <Button data-requires-online
                 onClick={openCreateTopic}
                 size="sm"
-                className={cn(
-                  "h-10 w-full sm:h-9 sm:w-auto px-4",
-                  hasCover &&
-                    "bg-white text-neutral-950 hover:bg-white/90"
-                )}
+                className="h-11 w-full px-5 sm:w-auto"
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 New topic
@@ -431,14 +403,9 @@ function SubjectDetailContent() {
                     asChild
                     variant="outline"
                     size="sm"
-                    className={cn(
-                      "h-10 w-full sm:h-9 sm:w-auto px-3.5 justify-center",
-                      hasCover &&
-                        "border-white/20 bg-black/45 text-white backdrop-blur-md hover:border-white/35 hover:bg-black/65 hover:text-white"
-                    )}
+                    className="h-11 w-full justify-center px-5 sm:w-auto"
                   >
                     <Link href={`/quiz?subject=${subject.id}`} prefetch={false}>
-                      <PracticeQuizIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
                       <span className="truncate">Practice quiz</span>
                     </Link>
                   </Button>
@@ -446,17 +413,12 @@ function SubjectDetailContent() {
                     asChild
                     variant="outline"
                     size="sm"
-                    className={cn(
-                      "h-10 w-full sm:h-9 sm:w-auto px-3.5 justify-center",
-                      hasCover &&
-                        "border-white/20 bg-black/45 text-white backdrop-blur-md hover:border-white/35 hover:bg-black/65 hover:text-white"
-                    )}
+                    className="h-11 w-full justify-center px-5 sm:w-auto"
                   >
                     <Link
                       href={`/flashcards?subject=${subject.id}`}
                       prefetch={false}
                     >
-                      <FlashcardsIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
                       <span className="truncate">Flashcards</span>
                     </Link>
                   </Button>
@@ -530,15 +492,16 @@ function SubjectDetailContent() {
             const highlighted = highlightedTopicId === topic.id;
 
             return (
-              <Card
+              <section
                 key={topic.id}
-                className={
-                  highlighted ? "border-brand ring-1 ring-brand/25" : undefined
-                }
+                className={cn(
+                  "border-t pt-8",
+                  highlighted ? "border-brand" : "border-border"
+                )}
               >
-                <CardHeader className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-3 lg:flex lg:flex-row lg:items-start lg:justify-between lg:gap-4">
+                <CardHeader className="p-0 pb-5 sm:p-0 sm:pb-5 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-3 lg:flex lg:flex-row lg:items-start lg:justify-between lg:gap-4">
                   <div className="order-1 min-w-0 flex-1 space-y-1">
-                    <CardTitle className="line-clamp-2 text-base sm:text-lg font-semibold leading-snug break-words">
+                    <CardTitle className="line-clamp-2 break-words pb-1 font-sans text-[20px] sm:text-[22px] font-semibold leading-[1.3] tracking-[-0.015em]">
                       {topic.name}
                     </CardTitle>
                     {topic.description ? (
@@ -650,32 +613,25 @@ function SubjectDetailContent() {
                   </div>
                 </CardHeader>
 
-                <CardContent>
+                <CardContent className="p-0 sm:p-0">
                   {notes.length === 0 ? (
-                    <p className="rounded-[14px] border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">
+                    <p className="border-t border-border py-5 text-sm text-muted-foreground">
                       No reviewer notes for this topic yet. Select &ldquo;New
                       note&rdquo; to write one.
                     </p>
                   ) : (
                     <div className="space-y-2">
-                      <ul className="space-y-2">
+                      <ul className="divide-y divide-border border-t border-border">
                         {visibleNotes.map((reviewer) => (
                           <li key={reviewer.id}>
                             <Link
                               href={`/reviewers/${reviewer.id}`}
                               prefetch={false}
-                              className="group flex items-center justify-between gap-3 rounded-[16px] border border-border bg-surface-subtle/60 px-4 py-3.5 transition-colors hover:border-border-strong hover:bg-surface-subtle"
+                              className="group flex items-center justify-between gap-5 py-4 transition-colors duration-200 hover:bg-surface-subtle/60"
                             >
                               <div className="flex items-center gap-3 min-w-0">
-                                <ReviewersIcon
-                                  className={cn(
-                                    "h-5 w-5 shrink-0",
-                                    FOLION_ICON_TONES.reviewers
-                                  )}
-                                  aria-hidden="true"
-                                />
                                 <div className="min-w-0">
-                                  <p className="truncate text-sm font-medium text-foreground group-hover:text-brand-text transition-colors">
+                                  <p className="truncate text-[15px] font-medium text-foreground">
                                     {reviewer.title}
                                   </p>
                                   <p className="text-xs text-subtle-foreground">
@@ -683,10 +639,6 @@ function SubjectDetailContent() {
                                   </p>
                                 </div>
                               </div>
-                              <ArrowRight
-                                className="h-4 w-4 shrink-0 text-subtle-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
-                                aria-hidden="true"
-                              />
                             </Link>
                           </li>
                         ))}
@@ -709,7 +661,7 @@ function SubjectDetailContent() {
                     </div>
                   )}
                 </CardContent>
-              </Card>
+              </section>
             );
           })}
           <IncrementalListFooter

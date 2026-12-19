@@ -12,7 +12,7 @@ export default function NotFound() {
             className="mb-3.5 h-10 w-10 text-brand-text"
             aria-hidden="true"
           />
-          <h1 className="text-2xl font-semibold text-foreground">Page not found</h1>
+          <h1 className="font-editorial text-[34px] sm:text-[44px] font-normal leading-[1.05] tracking-[-0.015em] text-foreground">Page not found</h1>
           <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
             The study resource or route you requested could not be found.
           </p>

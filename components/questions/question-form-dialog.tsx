@@ -843,7 +843,7 @@ function QuestionFormDialogInner({
           style={computeAdaptiveEditorDialogStyle(viewport, isCompactWriting)}
           className={cn(
             isCompactWriting
-              ? "left-0 sm:left-1/2 top-0 flex flex-col w-full sm:w-[calc(100%-2rem)] max-w-none sm:max-w-3xl translate-x-0 sm:-translate-x-1/2 translate-y-0 gap-0 rounded-none sm:rounded-[20px] border-0 sm:border p-0 overflow-hidden"
+              ? "left-0 sm:left-1/2 top-0 flex flex-col w-full sm:w-[calc(100%-2rem)] max-w-none sm:max-w-3xl translate-x-0 sm:-translate-x-1/2 translate-y-0 gap-0 rounded-none sm:rounded-[24px] border-0 sm:border p-0 overflow-hidden"
               : "max-w-2xl"
           )}
           onEscapeKeyDown={(event) => {
@@ -891,7 +891,7 @@ function QuestionFormDialogInner({
                     activeEditorCtx?.markChromeInteraction(450);
                   }}
                   onClick={commitFieldSession}
-                  className="shrink-0 h-8 rounded-full px-3 text-xs font-semibold"
+                  className="shrink-0 h-8 rounded-full px-3 text-xs font-medium"
                 >
                   <Check className="h-3.5 w-3.5" aria-hidden="true" />
                   Done
@@ -985,7 +985,7 @@ function QuestionFormDialogInner({
               ref={errorAlertRef}
               role="alert"
               className={cn(
-                "scroll-mt-20 rounded-[12px] border border-destructive/30 bg-destructive-soft px-3.5 py-2.5 text-sm text-destructive-text",
+                "scroll-mt-20 rounded-[12px] border border-destructive/40 px-3.5 py-2.5 text-sm text-destructive-text",
                 isCompactWriting && "mb-2 shrink-0 py-2 text-xs"
               )}
             >
@@ -1120,7 +1120,7 @@ function QuestionFormDialogInner({
 
           <div
             className={cn(
-              "rounded-[16px] border border-border bg-surface-subtle/55 p-4 space-y-3.5",
+              "rounded-[12px] border border-border bg-surface-subtle/55 p-4 space-y-3.5",
               isCompactWriting && "hidden"
             )}
           >
@@ -1155,7 +1155,7 @@ function QuestionFormDialogInner({
                         aria-label={`Mark option ${choice.id.toUpperCase()} as correct`}
                         className="h-4 w-4 accent-[var(--accent-brand)] cursor-pointer"
                       />
-                      <span className="w-6 text-xs font-semibold uppercase text-muted-foreground">
+                      <span className="w-6 text-xs font-medium uppercase text-muted-foreground">
                         {choice.id}.
                       </span>
                       <Input
@@ -1173,7 +1173,7 @@ function QuestionFormDialogInner({
                           <Button
                             variant="ghost"
                             size="iconSm"
-                            className="text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
+                            className="text-destructive-text hover:bg-surface-subtle hover:text-destructive-text"
                             aria-label="Remove choice"
                             onClick={() => {
                               const next = mcChoices.filter(
@@ -1335,7 +1335,7 @@ function QuestionFormDialogInner({
                 <div className="space-y-2">
                   {enumRows.map((row, idx) => (
                     <div key={idx} className="flex items-center gap-2">
-                      <span className="w-6 text-xs font-semibold text-muted-foreground tabular-nums">
+                      <span className="w-6 text-xs font-medium text-muted-foreground tabular-nums">
                         {idx + 1}.
                       </span>
                       <Input
@@ -1352,7 +1352,7 @@ function QuestionFormDialogInner({
                         <Button
                           variant="ghost"
                           size="iconSm"
-                          className="text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
+                          className="text-destructive-text hover:bg-surface-subtle hover:text-destructive-text"
                           aria-label={`Remove item ${idx + 1}`}
                           onClick={() =>
                             setEnumRows(enumRows.filter((_, i) => i !== idx))
@@ -1463,7 +1463,7 @@ function QuestionFormDialogInner({
                             <Button
                               variant="ghost"
                               size="iconSm"
-                              className="text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
+                              className="text-destructive-text hover:bg-surface-subtle hover:text-destructive-text"
                               aria-label="Remove pair"
                               onClick={() => {
                                 const nextP = matchPrompts.filter(

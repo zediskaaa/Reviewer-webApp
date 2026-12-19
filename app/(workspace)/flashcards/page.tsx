@@ -14,7 +14,7 @@ export default function FlashcardsPage() {
       fallback={
         <div className="mx-auto max-w-[860px] space-y-6">
           <Skeleton className="h-10 w-44" />
-          <Skeleton className="h-16 rounded-[22px]" />
+          <Skeleton className="h-16 rounded-[24px]" />
           <FlashcardStageSkeleton />
         </div>
       }

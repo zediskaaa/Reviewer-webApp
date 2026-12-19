@@ -17,7 +17,7 @@ export function OfflineEditNotice({ className }: { className?: string }) {
     <div
       role="status"
       className={cn(
-        "flex shrink-0 items-start gap-2 rounded-[12px] border border-highlight/30 bg-highlight-soft px-3 py-2.5 text-xs font-medium text-highlight-text",
+        "flex shrink-0 items-start gap-2 rounded-[12px] border border-highlight/35 px-3 py-2.5 text-xs font-medium text-highlight-text",
         className
       )}
     >

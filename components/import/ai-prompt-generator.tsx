@@ -130,7 +130,7 @@ function JsonDeliveryToggle({
         role="radiogroup"
         aria-label="JSON delivery preference"
         onKeyDown={handleKeyDown}
-        className="grid grid-cols-2 gap-1 rounded-[10px] border border-border/80 bg-card/85 p-1"
+        className="grid grid-cols-2 gap-1 rounded-[12px] border border-border/80 bg-card p-1"
       >
         <button
           type="button"
@@ -143,7 +143,7 @@ function JsonDeliveryToggle({
           className={cn(
             "flex min-h-[38px] sm:min-h-[36px] items-center justify-center gap-1.5 rounded-[7px] px-2.5 text-xs transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             value === "file"
-              ? "bg-brand-soft text-brand-text font-semibold shadow-2xs"
+              ? "text-brand-text font-medium"
               : "text-muted-foreground hover:text-foreground font-medium"
           )}
         >
@@ -161,7 +161,7 @@ function JsonDeliveryToggle({
           className={cn(
             "flex min-h-[38px] sm:min-h-[36px] items-center justify-center gap-1.5 rounded-[7px] px-2.5 text-xs transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             value === "text"
-              ? "bg-brand-soft text-brand-text font-semibold shadow-2xs"
+              ? "text-brand-text font-medium"
               : "text-muted-foreground hover:text-foreground font-medium"
           )}
         >
@@ -169,7 +169,7 @@ function JsonDeliveryToggle({
           <span className="truncate">Copyable text</span>
         </button>
       </div>
-      <p className="text-[11px] leading-snug text-muted-foreground px-0.5">
+      <p className="text-xs leading-snug text-muted-foreground px-0.5">
         {value === "file"
           ? "Creates a downloadable .json file ready to upload"
           : "Returns a single copyable JSON code block to paste"}
@@ -405,11 +405,10 @@ export function AiPromptGenerator({
   return (
     <div className="flex flex-col gap-5 min-w-0 max-w-full">
       {/* Guided 3-step external AI workflow (hidden on mobile to keep prompt controls immediately visible) */}
-      <Card className="hidden md:block">
-        <CardContent className="p-4 sm:p-5">
-          <ol className="grid grid-cols-1 gap-3 md:grid-cols-3 text-xs sm:text-[13px]">
-            <li className="rounded-[14px] border border-border bg-surface-subtle/70 p-3.5">
-              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-soft text-[11px] font-semibold text-brand-text mb-1.5">
+      <div className="hidden md:block">
+          <ol className="grid grid-cols-3 gap-8 border-t border-border text-sm">
+            <li className="pt-5">
+              <span className="mb-2 block font-editorial text-[28px] leading-none text-muted-foreground tabular-nums">
                 1
               </span>
               <p className="font-medium text-foreground">Configure &amp; copy prompt</p>
@@ -417,8 +416,8 @@ export function AiPromptGenerator({
                 Pick question count, difficulty, language, and JSON or Plain Text output.
               </p>
             </li>
-            <li className="rounded-[14px] border border-border bg-surface-subtle/70 p-3.5">
-              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-soft text-[11px] font-semibold text-brand-text mb-1.5">
+            <li className="pt-5">
+              <span className="mb-2 block font-editorial text-[28px] leading-none text-muted-foreground tabular-nums">
                 2
               </span>
               <p className="font-medium text-foreground">Attach notes in ChatGPT, Gemini, or Claude</p>
@@ -426,8 +425,8 @@ export function AiPromptGenerator({
                 Upload your PDF, slides, photos, or paste lecture notes with the prompt to generate your reviewer.
               </p>
             </li>
-            <li className="rounded-[14px] border border-border bg-surface-subtle/70 p-3.5">
-              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-soft text-[11px] font-semibold text-brand-text mb-1.5">
+            <li className="pt-5">
+              <span className="mb-2 block font-editorial text-[28px] leading-none text-muted-foreground tabular-nums">
                 3
               </span>
               <p className="font-medium text-foreground">Upload or paste into Folionz</p>
@@ -436,13 +435,12 @@ export function AiPromptGenerator({
               </p>
             </li>
           </ol>
-        </CardContent>
-      </Card>
+      </div>
 
       {/* Prompt Configuration Controls */}
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base font-semibold">
+          <CardTitle className="">
             Prompt configuration
           </CardTitle>
         </CardHeader>
@@ -469,7 +467,7 @@ export function AiPromptGenerator({
                       className={cn(
                         "min-h-[42px] sm:min-h-[38px] w-full rounded-full border px-1.5 sm:px-2 text-sm font-medium transition-colors cursor-pointer tabular-nums",
                         active
-                          ? "border-brand bg-brand-soft text-brand-text font-semibold"
+                          ? "border-brand text-brand-text font-medium"
                           : "border-border bg-card text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
                       )}
                     >
@@ -482,9 +480,9 @@ export function AiPromptGenerator({
                 className={cn(
                   "flex h-11 sm:h-[38px] w-full sm:w-[210px] shrink-0 items-center gap-2 rounded-[12px] border px-3 transition-colors focus-within:ring-2 focus-within:ring-ring/30",
                   customCountWarning
-                    ? "border-destructive/75 bg-destructive-soft/20 focus-within:border-destructive"
+                    ? "border-destructive/75 focus-within:border-destructive"
                     : !isPresetCount
-                      ? "border-brand bg-brand-soft/25 focus-within:border-brand"
+                      ? "border-brand focus-within:border-brand"
                       : "border-border bg-surface-subtle/60 hover:border-border-strong focus-within:border-brand"
                 )}
               >
@@ -541,7 +539,7 @@ export function AiPromptGenerator({
                   placeholder={`${MIN_PROMPT_QUESTION_COUNT}–${MAX_PROMPT_QUESTION_COUNT}`}
                   className="h-full w-full min-w-0 bg-transparent text-base sm:text-sm font-medium text-foreground placeholder:text-subtle-foreground tabular-nums focus:outline-none"
                 />
-                <span className="text-[11px] text-subtle-foreground shrink-0 select-none">
+                <span className="text-xs text-subtle-foreground shrink-0 select-none">
                   Qs
                 </span>
               </div>
@@ -690,7 +688,7 @@ export function AiPromptGenerator({
                     <span className="min-w-0 truncate">{questionTypeSummary}</span>
                     <span className="flex shrink-0 items-center gap-2">
                       {selectedTypes.length > 1 ? (
-                        <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-soft px-1.5 text-[11px] font-semibold text-brand-text tabular-nums">
+                        <span className="text-xs font-medium text-brand-text tabular-nums">
                           {selectedTypes.length}
                         </span>
                       ) : null}
@@ -716,7 +714,7 @@ export function AiPromptGenerator({
                         aria-disabled={isOnlySelected}
                         onSelect={(event) => event.preventDefault()}
                         onCheckedChange={() => toggleQuestionType(type)}
-                        className="relative flex cursor-pointer select-none items-center gap-3 rounded-[10px] px-3 py-2 outline-none transition-colors duration-150 focus:bg-surface-subtle"
+                        className="relative flex cursor-pointer select-none items-center gap-3 rounded-[12px] px-3 py-2 outline-none transition-colors duration-150 focus:bg-surface-subtle"
                       >
                         <span
                           className={cn(
@@ -738,7 +736,7 @@ export function AiPromptGenerator({
                           </span>
                         </span>
                         {active ? (
-                          <span className="shrink-0 text-xs font-semibold text-brand-text tabular-nums">
+                          <span className="shrink-0 text-xs font-medium text-brand-text tabular-nums">
                             {share}
                           </span>
                         ) : null}
@@ -752,7 +750,7 @@ export function AiPromptGenerator({
 
           {/* Content Toggles */}
           <div className="grid grid-cols-1 gap-3">
-            <div className="flex items-center justify-between gap-3 rounded-[14px] border border-border bg-surface-subtle/60 px-3.5 py-3 min-h-[56px]">
+            <div className="flex min-h-[56px] items-center justify-between gap-3 border-t border-border pt-5">
               <div className="min-w-0">
                 <Label
                   htmlFor="ai-toggle-explanations"
@@ -784,13 +782,13 @@ export function AiPromptGenerator({
                 <div className="flex flex-wrap items-center gap-2">
                   <h3
                     id="ai-output-format-heading"
-                    className="text-sm font-semibold text-foreground"
+                    className="font-editorial text-[24px] sm:text-[28px] font-normal leading-[1.1] tracking-[-0.01em] text-foreground"
                   >
                     Output format
                   </h3>
                   <Badge
                     variant={hasAnyFormat ? "brand" : "destructive"}
-                    className="text-[11px] font-medium"
+                    className="text-xs font-medium"
                   >
                     {selectedFormats.length} selected
                   </Badge>
@@ -830,34 +828,28 @@ export function AiPromptGenerator({
               {/* JSON Format Card */}
               <div
                 className={cn(
-                  "rounded-[14px] border transition-[border-color,background-color,box-shadow] duration-200",
+                  "rounded-[12px] border transition-[border-color,background-color,box-shadow] duration-200",
                   outputFormats.json.enabled
-                    ? "border-brand/60 bg-brand-soft/30 shadow-2xs"
-                    : "border-border bg-surface-subtle/45 hover:border-border-strong hover:bg-surface-subtle/75"
+                    ? "border-brand/60"
+                    : "border-border hover:border-border-strong"
                 )}
               >
                 <button
                   type="button"
                   aria-pressed={outputFormats.json.enabled}
                   onClick={() => toggleFormat("json")}
-                  className="flex w-full min-h-[60px] items-center gap-3 rounded-[13px] px-3.5 py-3 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex w-full min-h-[60px] items-center gap-3 rounded-[12px] px-3.5 py-3 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <span
-                    className={cn(
-                      "flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border transition-colors",
-                      outputFormats.json.enabled
-                        ? "border-brand/30 bg-brand-soft text-brand-text"
-                        : "border-border bg-card text-muted-foreground"
-                    )}
-                  >
-                    <FileCode2 className="h-4 w-4" aria-hidden="true" />
-                  </span>
+                  <FileCode2
+                    className="h-5 w-5 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-sm font-semibold text-foreground leading-tight">
+                      <span className="text-sm font-medium text-foreground leading-tight">
                         JSON
                       </span>
-                      <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-semibold text-brand-text leading-none">
+                      <span className="text-xs text-brand-text">
                         Recommended
                       </span>
                     </span>
@@ -870,12 +862,12 @@ export function AiPromptGenerator({
                     className={cn(
                       "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-all duration-150",
                       outputFormats.json.enabled
-                        ? "border-brand bg-brand text-white"
+                        ? "border-brand bg-brand text-brand-foreground"
                         : "border-border-strong bg-card"
                     )}
                   >
                     {outputFormats.json.enabled ? (
-                      <Check className="h-3 w-3" strokeWidth={2.75} />
+                      <Check className="h-3 w-3" />
                     ) : null}
                   </span>
                 </button>
@@ -900,30 +892,24 @@ export function AiPromptGenerator({
               {/* Plain Text Format Card */}
               <div
                 className={cn(
-                  "rounded-[14px] border transition-[border-color,background-color,box-shadow] duration-200",
+                  "rounded-[12px] border transition-[border-color,background-color,box-shadow] duration-200",
                   outputFormats.plainText.enabled
-                    ? "border-brand/60 bg-brand-soft/30 shadow-2xs"
-                    : "border-border bg-surface-subtle/45 hover:border-border-strong hover:bg-surface-subtle/75"
+                    ? "border-brand/60"
+                    : "border-border hover:border-border-strong"
                 )}
               >
                 <button
                   type="button"
                   aria-pressed={outputFormats.plainText.enabled}
                   onClick={() => toggleFormat("plainText")}
-                  className="flex w-full min-h-[60px] items-center gap-3 rounded-[13px] px-3.5 py-3 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex w-full min-h-[60px] items-center gap-3 rounded-[12px] px-3.5 py-3 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <span
-                    className={cn(
-                      "flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border transition-colors",
-                      outputFormats.plainText.enabled
-                        ? "border-brand/30 bg-brand-soft text-brand-text"
-                        : "border-border bg-card text-muted-foreground"
-                    )}
-                  >
-                    <FileText className="h-4 w-4" aria-hidden="true" />
-                  </span>
+                  <FileText
+                    className="h-5 w-5 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold text-foreground leading-tight">
+                    <span className="block text-sm font-medium text-foreground leading-tight">
                       Plain Text
                     </span>
                     <span className="block text-xs text-muted-foreground truncate mt-0.5">
@@ -935,12 +921,12 @@ export function AiPromptGenerator({
                     className={cn(
                       "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-all duration-150",
                       outputFormats.plainText.enabled
-                        ? "border-brand bg-brand text-white"
+                        ? "border-brand bg-brand text-brand-foreground"
                         : "border-border-strong bg-card"
                     )}
                   >
                     {outputFormats.plainText.enabled ? (
-                      <Check className="h-3 w-3" strokeWidth={2.75} />
+                      <Check className="h-3 w-3" />
                     ) : null}
                   </span>
                 </button>
@@ -952,11 +938,11 @@ export function AiPromptGenerator({
                 >
                   <div className="folio-collapse-inner">
                     <div className="border-t border-border/60 px-3.5 py-3 space-y-1.5">
-                      <div className="flex min-h-[46px] sm:min-h-[44px] items-center justify-center gap-1.5 rounded-[10px] border border-border/80 bg-card/85 px-3 text-xs font-semibold text-brand-text">
+                      <div className="flex min-h-[46px] sm:min-h-[44px] items-center justify-center gap-1.5 px-3 text-sm font-medium text-foreground">
                         <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         <span className="truncate">Copyable structured text</span>
                       </div>
-                      <p className="text-[11px] leading-snug text-muted-foreground px-0.5">
+                      <p className="text-xs leading-snug text-muted-foreground px-0.5">
                         Formatted for Folionz Paste Text &amp; reading
                       </p>
                     </div>
@@ -973,7 +959,7 @@ export function AiPromptGenerator({
         <CardHeader className="pb-3">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <CardTitle className="text-base font-semibold">
+              <CardTitle className="">
                 Ready-to-paste AI prompt
               </CardTitle>
             </div>
@@ -1029,7 +1015,7 @@ export function AiPromptGenerator({
           {manualCopyHint && hasAnyFormat ? (
             <div
               role="status"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-brand/30 bg-brand-soft/60 px-3.5 py-2.5 text-xs text-brand-text"
+              className="flex flex-wrap items-center justify-between gap-2 border-y border-border py-3 text-sm text-foreground"
             >
               <span>
                 Automatic copy was restricted by your browser. Tap <strong>Copy</strong> from the selected text below.
@@ -1051,14 +1037,14 @@ export function AiPromptGenerator({
               ref={promptPreRef}
               tabIndex={0}
               aria-label="Generated external AI prompt"
-              className="max-h-72 overflow-auto rounded-[16px] border border-border bg-surface-subtle p-4 text-xs leading-relaxed text-foreground whitespace-pre-wrap break-words font-mono select-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="max-h-72 overflow-auto rounded-[12px] border border-border bg-surface-subtle p-4 text-xs leading-relaxed text-foreground whitespace-pre-wrap break-words font-mono select-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {promptText}
             </pre>
           ) : (
             <div
               role="alert"
-              className="flex flex-col items-start justify-between gap-3 rounded-[16px] border border-dashed border-border-strong bg-surface-subtle/60 p-4 sm:flex-row sm:items-center"
+              className="flex flex-col items-start justify-between gap-3 rounded-[12px] border border-dashed border-border-strong bg-surface-subtle/60 p-4 sm:flex-row sm:items-center"
             >
               <div className="flex items-start gap-2.5 min-w-0">
                 <AlertCircle

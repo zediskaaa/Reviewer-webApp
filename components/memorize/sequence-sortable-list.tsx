@@ -661,7 +661,7 @@ export function SequenceSortableList({
         ref={listRef}
         aria-label="Sortable sequence items"
         className={cn(
-          "relative space-y-2 rounded-[18px] border border-border bg-surface-subtle/40 p-3 sm:p-4",
+          "relative space-y-2 rounded-[24px] border border-border bg-surface-subtle/40 p-3 sm:p-4",
           activeDrag && "touch-none"
         )}
       >
@@ -687,21 +687,21 @@ export function SequenceSortableList({
                 beginPointerGesture(e, origIdx, false);
               }}
               className={cn(
-                "relative flex min-h-[48px] items-center gap-2.5 rounded-[13px] border px-3 py-2.5 select-none transition-colors duration-150",
+                "relative flex min-h-[48px] items-center gap-2.5 rounded-[12px] border px-3 py-2.5 select-none transition-colors duration-150",
                 isBeingDragged
-                  ? "border-dashed border-brand/55 bg-brand-soft/35"
+                  ? "border-dashed border-brand/55"
                   : evalSlot
                     ? evalSlot.correct
-                      ? "border-success/50 bg-success-soft/45"
-                      : "border-destructive/50 bg-destructive-soft/45"
+                      ? "border-success/50"
+                      : "border-destructive/50"
                     : isKbGrabbed
-                      ? "border-brand bg-brand-soft/45 ring-2 ring-brand/25"
+                      ? "border-brand ring-2 ring-brand/25"
                       : "border-border bg-card hover:border-border-strong"
               )}
             >
               <span
                 className={cn(
-                  "w-5 shrink-0 text-xs font-semibold tabular-nums",
+                  "w-5 shrink-0 text-xs font-medium tabular-nums",
                   isBeingDragged
                     ? "text-brand-text"
                     : "text-subtle-foreground"
@@ -778,7 +778,7 @@ export function SequenceSortableList({
                     aria-hidden="true"
                   />
                 ) : (
-                  <span className="max-w-[44%] shrink-0 text-right text-[11px] font-medium text-destructive-text">
+                  <span className="max-w-[44%] shrink-0 text-right text-xs font-medium text-destructive-text">
                     Expected: {evalSlot?.expectedText}
                   </span>
                 )}
@@ -810,12 +810,12 @@ export function SequenceSortableList({
                 minHeight: `${activeDrag.height}px`,
                 transform: `translate3d(${activeDrag.left}px, ${activeDrag.currentTop}px, 0) scale(1.022)`,
               }}
-              className="folio-seq-floating flex items-center gap-2.5 rounded-[13px] border border-brand/65 bg-card px-3 py-2.5 text-foreground"
+              className="folio-seq-floating flex items-center gap-2.5 rounded-[12px] border border-brand/65 bg-card px-3 py-2.5 text-foreground"
             >
-              <span className="w-5 shrink-0 text-xs font-semibold text-brand-text tabular-nums">
+              <span className="w-5 shrink-0 text-xs font-medium text-brand-text tabular-nums">
                 {activeDrag.slotIndex + 1}.
               </span>
-              <span className="inline-flex h-8 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-soft/65 text-brand-text">
+              <span className="inline-flex h-8 w-7 shrink-0 items-center justify-center rounded-lg text-brand-text">
                 <GripVertical className="h-4 w-4" aria-hidden="true" />
               </span>
               <span className="min-w-0 flex-1 break-words text-sm font-medium text-foreground">

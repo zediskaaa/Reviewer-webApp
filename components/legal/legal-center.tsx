@@ -2,13 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  ArrowRight,
-  ArrowUp,
-  ExternalLink,
-  X,
-} from "lucide-react";
+import { ArrowLeft, ArrowUp, ExternalLink, X } from "lucide-react";
 import {
   LegalDocumentIcon,
   PrivacyDocIcon,
@@ -64,7 +58,7 @@ function PolicyBlock({ block }: { block: LegalContentBlock }) {
       );
     case "subheading":
       return (
-        <h3 className="pt-1 text-[15px] font-semibold tracking-[-0.01em] text-foreground">
+        <h3 className="font-editorial text-[24px] sm:text-[28px] font-normal leading-[1.1] tracking-[-0.01em] pt-1 text-foreground">
           {block.text}
         </h3>
       );
@@ -96,14 +90,14 @@ function PolicyBlock({ block }: { block: LegalContentBlock }) {
       return (
         <div
           className={cn(
-            "rounded-[14px] border px-4 py-3.5 text-[13.5px] leading-[1.65]",
+            "rounded-[12px] border px-4 py-3.5 text-[13.5px] leading-[1.65]",
             block.tone === "notice"
-              ? "border-brand/25 bg-brand-soft/35 text-foreground"
+              ? "border-brand/25 text-foreground"
               : "border-border bg-surface-subtle text-muted-foreground"
           )}
         >
           {block.title ? (
-            <p className="mb-1 text-xs font-semibold uppercase tracking-[0.06em] text-brand-text">
+            <p className="mb-1 text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
               {block.title}
             </p>
           ) : null}
@@ -113,18 +107,18 @@ function PolicyBlock({ block }: { block: LegalContentBlock }) {
     case "table": {
       const hasThirdCol = Boolean(block.headers[2]);
       return (
-        <div className="overflow-x-auto rounded-[14px] border border-border">
+        <div className="overflow-x-auto rounded-[12px] border border-border">
           <table className="w-full min-w-[460px] border-collapse text-left text-[13px] leading-relaxed">
             <thead>
               <tr className="border-b border-border bg-surface-subtle/80">
-                <th className="px-3.5 py-2.5 font-semibold text-foreground">
+                <th className="px-3.5 py-2.5 font-medium text-foreground">
                   {block.headers[0]}
                 </th>
-                <th className="px-3.5 py-2.5 font-semibold text-foreground">
+                <th className="px-3.5 py-2.5 font-medium text-foreground">
                   {block.headers[1]}
                 </th>
                 {hasThirdCol ? (
-                  <th className="px-3.5 py-2.5 font-semibold text-foreground">
+                  <th className="px-3.5 py-2.5 font-medium text-foreground">
                     {block.headers[2]}
                   </th>
                 ) : null}
@@ -317,7 +311,7 @@ export function LegalCenterView({
         "flex flex-col overflow-hidden bg-card text-card-foreground",
         mode === "dialog"
           ? "h-full w-full"
-          : "h-[calc(100dvh-1.75rem-var(--folion-safe-top)-var(--folion-safe-bottom))] w-full rounded-[22px] border border-border shadow-sm sm:h-[min(88dvh,860px)] sm:rounded-[24px] sm:shadow-lg"
+          : "h-[calc(100dvh-1.75rem-var(--folion-safe-top)-var(--folion-safe-bottom))] w-full rounded-[24px] border border-border sm:h-[min(88dvh,860px)] sm:rounded-[24px]"
       )}
     >
       {/* Top Header */}
@@ -336,7 +330,7 @@ export function LegalCenterView({
                 prefetch={false}
                 aria-label={backLabel}
                 title={backLabel}
-                className="inline-flex shrink-0 items-center rounded-xl transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex shrink-0 items-center rounded-[12px] transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <BrandMark size="sm" />
               </Link>
@@ -348,11 +342,11 @@ export function LegalCenterView({
             )}
 
             <div className="min-w-0">
-              <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-subtle-foreground">
+              <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
                 Legal Center
               </p>
               <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                <h1 className="text-lg sm:text-[21px] font-semibold leading-tight tracking-[-0.02em] text-foreground">
+                <h1 className="font-editorial text-[24px] sm:text-[28px] font-normal leading-tight tracking-[-0.01em] text-foreground">
                   Terms &amp; Privacy
                 </h1>
                 <span className="hidden sm:inline text-xs text-subtle-foreground tabular-nums">
@@ -397,7 +391,7 @@ export function LegalCenterView({
         <div
           role="tablist"
           aria-label="Legal documents"
-          className="mt-3.5 grid grid-cols-2 gap-1 rounded-[14px] border border-border bg-surface-subtle p-1"
+          className="mt-3 flex gap-6"
         >
           {(["terms", "privacy"] as const).map((id) => {
             const item = LEGAL_DOCUMENTS[id];
@@ -414,9 +408,9 @@ export function LegalCenterView({
                 onKeyDown={handleTabKeyDown}
                 onClick={() => onChangeDoc(id)}
                 className={cn(
-                  "min-h-[38px] rounded-[10px] px-3 py-1.5 text-xs sm:text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer",
+                  "min-h-[44px] border-b border-transparent text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer",
                   selected
-                    ? "bg-brand-soft text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
+                    ? "border-brand text-foreground"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -464,11 +458,11 @@ export function LegalCenterView({
               className={cn(
                 "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 isActive
-                  ? "bg-brand-soft text-brand-text"
-                  : "bg-surface-subtle text-muted-foreground hover:text-foreground"
+                  ? "text-brand-text"
+                  : "text-muted-foreground hover:text-foreground"
               )}
             >
-              <span className="tabular-nums opacity-70">{sec.number}</span>
+              <span className="tabular-nums">{sec.number}</span>
               <span>{sec.shortTitle}</span>
             </button>
           );
@@ -487,7 +481,7 @@ export function LegalCenterView({
           aria-label="Table of contents"
           className="hidden min-h-0 overflow-y-auto border-r border-border px-5 py-5 md:block"
         >
-          <p className="mb-3 text-[10.5px] font-semibold uppercase tracking-[0.09em] text-subtle-foreground">
+          <p className="mb-3 text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
             Contents
           </p>
           <ol className="space-y-0.5">
@@ -500,13 +494,19 @@ export function LegalCenterView({
                     onClick={() => jumpToSection(sec.id)}
                     aria-current={isActive ? "location" : undefined}
                     className={cn(
-                      "flex w-full items-center gap-2 border-l-2 py-1.5 pl-3 pr-2 text-left text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-r-md cursor-pointer",
+                      "flex w-full items-center gap-2 py-2 text-left text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm cursor-pointer",
                       isActive
-                        ? "border-brand font-medium text-brand-text"
-                        : "border-border/70 text-muted-foreground hover:border-border-strong hover:text-foreground"
+                        ? "text-foreground"
+                        : "text-muted-foreground hover:text-foreground"
                     )}
                   >
                     <span className="truncate">{sec.shortTitle}</span>
+                    {isActive ? (
+                      <span
+                        aria-hidden="true"
+                        className="h-1 w-1 shrink-0 rounded-full bg-brand"
+                      />
+                    ) : null}
                   </button>
                 </li>
               );
@@ -555,10 +555,10 @@ export function LegalCenterView({
                   )}
                 >
                   <div className="space-y-1">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.09em] text-subtle-foreground tabular-nums">
+                    <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground tabular-nums">
                       Section {sec.number}
                     </p>
-                    <h2 className="text-[19px] sm:text-[21px] font-semibold tracking-[-0.02em] text-foreground">
+                    <h2 className="font-editorial text-[28px] sm:text-[36px] font-normal leading-[1.08] tracking-[-0.015em] text-foreground">
                       {sec.title}
                     </h2>
                   </div>
@@ -596,10 +596,9 @@ export function LegalCenterView({
               <button
                 type="button"
                 onClick={() => jumpToSection(nextSection.id)}
-                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3 text-xs font-medium text-brand-text transition-colors hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3 text-xs font-medium text-brand-text transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
               >
                 <span>Next section</span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             ) : (
               <div className="flex items-center gap-2">
@@ -619,14 +618,13 @@ export function LegalCenterView({
                   onClick={() =>
                     onChangeDoc(activeDoc === "terms" ? "privacy" : "terms")
                   }
-                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3 text-xs font-medium text-brand-text transition-colors hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3 text-xs font-medium text-brand-text transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
                 >
                   <span>
                     {activeDoc === "terms"
                       ? "Read Privacy Policy"
                       : "Read Terms & Conditions"}
                   </span>
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
             )}

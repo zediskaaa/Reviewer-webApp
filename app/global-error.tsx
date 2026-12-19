@@ -6,7 +6,7 @@ const globalErrorThemeScript = `
 (function() {
   try {
     var raw = localStorage.getItem('reviewer_app:v2:theme') || localStorage.getItem('reviewer_app:v1:theme');
-    var pref = raw ? JSON.parse(raw) : 'system';
+    var pref = raw ? JSON.parse(raw) : 'dark';
     var isDark = pref === 'dark' || (pref !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     if (isDark) {
       document.documentElement.classList.add('dark');
@@ -21,24 +21,24 @@ const globalErrorThemeScript = `
 
 const globalErrorStyles = `
 :root {
-  --ge-bg: #f2f2f2;
-  --ge-card: #ffffff;
-  --ge-border: #e5e5e5;
-  --ge-border-strong: #d4d4d4;
-  --ge-fg: #141414;
-  --ge-muted: #595959;
-  --ge-primary: #141414;
-  --ge-primary-fg: #ffffff;
+  --ge-bg: #f4f2fb;
+  --ge-card: #fdfcff;
+  --ge-border: rgba(10, 10, 10, 0.12);
+  --ge-border-strong: rgba(10, 10, 10, 0.2);
+  --ge-fg: #0a0a0a;
+  --ge-muted: #5d5870;
+  --ge-primary: #0a0a0a;
+  --ge-primary-fg: #f4f2fb;
 }
 html.dark {
-  --ge-bg: #0e0e11;
-  --ge-card: #17171c;
-  --ge-border: #272731;
-  --ge-border-strong: #393947;
-  --ge-fg: #f5f5f7;
-  --ge-muted: #b0b0bc;
-  --ge-primary: #f5f5f7;
-  --ge-primary-fg: #141414;
+  --ge-bg: #0a0a0a;
+  --ge-card: #131219;
+  --ge-border: rgba(244, 242, 251, 0.1);
+  --ge-border-strong: rgba(244, 242, 251, 0.16);
+  --ge-fg: #f4f2fb;
+  --ge-muted: #938fa5;
+  --ge-primary: #f4f2fb;
+  --ge-primary-fg: #0a0a0a;
 }
 * { box-sizing: border-box; }
 html, body {
@@ -46,7 +46,7 @@ html, body {
   min-height: 100%;
   background: var(--ge-bg);
   color: var(--ge-fg);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 .ge-wrap {
@@ -59,17 +59,18 @@ html, body {
 .ge-card {
   width: 100%;
   max-width: 420px;
-  border-radius: 22px;
+  border-radius: 24px;
   border: 1px solid var(--ge-border);
   background: var(--ge-card);
-  padding: 32px 24px;
-  text-align: center;
+  padding: 36px 32px;
 }
 .ge-title {
   margin: 0;
-  font-size: 20px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: 40px;
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.015em;
 }
 .ge-desc {
   margin: 10px 0 0;

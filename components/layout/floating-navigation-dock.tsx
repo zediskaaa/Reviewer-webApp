@@ -463,7 +463,7 @@ export function FloatingNavigationDock() {
             aria-hidden={!menuVisible}
             onKeyDown={handleMenuKeyDown}
             className={cn(
-              "folio-dock-menu absolute bottom-[calc(100%+12px)] right-0 w-[min(248px,calc(100vw-24px))] max-h-[min(68dvh,456px)] overflow-y-auto rounded-[20px] border border-border/90 dark:border-white/[0.09] p-1.5 shadow-[0_20px_48px_-12px_rgba(0,0,0,0.22)] dark:shadow-[0_24px_56px_-12px_rgba(0,0,0,0.68)] origin-bottom-right transition-[opacity,transform] will-change-[opacity,transform] motion-reduce:transition-none",
+              "folio-dock-menu absolute bottom-[calc(100%+12px)] right-0 w-[min(248px,calc(100vw-24px))] max-h-[min(68dvh,456px)] overflow-y-auto rounded-[24px] border border-border-strong p-1.5 origin-bottom-right transition-[opacity,transform] will-change-[opacity,transform] motion-reduce:transition-none",
               menuVisible
                 ? "pointer-events-auto duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] translate-y-0 scale-100 opacity-100"
                 : "pointer-events-none duration-150 ease-in translate-y-2 scale-[0.96] opacity-0"
@@ -485,9 +485,9 @@ export function FloatingNavigationDock() {
                     aria-current={active ? "page" : undefined}
                     onClick={() => handleRouteLinkClick(item.href)}
                     className={cn(
-                      "group flex min-h-[42px] w-full items-center justify-between gap-3 rounded-[13px] px-3 py-2 text-[13.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "group flex min-h-[44px] w-full items-center justify-between gap-3 rounded-[12px] px-3 py-2 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       active
-                        ? "bg-brand-soft text-brand-text"
+                        ? "text-foreground"
                         : "text-foreground/85 hover:bg-surface-subtle hover:text-foreground"
                     )}
                   >
@@ -526,9 +526,9 @@ export function FloatingNavigationDock() {
                 aria-current={isRouteMatch(pathname, "/settings") ? "page" : undefined}
                 onClick={() => handleRouteLinkClick("/settings")}
                 className={cn(
-                  "group flex min-h-[42px] w-full items-center justify-between gap-3 rounded-[13px] px-3 py-2 text-[13.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "group flex min-h-[44px] w-full items-center justify-between gap-3 rounded-[12px] px-3 py-2 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   isRouteMatch(pathname, "/settings")
-                    ? "bg-brand-soft text-brand-text"
+                    ? "text-foreground"
                     : "text-foreground/85 hover:bg-surface-subtle hover:text-foreground"
                 )}
               >
@@ -562,7 +562,7 @@ export function FloatingNavigationDock() {
                 role="menuitem"
                 tabIndex={menuVisible ? 0 : -1}
                 onClick={() => handleOpenLegal("terms")}
-                className="group flex min-h-[42px] w-full items-center gap-3 rounded-[13px] px-3 py-2 text-left text-[13.5px] font-medium text-foreground/85 transition-colors duration-150 hover:bg-surface-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+                className="group flex min-h-[44px] w-full items-center gap-3 rounded-[12px] px-3 py-2 text-left text-sm font-medium text-foreground/85 transition-colors duration-150 hover:bg-surface-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
               >
                 <LegalDocumentIcon
                   className="h-[18px] w-[18px] shrink-0 text-subtle-foreground transition-colors group-hover:text-foreground"
@@ -576,7 +576,7 @@ export function FloatingNavigationDock() {
                 role="menuitem"
                 tabIndex={menuVisible ? 0 : -1}
                 onClick={() => handleOpenLegal("privacy")}
-                className="group flex min-h-[42px] w-full items-center gap-3 rounded-[13px] px-3 py-2 text-left text-[13.5px] font-medium text-foreground/85 transition-colors duration-150 hover:bg-surface-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+                className="group flex min-h-[44px] w-full items-center gap-3 rounded-[12px] px-3 py-2 text-left text-sm font-medium text-foreground/85 transition-colors duration-150 hover:bg-surface-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
               >
                 <PrivacyDocIcon
                   className="h-[18px] w-[18px] shrink-0 text-subtle-foreground transition-colors group-hover:text-foreground"
@@ -599,7 +599,7 @@ export function FloatingNavigationDock() {
                 closeMore(false);
                 setLogoutConfirmOpen(true);
               }}
-              className="group flex min-h-[42px] w-full items-center gap-3 rounded-[13px] px-3 py-2 text-left text-[13.5px] font-medium text-destructive-text transition-colors duration-150 hover:bg-destructive-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer disabled:opacity-60"
+              className="group flex min-h-[44px] w-full items-center gap-3 rounded-[12px] px-3 py-2 text-left text-sm font-medium text-destructive-text transition-colors duration-150 hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer disabled:opacity-60"
             >
               {signingOut ? (
                 <Loader2
@@ -622,11 +622,11 @@ export function FloatingNavigationDock() {
           <nav
             aria-label="Primary navigation"
             className={cn(
-              "folio-dock-surface relative h-[60px] sm:h-[62px] w-full overflow-hidden rounded-[26px] border border-border/90 dark:border-white/[0.08] px-1.5 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.16),0_2px_8px_-2px_rgba(0,0,0,0.08)] dark:shadow-[0_16px_40px_-8px_rgba(0,0,0,0.6),0_1px_0_0_rgba(255,255,255,0.06)_inset]",
+              "folio-dock-surface relative h-[60px] sm:h-[62px] w-full overflow-hidden rounded-[24px] border border-border-strong px-1.5",
               dockHidden ? "pointer-events-none" : "pointer-events-auto"
             )}
           >
-            {/* Smoothly gliding active indicator track (ambient aura + sleek bottom accent bar) */}
+            {/* Smoothly gliding active indicator track (a small accent dot) */}
             <div className="pointer-events-none absolute inset-y-0 inset-x-1.5">
               <div
                 aria-hidden="true"
@@ -635,10 +635,8 @@ export function FloatingNavigationDock() {
                 }}
                 className="relative flex h-full w-1/5 items-center justify-center transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform"
               >
-                {/* Soft non-boxy radial illumination behind active icon */}
-                <span className="h-9 w-9 rounded-full bg-brand/14 dark:bg-brand/20 blur-[10px]" />
-                {/* Refined active bar beneath the selected icon */}
-                <span className="absolute bottom-[7px] h-[2.5px] w-5 rounded-full bg-brand transition-opacity duration-200" />
+                {/* Accent dot beneath the selected icon */}
+                <span className="absolute bottom-[9px] h-1 w-1 rounded-full bg-brand transition-opacity duration-200" />
               </div>
             </div>
 
@@ -671,8 +669,8 @@ export function FloatingNavigationDock() {
                         className={cn(
                           "h-[22px] w-[22px] transition-[color,transform,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] group-active:scale-95",
                           active
-                            ? "-translate-y-[1.5px] scale-[1.09] text-brand-text opacity-100"
-                            : "translate-y-0 scale-100 text-subtle-foreground/85 opacity-85 group-hover:text-foreground group-hover:opacity-100"
+                            ? "-translate-y-[2px] scale-100 text-foreground opacity-100"
+                            : "translate-y-0 scale-100 text-subtle-foreground opacity-100 group-hover:text-foreground group-hover:opacity-100"
                         )}
                         aria-hidden="true"
                       />
@@ -702,8 +700,8 @@ export function FloatingNavigationDock() {
                     className={cn(
                       "h-[22px] w-[22px] transition-[color,transform,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] group-active:scale-95",
                       isMoreVisuallyActive
-                        ? "-translate-y-[1.5px] scale-[1.09] text-brand-text opacity-100"
-                        : "translate-y-0 scale-100 text-subtle-foreground/85 opacity-85 group-hover:text-foreground group-hover:opacity-100"
+                        ? "-translate-y-[2px] scale-100 text-foreground opacity-100"
+                        : "translate-y-0 scale-100 text-subtle-foreground opacity-100 group-hover:text-foreground group-hover:opacity-100"
                     )}
                     aria-hidden="true"
                   />

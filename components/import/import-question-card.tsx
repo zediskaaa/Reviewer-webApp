@@ -140,20 +140,20 @@ export const ImportQuestionCard = React.memo(function ImportQuestionCard({
   return (
     <div
       className={cn(
-        "min-w-0 max-w-full rounded-[18px] border bg-card p-4 transition-colors",
+        "min-w-0 max-w-full rounded-[24px] border bg-card p-4 transition-colors",
         item.status === "invalid" && !isSkipped
-          ? "border-destructive/45 bg-destructive-soft/20"
+          ? "border-destructive/45"
           : isSkipped
             ? "border-border bg-surface-subtle/50 opacity-75"
             : isDuplicate
-              ? "border-highlight/50 bg-highlight-soft/20"
+              ? "border-highlight/50"
               : "border-border"
       )}
     >
       {/* Top Row: Number + Status Badges on left, Edit/Done + Delete pinned upper-right */}
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 pt-1 sm:pt-0.5">
-          <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-surface-subtle border border-border px-2 text-[11px] font-semibold text-muted-foreground tabular-nums">
+          <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-surface-subtle border border-border px-2 text-xs font-medium text-muted-foreground tabular-nums">
             #{displayIndex}
           </span>
 
@@ -265,7 +265,7 @@ export const ImportQuestionCard = React.memo(function ImportQuestionCard({
             size="sm"
             onClick={() => onRemove(draft.draftId)}
             aria-label={`Remove question #${displayIndex}`}
-            className="h-9 w-9 sm:h-8 sm:w-8 rounded-full p-0 text-muted-foreground hover:text-destructive-text hover:bg-destructive-soft"
+            className="h-9 w-9 sm:h-8 sm:w-8 rounded-full p-0 text-muted-foreground hover:text-destructive-text hover:bg-surface-subtle"
           >
             <Trash2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
           </Button>
@@ -314,14 +314,14 @@ export const ImportQuestionCard = React.memo(function ImportQuestionCard({
 
           {questionType === "modified_true_or_false" && mtf?.underlinedTerm ? (
             <p className="text-xs text-muted-foreground break-words">
-              <span className="font-semibold text-foreground/80">Underlined term: </span>
+              <span className="font-medium text-foreground/80">Underlined term: </span>
               <u className="text-foreground underline-offset-2">{mtf.underlinedTerm}</u>
             </p>
           ) : null}
 
           {questionType === "matching" && draft.matchingPairs && draft.matchingPairs.length > 0 ? (
-            <div className="rounded-[12px] border border-success/25 bg-success-soft/50 px-3 py-2 text-xs space-y-1">
-              <p className="font-semibold text-success-text">Matching pairs:</p>
+            <div className="rounded-[12px] border border-success/40 px-3 py-2 text-xs space-y-1">
+              <p className="font-medium text-success-text">Matching pairs:</p>
               <ul className="space-y-0.5 text-foreground/90">
                 {draft.matchingPairs.map((pair, idx) => (
                   <li key={`pair-${idx}`} className="break-words">
@@ -333,8 +333,8 @@ export const ImportQuestionCard = React.memo(function ImportQuestionCard({
           ) : null}
 
           {questionType === "matching" || questionType === "enumeration" ? null : (
-          <div className="rounded-[12px] border border-success/25 bg-success-soft/50 px-3 py-2 text-xs sm:text-[13px]">
-            <span className="font-semibold text-success-text mr-1.5">
+          <div className="rounded-[12px] border border-success/40 px-3 py-2 text-xs sm:text-[13px]">
+            <span className="font-medium text-success-text mr-1.5">
               Answer:
             </span>
             <span className="text-foreground whitespace-pre-wrap break-words">
@@ -348,8 +348,8 @@ export const ImportQuestionCard = React.memo(function ImportQuestionCard({
           )}
 
           {draft.sequence && draft.sequence.items.length >= 2 ? (
-            <div className="rounded-[12px] border border-brand/25 bg-brand-soft/30 px-3 py-2 text-xs space-y-1">
-              <p className="font-semibold text-brand-text">
+            <div className="rounded-[12px] border border-border px-3 py-2 text-xs space-y-1">
+              <p className="font-medium text-brand-text">
                 {draft.sequence.ordered
                   ? "Sequence steps (order required):"
                   : "Enumeration items (any order):"}
@@ -371,8 +371,8 @@ export const ImportQuestionCard = React.memo(function ImportQuestionCard({
           ) : null}
 
           {draft.acceptedAnswers && draft.acceptedAnswers.length > 0 ? (
-            <p className="text-[11px] text-muted-foreground break-words">
-              <span className="font-semibold text-foreground/80">
+            <p className="text-xs text-muted-foreground break-words">
+              <span className="font-medium text-foreground/80">
                 Accepted variants:{" "}
               </span>
               {draft.acceptedAnswers.join(" · ")}
@@ -391,9 +391,9 @@ export const ImportQuestionCard = React.memo(function ImportQuestionCard({
                     <div
                       key={`${draft.draftId}-d-${idx}`}
                       className={cn(
-                        "rounded-[10px] border px-2.5 py-2 sm:py-1.5 text-xs break-words",
+                        "rounded-[12px] border px-2.5 py-2 sm:py-1.5 text-xs break-words",
                         hasErr
-                          ? "border-destructive/40 bg-destructive-soft/50 text-destructive-text"
+                          ? "border-destructive/40 text-destructive-text"
                           : "border-border bg-surface-subtle/70 text-muted-foreground"
                       )}
                     >
@@ -408,7 +408,7 @@ export const ImportQuestionCard = React.memo(function ImportQuestionCard({
           ) : null}
 
           {!item.isQuizCompatible && item.status !== "invalid" && !isSkipped ? (
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-[12px] border border-highlight/30 bg-highlight-soft/45 px-3 py-2.5 text-xs">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-[12px] border border-highlight/40 px-3 py-2.5 text-xs">
               <span className="text-highlight-text leading-relaxed">
                 {item.validDistractors.length === 0
                   ? "Available for Flashcards & Memorize. Add 3 distractors to unlock Practice Quiz & Exam."
@@ -431,13 +431,13 @@ export const ImportQuestionCard = React.memo(function ImportQuestionCard({
 
           {draft.explanation.trim() ? (
             <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-wrap break-words">
-              <span className="font-semibold text-foreground/80">Explanation: </span>
+              <span className="font-medium text-foreground/80">Explanation: </span>
               {draft.explanation}
             </p>
           ) : null}
 
           {draft.sourceReference.trim() ? (
-            <p className="text-[11px] text-subtle-foreground break-words">
+            <p className="text-xs text-subtle-foreground break-words">
               Source: {draft.sourceReference}
             </p>
           ) : null}
@@ -692,7 +692,7 @@ export const ImportQuestionCard = React.memo(function ImportQuestionCard({
       {item.errors.length > 0 && !isSkipped ? (
         <div
           role="alert"
-          className="mt-3 space-y-1 rounded-[12px] border border-destructive/30 bg-destructive-soft px-3 py-2 text-xs text-destructive-text"
+          className="mt-3 space-y-1 rounded-[12px] border border-destructive/40 px-3 py-2 text-xs text-destructive-text"
         >
           {item.errors.map((err, i) => (
             <div key={`${err.code}-${i}`}>
@@ -705,7 +705,7 @@ export const ImportQuestionCard = React.memo(function ImportQuestionCard({
 
       {/* Duplicate Warning Note (when not yet skipped) */}
       {isDuplicate && !isSkipped ? (
-        <div className="mt-2.5 rounded-[12px] border border-highlight/35 bg-highlight-soft px-3 py-2 text-xs text-highlight-text">
+        <div className="mt-2.5 rounded-[12px] border border-highlight/40 px-3 py-2 text-xs text-highlight-text">
           <p className="font-medium">
             {item.isDuplicateInTarget
               ? "This question already exists in the chosen destination topic/reviewer."

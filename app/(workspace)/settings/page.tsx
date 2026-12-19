@@ -559,9 +559,9 @@ export default function SettingsPage() {
                 }}
                 aria-pressed={active}
                 className={cn(
-                  "flex w-full min-h-[52px] items-center justify-between gap-3 rounded-[16px] border px-4 py-3 text-sm font-medium transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.99] cursor-pointer",
+                  "flex w-full min-h-[52px] items-center justify-between gap-3 rounded-[12px] border px-4 py-3 text-sm font-medium transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.99] cursor-pointer",
                   active
-                    ? "border-brand bg-brand-soft/50 text-brand-text"
+                    ? "border-brand text-brand-text"
                     : "border-border bg-surface-subtle/50 text-foreground hover:border-border-strong hover:bg-surface-subtle"
                 )}
               >
@@ -734,23 +734,23 @@ export default function SettingsPage() {
       >
         <div className="space-y-4">
           <div className="grid grid-cols-3 gap-2 text-center tabular-nums">
-            <div className="rounded-[14px] border border-border bg-surface-subtle/55 p-3">
-              <p className="text-base font-semibold text-foreground">
+            <div className="rounded-[12px] border border-border bg-surface-subtle/55 p-3">
+              <p className="text-base font-medium text-foreground">
                 {totalLocalBookmarks}
               </p>
-              <p className="text-[11px] text-muted-foreground">Bookmarks</p>
+              <p className="text-xs text-muted-foreground">Bookmarks</p>
             </div>
-            <div className="rounded-[14px] border border-border bg-surface-subtle/55 p-3">
-              <p className="text-base font-semibold text-foreground">
+            <div className="rounded-[12px] border border-border bg-surface-subtle/55 p-3">
+              <p className="text-base font-medium text-foreground">
                 {study.mistakes.length}
               </p>
-              <p className="text-[11px] text-muted-foreground">Mistakes</p>
+              <p className="text-xs text-muted-foreground">Mistakes</p>
             </div>
-            <div className="rounded-[14px] border border-border bg-surface-subtle/55 p-3">
-              <p className="text-base font-semibold text-foreground">
+            <div className="rounded-[12px] border border-border bg-surface-subtle/55 p-3">
+              <p className="text-base font-medium text-foreground">
                 {study.quizHistory.length}
               </p>
-              <p className="text-[11px] text-muted-foreground">Quizzes</p>
+              <p className="text-xs text-muted-foreground">Quizzes</p>
             </div>
           </div>
 
@@ -807,7 +807,7 @@ export default function SettingsPage() {
                     )}
                   </span>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-surface-subtle">
+                <div className="h-0.5 w-full overflow-hidden rounded-full bg-border">
                   <div
                     className={cn(
                       "h-full rounded-full transition-all duration-200",
@@ -831,7 +831,7 @@ export default function SettingsPage() {
                 </div>
               </div>
 
-              <div className="rounded-[14px] border border-border bg-surface-subtle/55 px-3.5 py-3 text-xs text-muted-foreground">
+              <div className="rounded-[12px] border border-border bg-surface-subtle/55 px-3.5 py-3 text-xs text-muted-foreground">
                 Local browser image cache:{" "}
                 <strong className="font-medium text-foreground">
                   {imageCacheStats?.count ?? 0} images (
@@ -856,7 +856,7 @@ export default function SettingsPage() {
               </Button>
             </>
           ) : (
-            <Skeleton className="h-20 w-full rounded-[16px]" />
+            <Skeleton className="h-20 w-full rounded-[12px]" />
           )}
         </div>
       </AdaptiveSheet>
@@ -872,20 +872,20 @@ export default function SettingsPage() {
         <div className="space-y-5">
           {cacheStats ? (
             <div className="grid grid-cols-3 gap-2.5 tabular-nums">
-              <div className="rounded-[14px] border border-border bg-surface-subtle/55 p-3">
-                <p className="text-[11px] text-muted-foreground">Reviewers</p>
-                <p className="mt-1 text-lg font-semibold text-foreground">
+              <div className="rounded-[12px] border border-border bg-surface-subtle/55 p-3">
+                <p className="text-xs text-muted-foreground">Reviewers</p>
+                <p className="mt-1 text-lg font-medium text-foreground">
                   {cacheStats.reviewerCount}
                 </p>
               </div>
-              <div className="rounded-[14px] border border-border bg-surface-subtle/55 p-3">
-                <p className="text-[11px] text-muted-foreground">Questions</p>
-                <p className="mt-1 text-lg font-semibold text-foreground">
+              <div className="rounded-[12px] border border-border bg-surface-subtle/55 p-3">
+                <p className="text-xs text-muted-foreground">Questions</p>
+                <p className="mt-1 text-lg font-medium text-foreground">
                   {cacheStats.totalCachedQuestions}
                 </p>
               </div>
-              <div className="rounded-[14px] border border-border bg-surface-subtle/55 p-3">
-                <p className="text-[11px] text-muted-foreground">Synced</p>
+              <div className="rounded-[12px] border border-border bg-surface-subtle/55 p-3">
+                <p className="text-xs text-muted-foreground">Synced</p>
                 <p className="mt-1 text-xs font-medium text-foreground">
                   {cacheStats.catalogCachedAt
                     ? formatRelativeDate(
@@ -897,9 +897,9 @@ export default function SettingsPage() {
             </div>
           ) : (
             <div className="grid grid-cols-3 gap-2.5">
-              <Skeleton className="h-[68px] rounded-[14px]" />
-              <Skeleton className="h-[68px] rounded-[14px]" />
-              <Skeleton className="h-[68px] rounded-[14px]" />
+              <Skeleton className="h-[68px] rounded-[12px]" />
+              <Skeleton className="h-[68px] rounded-[12px]" />
+              <Skeleton className="h-[68px] rounded-[12px]" />
             </div>
           )}
 
@@ -962,8 +962,8 @@ export default function SettingsPage() {
         size="sm"
       >
         <form onSubmit={handleDeleteAccount} className="space-y-4" noValidate>
-          <div className="rounded-[14px] border border-destructive/30 bg-destructive-soft px-3.5 py-3 text-xs leading-relaxed text-destructive-text">
-            <p className="font-semibold">What will be permanently deleted:</p>
+          <div className="rounded-[12px] border border-destructive/40 px-3.5 py-3 text-xs leading-relaxed text-destructive-text">
+            <p className="font-medium">What will be permanently deleted:</p>
             <ul className="mt-1.5 list-disc space-y-1 pl-4">
               <li>Your account credentials and authentication record</li>
               <li>
@@ -982,7 +982,7 @@ export default function SettingsPage() {
           {deleteError ? (
             <div
               role="alert"
-              className="rounded-[12px] border border-destructive/35 bg-destructive-soft px-3.5 py-2.5 text-xs text-destructive-text"
+              className="rounded-[12px] border border-destructive/40 px-3.5 py-2.5 text-xs text-destructive-text"
             >
               {deleteError}
             </div>
@@ -1003,7 +1003,7 @@ export default function SettingsPage() {
 
           <div className="space-y-2">
             <Label htmlFor="delete-account-confirm">
-              Type <span className="font-semibold text-foreground">DELETE</span>{" "}
+              Type <span className="font-medium text-foreground">DELETE</span>{" "}
               to confirm
             </Label>
             <Input
