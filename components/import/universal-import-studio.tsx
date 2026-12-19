@@ -1009,15 +1009,24 @@ export function UniversalImportStudio() {
                   </div>
                   <p className="text-base font-semibold text-foreground">
                     {isTouchPicker
-                      ? "Choose a reviewer file from your device"
-                      : "Upload or drop your reviewer file"}
+                      ? "Choose your AI-generated JSON or TXT file"
+                      : "Upload or drop your AI-generated JSON or TXT file"}
                   </p>
                   <p className="mt-1.5 max-w-md text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                    Browse <strong>Downloads</strong>, <strong>Files</strong>,{" "}
-                    <strong>iCloud Drive</strong>, or cloud storage for{" "}
-                    <strong>.json</strong> or <strong>.txt</strong> files (up to{" "}
+                    First, use the <strong>AI Prompt</strong> tab and send the
+                    prompt with your study materials to your AI tool. Then upload
+                    the AI&apos;s reviewer output as a <strong>.json</strong> or{" "}
+                    <strong>.txt</strong> file here.
+                  </p>
+                  <p className="mt-2 max-w-md text-xs sm:text-sm font-medium text-foreground leading-relaxed">
+                    PDF files and slides are not supported here. This uploader
+                    imports ready-made questions; it does not generate them from
+                    your study materials.
+                  </p>
+                  <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
+                    Up to{" "}
                     {Math.round(MAX_IMPORT_FILE_BYTES / (1024 * 1024))} MB /{" "}
-                    {MAX_IMPORT_QUESTIONS} questions).
+                    {MAX_IMPORT_QUESTIONS} questions.
                   </p>
 
                   {/* Native <label htmlFor> guarantees reliable iOS Safari / Android WebView file chooser activation */}
@@ -1051,7 +1060,7 @@ export function UniversalImportStudio() {
                     accept={isTouchPicker ? undefined : DESKTOP_FILE_ACCEPT}
                     onChange={handleFileInputChange}
                     className="sr-only"
-                    aria-label="Choose JSON or TXT reviewer file"
+                    aria-label="Choose AI-generated JSON or TXT reviewer file"
                   />
                 </div>
 
