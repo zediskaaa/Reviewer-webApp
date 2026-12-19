@@ -80,6 +80,7 @@ import {
   extractMarkdownHeadings,
   MarkdownReader,
 } from "@/components/reviewers/markdown-reader";
+import { ContentsShortcut } from "@/components/reviewers/contents-shortcut";
 import { RichTextViewer } from "@/components/editor/rich-text-viewer";
 import {
   stripStudyMetaFromMarkdown,
@@ -106,6 +107,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { CARD_GRID_GAP_CLASS, PAGE_STACK_CLASS } from "@/components/layout/page-header";
+import { scrollToSectionSmart } from "@/lib/ui/smart-scroll";
 import { cn, formatRelativeDate } from "@/lib/utils";
 
 const ReviewerEditorDialog = dynamic(
@@ -128,6 +130,12 @@ const FlashcardEditorDialog = dynamic(
 /** Ids come from the address, also for pages opened offline (see the hook). */
 const ROUTE_PATTERN = /^\/reviewers\/([^/]+)$/;
 const ROUTE_PARAMS = ["reviewerId"] as const;
+
+/** False when the reader wants the link in a new tab or window. */
+function isPlainClick(event: React.MouseEvent): boolean {
+  return !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
+}
+
 export default function ReviewerDetailPage() {
   const params = useRouteParams<{ reviewerId: string }>(ROUTE_PATTERN, ROUTE_PARAMS);
   const router = useRouter();
@@ -158,6 +166,12 @@ export default function ReviewerDetailPage() {
   const [activeMatch, setActiveMatch] = React.useState(0);
   const [mobileTocOpen, setMobileTocOpen] = React.useState(false);
   const [tocQuery, setTocQuery] = React.useState("");
+  const [contentsButton, setContentsButton] =
+    React.useState<HTMLButtonElement | null>(null);
+  const openMobileToc = () => {
+    setTocQuery("");
+    setMobileTocOpen(true);
+  };
   const [detailsSheetOpen, setDetailsSheetOpen] = React.useState(false);
   const [focusMode, setFocusMode] = React.useState(false);
 
@@ -346,6 +360,19 @@ export default function ReviewerDetailPage() {
     }
     return extractMarkdownHeadings(reviewer.content);
   }, [reviewer]);
+
+  // A section picked in the sheet waits here until the sheet has closed: the page
+  // behind an open sheet can't scroll.
+  const pendingSectionRef = React.useRef<string | null>(null);
+
+  const goToSection = React.useCallback((id: string) => {
+    const heading = document.getElementById(id);
+    if (!heading) return;
+    window.history.replaceState(window.history.state, "", `#${id}`);
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+    scrollToSectionSmart(heading);
+  }, []);
 
   const reviewerImageIds = React.useMemo(
     () => extractImageIdsFromDoc(reviewer?.content_json),
@@ -1220,12 +1247,10 @@ export default function ReviewerDetailPage() {
 
                 {showToc ? (
                   <Button
+                    ref={setContentsButton}
                     variant="outline"
                     size="sm"
-                    onClick={() => {
-                      setTocQuery("");
-                      setMobileTocOpen(true);
-                    }}
+                    onClick={openMobileToc}
                     aria-expanded={mobileTocOpen}
                     aria-label={`Table of contents (${headings.length} sections)`}
                     className="h-10 sm:h-9 shrink-0 rounded-full px-3 sm:px-3.5 gap-1.5 text-xs sm:text-[13px] xl:hidden"
@@ -1276,6 +1301,11 @@ export default function ReviewerDetailPage() {
                           >
                             <a
                               href={`#${h.id}`}
+                              onClick={(event) => {
+                                if (!isPlainClick(event)) return;
+                                event.preventDefault();
+                                goToSection(h.id);
+                              }}
                               className="block py-0.5 leading-snug text-muted-foreground transition-colors hover:text-foreground"
                             >
                               {h.text}
@@ -1292,6 +1322,14 @@ export default function ReviewerDetailPage() {
         </>
       )}
 
+      {showToc ? (
+        <ContentsShortcut
+          anchor={contentsButton}
+          sectionCount={headings.length}
+          onOpen={openMobileToc}
+        />
+      ) : null}
+
       {/* Searchable Table of Contents Adaptive Sheet (Mobile & Tablet) */}
       {showToc ? (
         <AdaptiveSheet
@@ -1300,6 +1338,13 @@ export default function ReviewerDetailPage() {
           title="Table of contents"
           description={`${headings.length} sections in this reviewer`}
           size="sm"
+          onCloseAutoFocus={(event) => {
+            const id = pendingSectionRef.current;
+            if (!id) return;
+            pendingSectionRef.current = null;
+            event.preventDefault();
+            goToSection(id);
+          }}
           headerExtra={
             headings.length > 6 ? (
               <div className="relative">
@@ -1351,11 +1396,14 @@ export default function ReviewerDetailPage() {
                     >
                       <a
                         href={`#${h.id}`}
-                        onClick={() => {
+                        onClick={(event) => {
+                          if (!isPlainClick(event)) return;
+                          event.preventDefault();
+                          pendingSectionRef.current = h.id;
                           detachBackNavigationSentinels();
                           setMobileTocOpen(false);
                         }}
-                        className="flex min-h-[40px] items-center rounded-[12px] px-3 py-2 text-sm text-foreground/90 transition-colors hover:bg-surface-subtle hover:text-brand-text"
+                        className="flex min-h-[44px] items-center rounded-[12px] px-3 py-2 text-sm text-foreground/90 transition-colors hover:bg-surface-subtle active:bg-surface-subtle hover:text-brand-text"
                       >
                         {h.text}
                       </a>

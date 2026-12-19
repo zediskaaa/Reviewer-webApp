@@ -320,6 +320,38 @@ html[data-offline] [data-requires-online] {
   scroll-margin-top: 96px;
 }
 
+/* Landing spot of a contents link: a soft wash that fades out by itself. The
+   shadow extends it past the text without moving anything. */
+.reviewer-prose [data-section-arrived] {
+  border-radius: 6px;
+  animation: folio-section-arrived 2400ms ease-in-out;
+}
+
+/* Headings only take focus from contents links, which light them up instead */
+.reviewer-prose :is(h1, h2, h3)[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
+@keyframes folio-section-arrived {
+  0%,
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 8px transparent;
+  }
+  12%,
+  55% {
+    background-color: color-mix(in srgb, var(--accent-brand) 26%, transparent);
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent-brand) 26%, transparent);
+  }
+}
+
+/* Phones and tablets have no header bar above the note */
+@media (width < 64rem) {
+  .reviewer-prose :is(h1, h2, h3, h4) {
+    scroll-margin-top: calc(var(--folion-safe-top) + 20px);
+  }
+}
+
 .reviewer-prose :is(h1, h2, h3, h4) strong {
   font-weight: 600;
 }

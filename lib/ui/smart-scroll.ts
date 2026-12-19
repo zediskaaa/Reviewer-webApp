@@ -119,6 +119,19 @@ export function computeStudyScrollDuration(
   return Math.round(Math.max(240, Math.min(480, 210 + abs * 0.34)));
 }
 
+/**
+ * Duration of a jump the reader asked for. These can cross a whole reviewer, so
+ * they get longer with distance to stay easy on the eyes (500ms–1200ms).
+ */
+export function computeJumpScrollDuration(
+  distancePx: number,
+  reducedMotion = false
+): number {
+  const abs = Math.abs(distancePx);
+  if (abs < 4 || reducedMotion) return 0;
+  return Math.round(Math.max(500, Math.min(1200, 400 + Math.sqrt(abs) * 6)));
+}
+
 function clampDelta(
   rawDelta: number,
   currentScrollTop: number,
@@ -615,7 +628,9 @@ function animateContainerScroll(
   opId: number,
   container: ScrollContainer,
   resolveTargetScrollTop: () => number,
-  trackLiveBounds: boolean
+  trackLiveBounds: boolean,
+  computeDuration = computeStudyScrollDuration,
+  onArrive?: () => void
 ): void {
   if (opId !== operationSequence) return;
 
@@ -627,15 +642,17 @@ function animateContainerScroll(
 
   if (Math.abs(initialDelta) < 2) {
     activeCleanup = null;
+    onArrive?.();
     return;
   }
 
   const reduced = prefersReducedMotion();
-  const duration = computeStudyScrollDuration(initialDelta, reduced);
+  const duration = computeDuration(initialDelta, reduced);
 
   if (duration === 0) {
     setContainerScrollTopImmediate(container, initialTarget);
     activeCleanup = null;
+    onArrive?.();
     return;
   }
 
@@ -724,6 +741,7 @@ function animateContainerScroll(
       setContainerScrollTopImmediate(container, destination);
       activeCleanup = null;
       cleanup();
+      onArrive?.();
     }
   };
 
@@ -924,6 +942,67 @@ export function scrollToReadingStartSmart(
   );
 
   activeCleanup = cancelWait;
+}
+
+let clearArrivalMark: (() => void) | null = null;
+
+/** Lights a heading up for a moment so the reader sees where they landed. */
+function markArrival(headingEl: HTMLElement): void {
+  clearArrivalMark?.();
+  headingEl.dataset.sectionArrived = "true";
+  const clear = () => {
+    headingEl.removeEventListener("animationend", clear);
+    delete headingEl.dataset.sectionArrived;
+    if (clearArrivalMark === clear) clearArrivalMark = null;
+  };
+  clearArrivalMark = clear;
+  headingEl.addEventListener("animationend", clear);
+}
+
+/**
+ * Glides to a section the reader picked (e.g. in a table of contents), placing
+ * its heading in the middle of the visible area, or as close as the ends of the
+ * page allow. A heading taller than that area starts below the sticky header.
+ * Runs whatever the auto-scroll preference says, since the reader asked for it.
+ */
+export function scrollToSectionSmart(
+  headingEl: HTMLElement | null | undefined,
+  topPadding = 20
+): void {
+  if (typeof window === "undefined" || !headingEl?.isConnected) return;
+
+  cancelSmartScroll();
+  const opId = operationSequence;
+  const container = findVerticalScrollContainer(headingEl);
+
+  activeCleanup = scheduleAfterLayoutReady(opId, null, () => {
+    if (!headingEl.isConnected) return;
+    const scrollMargin =
+      parseFloat(window.getComputedStyle(headingEl).scrollMarginTop) || 0;
+    animateContainerScroll(
+      opId,
+      container,
+      () => {
+        if (!headingEl.isConnected) return getContainerScrollTop(container);
+        const bounds = measureVisibleViewportBounds(container);
+        const rect = headingEl.getBoundingClientRect();
+        const restingTop = Math.max(
+          scrollMargin,
+          bounds.top + topPadding,
+          bounds.top + (bounds.height - rect.height) / 2
+        );
+        const target =
+          getContainerScrollTop(container) + rect.top - restingTop;
+        return Math.max(
+          0,
+          Math.min(getContainerMaxScrollTop(container), Math.round(target))
+        );
+      },
+      true,
+      computeJumpScrollDuration,
+      () => markArrival(headingEl)
+    );
+  });
 }
 
 /**

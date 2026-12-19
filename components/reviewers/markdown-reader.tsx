@@ -9,6 +9,8 @@ export interface TocHeading {
   id: string;
   text: string;
   level: 2 | 3;
+  /** 1-based line of the heading in the Markdown source. */
+  line: number;
 }
 
 export function extractMarkdownHeadings(markdown: string): TocHeading[] {
@@ -17,7 +19,7 @@ export function extractMarkdownHeadings(markdown: string): TocHeading[] {
   const lines = markdown.split(/\r?\n/);
   let inCodeBlock = false;
 
-  for (const line of lines) {
+  for (const [index, line] of lines.entries()) {
     if (line.trim().startsWith("```")) {
       inCodeBlock = !inCodeBlock;
       continue;
@@ -32,7 +34,7 @@ export function extractMarkdownHeadings(markdown: string): TocHeading[] {
     const seen = usedIds.get(baseId) ?? 0;
     usedIds.set(baseId, seen + 1);
     const id = seen === 0 ? baseId : `${baseId}-${seen}`;
-    headings.push({ id, text: rawText, level });
+    headings.push({ id, text: rawText, level, line: index + 1 });
   }
 
   return headings;
@@ -113,7 +115,8 @@ interface MarkdownReaderProps {
   onMatchCountChange?: (count: number) => void;
 }
 
-export function MarkdownReader({
+/** Memoised so opening or closing a sheet doesn't rebuild a long note. */
+export const MarkdownReader = React.memo(function MarkdownReader({
   content,
   searchQuery = "",
   activeMatchIndex = 0,
@@ -130,32 +133,24 @@ export function MarkdownReader({
     onMatchCountChange?.(matchCount);
   }, [matchCount, onMatchCountChange]);
 
-  const headingIds = new Map<string, number>();
+  // Ids come from the source line, not from counting while rendering: React may
+  // render a heading more than once, which would drift from the contents list.
+  const headingIdByLine = React.useMemo(
+    () => new Map(extractMarkdownHeadings(content).map((h) => [h.line, h.id])),
+    [content]
+  );
+  const getHeadingId = (line: number | undefined) =>
+    line === undefined ? undefined : headingIdByLine.get(line);
   const counterRef = { current: 0 };
 
-  const getUniqueHeadingId = (children: React.ReactNode): string => {
-    const extractText = (node: React.ReactNode): string => {
-      if (typeof node === "string" || typeof node === "number") return String(node);
-      if (Array.isArray(node)) return node.map(extractText).join("");
-      if (React.isValidElement<{ children?: React.ReactNode }>(node)) {
-        return extractText(node.props.children);
-      }
-      return "";
-    };
-    const base = slugifyHeading(extractText(children)) || "section";
-    const seen = headingIds.get(base) ?? 0;
-    headingIds.set(base, seen + 1);
-    return seen === 0 ? base : `${base}-${seen}`;
-  };
-
   const components: Components = {
-    h2: ({ children }) => (
-      <h2 id={getUniqueHeadingId(children)}>
+    h2: ({ node, children }) => (
+      <h2 id={getHeadingId(node?.position?.start.line)}>
         {highlightNodeText(children, searchQuery, counterRef, activeMatchIndex)}
       </h2>
     ),
-    h3: ({ children }) => (
-      <h3 id={getUniqueHeadingId(children)}>
+    h3: ({ node, children }) => (
+      <h3 id={getHeadingId(node?.position?.start.line)}>
         {highlightNodeText(children, searchQuery, counterRef, activeMatchIndex)}
       </h3>
     ),
@@ -201,4 +196,4 @@ export function MarkdownReader({
       </ReactMarkdown>
     </article>
   );
-}
+});

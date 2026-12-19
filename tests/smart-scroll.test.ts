@@ -2,6 +2,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
+  computeJumpScrollDuration,
   computeMinimalVisibilityScrollDelta,
   computePairVisibilityScrollDelta,
   computeReadingStartScrollDelta,
@@ -199,6 +200,17 @@ describe("Smart Auto-scroll geometric visibility solvers", () => {
     expect(computeStudyScrollDuration(2000, false)).toBeLessThanOrEqual(480);
     // Respects reduced-motion strictly
     expect(computeStudyScrollDuration(450, true)).toBe(0);
+  });
+
+  it("gives section jumps more time the farther they travel", () => {
+    expect(computeJumpScrollDuration(0)).toBe(0);
+    expect(computeJumpScrollDuration(200)).toBe(500);
+    expect(computeJumpScrollDuration(-4000)).toBe(computeJumpScrollDuration(4000));
+    expect(computeJumpScrollDuration(4000)).toBeGreaterThan(
+      computeJumpScrollDuration(1000)
+    );
+    expect(computeJumpScrollDuration(60000)).toBe(1200);
+    expect(computeJumpScrollDuration(4000, true)).toBe(0);
   });
 });
 

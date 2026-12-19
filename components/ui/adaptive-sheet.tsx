@@ -20,6 +20,11 @@ export interface AdaptiveSheetProps {
   footer?: React.ReactNode;
   /** Desktop modal max-width preset. */
   size?: "sm" | "md" | "lg";
+  /**
+   * Runs once the sheet has finished closing and the page can scroll again.
+   * Call `preventDefault()` to keep focus from returning to the trigger.
+   */
+  onCloseAutoFocus?: (event: Event) => void;
   children: React.ReactNode;
   className?: string;
   bodyClassName?: string;
@@ -49,6 +54,7 @@ export function AdaptiveSheet({
   headerExtra,
   footer,
   size = "md",
+  onCloseAutoFocus,
   children,
   className,
   bodyClassName,
@@ -87,6 +93,7 @@ export function AdaptiveSheet({
         />
         <DialogPrimitive.Content
           ref={sheetRef}
+          onCloseAutoFocus={onCloseAutoFocus}
           className={cn(
             "folio-adaptive-sheet fixed z-50 flex flex-col overflow-hidden border border-border-strong bg-card focus:outline-none",
             // Mobile: bottom sheet

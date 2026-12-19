@@ -302,7 +302,8 @@ export function RichTextViewer({
           .map((n) => (n.type === "text" ? n.text ?? "" : ""))
           .join("")
           .trim();
-        ctx.headingCounter += 1;
+        // Counted like extractHeadingsFromRichDoc, so contents links match
+        if (plain) ctx.headingCounter += 1;
         const base = slugifyHeadingText(plain) || `section-${ctx.headingCounter}`;
         const seen = ctx.usedHeadingIds.get(base) ?? 0;
         ctx.usedHeadingIds.set(base, seen + 1);
