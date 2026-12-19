@@ -49,6 +49,7 @@ import {
   type UniversalReviewerDraft,
 } from "@/lib/import/schema";
 import { validateUniversalDraft } from "@/lib/import/validator";
+import { formatImportAvailability } from "@/lib/import/availability-summary";
 import {
   SAMPLE_UNIVERSAL_REVIEWER_JSON,
   sanitizeOutputFormats,
@@ -1292,8 +1293,7 @@ export function UniversalImportStudio() {
                       </strong>{" "}
                       unified study{" "}
                       {completedImport.insertedTotal === 1 ? "item" : "items"} (
-                      {completedImportQuizReady} quiz-ready ·{" "}
-                      {completedImport.insertedFlashcardOnly} Flashcards &amp; Memorize only
+                      {formatImportAvailability(completedImportQuizReady, completedImport.insertedTotal)}
                       {completedImport.skippedDuplicates > 0
                         ? ` · ${completedImport.skippedDuplicates} duplicate${
                             completedImport.skippedDuplicates === 1 ? "" : "s"

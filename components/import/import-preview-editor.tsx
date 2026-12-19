@@ -24,6 +24,7 @@ import type {
   UniversalReviewerDraft,
 } from "@/lib/import/schema";
 import { cleanQuestionDistractors } from "@/lib/import/validator";
+import { formatImportAvailability } from "@/lib/import/availability-summary";
 import { normalizeDuplicateKey } from "@/lib/validation/duplicates";
 import { notifySuccess } from "@/lib/ui/toast";
 import { ImportQuestionCard } from "@/components/import/import-question-card";
@@ -432,7 +433,7 @@ export function ImportPreviewEditor({
                   ? `${summary.unresolvedDuplicateCount} duplicate ${summary.unresolvedDuplicateCount === 1 ? "question needs" : "questions need"} to be skipped, edited, or removed.`
                   : destinationError
                     ? destinationError
-                    : `${summary.quizCompatibleCount} Quiz & Exam ready · ${summary.flashcardOnlyCount} Flashcards & Memorize only${
+                    : `${formatImportAvailability(summary.quizCompatibleCount, summary.flashcardCompatibleCount)}${
                         summary.skippedDuplicateCount > 0
                           ? ` · ${summary.skippedDuplicateCount} duplicate${summary.skippedDuplicateCount === 1 ? "" : "s"} skipped`
                           : ""
@@ -1202,9 +1203,7 @@ export function ImportPreviewEditor({
         }
         description={`${destinationSummaryText} with ${summary.readyToImportCount} verified ${
           summary.readyToImportCount === 1 ? "question" : "questions"
-        } (${summary.quizCompatibleCount} ready for Quiz & Exam, ${
-          summary.flashcardOnlyCount
-        } for Flashcards & Memorize only${
+        } (${formatImportAvailability(summary.quizCompatibleCount, summary.flashcardCompatibleCount)}${
           summary.skippedDuplicateCount > 0
             ? `, ${summary.skippedDuplicateCount} skipped as duplicate`
             : ""
