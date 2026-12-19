@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -43,7 +43,6 @@ import { useLocalStudy } from "@/hooks/use-local-study";
 import { useBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
 import {
   MOTION_DURATIONS,
-  MOTION_EASINGS,
   classifyFlashcardRatingFeedback,
   prefersReducedMotion,
   type CardNavigationDirection,
@@ -455,9 +454,8 @@ function QuizQuestionBack({
 }
 
 /**
- * Both flip faces share one grid cell, so the card is as tall as the taller face.
- * On mobile, the face that is turned away is lifted out of the layout so a short
- * answer doesn't sit in a block sized for a long question (and vice versa).
+ * Both flip faces share one grid cell, so a card keeps the height of its taller
+ * face and never changes size when it turns over.
  */
 const DECK_TOOL_BUTTON_CLASS =
   "inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-muted-foreground transition-[color,background-color,transform] duration-150 hover:bg-surface-subtle hover:text-foreground active:scale-[0.96] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45";
@@ -853,75 +851,10 @@ export function FlashcardStudio() {
 
   const currentCardKey = currentUnit?.cardKey ?? null;
 
-  // Phones: the turned-away face is parked out of the layout (see
-  // .folio-flip-face-parked), so the card hugs the visible face. When a card
-  // flips, its height glides from the old face to the new one in step with
-  // the 3D turn instead of snapping afterwards.
-  const cardHeightRef = useRef<number | null>(null);
-  const cardHeightAnimRef = useRef<Animation | null>(null);
-  const prevFlipStateRef = useRef<{ cardKey: string | null; revealed: boolean }>({
-    cardKey: null,
-    revealed: false,
-  });
-  useLayoutEffect(() => {
-    const card =
-      (cardSurfaceRef.current?.firstElementChild as HTMLElement | null) ?? null;
-    const prev = prevFlipStateRef.current;
-    prevFlipStateRef.current = { cardKey: currentCardKey, revealed };
-    if (!card) {
-      cardHeightRef.current = null;
-      return;
-    }
-
-    const isFlip =
-      currentCardKey !== null &&
-      prev.cardKey === currentCardKey &&
-      prev.revealed !== revealed;
-    const running = cardHeightAnimRef.current;
-
-    if (!isFlip) {
-      if (!running) cardHeightRef.current = card.getBoundingClientRect().height;
-      return;
-    }
-
-    // Start from what is on screen right now (mid-animation if reversed early).
-    const fromHeight = running
-      ? card.getBoundingClientRect().height
-      : cardHeightRef.current;
-    running?.cancel();
-    cardHeightAnimRef.current = null;
-    const toHeight = card.getBoundingClientRect().height;
-    cardHeightRef.current = toHeight;
-
-    if (
-      fromHeight === null ||
-      Math.abs(fromHeight - toHeight) < 1 ||
-      prefersReducedMotion() ||
-      !window.matchMedia(PHONE_MEDIA_QUERY).matches
-    ) {
-      return;
-    }
-
-    const anim = card.animate(
-      [{ height: `${fromHeight}px` }, { height: `${toHeight}px` }],
-      {
-        duration: MOTION_DURATIONS.flipMs,
-        easing: MOTION_EASINGS.flip,
-      }
-    );
-    cardHeightAnimRef.current = anim;
-    anim.onfinish = () => {
-      if (cardHeightAnimRef.current !== anim) return;
-      cardHeightAnimRef.current = null;
-      cardHeightRef.current = card.getBoundingClientRect().height;
-    };
-  });
-
   // Phones: keep the card controls (Reveal answer, Prev / Show answer / Next)
   // in view above the floating dock whenever a new card appears.
   const navBarRef = useRef<HTMLDivElement | null>(null);
-  // Also runs when the answer is hidden again, since the card grows back to the
-  // question and would otherwise push the controls under the dock.
+  // Also runs when the answer is hidden again and the controls come back.
   const lastMobileFitKeyRef = useRef<string | null>(null);
   const fitRevealedRef = useRef(revealed);
   useEffect(() => {
@@ -932,20 +865,10 @@ export function FlashcardStudio() {
     const fitKey = `${currentCardKey}-${cardTransition.nonce}`;
     if (!justHidden && lastMobileFitKeyRef.current === fitKey) return;
     lastMobileFitKeyRef.current = fitKey;
-    // Follow the live layout so the scroll glides in step with the card
-    // resizing during the flip, and lands with the controls fully in view.
     smartScroll.bringPairIntoView(navBarRef.current, stageTopRef.current, {
       topPadding: 12,
       bottomPadding: 16,
       trackLiveBounds: true,
-      // The card may still be growing back to the question (height animation);
-      // aim for where the controls will end up, not where they are this frame.
-      resolvePendingShift: () => {
-        const card = cardSurfaceRef.current?.firstElementChild;
-        const settled = cardHeightRef.current;
-        if (!card || settled === null || !cardHeightAnimRef.current) return 0;
-        return settled - card.getBoundingClientRect().height;
-      },
     });
   }, [
     loadingCards,
@@ -1368,7 +1291,7 @@ export function FlashcardStudio() {
       );
 
       const notesBlock = showExplanations ? (
-        <CardExplanation item={unit.item} />
+        <CardExplanation item={unit.item} animated={false} />
       ) : null;
 
       return (
@@ -1382,8 +1305,7 @@ export function FlashcardStudio() {
               aria-hidden={revealed}
               className={cn(
                 "folio-flip-face folio-flip-face-front flex flex-col justify-center space-y-4",
-                revealed && "pointer-events-none",
-                revealed && "folio-flip-face-parked"
+                revealed && "pointer-events-none"
               )}
             >
               <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
@@ -1399,8 +1321,7 @@ export function FlashcardStudio() {
               aria-hidden={!revealed}
               className={cn(
                 "folio-flip-face folio-flip-face-back flex flex-col justify-center space-y-4",
-                !revealed && "pointer-events-none",
-                !revealed && "folio-flip-face-parked"
+                !revealed && "pointer-events-none"
               )}
             >
               <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
@@ -1409,7 +1330,7 @@ export function FlashcardStudio() {
               <div className="text-left sm:text-center">
                 {flippedByDirection ? frontContent : backContent}
               </div>
-              {revealed ? notesBlock : null}
+              {notesBlock}
             </div>
           </div>
         </div>
@@ -1493,8 +1414,7 @@ export function FlashcardStudio() {
             aria-hidden={revealed}
             className={cn(
               "folio-flip-face folio-flip-face-front flex flex-col justify-center",
-              revealed && "pointer-events-none",
-              revealed && "folio-flip-face-parked"
+              revealed && "pointer-events-none"
             )}
           >
             {pair ? (
@@ -1521,8 +1441,7 @@ export function FlashcardStudio() {
             aria-hidden={!revealed}
             className={cn(
               "folio-flip-face folio-flip-face-back flex flex-col justify-center",
-              !revealed && "pointer-events-none",
-              !revealed && "folio-flip-face-parked"
+              !revealed && "pointer-events-none"
             )}
           >
             {pair ? (
@@ -2155,12 +2074,7 @@ export function FlashcardStudio() {
                     currentUnit.kind !== "occlusion" ? revealed : undefined
                   }
                   className={cn(
-                    "flex w-full flex-col items-center justify-center px-6 sm:min-h-[380px] sm:px-12 sm:py-8 text-center",
-                    // Mobile: once the answer shows, hug the content instead of
-                    // centering it in a tall fixed box (which left big gaps).
-                    revealed && currentUnit.kind !== "occlusion"
-                      ? "min-h-0 py-6"
-                      : "min-h-[340px] py-8",
+                    "relative flex min-h-[340px] w-full flex-col items-center justify-center px-6 py-8 text-center sm:min-h-[380px] sm:px-12",
                     currentUnit.kind !== "occlusion" &&
                       "transition-colors duration-150 hover:bg-surface-subtle/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring cursor-pointer"
                   )}
@@ -2171,61 +2085,57 @@ export function FlashcardStudio() {
 
                   {/* Tapping a card turns it back over. Occlusion cards use taps for
                       their masks, so only they need a Hide answer button. */}
-                  {(revealed && currentUnit.kind === "occlusion") ||
-                  ratingFeedback ? (
-                  <div className="mt-5 flex flex-col items-center gap-2.5 sm:mt-7">
-                    {ratingFeedback ? (
-                      <div
-                        key={ratingFeedback.nonce}
-                        role="status"
-                        aria-live="polite"
-                        className={cn(
-                          "folio-icon-pop inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-medium",
-                          ratingFeedback.kind === "correct" &&
-                            "border-success/35 text-success-text",
-                          ratingFeedback.kind === "hard" &&
-                            "border-highlight/40 text-highlight-text",
-                          ratingFeedback.kind === "incorrect" &&
-                            "border-destructive/35 text-destructive-text"
-                        )}
-                      >
-                        {ratingFeedback.kind === "correct" ? (
-                          <>
-                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            {ratingFeedback.rating === "easy"
-                              ? "Easy recall"
-                              : "Good recall"}
-                          </>
-                        ) : ratingFeedback.kind === "hard" ? (
-                          <>
-                            <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                            {learnUntilMastered ? "Marked hard · Queued" : "Marked hard"}
-                          </>
-                        ) : (
-                          <>
-                            <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                            {learnUntilMastered ? "Queued for retry" : "Review again"}
-                          </>
-                        )}
-                      </div>
-                    ) : null}
+                  {revealed && currentUnit.kind === "occlusion" ? (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleReveal();
+                      }}
+                      className="mt-5 sm:mt-7 inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-subtle px-4 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-[color,background-color,transform] duration-150 active:scale-[0.97] cursor-pointer"
+                    >
+                      <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>
+                        Hide answer<span className="hidden sm:inline"> (Space)</span>
+                      </span>
+                    </button>
+                  ) : null}
 
-                    {revealed && currentUnit.kind === "occlusion" ? (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleReveal();
-                        }}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-subtle px-4 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-[color,background-color,transform] duration-150 active:scale-[0.97] cursor-pointer"
-                      >
-                        <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>
-                          Hide answer<span className="hidden sm:inline"> (Space)</span>
-                        </span>
-                      </button>
-                    ) : null}
-                  </div>
+                  {/* Sits in the bottom padding so rating never moves the card */}
+                  {ratingFeedback ? (
+                    <div
+                      key={ratingFeedback.nonce}
+                      role="status"
+                      aria-live="polite"
+                      className={cn(
+                        "folio-icon-pop absolute inset-x-0 bottom-1 mx-auto flex w-fit items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-medium",
+                        ratingFeedback.kind === "correct" &&
+                          "border-success/35 text-success-text",
+                        ratingFeedback.kind === "hard" &&
+                          "border-highlight/40 text-highlight-text",
+                        ratingFeedback.kind === "incorrect" &&
+                          "border-destructive/35 text-destructive-text"
+                      )}
+                    >
+                      {ratingFeedback.kind === "correct" ? (
+                        <>
+                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          {ratingFeedback.rating === "easy"
+                            ? "Easy recall"
+                            : "Good recall"}
+                        </>
+                      ) : ratingFeedback.kind === "hard" ? (
+                        <>
+                          <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                          {learnUntilMastered ? "Marked hard · Queued" : "Marked hard"}
+                        </>
+                      ) : (
+                        <>
+                          <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                          {learnUntilMastered ? "Queued for retry" : "Review again"}
+                        </>
+                      )}
+                    </div>
                   ) : null}
                 </div>
               </CardContent>
@@ -2241,13 +2151,15 @@ export function FlashcardStudio() {
                 <p className="text-center text-xs font-medium text-muted-foreground">
                   How well did you recall this card?
                 </p>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="grid grid-cols-4 gap-2">
                   <button
                     type="button"
                     onClick={() => handleRate("again")}
-                    className="flex min-h-[54px] flex-col items-center justify-center rounded-[12px] border border-destructive/40 px-3 py-2 text-destructive-text transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] hover:bg-surface-subtle cursor-pointer"
+                    className="flex min-h-[54px] min-w-0 flex-col items-center justify-center rounded-[12px] border border-destructive/40 px-1 py-2 sm:px-3 text-destructive-text transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] hover:bg-surface-subtle cursor-pointer"
                   >
-                    <span className="text-sm font-medium">1 · Again</span>
+                    <span className="text-sm font-medium">
+                      <span className="hidden sm:inline">1 · </span>Again
+                    </span>
                     <span className="text-xs">
                       {intervalPreview.again}
                     </span>
@@ -2255,9 +2167,11 @@ export function FlashcardStudio() {
                   <button
                     type="button"
                     onClick={() => handleRate("hard")}
-                    className="flex min-h-[54px] flex-col items-center justify-center rounded-[12px] border border-highlight/40 px-3 py-2 text-highlight-text transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] hover:bg-surface-subtle cursor-pointer"
+                    className="flex min-h-[54px] min-w-0 flex-col items-center justify-center rounded-[12px] border border-highlight/40 px-1 py-2 sm:px-3 text-highlight-text transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] hover:bg-surface-subtle cursor-pointer"
                   >
-                    <span className="text-sm font-medium">2 · Hard</span>
+                    <span className="text-sm font-medium">
+                      <span className="hidden sm:inline">2 · </span>Hard
+                    </span>
                     <span className="text-xs">
                       {intervalPreview.hard}
                     </span>
@@ -2265,9 +2179,11 @@ export function FlashcardStudio() {
                   <button
                     type="button"
                     onClick={() => handleRate("good")}
-                    className="flex min-h-[54px] flex-col items-center justify-center rounded-[12px] border border-brand/40 px-3 py-2 text-brand-text transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] hover:bg-surface-subtle cursor-pointer"
+                    className="flex min-h-[54px] min-w-0 flex-col items-center justify-center rounded-[12px] border border-brand/40 px-1 py-2 sm:px-3 text-brand-text transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] hover:bg-surface-subtle cursor-pointer"
                   >
-                    <span className="text-sm font-medium">3 · Good</span>
+                    <span className="text-sm font-medium">
+                      <span className="hidden sm:inline">3 · </span>Good
+                    </span>
                     <span className="text-xs">
                       {intervalPreview.good}
                     </span>
@@ -2275,9 +2191,11 @@ export function FlashcardStudio() {
                   <button
                     type="button"
                     onClick={() => handleRate("easy")}
-                    className="flex min-h-[54px] flex-col items-center justify-center rounded-[12px] border border-success/40 px-3 py-2 text-success-text transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] hover:bg-surface-subtle cursor-pointer"
+                    className="flex min-h-[54px] min-w-0 flex-col items-center justify-center rounded-[12px] border border-success/40 px-1 py-2 sm:px-3 text-success-text transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] hover:bg-surface-subtle cursor-pointer"
                   >
-                    <span className="text-sm font-medium">4 · Easy</span>
+                    <span className="text-sm font-medium">
+                      <span className="hidden sm:inline">4 · </span>Easy
+                    </span>
                     <span className="text-xs">
                       {intervalPreview.easy}
                     </span>
