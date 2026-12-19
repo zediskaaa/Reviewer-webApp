@@ -36,6 +36,10 @@ export interface QuizPreferences {
   shuffleChoices: boolean;
   defaultTimeLimitMinutes: number | null;
   smartAutoScroll: boolean;
+  /** Show the choices of multiple choice questions on flashcards (off: question, then answer). */
+  flashcardChoices: boolean;
+  /** Show explanations and card notes with the answer on flashcards. */
+  flashcardExplanations: boolean;
 }
 
 export interface SoundPreferences {

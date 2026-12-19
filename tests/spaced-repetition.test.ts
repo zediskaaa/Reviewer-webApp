@@ -165,4 +165,41 @@ describe("flashcard expansion and quiz-mode isolation", () => {
       "card-occ:m:m2",
     ]);
   });
+
+  it("gives every matching pair its own card, and keeps unpaired questions whole", () => {
+    const matching: StudyItemRecord = {
+      id: "match",
+      user_id: USER_ID,
+      topic_id: TOPIC_ID,
+      type: "matching",
+      question: "Match each function with its objective.",
+      choices: {
+        prompts: [
+          { id: "p1", text: "Prevent" },
+          { id: "p2", text: "Detect" },
+        ],
+        options: [
+          { id: "o1", text: "Identify suspicious activity." },
+          { id: "o2", text: "Reduce the chance of an attack." },
+        ],
+      },
+      answer: { pairs: { p1: "o2", p2: "o1" } },
+      explanation: null,
+      created_at: "2026-01-01T00:00:00Z",
+      updated_at: "2026-01-01T00:00:00Z",
+    };
+
+    const units = expandStudyItemsToReviewCards([matching]);
+    expect(
+      units.map((u) => [u.cardKey, u.sourceId, u.kind === "quiz" && u.matchingPair])
+    ).toEqual([
+      ["match:p:p1", "match", { prompt: "Prevent", answer: "Reduce the chance of an attack." }],
+      ["match:p:p2", "match", { prompt: "Detect", answer: "Identify suspicious activity." }],
+    ]);
+
+    const unpaired = expandStudyItemsToReviewCards([
+      { ...matching, answer: { pairs: {} } },
+    ]);
+    expect(unpaired.map((u) => u.cardKey)).toEqual(["match"]);
+  });
 });

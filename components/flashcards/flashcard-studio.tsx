@@ -14,6 +14,8 @@ import {
   Eye,
   Flame,
   Hash,
+  Lightbulb,
+  ListChecks,
   Maximize2,
   Minimize2,
   MoreHorizontal,
@@ -125,13 +127,79 @@ const FlashcardEditorDialog = dynamic(
 
 type QueueFilter = "due" | "new" | "difficult" | "all";
 
+function CardExplanation({
+  item,
+  animated = true,
+}: {
+  item: StudyItemRecord;
+  animated?: boolean;
+}) {
+  const text = stripExplanationSource(item.explanation);
+  if (!item.explanation_json && !text) return null;
+
+  return (
+    <div
+      className={cn(
+        "mx-auto max-w-xl rounded-[12px] border border-border bg-surface-subtle p-4 text-left text-sm",
+        animated && "folio-panel-reveal",
+        !item.explanation_json && "leading-relaxed text-muted-foreground"
+      )}
+    >
+      {item.explanation_json ? (
+        <RichTextViewer doc={item.explanation_json} />
+      ) : (
+        text
+      )}
+    </div>
+  );
+}
+
+/** One side of a matching pair, under the instruction its question shares. */
+function MatchingPairFace({
+  question,
+  text,
+  isAnswer = false,
+  showExplanation = false,
+}: {
+  question: QuestionRecord;
+  text: string;
+  isAnswer?: boolean;
+  showExplanation?: boolean;
+}) {
+  return (
+    <div className="space-y-5">
+      {isAnswer ? (
+        <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
+          Answer
+        </p>
+      ) : question.question_json ? (
+        <div className="text-left text-sm text-muted-foreground sm:text-center">
+          <RichTextViewer doc={question.question_json} />
+        </div>
+      ) : (
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          {question.question}
+        </p>
+      )}
+      <p className="break-words text-foreground font-sans text-lg sm:text-xl font-medium leading-[1.5] tracking-[-0.005em]">
+        {text}
+      </p>
+      {showExplanation ? (
+        <CardExplanation item={question} animated={false} />
+      ) : null}
+    </div>
+  );
+}
+
 function QuizQuestionFront({
   question,
+  showChoices,
   interactiveChoices = false,
   selectedChoiceId = null,
   onSelectChoice,
 }: {
   question: QuestionRecord;
+  showChoices: boolean;
   interactiveChoices?: boolean;
   selectedChoiceId?: string | null;
   onSelectChoice?: (choiceId: string) => void;
@@ -151,7 +219,7 @@ function QuizQuestionFront({
         </p>
       )}
 
-      {question.type === "multiple_choice" ? (
+      {question.type === "multiple_choice" && showChoices ? (
         <div
           role={interactiveChoices ? "group" : undefined}
           aria-label={interactiveChoices ? "Answer choices" : undefined}
@@ -288,9 +356,11 @@ function QuizQuestionFront({
 
 function QuizQuestionBack({
   question,
+  showExplanation,
   selectedChoiceId = null,
 }: {
   question: QuestionRecord;
+  showExplanation: boolean;
   selectedChoiceId?: string | null;
 }) {
   const mcPickSummary =
@@ -376,14 +446,8 @@ function QuizQuestionBack({
         </p>
       )}
 
-      {question.explanation_json ? (
-        <div className="mx-auto max-w-xl rounded-[12px] border border-border bg-surface-subtle p-4 text-left text-sm">
-          <RichTextViewer doc={question.explanation_json} />
-        </div>
-      ) : stripExplanationSource(question.explanation) ? (
-        <div className="mx-auto max-w-xl rounded-[12px] border border-border bg-surface-subtle p-4 text-left text-sm text-muted-foreground leading-relaxed">
-          {stripExplanationSource(question.explanation)}
-        </div>
+      {showExplanation ? (
+        <CardExplanation item={question} animated={false} />
       ) : null}
     </div>
   );
@@ -431,6 +495,8 @@ export function FlashcardStudio() {
 
   const smartAutoScrollEnabled = study.quizPreferences.smartAutoScroll;
   const smartScroll = useSmartAutoScroll(smartAutoScrollEnabled);
+  const showChoices = study.quizPreferences.flashcardChoices;
+  const showExplanations = study.quizPreferences.flashcardExplanations;
 
   const stageTopRef = useRef<HTMLDivElement | null>(null);
   const cardSurfaceRef = useRef<HTMLDivElement | null>(null);
@@ -937,6 +1003,7 @@ export function FlashcardStudio() {
       !currentUnit ||
       currentUnit.kind !== "quiz" ||
       currentUnit.item.type !== "multiple_choice" ||
+      !showChoices ||
       reverseDirection ||
       revealed
     ) {
@@ -1197,6 +1264,7 @@ export function FlashcardStudio() {
       } else if (
         !revealed &&
         !reverseDirection &&
+        showChoices &&
         !e.metaKey &&
         !e.ctrlKey &&
         !e.altKey &&
@@ -1223,6 +1291,7 @@ export function FlashcardStudio() {
     currentUnit,
     revealed,
     reverseDirection,
+    showChoices,
   ]);
 
   const handleDeleteManualCard = async () => {
@@ -1297,14 +1366,8 @@ export function FlashcardStudio() {
         </p>
       );
 
-      const notesBlock = unit.item.explanation_json ? (
-        <div className="folio-panel-reveal mx-auto max-w-xl rounded-[12px] border border-border bg-surface-subtle p-4 text-left text-sm">
-          <RichTextViewer doc={unit.item.explanation_json} />
-        </div>
-      ) : stripExplanationSource(unit.item.explanation) ? (
-        <div className="folio-panel-reveal mx-auto max-w-xl rounded-[12px] border border-border bg-surface-subtle p-4 text-left text-sm text-muted-foreground">
-          {stripExplanationSource(unit.item.explanation)}
-        </div>
+      const notesBlock = showExplanations ? (
+        <CardExplanation item={unit.item} />
       ) : null;
 
       return (
@@ -1369,14 +1432,8 @@ export function FlashcardStudio() {
               }}
             />
           </div>
-          {revealed && unit.item.explanation_json ? (
-            <div className="folio-panel-reveal mx-auto max-w-xl rounded-[12px] border border-border bg-surface-subtle p-4 text-left text-sm">
-              <RichTextViewer doc={unit.item.explanation_json} />
-            </div>
-          ) : revealed && stripExplanationSource(unit.item.explanation) ? (
-            <div className="folio-panel-reveal mx-auto max-w-xl rounded-[12px] border border-border bg-surface-subtle p-4 text-left text-sm text-muted-foreground">
-              {stripExplanationSource(unit.item.explanation)}
-            </div>
+          {revealed && showExplanations ? (
+            <CardExplanation item={unit.item} />
           ) : null}
         </div>
       );
@@ -1411,14 +1468,8 @@ export function FlashcardStudio() {
               setRevealed(true);
             }}
           />
-          {revealed && unit.item.explanation_json ? (
-            <div className="folio-panel-reveal mx-auto max-w-xl rounded-[12px] border border-border bg-surface-subtle p-4 text-left text-sm">
-              <RichTextViewer doc={unit.item.explanation_json} />
-            </div>
-          ) : revealed && stripExplanationSource(unit.item.explanation) ? (
-            <div className="folio-panel-reveal mx-auto max-w-xl rounded-[12px] border border-border bg-surface-subtle p-4 text-left text-sm text-muted-foreground">
-              {stripExplanationSource(unit.item.explanation)}
-            </div>
+          {revealed && showExplanations ? (
+            <CardExplanation item={unit.item} />
           ) : null}
         </div>
       );
@@ -1426,9 +1477,10 @@ export function FlashcardStudio() {
 
     // Quiz question bank item — smooth 3D flip between Prompt and Answer (respects Reverse mode)
     const activeMcChoiceId =
-      mcSelection && mcSelection.cardKey === unit.cardKey
+      showChoices && mcSelection && mcSelection.cardKey === unit.cardKey
         ? mcSelection.choiceId
         : null;
+    const pair = unit.matchingPair;
 
     return (
       <div className="folio-flip-scene w-full">
@@ -1444,11 +1496,20 @@ export function FlashcardStudio() {
               revealed && "folio-flip-face-parked"
             )}
           >
-            {reverseDirection ? (
-              <QuizQuestionBack question={unit.item} />
+            {pair ? (
+              <MatchingPairFace
+                question={unit.item}
+                text={reverseDirection ? pair.answer : pair.prompt}
+              />
+            ) : reverseDirection ? (
+              <QuizQuestionBack
+                question={unit.item}
+                showExplanation={showExplanations}
+              />
             ) : (
               <QuizQuestionFront
                 question={unit.item}
+                showChoices={showChoices}
                 interactiveChoices={unit.item.type === "multiple_choice"}
                 selectedChoiceId={activeMcChoiceId}
                 onSelectChoice={handleSelectMultipleChoice}
@@ -1463,11 +1524,22 @@ export function FlashcardStudio() {
               !revealed && "folio-flip-face-parked"
             )}
           >
-            {reverseDirection ? (
-              <QuizQuestionFront question={unit.item} />
+            {pair ? (
+              <MatchingPairFace
+                question={unit.item}
+                text={reverseDirection ? pair.prompt : pair.answer}
+                isAnswer
+                showExplanation={showExplanations}
+              />
+            ) : reverseDirection ? (
+              <QuizQuestionFront
+                question={unit.item}
+                showChoices={showChoices}
+              />
             ) : (
               <QuizQuestionBack
                 question={unit.item}
+                showExplanation={showExplanations}
                 selectedChoiceId={activeMcChoiceId}
               />
             )}
@@ -1955,9 +2027,13 @@ export function FlashcardStudio() {
               <CardContent className="p-0 sm:p-0">
                 <div className="flex items-start justify-between gap-2 border-b border-border px-4 py-3.5 sm:px-6">
                   <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-                    <Badge variant="brand">
-                      {STUDY_ITEM_TYPE_LABELS[currentUnit.item.type]}
-                    </Badge>
+                    {(currentUnit.item.type !== "multiple_choice" ||
+                      showChoices) &&
+                    !(currentUnit.kind === "quiz" && currentUnit.matchingPair) ? (
+                      <Badge variant="brand">
+                        {STUDY_ITEM_TYPE_LABELS[currentUnit.item.type]}
+                      </Badge>
+                    ) : null}
                     {currentSubject ? (
                       <Badge
                         variant="outline"
@@ -2434,6 +2510,64 @@ export function FlashcardStudio() {
                   setQuizPreferences(userId, {
                     ...study.quizPreferences,
                     smartAutoScroll: checked,
+                  });
+                }}
+              />
+            </label>
+
+            <label className="flex items-center justify-between gap-3 px-4 py-3.5 cursor-pointer">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <ListChecks
+                  className="mt-0.5 h-4 w-4 shrink-0 text-brand-text"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-foreground">
+                    Multiple choice
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Show answer choices. When off, the question is on the front
+                    and the answer on the back.
+                  </p>
+                </div>
+              </div>
+              <Switch
+                checked={showChoices}
+                onCheckedChange={(checked) => {
+                  playSound("navTap");
+                  cancelPendingAdvance();
+                  setMcSelection(null);
+                  setRevealed(false);
+                  setQuizPreferences(userId, {
+                    ...study.quizPreferences,
+                    flashcardChoices: checked,
+                  });
+                }}
+              />
+            </label>
+
+            <label className="flex items-center justify-between gap-3 px-4 py-3.5 cursor-pointer">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <Lightbulb
+                  className="mt-0.5 h-4 w-4 shrink-0 text-brand-text"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-foreground">
+                    Explanations
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Show the explanation or card notes with the answer.
+                  </p>
+                </div>
+              </div>
+              <Switch
+                checked={showExplanations}
+                onCheckedChange={(checked) => {
+                  playSound("navTap");
+                  setQuizPreferences(userId, {
+                    ...study.quizPreferences,
+                    flashcardExplanations: checked,
                   });
                 }}
               />

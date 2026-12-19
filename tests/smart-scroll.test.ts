@@ -256,6 +256,50 @@ describe("Smart Auto-scroll preference persistence & legacy backup compatibility
   });
 });
 
+describe("flashcard choices and explanations preferences", () => {
+  it("are off by default, persist per account, and survive backups", () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => void store.set(k, v),
+        removeItem: (k: string) => void store.delete(k),
+      },
+      dispatchEvent: vi.fn(),
+    });
+    const userA = "11111111-1111-4111-8111-111111111111";
+    const userB = "22222222-2222-4222-8222-222222222222";
+
+    expect(getQuizPreferences(userA).flashcardChoices).toBe(false);
+    expect(getQuizPreferences(userA).flashcardExplanations).toBe(false);
+    setQuizPreferences(userA, {
+      ...DEFAULT_QUIZ_PREFERENCES,
+      flashcardChoices: true,
+      flashcardExplanations: true,
+    });
+    expect(getQuizPreferences(userA).flashcardChoices).toBe(true);
+    expect(getQuizPreferences(userA).flashcardExplanations).toBe(true);
+    expect(getQuizPreferences(userB).flashcardChoices).toBe(false);
+    expect(getQuizPreferences(userB).flashcardExplanations).toBe(false);
+
+    const backup = exportLocalStudyData(userA);
+    expect(importLocalStudyData(userB, JSON.stringify(backup)).ok).toBe(true);
+    expect(getQuizPreferences(userB).flashcardChoices).toBe(true);
+    expect(getQuizPreferences(userB).flashcardExplanations).toBe(true);
+
+    // Backups saved before this setting existed restore with it off
+    const legacyPrefs: Partial<typeof backup.quizPreferences> = {
+      ...backup.quizPreferences,
+    };
+    delete legacyPrefs.flashcardChoices;
+    delete legacyPrefs.flashcardExplanations;
+    const legacy = JSON.stringify({ ...backup, quizPreferences: legacyPrefs });
+    expect(importLocalStudyData(userB, legacy).ok).toBe(true);
+    expect(getQuizPreferences(userB).flashcardChoices).toBe(false);
+    expect(getQuizPreferences(userB).flashcardExplanations).toBe(false);
+  });
+});
+
 describe("System-wide Smart Auto-scroll integration & zero-egress verification", () => {
   const root = path.resolve(__dirname, "..");
 

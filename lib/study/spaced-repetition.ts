@@ -189,6 +189,8 @@ export type ReviewCardUnit =
       topicId: string;
       tags: string[];
       kind: "quiz";
+      /** Set when this card covers one pair of a matching question. */
+      matchingPair?: { prompt: string; answer: string };
       item: QuestionRecord;
     }
   | {
@@ -298,6 +300,32 @@ export function expandStudyItemsToReviewCards(
         });
       }
       continue;
+    }
+
+    // Matching: one card per pair, so each is answered and scheduled on its own
+    if (item.type === "matching") {
+      const pairUnits = item.choices.prompts.flatMap<ReviewCardUnit>(
+        (prompt) => {
+          const optionId = item.answer.pairs[prompt.id];
+          const option = item.choices.options.find((o) => o.id === optionId);
+          if (!option) return [];
+          return [
+            {
+              cardKey: `${item.id}:p:${prompt.id}`,
+              sourceId: item.id,
+              topicId: item.topic_id,
+              tags,
+              kind: "quiz",
+              matchingPair: { prompt: prompt.text, answer: option.text },
+              item,
+            },
+          ];
+        }
+      );
+      if (pairUnits.length > 0) {
+        units.push(...pairUnits);
+        continue;
+      }
     }
 
     // Standard quiz question bank item

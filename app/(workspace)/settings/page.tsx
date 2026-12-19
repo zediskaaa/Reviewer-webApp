@@ -594,7 +594,7 @@ export default function SettingsPage() {
         open={activeSheet === "study"}
         onOpenChange={(open) => setActiveSheet(open ? "study" : null)}
         title="Default study preferences"
-        description="Pre-filled defaults when starting a new Practice Quiz or Exam."
+        description="Defaults for quizzes and exams, and how flashcards are shown."
         size="md"
         footer={
           <ModalActionFooter layout="single">
@@ -717,6 +717,46 @@ export default function SettingsPage() {
                 checked={prefs.smartAutoScroll}
                 onCheckedChange={(checked) =>
                   updatePref("smartAutoScroll", checked)
+                }
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-4 pt-3 border-t border-border/75">
+              <div className="min-w-0">
+                <Label htmlFor="pref-flashcard-choices" className="cursor-pointer">
+                  Multiple choice on flashcards
+                </Label>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Show the answer choices on the card. When off, the question is
+                  on the front and the answer on the back.
+                </p>
+              </div>
+              <Switch
+                id="pref-flashcard-choices"
+                checked={prefs.flashcardChoices}
+                onCheckedChange={(checked) =>
+                  updatePref("flashcardChoices", checked)
+                }
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-4 pt-3 border-t border-border/75">
+              <div className="min-w-0">
+                <Label
+                  htmlFor="pref-flashcard-explanations"
+                  className="cursor-pointer"
+                >
+                  Explanations on flashcards
+                </Label>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Show the explanation or card notes with the answer.
+                </p>
+              </div>
+              <Switch
+                id="pref-flashcard-explanations"
+                checked={prefs.flashcardExplanations}
+                onCheckedChange={(checked) =>
+                  updatePref("flashcardExplanations", checked)
                 }
               />
             </div>

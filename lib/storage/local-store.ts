@@ -86,6 +86,8 @@ export const DEFAULT_QUIZ_PREFERENCES: QuizPreferences = {
   shuffleChoices: true,
   defaultTimeLimitMinutes: null,
   smartAutoScroll: true,
+  flashcardChoices: false,
+  flashcardExplanations: false,
 };
 
 export const DEFAULT_SOUND_PREFERENCES: SoundPreferences = {
@@ -224,6 +226,14 @@ export function getQuizPreferences(userId: string): QuizPreferences {
       typeof stored.smartAutoScroll === "boolean"
         ? stored.smartAutoScroll
         : DEFAULT_QUIZ_PREFERENCES.smartAutoScroll,
+    flashcardChoices:
+      typeof stored.flashcardChoices === "boolean"
+        ? stored.flashcardChoices
+        : DEFAULT_QUIZ_PREFERENCES.flashcardChoices,
+    flashcardExplanations:
+      typeof stored.flashcardExplanations === "boolean"
+        ? stored.flashcardExplanations
+        : DEFAULT_QUIZ_PREFERENCES.flashcardExplanations,
   };
 }
 
