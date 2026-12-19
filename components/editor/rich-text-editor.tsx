@@ -227,9 +227,17 @@ export function RichTextEditor({
         enableCloze,
         enableTables,
         enableImages,
+        hideStudyMeta: context === "reviewer",
         imageNodeView,
       }),
-    [placeholder, enableCloze, enableTables, enableImages, imageNodeView]
+    [
+      placeholder,
+      enableCloze,
+      enableTables,
+      enableImages,
+      context,
+      imageNodeView,
+    ]
   );
 
   const handleDirectImageFiles = React.useCallback(

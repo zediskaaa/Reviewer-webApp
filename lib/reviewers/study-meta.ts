@@ -36,7 +36,8 @@ export function stripStudyMetaFromMarkdown(markdown: string): string {
     .replace(/\n{3,}/g, "\n\n");
 }
 
-function isItalicMetaParagraph(node: RichTextNode): boolean {
+/** True for a rich-text paragraph that is entirely such a line, in italics. */
+export function isStudyMetaParagraph(node: RichTextNode): boolean {
   if (node.type !== "paragraph" || !node.content?.length) return false;
   const texts = node.content.filter((child) => child.type === "text");
   if (texts.length !== node.content.length) return false;
@@ -49,7 +50,7 @@ function isItalicMetaParagraph(node: RichTextNode): boolean {
 function stripNodes(nodes: RichTextNode[]): RichTextNode[] {
   const out: RichTextNode[] = [];
   for (const node of nodes) {
-    if (isItalicMetaParagraph(node)) continue;
+    if (isStudyMetaParagraph(node)) continue;
     out.push(
       node.content ? { ...node, content: stripNodes(node.content) } : node
     );

@@ -922,41 +922,8 @@ export default function ReviewerDetailPage() {
                         </Badge>
                       </Link>
                     ) : null}
-                    {topic ? (
-                      <Link
-                        href={`/subjects/${topic.subject_id}?topic=${topic.id}`}
-                        prefetch={false}
-                        className="inline-flex min-w-0 max-w-full rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        <Badge
-                          variant="default"
-                          className="hover:border-border-strong transition-colors"
-                        >
-                          {topic.name}
-                        </Badge>
-                      </Link>
-                    ) : null}
                     {source === "offline-cache" ? (
                       <Badge variant="highlight">Offline copy</Badge>
-                    ) : null}
-                    {reviewerTags.slice(0, 3).map((tag) => (
-                      <Badge
-                        key={tag}
-                        variant="default"
-                        className="gap-1 font-normal"
-                      >
-                        <Hash className="h-2.5 w-2.5 opacity-60" aria-hidden="true" />
-                        {tag}
-                      </Badge>
-                    ))}
-                    {reviewerTags.length > 3 ? (
-                      <button
-                        type="button"
-                        onClick={() => setDetailsSheetOpen(true)}
-                        className="inline-flex items-center rounded-full border border-border px-3 py-1 text-xs font-medium text-muted-foreground hover:border-border-strong hover:text-foreground transition-colors cursor-pointer tabular-nums"
-                      >
-                        +{reviewerTags.length - 3} more
-                      </button>
                     ) : null}
                   </div>
                   <h1 className="text-foreground break-words font-sans text-[28px] sm:text-[36px] font-semibold leading-[1.2] tracking-[-0.02em]">

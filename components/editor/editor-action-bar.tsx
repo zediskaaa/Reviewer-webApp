@@ -188,9 +188,12 @@ export function EditorActionBar({
       ref={barRef}
       data-sticky-active={stuckActive ? "true" : "false"}
       className={cn(
-        sticky && "sticky top-0 z-20",
-        bleedInDialog && "-mx-4 px-4 sm:-mx-5 sm:px-5",
-        "py-1.5 transition-[background-color,border-color,box-shadow] duration-150 ease-out border-b",
+        sticky && "sticky z-20",
+        // Matches the dialog's padding. Sticky offsets start inside that padding,
+        // so the negative top lets the bar reach the dialog's edge.
+        sticky && (bleedInDialog ? "-top-6 sm:-top-8" : "top-0"),
+        bleedInDialog && "-mx-6 px-6 sm:-mx-8 sm:px-8",
+        "py-2.5 transition-[background-color,border-color,box-shadow] duration-150 ease-out border-b",
         stuckActive
           ? "bg-card border-border/80"
           : "bg-transparent border-transparent",

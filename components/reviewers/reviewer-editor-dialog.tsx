@@ -63,6 +63,7 @@ import {
 } from "@/components/editor/editor-action-bar";
 import { LazyRichTextEditor } from "@/components/editor/lazy-rich-text-editor";
 import { RichTextViewer } from "@/components/editor/rich-text-viewer";
+import { stripStudyMetaFromRichDoc } from "@/lib/reviewers/study-meta";
 import { TagInput } from "@/components/ui/tag-input";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -867,7 +868,10 @@ function ReviewerEditorDialogInner({
 
                 <TabsContent value="preview" className="mt-2">
                   <div className="max-h-[460px] overflow-y-auto rounded-[12px] border border-border bg-surface-subtle/50 p-4 sm:p-5">
-                    <RichTextViewer doc={doc} interactiveImages={true} />
+                    <RichTextViewer
+                      doc={stripStudyMetaFromRichDoc(doc)}
+                      interactiveImages={true}
+                    />
                   </div>
                 </TabsContent>
               </Tabs>

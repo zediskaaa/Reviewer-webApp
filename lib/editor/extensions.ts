@@ -20,7 +20,7 @@ import {
   TableCell,
 } from "@tiptap/extension-table";
 import { Placeholder } from "@tiptap/extensions";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import {
@@ -28,7 +28,12 @@ import {
   isSafeUrl,
   sanitizeRichTextDoc,
 } from "@/lib/rich-text/schema";
-import type { CalloutTone, ImageAlignment } from "@/types/database";
+import { isStudyMetaParagraph } from "@/lib/reviewers/study-meta";
+import type {
+  CalloutTone,
+  ImageAlignment,
+  RichTextNode,
+} from "@/types/database";
 
 // ============================================================================
 // TYPE AUGMENTATIONS FOR CUSTOM COMMANDS & STORAGE
@@ -676,6 +681,94 @@ export const FindReplaceExtension = Extension.create<
 });
 
 // ============================================================================
+// HIDDEN STUDY-META LINES (Type · Difficulty · Source)
+// ============================================================================
+
+const studyMetaPluginKey = new PluginKey<SearchMatchRange[]>("folioStudyMeta");
+
+function isStudyMetaBlock(node: ProseMirrorNode | null | undefined): boolean {
+  return (
+    node?.type.name === "paragraph" &&
+    /(type|difficulty|source)\s*:/i.test(node.textContent) &&
+    isStudyMetaParagraph(node.toJSON() as RichTextNode)
+  );
+}
+
+function findStudyMetaBlocks(doc: ProseMirrorNode): SearchMatchRange[] {
+  const ranges: SearchMatchRange[] = [];
+  doc.descendants((node, pos) => {
+    if (isStudyMetaBlock(node)) {
+      ranges.push({ from: pos, to: pos + node.nodeSize });
+    }
+    return !node.isTextblock;
+  });
+  return ranges;
+}
+
+/**
+ * Hides the Type / Difficulty / Source lines while a note is edited. They stay
+ * in the document because Memorize reads them. A line shows again while the
+ * cursor is inside it, so nothing is ever typed out of sight.
+ */
+export const HideStudyMetaExtension = Extension.create({
+  name: "hideStudyMeta",
+
+  addKeyboardShortcuts() {
+    // Joining with a hidden line would bring it back mixed with other text, so
+    // the cursor steps over it instead.
+    const stepOver = (dir: -1 | 1) => () => {
+      const { state, view } = this.editor;
+      const { $from, empty } = state.selection;
+      if (!empty || $from.depth === 0 || !$from.parent.isTextblock) return false;
+      const atEdge =
+        dir < 0
+          ? $from.parentOffset === 0
+          : $from.parentOffset === $from.parent.content.size;
+      if (!atEdge) return false;
+      const edge = dir < 0 ? $from.before() : $from.after();
+      const $edge = state.doc.resolve(edge);
+      const neighbour = dir < 0 ? $edge.nodeBefore : $edge.nodeAfter;
+      if (!neighbour || !isStudyMetaBlock(neighbour)) return false;
+      const target = TextSelection.findFrom(
+        state.doc.resolve(edge + dir * neighbour.nodeSize),
+        dir,
+        true
+      );
+      if (target) view.dispatch(state.tr.setSelection(target).scrollIntoView());
+      return true;
+    };
+    return { Backspace: stepOver(-1), Delete: stepOver(1) };
+  },
+
+  addProseMirrorPlugins() {
+    return [
+      new Plugin<SearchMatchRange[]>({
+        key: studyMetaPluginKey,
+        state: {
+          init: (_config, state) => findStudyMetaBlocks(state.doc),
+          apply: (tr, ranges) =>
+            tr.docChanged ? findStudyMetaBlocks(tr.doc) : ranges,
+        },
+        props: {
+          decorations: (state) => {
+            const { empty, from } = state.selection;
+            const hidden = (studyMetaPluginKey.getState(state) ?? []).filter(
+              (range) => !(empty && from > range.from && from < range.to)
+            );
+            return DecorationSet.create(
+              state.doc,
+              hidden.map((range) =>
+                Decoration.node(range.from, range.to, { class: "hidden" })
+              )
+            );
+          },
+        },
+      }),
+    ];
+  },
+});
+
+// ============================================================================
 // EXTENSION FACTORY FOR FOLIO RICH-TEXT EDITOR
 // ============================================================================
 
@@ -684,6 +777,7 @@ export interface FolioExtensionOptions {
   enableCloze?: boolean;
   enableTables?: boolean;
   enableImages?: boolean;
+  hideStudyMeta?: boolean;
   imageNodeView?: NodeViewRenderer;
 }
 
@@ -695,6 +789,7 @@ export function createFolioExtensions(
     enableCloze = false,
     enableTables = true,
     enableImages = true,
+    hideStudyMeta = false,
     imageNodeView,
   } = options;
 
@@ -727,6 +822,10 @@ export function createFolioExtensions(
     ClozeExtension.configure({ enabled: enableCloze }),
     FindReplaceExtension,
   ];
+
+  if (hideStudyMeta) {
+    extensions.push(HideStudyMetaExtension);
+  }
 
   if (enableTables) {
     extensions.push(
