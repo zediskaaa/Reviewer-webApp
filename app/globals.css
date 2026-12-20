@@ -880,6 +880,8 @@ html[data-offline] [data-requires-online] {
 }
 
 .folio-search-match-active {
+  /* Room for the sticky action bar and the floating search box */
+  scroll-margin: 140px 0 48px;
   background-color: var(--accent-brand);
   color: var(--accent-brand-foreground);
   border-radius: 3px;

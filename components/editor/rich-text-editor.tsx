@@ -8,8 +8,6 @@ import {
   type Editor,
 } from "@tiptap/react";
 import {
-  ChevronDown,
-  ChevronUp,
   Loader2,
   Unlink,
   X,
@@ -17,6 +15,7 @@ import {
 import { useWorkspaceAuth } from "@/components/providers/workspace-provider";
 import { useOptionalActiveEditor } from "@/components/editor/active-editor-context";
 import { DesktopInlineToolbar } from "@/components/editor/adaptive-editor-toolbar";
+import { FindReplacePanel } from "@/components/editor/find-replace-panel";
 import { FloatingSelectionToolbar } from "@/components/editor/floating-selection-toolbar";
 import { StudyImageNodeView } from "@/components/editor/study-image-node-view";
 import { ImagePickerDialog } from "@/components/editor/image-picker-dialog";
@@ -26,10 +25,7 @@ import {
   useFloatingDismiss,
 } from "@/hooks/use-floating-dismiss";
 import { MOTION_DURATIONS } from "@/lib/ui/motion";
-import {
-  createFolioExtensions,
-  type FindReplaceStorage,
-} from "@/lib/editor/extensions";
+import { createFolioExtensions } from "@/lib/editor/extensions";
 import {
   computeNextClozeGroup,
   inspectClozeSelection,
@@ -134,9 +130,6 @@ export function RichTextEditor({
   const [clozeHint, setClozeHint] = React.useState("");
   const [findOpen, setFindOpen] = React.useState(false);
   const [desktopPopoverOpen, setDesktopPopoverOpen] = React.useState(false);
-  const [searchTerm, setSearchTerm] = React.useState("");
-  const [replaceTerm, setReplaceTerm] = React.useState("");
-  const [caseSensitive, setCaseSensitive] = React.useState(false);
   const [uploadingInline, setUploadingInline] = React.useState(false);
   const [inlineProgress, setInlineProgress] = React.useState(0);
 
@@ -594,7 +587,7 @@ export function RichTextEditor({
     editor.commands.setContent(value, { emitUpdate: false });
   }, [editor, value]);
 
-  // Ctrl+F / Cmd+F opens inline Find & Replace when focus is inside the editor
+  // Ctrl+F / Cmd+F opens the floating Find & Replace box when focus is inside the editor
   React.useEffect(() => {
     if (!enableFindReplace || !wrapperRef.current) return;
     const el = wrapperRef.current;
@@ -602,6 +595,8 @@ export function RichTextEditor({
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f") {
         e.preventDefault();
         setFindOpen(true);
+        // Already open: go back to the search box instead
+        el.querySelector<HTMLInputElement>("[data-find-input]")?.select();
       }
     };
     el.addEventListener("keydown", onKeyDown);
@@ -681,10 +676,6 @@ export function RichTextEditor({
     setClozeHint("");
   };
 
-  const findStorage = (
-    editor?.storage as unknown as { findReplace?: FindReplaceStorage } | undefined
-  )?.findReplace;
-
   // Centralized dismissal for inline Link and Cloze contextual bars
   useFloatingDismiss({
     open: linkBarOpen,
@@ -714,6 +705,11 @@ export function RichTextEditor({
   );
   const clozeBarPresence = useAnimatedPresence(
     clozeBarOpen && enableCloze,
+    MOTION_DURATIONS.dismissMs
+  );
+
+  const findPresence = useAnimatedPresence(
+    findOpen && enableFindReplace,
     MOTION_DURATIONS.dismissMs
   );
 
@@ -946,136 +942,17 @@ export function RichTextEditor({
         </div>
       ) : null}
 
-      {/* Inline Find & Replace Bar */}
-      {findOpen && enableFindReplace ? (
-        <div
-          data-editor-chrome="true"
-          onClick={(e) => e.stopPropagation()}
-          className="flex flex-wrap items-center gap-2 border-b border-border bg-surface-subtle px-3 py-2"
-        >
-          <Input
-            value={searchTerm}
-            onChange={(e) => {
-              setSearchTerm(e.target.value);
-              editor?.commands.setSearchTerm(e.target.value);
-            }}
-            placeholder="Find in notes..."
-            className="h-8 w-36 sm:w-44 text-xs"
-            autoFocus
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                if (e.shiftKey) editor?.commands.prevSearchMatch();
-                else editor?.commands.nextSearchMatch();
-              } else if (e.key === "Escape") {
-                setFindOpen(false);
-                setSearchTerm("");
-                editor?.commands.clearSearch();
-                editor?.commands.focus();
-              }
-            }}
-          />
-          <span className="text-xs tabular-nums text-muted-foreground min-w-[40px] text-center">
-            {findStorage && findStorage.results.length > 0
-              ? `${findStorage.currentIndex + 1}/${findStorage.results.length}`
-              : "0/0"}
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            className="h-8 w-8"
-            onClick={() => editor?.commands.prevSearchMatch()}
-            aria-label="Previous match"
-          >
-            <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            className="h-8 w-8"
-            onClick={() => editor?.commands.nextSearchMatch()}
-            aria-label="Next match"
-          >
-            <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-          </Button>
-          <Button
-            type="button"
-            variant={caseSensitive ? "secondary" : "outline"}
-            size="sm"
-            className="h-8 px-2 text-xs font-mono"
-            onClick={() => {
-              const next = !caseSensitive;
-              setCaseSensitive(next);
-              editor?.commands.setSearchCaseSensitive(next);
-            }}
-            aria-pressed={caseSensitive}
-            title="Match case"
-          >
-            Aa
-          </Button>
-
-          <Input
-            value={replaceTerm}
-            onChange={(e) => {
-              setReplaceTerm(e.target.value);
-              editor?.commands.setReplaceTerm(e.target.value);
-            }}
-            placeholder="Replace with..."
-            className="h-8 w-32 sm:w-40 text-xs"
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                editor?.commands.replaceCurrentMatch();
-              } else if (e.key === "Escape") {
-                e.preventDefault();
-                e.stopPropagation();
-                setFindOpen(false);
-                setSearchTerm("");
-                setReplaceTerm("");
-                editor?.commands.clearSearch();
-                editor?.commands.focus();
-              }
-            }}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-8 text-xs"
-            disabled={!findStorage || findStorage.results.length === 0}
-            onClick={() => editor?.commands.replaceCurrentMatch()}
-          >
-            Replace
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-8 text-xs"
-            disabled={!findStorage || findStorage.results.length === 0}
-            onClick={() => editor?.commands.replaceAllMatches()}
-          >
-            All
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 ml-auto"
-            onClick={() => {
-              setFindOpen(false);
-              setSearchTerm("");
-              setReplaceTerm("");
-              editor?.commands.clearSearch();
-              editor?.commands.focus();
-            }}
-            aria-label="Close find and replace"
-          >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
-          </Button>
-        </div>
+      {/* Floating Find & Replace box (overlays the notes, never shifts them) */}
+      {findPresence.mounted && editor ? (
+        <FindReplacePanel
+          editor={editor}
+          state={findPresence.state}
+          belowStickyBar={!fillHeight}
+          onClose={() => {
+            setFindOpen(false);
+            editor.commands.focus();
+          }}
+        />
       ) : null}
 
       {/* Selection-Aware Contextual Floating Toolbar (Desktop, Mobile, Tablet & iPad) */}

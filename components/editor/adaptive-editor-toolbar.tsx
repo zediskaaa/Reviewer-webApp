@@ -216,9 +216,12 @@ export function AdaptiveEditorToolbar({
       closeMoreSheet();
       if (reason === "focus-outside" && typeof document !== "undefined") {
         const target = document.activeElement as HTMLElement | null;
+        // The editor's own fields (such as the Find box) are still part of writing,
+        // so moving into them must not end the full-screen writing mode.
         if (
           target &&
           activeId &&
+          !target.closest("[data-editor-chrome='true']") &&
           (target.tagName === "INPUT" ||
             target.tagName === "TEXTAREA" ||
             target.tagName === "SELECT")

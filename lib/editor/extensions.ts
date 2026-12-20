@@ -573,51 +573,29 @@ export const FindReplaceExtension = Extension.create<
           refreshPlugin(editor);
           return true;
         },
+      // Both replace commands edit the shared `tr`; the plugin below then
+      // recomputes the matches for the changed document.
       replaceCurrentMatch:
         () =>
-        ({ editor, dispatch }) => {
+        ({ tr, dispatch }) => {
           const match = this.storage.results[this.storage.currentIndex];
           if (!match) return false;
-          const tr = editor.state.tr.insertText(
-            this.storage.replaceTerm,
-            match.from,
-            match.to
-          );
-          if (dispatch) dispatch(tr);
-          this.storage.results = computeSearchMatches(
-            editor.state.doc,
-            this.storage.searchTerm,
-            this.storage.caseSensitive
-          );
-          if (this.storage.currentIndex >= this.storage.results.length) {
-            this.storage.currentIndex = 0;
+          if (dispatch) {
+            tr.insertText(this.storage.replaceTerm, match.from, match.to);
           }
-          refreshPlugin(editor);
           return true;
         },
       replaceAllMatches:
         () =>
-        ({ editor, dispatch }) => {
-          const matches = computeSearchMatches(
-            editor.state.doc,
-            this.storage.searchTerm,
-            this.storage.caseSensitive
-          );
+        ({ tr, dispatch }) => {
+          const matches = this.storage.results;
           if (matches.length === 0) return false;
-          const tr = editor.state.tr;
-          // Apply replacements in reverse document order so earlier positions stay intact
-          for (let i = matches.length - 1; i >= 0; i -= 1) {
-            const m = matches[i]!;
-            tr.insertText(this.storage.replaceTerm, m.from, m.to);
+          if (dispatch) {
+            // Last to first, so earlier positions stay intact
+            for (const match of [...matches].reverse()) {
+              tr.insertText(this.storage.replaceTerm, match.from, match.to);
+            }
           }
-          if (dispatch) dispatch(tr);
-          this.storage.results = computeSearchMatches(
-            editor.state.doc,
-            this.storage.searchTerm,
-            this.storage.caseSensitive
-          );
-          this.storage.currentIndex = 0;
-          refreshPlugin(editor);
           return true;
         },
       clearSearch:
