@@ -6,6 +6,7 @@ import { resolveStudyImageUrl, type ResolvedStudyImage } from "@/lib/images/stor
 import { StudyImageLightbox } from "@/components/editor/study-image-lightbox";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { imageFrameWidth } from "@/lib/images/layout";
 import type { ImageAlignment } from "@/types/database";
 
 interface StudyImageFigureProps {
@@ -13,6 +14,9 @@ interface StudyImageFigureProps {
   imageId: string;
   widthPercent?: number;
   align?: ImageAlignment;
+  /** Text flows beside the image. */
+  wrap?: boolean;
+  breakBefore?: boolean;
   caption?: string;
   alt?: string;
   interactive?: boolean;
@@ -24,6 +28,8 @@ export function StudyImageFigure({
   imageId,
   widthPercent = 100,
   align = "center",
+  wrap = false,
+  breakBefore = false,
   caption,
   alt,
   interactive = true,
@@ -95,20 +101,24 @@ export function StudyImageFigure({
   const error = fetchState.key === requestKey ? fetchState.error : false;
   const loading = inView && fetchState.key !== requestKey;
 
-  const clampedWidth = Math.min(100, Math.max(20, Math.round(widthPercent)));
-  const alignClass =
-    align === "left"
-      ? "mr-auto"
+  const wrapped = wrap && align !== "center";
+  const alignClass = wrapped
+    ? undefined
+    : align === "left"
+      ? "my-4 clear-both mr-auto"
       : align === "right"
-        ? "ml-auto"
-        : "mx-auto";
+        ? "my-4 clear-both ml-auto"
+        : "my-4 clear-both mx-auto";
 
   return (
     <>
       <figure
         ref={containerRef}
-        className={cn("my-4 max-w-full", alignClass, className)}
-        style={{ width: `${clampedWidth}%` }}
+        data-image-wrap={wrapped ? "" : undefined}
+        data-image-align={align}
+        data-image-break={wrapped && breakBefore ? "" : undefined}
+        className={cn("max-w-full", alignClass, className)}
+        style={{ width: imageFrameWidth(widthPercent, resolved, wrapped) }}
       >
         {resolved ? (
           <div className="group relative overflow-hidden rounded-[12px] border border-border bg-surface-subtle">

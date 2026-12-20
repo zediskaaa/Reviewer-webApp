@@ -20,7 +20,7 @@ import {
   TableCell,
 } from "@tiptap/extension-table";
 import { Placeholder } from "@tiptap/extensions";
-import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
+import { NodeSelection, Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import {
@@ -45,6 +45,8 @@ export interface StudyImageAttrs {
   align: ImageAlignment;
   caption: string;
   alt: string;
+  wrap?: boolean;
+  breakBefore?: boolean;
 }
 
 export interface SearchMatchRange {
@@ -386,6 +388,12 @@ export const StudyImageExtension = Node.create<{
       alt: {
         default: "",
       },
+      wrap: {
+        default: false,
+      },
+      breakBefore: {
+        default: false,
+      },
     };
   },
 
@@ -403,6 +411,8 @@ export const StudyImageExtension = Node.create<{
             align: (el.getAttribute("data-align") as ImageAlignment) || "center",
             caption: el.getAttribute("data-caption") ?? "",
             alt: el.getAttribute("data-alt") ?? "",
+            wrap: el.getAttribute("data-wrap") === "true",
+            breakBefore: el.getAttribute("data-break-before") === "true",
           };
         },
       },
@@ -418,6 +428,8 @@ export const StudyImageExtension = Node.create<{
         "data-align": String(HTMLAttributes.align ?? "center"),
         "data-caption": String(HTMLAttributes.caption ?? ""),
         "data-alt": String(HTMLAttributes.alt ?? ""),
+        "data-wrap": String(Boolean(HTMLAttributes.wrap)),
+        "data-break-before": String(Boolean(HTMLAttributes.breakBefore)),
         class: "folio-study-image-node",
       },
     ];
@@ -434,17 +446,24 @@ export const StudyImageExtension = Node.create<{
     return {
       insertStudyImage:
         (attrs) =>
-        ({ commands }) =>
-          commands.insertContent({
+        ({ commands, state }) => {
+          const image = {
             type: this.name,
             attrs: {
               imageId: attrs.imageId,
               widthPercent: attrs.widthPercent ?? 100,
               align: attrs.align ?? "center",
+              wrap: attrs.wrap ?? false,
+              breakBefore: attrs.breakBefore ?? false,
               caption: attrs.caption ?? "",
               alt: attrs.alt ?? "",
             },
-          }),
+          };
+          // With an image selected, the new one goes below instead of replacing it.
+          return state.selection instanceof NodeSelection
+            ? commands.insertContentAt(state.selection.to, image)
+            : commands.insertContent(image);
+        },
       updateStudyImage:
         (attrs) =>
         ({ commands }) =>

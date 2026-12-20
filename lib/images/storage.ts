@@ -205,7 +205,7 @@ async function readErrorMessage(
  * Full Cloudflare R2 presigned upload flow:
  * 1) Client validates magic bytes, strips metadata, & compresses to WebP (~80%, max 1600px)
  * 2) Requests short-lived presigned PUT URL via `POST /api/assets/upload-url`
- *    (handles SHA-256 dedup & atomic per-user 20 MB + global 8 GB quota reservation)
+ *    (handles SHA-256 dedup & atomic per-user 250 MB + global 8 GB quota reservation)
  * 3) Streams compressed binary directly from browser to Cloudflare R2 via XHR PUT
  *    with real byte upload progress and `AbortSignal` cancellation
  * 4) Confirms upload via `POST /api/assets/finalize` (server verifies actual R2 size & magic bytes)
@@ -472,6 +472,14 @@ async function getSessionSignedDownloadUrl(
 
   sessionSignedUrls.set(key, entry);
   return entry;
+}
+
+/** The image if it is already loaded, so it can show without a loading state. */
+export function getLoadedStudyImage(
+  userId: string,
+  imageId: string
+): ResolvedStudyImage | null {
+  return activeObjectUrls.get(makeUrlKey(userId, imageId)) ?? null;
 }
 
 /**

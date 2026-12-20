@@ -91,8 +91,8 @@ BREVO_SENDER_NAME=Folionz
 # App URL & Optional Quotas
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
 NEXT_PUBLIC_CACHE_TTL_MS=900000
-NEXT_PUBLIC_USER_IMAGE_QUOTA_BYTES=20971520
-USER_IMAGE_QUOTA_BYTES=20971520
+NEXT_PUBLIC_USER_IMAGE_QUOTA_BYTES=262144000
+USER_IMAGE_QUOTA_BYTES=262144000
 GLOBAL_STORAGE_SOFT_LIMIT_BYTES=8589934592
 
 # Optional public legal & privacy contact metadata (/terms, /privacy)
@@ -167,11 +167,11 @@ All limits are centrally defined in [`lib/images/config.ts`](./lib/images/config
 
 | Scope | Default Limit | Notes |
 | :--- | :--- | :--- |
-| **Per-user storage quota** | **20 MB** (`20971520` B) | Configurable via `USER_IMAGE_QUOTA_BYTES` & `NEXT_PUBLIC_USER_IMAGE_QUOTA_BYTES` |
+| **Per-user storage quota** | **250 MB** (`262144000` B) | Configurable via `USER_IMAGE_QUOTA_BYTES` & `NEXT_PUBLIC_USER_IMAGE_QUOTA_BYTES` |
 | **Application-wide soft cap** | **8 GB** (`8589934592` B) | Protects Cloudflare R2's 10 GB/month free storage tier (`GLOBAL_STORAGE_SOFT_LIMIT_BYTES`) |
 | **Standard compressed image** | **1 MB max** (target 100–250 KB) | Browser Canvas converts to WebP (~80% quality, max 1600px, strips EXIF, never upscales) |
 | **High-detail scientific diagram** | **1.5 MB max** | Optional toggle in the upload modal for dense anatomy, histology, or charts (max 2200px) |
-| **Reviewer images** | **15 images** per reviewer | Multi-image upload queue supported |
+| **Reviewer images** | **100 images** per reviewer | Multi-image upload queue supported |
 | **Flashcards & Quiz items** | **3 images** per field | Front, Back, Quiz Question, and Answer Explanation each support up to 3 images |
 
 ### 5. Secure Presigned Upload & Private Retrieval Flow
@@ -196,7 +196,7 @@ All limits are centrally defined in [`lib/images/config.ts`](./lib/images/config
 | **`Could not reach Cloudflare R2 storage`** on upload | Bucket CORS policy is missing your exact origin (`http://localhost:3000` or Vercel URL) or missing `PUT` / `Content-Type` in `AllowedMethods` / `AllowedHeaders`. |
 | **`503 Cloudflare R2 storage is not configured`** | One or more of `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, or `R2_BUCKET_NAME` is empty in `.env.local` or Vercel, or the dev server wasn't restarted after editing `.env.local`. |
 | **`403` during direct R2 PUT** | Check that the R2 API Token has **Object Read & Write** permissions on the exact bucket named in `R2_BUCKET_NAME`, and verify system clock accuracy. |
-| **`413 Storage quota exceeded`** | Account reached its 20 MB limit. Delete unused images in **My Library** or click **Clean up unused images** in **Settings**. |
+| **`413 Storage quota exceeded`** | Account reached its 250 MB limit. Delete unused images in **My Library** or click **Clean up unused images** in **Settings**. |
 | **`400 Uploaded file failed verification`** | File magic bytes did not match JPEG/PNG/WebP or compressed file exceeded 1 MB (1.5 MB with High-Detail Diagram mode). |
 
 ---

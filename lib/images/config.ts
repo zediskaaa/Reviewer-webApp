@@ -17,15 +17,15 @@ export type ImageContextKind =
  * Configurable per-context image count limits (Cloudflare R2-backed).
  */
 export const IMAGE_CONTEXT_LIMITS: Record<ImageContextKind, number> = {
-  reviewer: 15,
+  reviewer: 100,
   flashcard_front: 3,
   flashcard_back: 3,
   quiz_question: 3,
   explanation: 3,
 };
 
-/** Default per-user private storage quota: 20 MB */
-export const DEFAULT_USER_IMAGE_QUOTA_BYTES = 20 * 1024 * 1024;
+/** Default per-user private storage quota: 250 MB */
+export const DEFAULT_USER_IMAGE_QUOTA_BYTES = 250 * 1024 * 1024;
 /** Default application-wide storage soft limit: 8 GB (protects R2 10 GB free tier) */
 export const DEFAULT_GLOBAL_STORAGE_SOFT_LIMIT_BYTES = 8 * 1024 * 1024 * 1024;
 

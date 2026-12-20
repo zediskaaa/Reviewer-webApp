@@ -2755,6 +2755,162 @@ textarea {
   background-color: var(--accent-brand);
 }
 
+/* Images with text beside them */
+.reviewer-prose .node-studyImage {
+  display: contents;
+}
+.reviewer-prose {
+  --note-image-gap: 0.5rem;
+  --note-image-space: 0.25rem;
+  --note-text-min-width: 16ch;
+}
+.reviewer-prose:has([data-image-wrap]) {
+  display: flow-root;
+}
+.reviewer-prose [data-image-wrap][data-image-align] {
+  margin-block: var(--note-image-space);
+}
+.reviewer-prose figure[data-image-align]:not([data-image-wrap]) {
+  margin-block: var(--note-image-gap);
+}
+.reviewer-prose [data-image-wrap][data-image-align="left"] {
+  float: left;
+  margin-inline: 0 var(--note-image-gap);
+}
+.reviewer-prose [data-image-wrap][data-image-align="right"] {
+  float: right;
+  margin-inline: var(--note-image-gap) 0;
+}
+.reviewer-prose [data-image-wrap][data-image-break][data-image-align="left"] {
+  clear: left;
+}
+.reviewer-prose [data-image-wrap][data-image-break][data-image-align="right"] {
+  clear: right;
+}
+/* Text and boxes use the remaining column, then move below the images when
+   that column is too narrow to read. Apply to the editor and saved notes. */
+.reviewer-prose:has([data-image-wrap]) :is(p, h1, h2, h3, h4, ul, ol, blockquote, pre, .folio-callout) {
+  display: flow-root;
+  min-inline-size: min(100%, var(--note-text-min-width));
+  overflow-wrap: anywhere;
+}
+
+/* Move the original image above the notes, without reflowing its siblings. */
+.reviewer-prose [data-image-dragging] {
+  z-index: 40;
+}
+.reviewer-prose [data-image-dragging] button {
+  cursor: grabbing;
+}
+.folio-image-drop-indicator {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 41;
+  box-sizing: border-box;
+  border: 1.5px dashed var(--accent-brand);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent-brand) 7%, transparent);
+  pointer-events: none;
+}
+.folio-image-drop-indicator[hidden] {
+  display: none;
+}
+.folio-image-layout-measure {
+  position: fixed;
+  left: -100000px;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+  contain: layout style paint;
+}
+.folio-image-resize-handle {
+  position: absolute;
+  bottom: -5px;
+  z-index: 12;
+  display: grid;
+  place-items: end;
+  width: 44px;
+  height: 44px;
+  touch-action: none;
+  color: var(--accent-brand-foreground);
+  cursor: nwse-resize;
+}
+.folio-image-resize-handle::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--background);
+  border-radius: 3px;
+  background: var(--accent-brand);
+  box-shadow: 0 0 0 1px var(--accent-brand);
+}
+.folio-image-resize-handle[data-corner="left"] {
+  left: -5px;
+  justify-items: start;
+  cursor: nesw-resize;
+}
+.folio-image-resize-handle[data-corner="right"] {
+  right: -5px;
+}
+.folio-image-resize-handle:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -8px;
+  border-radius: 12px;
+}
+.folio-image-size-indicator[hidden] {
+  display: none;
+}
+[data-radix-popper-content-wrapper][data-image-options-pinned] {
+  transform: translate3d(var(--image-options-x), var(--image-options-y), 0) !important;
+}
+[data-image-options-pinned] [data-image-options-panel] {
+  animation: none;
+  transition: none;
+}
+.reviewer-prose [data-image-resizing] {
+  z-index: 40;
+}
+.folio-image-width-slider {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+}
+.folio-image-width-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--accent-brand) var(--image-width-fill, 0%), var(--border-strong) var(--image-width-fill, 0%));
+}
+.folio-image-width-slider::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border-strong);
+}
+.folio-image-width-slider::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--accent-brand);
+}
+.folio-image-width-slider::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border: 2px solid var(--popover);
+  border-radius: 50%;
+  background: var(--accent-brand);
+  box-shadow: 0 0 0 1px var(--accent-brand);
+}
+.folio-image-width-slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--popover);
+  border-radius: 50%;
+  background: var(--accent-brand);
+  box-shadow: 0 0 0 1px var(--accent-brand);
+}
+
 /* Thin line icons everywhere, regardless of the library default */
 .lucide {
   stroke-width: 1.5;

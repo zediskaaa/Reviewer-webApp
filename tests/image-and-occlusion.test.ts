@@ -43,6 +43,19 @@ describe("image magic-byte validation and limits", () => {
   });
 
   it("enforces configurable per-context image limits on reviewers and flashcards", () => {
+    const allowedReviewerImages = {
+      type: "doc",
+      content: Array.from({ length: IMAGE_CONTEXT_LIMITS.reviewer }, () => ({
+        type: "studyImage",
+        attrs: { imageId: IMAGE_ID, widthPercent: 100, align: "center" },
+      })),
+    };
+    expect(reviewerInputSchema.safeParse({
+      topic_id: TOPIC_ID,
+      title: "Image-heavy notes",
+      content_json: allowedReviewerImages,
+    }).success).toBe(true);
+
     const tooManyReviewerImages = {
       type: "doc",
       content: Array.from({ length: IMAGE_CONTEXT_LIMITS.reviewer + 1 }).map(

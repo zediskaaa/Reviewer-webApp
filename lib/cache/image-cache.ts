@@ -8,7 +8,7 @@ const STORES = {
   blobs: "blobs",
 } as const;
 
-// Room for a full account (20 MB of images), so downloads are never evicted.
+// Bounded local LRU cache, independent of the account's cloud storage quota.
 export const MAX_CACHED_IMAGES = 200;
 export const MAX_CACHED_IMAGE_BYTES = 24 * 1024 * 1024; // 24 MB local LRU cap
 export const IMAGE_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days

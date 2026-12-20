@@ -1,5 +1,5 @@
 import "fake-indexeddb/auto";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_GLOBAL_STORAGE_SOFT_LIMIT_BYTES,
   DEFAULT_MAX_STORED_IMAGE_BYTES,
@@ -9,6 +9,7 @@ import {
   MAX_COMPRESSED_UPLOAD_BYTES,
   MAX_RAW_UPLOAD_BYTES,
   formatBytes,
+  getUserImageQuotaBytes,
 } from "@/lib/images/config";
 import {
   buildR2Endpoint,
@@ -108,13 +109,13 @@ describe("Cloudflare R2 object keys and ownership invariants", () => {
 
 describe("R2 storage quotas and per-context image limits", () => {
   it("matches the configured R2 limits and quota defaults", () => {
-    expect(IMAGE_CONTEXT_LIMITS.reviewer).toBe(15);
+    expect(IMAGE_CONTEXT_LIMITS.reviewer).toBe(100);
     expect(IMAGE_CONTEXT_LIMITS.flashcard_front).toBe(3);
     expect(IMAGE_CONTEXT_LIMITS.flashcard_back).toBe(3);
     expect(IMAGE_CONTEXT_LIMITS.quiz_question).toBe(3);
     expect(IMAGE_CONTEXT_LIMITS.explanation).toBe(3);
 
-    expect(DEFAULT_USER_IMAGE_QUOTA_BYTES).toBe(20 * 1024 * 1024);
+    expect(DEFAULT_USER_IMAGE_QUOTA_BYTES).toBe(250 * 1024 * 1024);
     expect(MAX_RAW_UPLOAD_BYTES).toBe(10 * 1024 * 1024);
     expect(MAX_RAW_UPLOAD_BYTES).toBeLessThan(DEFAULT_USER_IMAGE_QUOTA_BYTES);
     expect(DEFAULT_GLOBAL_STORAGE_SOFT_LIMIT_BYTES).toBe(8 * 1024 * 1024 * 1024);
@@ -127,6 +128,20 @@ describe("R2 storage quotas and per-context image limits", () => {
       MAX_COMPRESSED_UPLOAD_BYTES
     );
     expect(formatBytes(8 * 1024 * 1024 * 1024)).toBe("8.00 GB");
+  });
+
+  it("uses the larger account quota by default while honoring environment overrides", () => {
+    try {
+      vi.stubEnv("NEXT_PUBLIC_USER_IMAGE_QUOTA_BYTES", undefined);
+      vi.stubEnv("USER_IMAGE_QUOTA_BYTES", undefined);
+      expect(getUserImageQuotaBytes()).toBe(250 * 1024 * 1024);
+      vi.stubEnv("USER_IMAGE_QUOTA_BYTES", String(500 * 1024 * 1024));
+      expect(getUserImageQuotaBytes()).toBe(500 * 1024 * 1024);
+      vi.stubEnv("NEXT_PUBLIC_USER_IMAGE_QUOTA_BYTES", String(250 * 1024 * 1024));
+      expect(getUserImageQuotaBytes()).toBe(250 * 1024 * 1024);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
 

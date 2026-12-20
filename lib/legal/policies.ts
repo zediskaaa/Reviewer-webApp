@@ -278,7 +278,7 @@ export const TERMS_DOCUMENT: LegalDocument = {
             },
             {
               lead: "Storage quotas & limits:",
-              text: "Each account is subject to a private storage quota (default 20 MB per user, alongside per-item image count limits such as up to 15 images per reviewer and 3 per question/flashcard field) and overall platform capacity ceilings.",
+              text: "Each account is subject to a private storage quota (default 250 MB per user, alongside per-item image count limits such as up to 100 images per reviewer and 3 per question/flashcard field) and overall platform capacity ceilings.",
             },
             {
               lead: "Reference integrity:",

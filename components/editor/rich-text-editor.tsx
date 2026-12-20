@@ -17,6 +17,8 @@ import { useOptionalActiveEditor } from "@/components/editor/active-editor-conte
 import { DesktopInlineToolbar } from "@/components/editor/adaptive-editor-toolbar";
 import { FindReplacePanel } from "@/components/editor/find-replace-panel";
 import { FloatingSelectionToolbar } from "@/components/editor/floating-selection-toolbar";
+import { NodeSelection } from "@tiptap/pm/state";
+import { typeBelowSelectedImage } from "@/lib/editor/block-move";
 import { StudyImageNodeView } from "@/components/editor/study-image-node-view";
 import { ImagePickerDialog } from "@/components/editor/image-picker-dialog";
 import { useMobileViewport } from "@/hooks/use-mobile-viewport";
@@ -157,6 +159,8 @@ export function RichTextEditor({
       const ed = editorRef.current;
       const container = scrollContainerRef.current;
       if (!ed || ed.isDestroyed || !container) return;
+      // A selected image has no cursor to follow; scrolling would move it away.
+      if (!force && ed.state.selection instanceof NodeSelection) return;
       if (container.scrollHeight <= container.clientHeight + 2 && !force) return;
 
       try {
@@ -335,6 +339,12 @@ export function RichTextEditor({
           "reviewer-prose min-w-0 break-words px-3.5 py-3 text-sm sm:text-[15px] focus:outline-none",
           minHeightClassName
         ),
+      },
+      handleTextInput: (view, _from, _to, text) => {
+        const tr = typeBelowSelectedImage(view.state, text);
+        if (!tr) return false;
+        view.dispatch(tr);
+        return true;
       },
       handlePaste: (_view, event) => {
         if (!enableImages) return false;

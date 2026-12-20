@@ -346,12 +346,17 @@ function sanitizeNodeAttrs(
     const alt =
       typeof rawAttrs.alt === "string" ? rawAttrs.alt.trim().slice(0, 300) : "";
 
+    // Saved only when on, so notes without it stay exactly as they were.
+    const wrap = rawAttrs.wrap === true && align !== "center";
+
     return {
       imageId,
       widthPercent,
       align,
       caption,
       alt,
+      ...(wrap ? { wrap } : {}),
+      ...(wrap && rawAttrs.breakBefore === true ? { breakBefore: true } : {}),
     };
   }
 
