@@ -380,11 +380,11 @@ export function EditorialLandingPage({
           aria-labelledby="hero-heading"
           className="relative mx-auto flex max-w-[1180px] items-center px-4 min-[390px]:px-[18px] py-10 sm:px-6 sm:py-16 lg:min-h-[640px] lg:px-10 lg:py-20"
         >
-          <div className="grid w-full grid-cols-1 items-center gap-7 sm:gap-10 lg:grid-cols-12 lg:gap-8">
+          <div className="grid w-full grid-cols-1 items-center gap-7 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-6 md:gap-8 lg:grid-cols-12 lg:gap-8">
             {/* Left Side: Pure Expressive Editorial Typography */}
             <div className="lg:col-span-7">
               <p className="folio-label mb-6">Your personal study workspace</p>
-              <h1 id="hero-heading" className="font-editorial text-[48px] font-normal leading-none tracking-[-0.02em] text-[var(--landing-ink)] sm:text-[64px] xl:text-[76px]">
+              <h1 id="hero-heading" className="font-editorial text-[48px] font-normal leading-none tracking-[-0.02em] text-[var(--landing-ink)] sm:text-[56px] md:text-[60px] lg:text-[64px] xl:text-[76px]">
                 Your study materials.<br /><em className="text-[var(--landing-muted)]">One clear place.</em>
               </h1>
               <p className="mt-7 max-w-[46ch] text-[17px] leading-relaxed text-[var(--landing-muted)]">

@@ -1496,50 +1496,36 @@ html[data-offline] [data-requires-online] {
   -webkit-perspective: 1200px;
 }
 
-/* The emblem uses the official logo's own colours in both themes */
-:root {
-  --folio-mark-p1-top: #c9aef8;
-  --folio-mark-p1-mid: #a482ee;
-  --folio-mark-p1-bot: #7c5ce0;
-  --folio-mark-p1-edge: rgba(255, 255, 255, 0.22);
+/* Official logo tile and the shadow it casts, tinted so it also shows on dark */
+.folio-hero-tile {
+  /* The picture's own corners are cut unevenly, so the tile rounds them itself */
+  border-radius: 27%;
+  box-shadow: 0 14px 32px -6px rgba(60, 34, 150, 0.45);
+}
 
-  --folio-mark-p2-top: #dccbfd;
-  --folio-mark-p2-mid: #b89df8;
-  --folio-mark-p2-bot: #8f76f0;
-  --folio-mark-p2-edge: rgba(255, 255, 255, 0.34);
+.folio-hero-ground-shadow {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(60, 40, 120, 0.42) 0%,
+    rgba(90, 62, 180, 0.2) 45%,
+    transparent 72%
+  );
+  filter: blur(12px);
+}
 
-  --folio-mark-p3-top: #fdfcff;
-  --folio-mark-p3-mid: #f1eafe;
-  --folio-mark-p3-bot: #d8c6fb;
-  --folio-mark-p3-edge: rgba(114, 78, 210, 0.28);
-
-  --folio-mark-lobe-top: #eadffe;
-  --folio-mark-lobe-mid: #d3bffb;
-  --folio-mark-lobe-bot: #b898f4;
+.dark .folio-hero-ground-shadow {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(124, 92, 224, 0.5) 0%,
+    rgba(104, 72, 200, 0.24) 45%,
+    transparent 72%
+  );
 }
 
 .folio-hero-float-entrance {
   transform-style: preserve-3d;
   -webkit-transform-style: preserve-3d;
   animation: folio-hero-float-enter 940ms cubic-bezier(0.16, 1, 0.3, 1) 110ms both;
-}
-
-.folio-mark-layer {
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  will-change: transform;
-}
-
-.folio-mark-layer-back {
-  transform: translate3d(-4px, 0, -24px);
-}
-
-.folio-mark-layer-mid {
-  transform: translate3d(0, 0, 0);
-}
-
-.folio-mark-layer-front {
-  transform: translate3d(4px, 0, 26px);
 }
 
 @keyframes folio-hero-float-enter {
