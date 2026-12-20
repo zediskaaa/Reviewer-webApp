@@ -6,6 +6,14 @@ import { useSearchParams } from "next/navigation";
 import { ErrorIcon, MailIcon, SuccessIcon } from "@/components/icons/folion-icons";
 import { resendVerificationAction } from "@/features/auth/actions";
 import { forgotPasswordSchema } from "@/lib/validation/schemas";
+import { createClient } from "@/lib/supabase/client";
+import {
+  ACCOUNT_ACTIVATION_PATH,
+  needsAccountActivation,
+  resolveAuthenticatedDestination,
+} from "@/lib/supabase/auth-helpers";
+import { navigateAcrossAuthBoundary } from "@/lib/routing/auth-navigation";
+import { startNavigationProgress } from "@/components/ui/navigation-progress";
 import { useResendCooldown } from "@/hooks/use-resend-cooldown";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
@@ -19,6 +27,8 @@ function VerifyEmailContent() {
   const isLinkInvalid = searchParams.get("error") === "invalid_or_expired";
 
   const [email, setEmail] = React.useState(initialEmail);
+  const [code, setCode] = React.useState("");
+  const [verifying, setVerifying] = React.useState(false);
   const [sending, setSending] = React.useState(false);
   const [statusMessage, setStatusMessage] = React.useState<string | null>(null);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
@@ -26,9 +36,61 @@ function VerifyEmailContent() {
     "folion:cooldown:verify_email"
   );
 
-  const handleResend = async (e: React.FormEvent) => {
+  const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (sending || isCoolingDown) return;
+    if (verifying || sending) return;
+
+    setErrorMessage(null);
+    setStatusMessage(null);
+
+    const parsed = forgotPasswordSchema.safeParse({ email });
+    if (!parsed.success) {
+      setErrorMessage(
+        parsed.error.issues[0]?.message ?? "Enter a valid email address."
+      );
+      return;
+    }
+    if (!/^\d{6,10}$/.test(code)) {
+      setErrorMessage("Enter the full code from your email.");
+      return;
+    }
+
+    setVerifying(true);
+    let leaving = false;
+    try {
+      const { data, error } = await createClient().auth.verifyOtp({
+        email: parsed.data.email.toLowerCase(),
+        token: code,
+        type: "email",
+      });
+      if (error || !data.user) {
+        setErrorMessage(
+          "That code is incorrect or has expired. Check it, or send a new email below."
+        );
+        return;
+      }
+
+      leaving = true;
+      startNavigationProgress();
+      const home = resolveAuthenticatedDestination(data.user);
+      navigateAcrossAuthBoundary(
+        needsAccountActivation(data.user)
+          ? ACCOUNT_ACTIVATION_PATH
+          : home === "/"
+            ? "/?verified=1"
+            : home
+      );
+    } catch {
+      setErrorMessage(
+        "Unable to verify right now. Check your connection and try again."
+      );
+    } finally {
+      if (!leaving) setVerifying(false);
+    }
+  };
+
+  const handleResend = async () => {
+    if (sending || verifying || isCoolingDown) return;
 
     setErrorMessage(null);
     setStatusMessage(null);
@@ -91,7 +153,7 @@ function VerifyEmailContent() {
           >
             <ErrorIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
-              That verification link is invalid or has expired. Request a new link
+              That verification link is invalid or has expired. Send a new email
               below.
             </span>
           </div>
@@ -103,11 +165,8 @@ function VerifyEmailContent() {
             aria-hidden="true"
           />
           <p className="text-sm text-muted-foreground leading-relaxed">
-            Check your inbox (and spam folder) for a message from folionz. Click{" "}
-            <strong className="font-medium text-foreground">
-              Verify email address
-            </strong>{" "}
-            to complete setup.
+            Check your inbox (and spam folder) for a message from folionz. Open
+            the link in it, or enter its code here.
           </p>
         </div>
       )}
@@ -135,7 +194,7 @@ function VerifyEmailContent() {
         </div>
       ) : null}
 
-      <form onSubmit={handleResend} className="space-y-4" noValidate>
+      <form onSubmit={handleVerify} className="space-y-4" noValidate>
         <div className="space-y-2">
           <Label htmlFor="verify-email-input">
             Email address{" "}
@@ -149,19 +208,46 @@ function VerifyEmailContent() {
             type="email"
             autoComplete="email"
             value={email}
-            disabled={sending}
+            disabled={sending || verifying}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
           />
         </div>
 
+        <div className="space-y-2">
+          <Label htmlFor="verify-code-input">Code from the email</Label>
+          <Input
+            id="verify-code-input"
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            value={code}
+            maxLength={10}
+            disabled={verifying}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+            className="tabular-nums tracking-[0.2em]"
+          />
+        </div>
+
         <Button
           type="submit"
+          size="lg"
+          loading={verifying}
+          loadingText="Verifying..."
+          disabled={sending}
+          className="w-full min-h-[44px]"
+        >
+          Verify email
+        </Button>
+
+        <Button
+          type="button"
           variant="outline"
+          onClick={() => void handleResend()}
           size="lg"
           loading={sending}
           loadingText="Sending verification email..."
-          disabled={isCoolingDown}
+          disabled={isCoolingDown || verifying}
           className="w-full min-h-[44px]"
         >
           {isCoolingDown

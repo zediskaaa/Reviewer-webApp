@@ -232,7 +232,20 @@ export function AdminUsersTableSkeleton() {
     >
       <Skeleton className="h-11 w-full max-w-md rounded-full" />
       <div className="divide-y divide-border border-y border-border">
-$1      </div>
+        {[0, 1, 2, 3, 4].map((i) => (
+          <div key={i} className="flex items-center justify-between gap-4 py-5">
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-4 w-56 max-w-full" />
+              <Skeleton className="h-3 w-32" />
+            </div>
+            <Skeleton className="h-6 w-20 rounded-full" />
+            <div className="hidden gap-2 md:flex">
+              <Skeleton className="h-9 w-24 rounded-full" />
+              <Skeleton className="h-9 w-20 rounded-full" />
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

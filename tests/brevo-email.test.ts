@@ -4,6 +4,7 @@ import {
   sendBrevoEmail,
 } from "@/lib/email/brevo";
 import {
+  buildActivateAccountTemplate,
   buildResetPasswordTemplate,
   buildVerifyEmailTemplate,
 } from "@/lib/email/templates";
@@ -16,11 +17,11 @@ describe("Brevo email templates", () => {
   it("renders verify email and password reset HTML + plain text with escaped URLs", () => {
     const confirmUrl =
       'https://folion.example/auth/confirm?token_hash=abc123&type=signup&x="quote"';
-    const verify = buildVerifyEmailTemplate(confirmUrl);
+    const verify = buildVerifyEmailTemplate(confirmUrl, "482913");
 
     expect(verify.subject).toContain("Verify your email");
     expect(verify.subject).toContain("folionz");
-    expect(verify.htmlContent).toContain("Verify email address");
+    expect(verify.htmlContent).toContain("Verify your email address");
     expect(verify.htmlContent).not.toContain("folion<span style=\"color:#7357F6;\">.</span>");
     expect(verify.htmlContent).toContain("folion<span style=\"color:#7357F6;\">z</span>");
     expect(verify.htmlContent).toContain(
@@ -33,11 +34,22 @@ describe("Brevo email templates", () => {
     const reset = buildResetPasswordTemplate(resetUrl);
 
     expect(reset.subject).toContain("Reset your password");
-    expect(reset.htmlContent).toContain("Reset password");
+    expect(reset.htmlContent).toContain("Reset your password");
     expect(reset.htmlContent).toContain(
       "https://folion.example/auth/confirm?token_hash=rec999&amp;type=recovery"
     );
     expect(reset.textContent).toContain(resetUrl);
+
+    const activate = buildActivateAccountTemplate(confirmUrl, "482913");
+    for (const email of [verify, activate]) {
+      expect(email.htmlContent).toContain("482913");
+      expect(email.textContent).toContain("482913");
+      expect(email.htmlContent).toContain("https://folion.example/verify-email");
+    }
+    // Brevo rewrites linked addresses to a tracking domain, so none are linked
+    for (const email of [verify, activate, reset]) {
+      expect(email.htmlContent).not.toMatch(/<a\s/i);
+    }
   });
 });
 

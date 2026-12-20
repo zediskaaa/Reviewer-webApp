@@ -9,6 +9,19 @@ import { hasSupabaseSecretKey } from "@/lib/supabase/env";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { deleteAllUserR2Objects } from "@/lib/r2/client";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
+import {
+  isUserEmailVerified,
+  isUserSuspended,
+  needsAccountActivation,
+} from "@/lib/supabase/auth-helpers";
+import {
+  findAuthUserByEmail,
+  getBrevoDeliveryConfigError,
+  resolveServerSiteUrl,
+  sendConfirmationEmail,
+} from "@/lib/auth/account-email";
+import { checkEmailRateLimit } from "@/lib/email/rate-limit";
+import { forgotPasswordSchema } from "@/lib/validation/schemas";
 
 export interface AdminActionResult {
   ok: boolean;
@@ -23,6 +36,117 @@ function getMissingKeyError(): AdminActionResult {
     ok: false,
     error:
       "Server-side user management requires SUPABASE_SECRET_KEY in your environment configuration.",
+  };
+}
+
+/**
+ * Creates a standard account and emails its owner a link and code to activate
+ * it and choose their own password. An address that already has an unverified
+ * account gets a fresh email instead.
+ */
+export async function createUserAction(
+  rawEmail: string
+): Promise<AdminActionResult> {
+  const parsed = forgotPasswordSchema.safeParse({ email: rawEmail });
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Enter a valid email address.",
+    };
+  }
+
+  try {
+    await requireAdminUser();
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "Administrator access required.",
+    };
+  }
+
+  const configError = getBrevoDeliveryConfigError();
+  if (configError) return { ok: false, error: configError };
+
+  const email = parsed.data.email.toLowerCase();
+  const rate = checkEmailRateLimit(`admin-create:${email}`, {
+    maxAttempts: 3,
+    windowMs: 10 * 60 * 1000,
+  });
+  if (!rate.allowed) {
+    return {
+      ok: false,
+      error: "Too many emails to this address. Wait a few minutes and try again.",
+    };
+  }
+
+  const existing = await findAuthUserByEmail(email);
+  if (existing && isUserSuspended(existing)) {
+    return {
+      ok: false,
+      error: "This email belongs to a suspended account. Reactivate it instead.",
+    };
+  }
+  if (existing && isUserEmailVerified(existing)) {
+    return { ok: false, error: "This email already has an active account." };
+  }
+
+  const adminClient = createAdminSupabaseClient();
+  const siteUrl = await resolveServerSiteUrl();
+  const { data, error } = await adminClient.auth.admin.generateLink(
+    existing
+      ? {
+          type: "magiclink",
+          email,
+          options: { redirectTo: `${siteUrl}/auth/confirm?type=magiclink` },
+        }
+      : {
+          type: "invite",
+          email,
+          options: {
+            data: { needs_activation: true },
+            redirectTo: `${siteUrl}/auth/confirm?type=invite`,
+          },
+        }
+  );
+
+  if (error || !data.properties?.hashed_token || !data.user) {
+    return {
+      ok: false,
+      error: getFriendlyErrorMessage(
+        error?.message,
+        "Unable to create the account right now."
+      ),
+    };
+  }
+
+  const delivery = await sendConfirmationEmail({
+    to: email,
+    kind: !existing || needsAccountActivation(existing) ? "activate" : "verify",
+    linkType: existing ? "magiclink" : "invite",
+    tokenHash: data.properties.hashed_token,
+    code: data.properties.email_otp,
+    siteUrl,
+  });
+
+  if (!delivery.ok) {
+    console.error("[Admin/Create user] Brevo delivery failed:", delivery.error);
+    // Don't leave behind a new account whose owner never heard about it
+    if (!existing) await adminClient.auth.admin.deleteUser(data.user.id, false);
+    return {
+      ok: false,
+      error: existing
+        ? "The email could not be sent. Check the Brevo settings and try again."
+        : "The email could not be sent, so the account was not created. Check the Brevo settings and try again.",
+    };
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/users");
+  return {
+    ok: true,
+    message: existing
+      ? `${email} already had an unverified account, so a fresh email was sent.`
+      : `${email} can now activate the account.`,
   };
 }
 

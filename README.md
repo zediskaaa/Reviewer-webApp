@@ -209,7 +209,7 @@ Folionz natively sends **Account Registration verification**, **Resend Verificat
 
 1. Sign in to [Brevo](https://app.brevo.com/) and verify your sender email address (or authenticate your sending domain with **SPF**, **DKIM**, and **DMARC** records).
 2. Navigate to **SMTP & API → API Keys** in Brevo and create an **API Key (v3)** (`xkeysib-...`).
-3. **Disable link click tracking** for transactional emails in Brevo (**Transactional → Settings / Configuration**) so Brevo does not rewrite `/auth/confirm?token_hash=...` verification and recovery links.
+3. Brevo rewrites every linked address in an email to its own tracking domain, which some networks cannot open, and its standard plans cannot turn this off. The emails therefore show the address as plain text and include a one-time code that can be entered at `/verify-email`. Keep `<a href>` links out of `lib/email/templates.ts`.
 4. Set `SUPABASE_SECRET_KEY`, `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME`, and `NEXT_PUBLIC_SITE_URL` on the server.
 
 ### 2. Optional Fallback: Brevo Custom SMTP in Supabase Dashboard

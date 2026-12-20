@@ -2,14 +2,17 @@ import { type EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import {
+  ACCOUNT_ACTIVATION_PATH,
   isAdminUser,
   isUserSuspended,
+  needsAccountActivation,
   resolveAuthenticatedDestination,
 } from "@/lib/supabase/auth-helpers";
 
 const ALLOWED_OTP_TYPES = new Set<EmailOtpType>([
   "email",
   "signup",
+  "invite",
   "magiclink",
   "recovery",
   "email_change",
@@ -55,7 +58,9 @@ export async function GET(request: NextRequest) {
       if (type === "recovery") {
         target.pathname = "/reset-password";
       } else {
-        const destination = resolveAuthenticatedDestination(data.user, rawNext);
+        const destination = needsAccountActivation(data.user)
+          ? ACCOUNT_ACTIVATION_PATH
+          : resolveAuthenticatedDestination(data.user, rawNext);
         const [path, query] = destination.split("?");
         target.pathname = path || (isAdminUser(data.user) ? "/admin" : "/");
         target.search = query
@@ -82,7 +87,9 @@ export async function GET(request: NextRequest) {
       if (type === "recovery") {
         target.pathname = "/reset-password";
       } else {
-        const destination = resolveAuthenticatedDestination(data.user, rawNext);
+        const destination = needsAccountActivation(data.user)
+          ? ACCOUNT_ACTIVATION_PATH
+          : resolveAuthenticatedDestination(data.user, rawNext);
         const [path, query] = destination.split("?");
         target.pathname = path || (isAdminUser(data.user) ? "/admin" : "/");
         target.search = query

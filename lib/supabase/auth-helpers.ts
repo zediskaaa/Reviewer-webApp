@@ -106,6 +106,21 @@ export function isUserSuspended(
   return false;
 }
 
+/** Where the owner of an administrator-created account sets their password. */
+export const ACCOUNT_ACTIVATION_PATH = "/reset-password?activate=1";
+
+/**
+ * True until the owner of an administrator-created account has chosen a
+ * password and accepted the terms.
+ */
+export function needsAccountActivation(
+  user: Pick<User, "app_metadata" | "user_metadata"> | null | undefined
+): boolean {
+  return (
+    !isAdminUser(user) && user?.user_metadata?.needs_activation === true
+  );
+}
+
 export function isUserEmailVerified(
   user: Pick<User, "email_confirmed_at"> | null | undefined
 ): boolean {

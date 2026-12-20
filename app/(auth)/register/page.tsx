@@ -9,14 +9,12 @@ import { registerAccountAction } from "@/features/auth/actions";
 import { registerSchema } from "@/lib/validation/schemas";
 import { notifySuccess } from "@/lib/ui/toast";
 import { startNavigationProgress } from "@/components/ui/navigation-progress";
-import type { LegalDocId } from "@/lib/legal/policies";
 import type { z } from "zod";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { PasswordInput } from "@/components/auth/password-input";
 import { ErrorIcon } from "@/components/icons/folion-icons";
-import { LegalCenterDialog } from "@/components/legal/legal-center-dialog";
+import { LegalConsentField } from "@/components/legal/legal-consent-field";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -26,8 +24,6 @@ export default function RegisterPage() {
   const router = useRouter();
   const [formError, setFormError] = React.useState<string | null>(null);
   const [phase, setPhase] = React.useState<"idle" | "submitting" | "redirecting">("idle");
-  const [legalOpen, setLegalOpen] = React.useState(false);
-  const [legalDoc, setLegalDoc] = React.useState<LegalDocId>("terms");
   const submitLockRef = React.useRef(false);
 
   React.useEffect(() => {
@@ -42,11 +38,6 @@ export default function RegisterPage() {
       window.removeEventListener("pageshow", handlePageShow);
     };
   }, []);
-
-  const openLegal = (doc: LegalDocId) => {
-    setLegalDoc(doc);
-    setLegalOpen(true);
-  };
 
   const {
     control,
@@ -210,67 +201,20 @@ export default function RegisterPage() {
           ) : null}
         </div>
 
-        <div className="space-y-1.5 pt-0.5">
-          <Controller
-            control={control}
-            name="acceptedLegal"
-            render={({ field }) => (
-              <div className="flex items-start gap-2.5">
-                <Checkbox
-                  id="register-legal-consent"
-                  checked={field.value}
-                  onCheckedChange={(checked) => field.onChange(checked === true)}
-                  disabled={isLocked}
-                  aria-invalid={Boolean(errors.acceptedLegal)}
-                  aria-describedby={
-                    errors.acceptedLegal ? "register-legal-error" : undefined
-                  }
-                  className="mt-0.5"
-                />
-                <label
-                  htmlFor="register-legal-consent"
-                  className="text-xs leading-relaxed text-muted-foreground select-none cursor-pointer"
-                >
-                  By creating an account, you agree to our{" "}
-                  <a
-                    href="/terms"
-                    onClick={(e) => {
-                      if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
-                        e.preventDefault();
-                        openLegal("terms");
-                      }
-                    }}
-                    className="font-medium text-brand-text hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
-                  >
-                    Terms and Conditions
-                  </a>{" "}
-                  and acknowledge our{" "}
-                  <a
-                    href="/privacy"
-                    onClick={(e) => {
-                      if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
-                        e.preventDefault();
-                        openLegal("privacy");
-                      }
-                    }}
-                    className="font-medium text-brand-text hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
-                  >
-                    Privacy Policy
-                  </a>
-                  .
-                </label>
-              </div>
-            )}
-          />
-          {errors.acceptedLegal ? (
-            <p
-              id="register-legal-error"
-              className="pl-7 text-xs text-destructive-text"
-            >
-              {errors.acceptedLegal.message}
-            </p>
-          ) : null}
-        </div>
+        <Controller
+          control={control}
+          name="acceptedLegal"
+          render={({ field }) => (
+            <LegalConsentField
+              id="register-legal-consent"
+              lead="By creating an account"
+              checked={field.value}
+              onCheckedChange={field.onChange}
+              disabled={isLocked}
+              error={errors.acceptedLegal?.message}
+            />
+          )}
+        />
 
         <Button
           type="submit"
@@ -285,12 +229,6 @@ export default function RegisterPage() {
           Create account
         </Button>
       </form>
-
-      <LegalCenterDialog
-        open={legalOpen}
-        onOpenChange={setLegalOpen}
-        initialDoc={legalDoc}
-      />
     </AuthShell>
   );
 }

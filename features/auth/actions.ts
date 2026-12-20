@@ -1,7 +1,6 @@
 "use server";
 
-import { headers } from "next/headers";
-import { createClient as createSupabaseJsClient, type User } from "@supabase/supabase-js";
+import { createClient as createSupabaseJsClient } from "@supabase/supabase-js";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { getVerifiedAuthState } from "@/lib/supabase/auth";
 import { getSupabaseEnv, hasSupabaseSecretKey } from "@/lib/supabase/env";
@@ -9,18 +8,18 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import {
   isUserEmailVerified,
   isUserSuspended,
+  needsAccountActivation,
 } from "@/lib/supabase/auth-helpers";
 import { deleteAllUserR2Objects } from "@/lib/r2/client";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
+import { getBrevoConfig, sendBrevoEmail } from "@/lib/email/brevo";
+import { buildResetPasswordTemplate } from "@/lib/email/templates";
 import {
-  getBrevoConfig,
-  getMissingBrevoDeliveryVars,
-  sendBrevoEmail,
-} from "@/lib/email/brevo";
-import {
-  buildResetPasswordTemplate,
-  buildVerifyEmailTemplate,
-} from "@/lib/email/templates";
+  findAuthUserByEmail,
+  getBrevoDeliveryConfigError,
+  resolveServerSiteUrl,
+  sendConfirmationEmail,
+} from "@/lib/auth/account-email";
 import { checkEmailRateLimit } from "@/lib/email/rate-limit";
 import {
   deleteAccountSchema,
@@ -35,65 +34,6 @@ export interface AuthEmailActionResult {
   message?: string;
   retryAfterSeconds?: number;
   provider?: "brevo";
-}
-
-const MAX_LOOKUP_PAGES = 10;
-const LOOKUP_BATCH_SIZE = 500;
-
-async function resolveServerSiteUrl(): Promise<string> {
-  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  if (
-    configured &&
-    (configured.startsWith("https://") || configured.startsWith("http://"))
-  ) {
-    return configured.replace(/\/+$/, "");
-  }
-
-  const hdrs = await headers();
-  const host = hdrs.get("x-forwarded-host") || hdrs.get("host");
-  const proto = hdrs.get("x-forwarded-proto") || "http";
-  if (host) {
-    return `${proto}://${host}`.replace(/\/+$/, "");
-  }
-
-  return "http://localhost:3000";
-}
-
-async function findAuthUserByEmail(normalizedEmail: string): Promise<User | null> {
-  const adminClient = createAdminSupabaseClient();
-
-  for (let page = 1; page <= MAX_LOOKUP_PAGES; page += 1) {
-    const { data, error } = await adminClient.auth.admin.listUsers({
-      page,
-      perPage: LOOKUP_BATCH_SIZE,
-    });
-
-    if (error) return null;
-
-    const batch = data.users ?? [];
-    const match = batch.find(
-      (u) => u.email?.trim().toLowerCase() === normalizedEmail
-    );
-    if (match) return match;
-
-    if (batch.length < LOOKUP_BATCH_SIZE) break;
-  }
-
-  return null;
-}
-
-function getBrevoDeliveryConfigError(): string | null {
-  const missing = getMissingBrevoDeliveryVars({
-    brevoApiKey: process.env.BREVO_API_KEY,
-    brevoSenderEmail: process.env.BREVO_SENDER_EMAIL,
-    hasSupabaseSecretKey: hasSupabaseSecretKey(),
-  });
-
-  if (missing.length === 0) return null;
-
-  return `Brevo email delivery is required, but ${missing.join(", ")} ${
-    missing.length === 1 ? "is" : "are"
-  } not configured on the server.`;
 }
 
 function isDuplicateEmailError(message: string | undefined): boolean {
@@ -189,22 +129,17 @@ export async function registerAccountAction(input: {
             redirectTo: `${siteUrl}/auth/confirm?type=magiclink`,
           },
         });
-        const tokenHash = resendLink.data?.properties?.hashed_token;
-        if (!resendLink.error && tokenHash) {
-          const confirmUrl = `${siteUrl}/auth/confirm?token_hash=${encodeURIComponent(
-            tokenHash
-          )}&type=magiclink`;
-          const template = buildVerifyEmailTemplate(confirmUrl);
-          await sendBrevoEmail(
-            {
-              to: email,
-              subject: template.subject,
-              htmlContent: template.htmlContent,
-              textContent: template.textContent,
-              tags: ["folionz", "verify-email"],
-            },
-            brevoConfig
-          );
+        const linkProps = resendLink.data?.properties;
+        if (!resendLink.error && linkProps?.hashed_token) {
+          await sendConfirmationEmail({
+            to: email,
+            kind: needsAccountActivation(existingUser) ? "activate" : "verify",
+            linkType: "magiclink",
+            tokenHash: linkProps.hashed_token,
+            code: linkProps.email_otp,
+            siteUrl,
+            config: brevoConfig,
+          });
         }
       }
       return { ok: true, provider: "brevo" };
@@ -227,21 +162,15 @@ export async function registerAccountAction(input: {
     };
   }
 
-  const confirmUrl = `${siteUrl}/auth/confirm?token_hash=${encodeURIComponent(
-    tokenHash
-  )}&type=signup`;
-  const template = buildVerifyEmailTemplate(confirmUrl);
-
-  const delivery = await sendBrevoEmail(
-    {
-      to: email,
-      subject: template.subject,
-      htmlContent: template.htmlContent,
-      textContent: template.textContent,
-      tags: ["folionz", "verify-email"],
-    },
-    brevoConfig
-  );
+  const delivery = await sendConfirmationEmail({
+    to: email,
+    kind: "verify",
+    linkType: "signup",
+    tokenHash,
+    code: data.properties.email_otp,
+    siteUrl,
+    config: brevoConfig,
+  });
 
   if (!delivery.ok) {
     console.error("[Auth/Brevo Register] Brevo delivery failed:", delivery.error);
@@ -330,21 +259,15 @@ export async function resendVerificationAction(input: {
     return { ok: true, message: genericSuccess, provider: "brevo" };
   }
 
-  const confirmUrl = `${siteUrl}/auth/confirm?token_hash=${encodeURIComponent(
-    tokenHash
-  )}&type=magiclink`;
-  const template = buildVerifyEmailTemplate(confirmUrl);
-
-  const delivery = await sendBrevoEmail(
-    {
-      to: email,
-      subject: template.subject,
-      htmlContent: template.htmlContent,
-      textContent: template.textContent,
-      tags: ["folionz", "verify-email"],
-    },
-    brevoConfig
-  );
+  const delivery = await sendConfirmationEmail({
+    to: email,
+    kind: needsAccountActivation(existingUser) ? "activate" : "verify",
+    linkType: "magiclink",
+    tokenHash,
+    code: data.properties.email_otp,
+    siteUrl,
+    config: brevoConfig,
+  });
 
   if (!delivery.ok) {
     console.error("[Auth/Brevo Resend] Brevo delivery failed:", delivery.error);

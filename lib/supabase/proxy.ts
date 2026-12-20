@@ -10,6 +10,8 @@ import {
   isAdminUser,
   isUserEmailVerified,
   isUserSuspended,
+  needsAccountActivation,
+  ACCOUNT_ACTIVATION_PATH,
   resolveAuthenticatedDestination,
   sanitizeRedirectPath,
 } from "@/lib/supabase/auth-helpers";
@@ -167,6 +169,20 @@ export async function updateAppSession(request: NextRequest) {
       target.searchParams.set("email", user.email);
     }
     return createNoStoreRedirect(supabaseResponse, target);
+  }
+
+  // Account created by an administrator: its owner sets a password first
+  if (needsAccountActivation(user)) {
+    if (
+      pathname === "/reset-password" &&
+      request.nextUrl.searchParams.get("activate") === "1"
+    ) {
+      return supabaseResponse;
+    }
+    return createNoStoreRedirect(
+      supabaseResponse,
+      new URL(ACCOUNT_ACTIVATION_PATH, request.nextUrl)
+    );
   }
 
   // 4. Verified user visiting login / register / forgot-password -> send to role home

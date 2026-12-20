@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Search,
   Trash2,
+  UserPlus,
   Users,
   X,
 } from "lucide-react";
@@ -30,6 +31,7 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { startNavigationProgress } from "@/components/ui/navigation-progress";
+import { AddUserSheet } from "@/components/admin/add-user-sheet";
 import { PAGE_STACK_CLASS } from "@/components/layout/page-header";
 import { cn } from "@/lib/utils";
 
@@ -76,6 +78,7 @@ export function UsersManager({
   const [isNavigating, startTransition] = React.useTransition();
   const [searchInput, setSearchInput] = React.useState(initialSearch);
   const [dialog, setDialog] = React.useState<PendingDialog>(null);
+  const [addUserOpen, setAddUserOpen] = React.useState(false);
 
   const navigateWithParams = React.useCallback(
     (nextQuery: string, nextPage: number) => {
@@ -178,11 +181,23 @@ export function UsersManager({
             </Button>
           </form>
 
-          <p className="text-xs text-muted-foreground tabular-nums">
-            {initialSearch
-              ? `${totalFiltered} of ${totalAll} accounts match "${initialSearch}"`
-              : `${totalAll} registered ${totalAll === 1 ? "account" : "accounts"}`}
-          </p>
+          <div className="flex items-center justify-between gap-4 sm:justify-end">
+            <p className="text-xs text-muted-foreground tabular-nums">
+              {initialSearch
+                ? `${totalFiltered} of ${totalAll} accounts match "${initialSearch}"`
+                : `${totalAll} registered ${totalAll === 1 ? "account" : "accounts"}`}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setAddUserOpen(true)}
+              className="h-11 shrink-0 sm:h-10"
+            >
+              <UserPlus className="h-4 w-4" aria-hidden="true" />
+              Add user
+            </Button>
+          </div>
       </div>
 
       {users.length === 0 ? (
@@ -432,6 +447,12 @@ export function UsersManager({
           ) : null}
         </div>
       )}
+
+      <AddUserSheet
+        open={addUserOpen}
+        onOpenChange={setAddUserOpen}
+        onCreated={() => router.refresh()}
+      />
 
       {/* Unified Reusable Confirmation Dialog for Suspend / Reactivate / Permanent Delete */}
       <ConfirmDialog

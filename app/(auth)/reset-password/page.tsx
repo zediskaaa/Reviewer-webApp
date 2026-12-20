@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createClient } from "@/lib/supabase/client";
@@ -16,10 +17,17 @@ import { PasswordInput } from "@/components/auth/password-input";
 import { ErrorIcon } from "@/components/icons/folion-icons";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import { LegalConsentField } from "@/components/legal/legal-consent-field";
+import { LEGAL_VERSIONS } from "@/lib/legal/policies";
 
 type ResetValues = z.infer<typeof resetPasswordSchema>;
 
-export default function ResetPasswordPage() {
+function ResetPasswordContent() {
+  // Set when the account was created by an administrator
+  const isActivating = useSearchParams().get("activate") === "1";
+  const [acceptedLegal, setAcceptedLegal] = React.useState(false);
+  const [legalError, setLegalError] = React.useState<string>();
   const [formError, setFormError] = React.useState<string | null>(null);
   const [phase, setPhase] = React.useState<"idle" | "submitting" | "redirecting">("idle");
   const submitLockRef = React.useRef(false);
@@ -50,6 +58,12 @@ export default function ResetPasswordPage() {
 
   const onSubmit = async (values: ResetValues) => {
     if (submitLockRef.current) return;
+    if (isActivating && !acceptedLegal) {
+      setLegalError(
+        "You must agree to the Terms and Conditions and acknowledge the Privacy Policy."
+      );
+      return;
+    }
     submitLockRef.current = true;
     setPhase("submitting");
     setFormError(null);
@@ -59,6 +73,18 @@ export default function ResetPasswordPage() {
 
       const { error } = await supabase.auth.updateUser({
         password: values.password,
+        ...(isActivating
+          ? {
+              data: {
+                needs_activation: false,
+                legal_consent: {
+                  terms_version: LEGAL_VERSIONS.terms,
+                  privacy_version: LEGAL_VERSIONS.privacy,
+                  accepted_at: new Date().toISOString(),
+                },
+              },
+            }
+          : {}),
       });
 
       if (error) {
@@ -67,9 +93,18 @@ export default function ResetPasswordPage() {
         setFormError(
           getFriendlyErrorMessage(
             error.message,
-            "Your recovery link may have expired. Request a new password reset link."
+            isActivating
+              ? "Your activation link may have expired. Request a new email and try again."
+              : "Your recovery link may have expired. Request a new password reset link."
           )
         );
+        return;
+      }
+
+      if (isActivating) {
+        setPhase("redirecting");
+        startNavigationProgress();
+        navigateAcrossAuthBoundary("/?verified=1");
         return;
       }
 
@@ -91,18 +126,27 @@ export default function ResetPasswordPage() {
 
   return (
     <AuthShell
-      title="Reset password"
-      desktopTitle="Choose a new password."
+      title={isActivating ? "Activate account" : "Reset password"}
+      desktopTitle={
+        isActivating ? "Activate your account." : "Choose a new password."
+      }
+      description={
+        isActivating
+          ? "Your email is verified. Choose a password to finish setting up your account."
+          : undefined
+      }
       footer={
-        <>
-          Need a fresh link?{" "}
-          <Link
-            href="/forgot-password"
-            className="font-medium text-brand-text hover:underline underline-offset-4"
-          >
-            Request password reset
-          </Link>
-        </>
+        isActivating ? undefined : (
+          <>
+            Need a fresh link?{" "}
+            <Link
+              href="/forgot-password"
+              className="font-medium text-brand-text hover:underline underline-offset-4"
+            >
+              Request password reset
+            </Link>
+          </>
+        )
       }
     >
       {formError ? (
@@ -129,7 +173,7 @@ export default function ResetPasswordPage() {
       >
         <div className="space-y-2">
           <Label htmlFor="reset-password">
-            New password{" "}
+            {isActivating ? "Password" : "New password"}{" "}
             <span className="text-destructive-text" aria-hidden="true">
               *
             </span>
@@ -155,7 +199,7 @@ export default function ResetPasswordPage() {
 
         <div className="space-y-2">
           <Label htmlFor="reset-confirm-password">
-            Confirm new password{" "}
+            {isActivating ? "Confirm password" : "Confirm new password"}{" "}
             <span className="text-destructive-text" aria-hidden="true">
               *
             </span>
@@ -176,19 +220,47 @@ export default function ResetPasswordPage() {
           ) : null}
         </div>
 
+        {isActivating ? (
+          <LegalConsentField
+            id="activate-legal-consent"
+            lead="By activating your account"
+            checked={acceptedLegal}
+            onCheckedChange={(checked) => {
+              setAcceptedLegal(checked);
+              if (checked) setLegalError(undefined);
+            }}
+            disabled={isLocked}
+            error={legalError}
+          />
+        ) : null}
+
         <Button
           type="submit"
           size="lg"
           disabled={isLocked}
           loading={isLocked}
           loadingText={
-            phase === "redirecting" ? "Returning to sign in..." : "Updating password..."
+            isActivating
+              ? "Activating account..."
+              : phase === "redirecting"
+                ? "Returning to sign in..."
+                : "Updating password..."
           }
           className="w-full min-h-[44px]"
         >
-          Update password
+          {isActivating ? "Activate account" : "Update password"}
         </Button>
       </form>
     </AuthShell>
+  );
+}
+
+export default function ResetPasswordPage() {
+  return (
+    <React.Suspense
+      fallback={<Skeleton className="h-[340px] w-full rounded-[24px]" />}
+    >
+      <ResetPasswordContent />
+    </React.Suspense>
   );
 }
