@@ -11,9 +11,7 @@ import {
 } from "@/components/providers/workspace-provider";
 import { useLocalStudy } from "@/hooks/use-local-study";
 import {
-  OVERVIEW_MAX_RECENT_REVIEWERS,
   OVERVIEW_MAX_SUBJECTS,
-  selectRecentReviewersPreview,
   selectSubjectOverviewPreview,
 } from "@/lib/study/dashboard-overview";
 import { Button } from "@/components/ui/button";
@@ -27,7 +25,7 @@ import { OverviewBentoSkeleton } from "@/components/ui/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
 import { AdaptiveSheet } from "@/components/ui/adaptive-sheet";
 import { SECTION_STACK_CLASS } from "@/components/layout/page-header";
-import { cn, formatRelativeDate } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { normalizeSubjectHexColor } from "@/lib/subjects/colors";
 import { notifyError, notifySuccess } from "@/lib/ui/toast";
 
@@ -95,8 +93,6 @@ export function OverviewBento() {
     topicsBySubject,
     questionCountBySubject,
     reviewerCountBySubject,
-    subjectById,
-    topicById,
   } = useCatalog();
   const study = useLocalStudy();
   const [insightsOpen, setInsightsOpen] = React.useState(false);
@@ -142,21 +138,6 @@ export function OverviewBento() {
     questionCountBySubject,
     reviewerCountBySubject,
   ]);
-
-  const existingReviewerIds = React.useMemo(
-    () => new Set((catalog?.reviewers ?? []).map((r) => r.id)),
-    [catalog?.reviewers]
-  );
-
-  const recentReviewersPreview = React.useMemo(
-    () =>
-      selectRecentReviewersPreview(
-        study.recentReviewers,
-        existingReviewerIds,
-        OVERVIEW_MAX_RECENT_REVIEWERS
-      ),
-    [study.recentReviewers, existingReviewerIds]
-  );
 
   const subjectOverviewPreview = React.useMemo(
     () =>
@@ -370,8 +351,8 @@ export function OverviewBento() {
       </section>
 
       <section
-        aria-label="Subjects and recent notes"
-        className="grid grid-cols-1 gap-12 pt-6 lg:grid-cols-[1.35fr_1fr] lg:gap-16"
+        aria-label="Subjects"
+        className="pt-6"
       >
         <div className="min-w-0">
           <SectionHeading
@@ -435,55 +416,6 @@ export function OverviewBento() {
                   </li>
                 );
               })}
-            </ul>
-          )}
-        </div>
-
-        <div className="min-w-0">
-          <SectionHeading
-            title="Recently opened"
-            shown={recentReviewersPreview.items.length}
-            total={recentReviewersPreview.totalCount}
-            href="/reviewers"
-            linkLabel="All notes"
-          />
-          {recentReviewersPreview.items.length === 0 ? (
-            <div className="py-8">
-              <p className="font-editorial text-2xl text-foreground">
-                No recent reviewers yet
-              </p>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                Notes you open will appear here for one-click return.
-              </p>
-            </div>
-          ) : (
-            <ul className="divide-y divide-border">
-              {recentReviewersPreview.items.map((entry) => (
-                <li key={entry.reviewerId}>
-                  <Link
-                    href={`/reviewers/${entry.reviewerId}`}
-                    prefetch={false}
-                    className={ROW_CLASS}
-                  >
-                    <span className="min-w-0">
-                      <span className="block truncate text-foreground font-sans text-[17px] font-medium leading-[1.4] tracking-[-0.005em]">
-                        {entry.title}
-                      </span>
-                      <span className="mt-1 block truncate text-sm text-muted-foreground">
-                        {[
-                          subjectById.get(entry.subjectId)?.name,
-                          topicById.get(entry.topicId)?.name,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </span>
-                    </span>
-                    <span className="shrink-0 text-xs text-muted-foreground">
-                      {formatRelativeDate(new Date(entry.openedAt).toISOString())}
-                    </span>
-                  </Link>
-                </li>
-              ))}
             </ul>
           )}
         </div>

@@ -1,7 +1,6 @@
 import type { RecentReviewerEntry, RecentSubjectEntry } from "@/types/storage";
 
 export const OVERVIEW_MAX_SUBJECTS = 3;
-export const OVERVIEW_MAX_RECENT_REVIEWERS = 3;
 
 export interface BoundedPreviewResult<T> {
   items: T[];
@@ -91,33 +90,5 @@ export function selectSubjectOverviewPreview<T extends SubjectOverviewCandidate>
     items,
     totalCount,
     remainingCount: Math.max(0, totalCount - items.length),
-  };
-}
-
-/**
- * Selects a bounded preview (default: max 3) of valid recently opened reviewers
- * that still exist in the user's cached catalog, deduplicated by reviewerId.
- */
-export function selectRecentReviewersPreview(
-  recentReviewers: readonly RecentReviewerEntry[],
-  existingReviewerIds: ReadonlySet<string>,
-  limit: number = OVERVIEW_MAX_RECENT_REVIEWERS
-): BoundedPreviewResult<RecentReviewerEntry> {
-  const safeLimit = Math.max(0, limit);
-  const seen = new Set<string>();
-  const valid: RecentReviewerEntry[] = [];
-
-  for (const entry of recentReviewers) {
-    if (!existingReviewerIds.has(entry.reviewerId)) continue;
-    if (seen.has(entry.reviewerId)) continue;
-    seen.add(entry.reviewerId);
-    valid.push(entry);
-  }
-
-  const items = valid.slice(0, safeLimit);
-  return {
-    items,
-    totalCount: valid.length,
-    remainingCount: Math.max(0, valid.length - items.length),
   };
 }

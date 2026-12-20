@@ -16,13 +16,9 @@ export function OverviewBentoSkeleton() {
           <Skeleton className="min-h-[148px] flex-1 rounded-[24px]" />
         </div>
       </div>
-      <div className="grid grid-cols-1 gap-12 pt-6 lg:grid-cols-[1.35fr_1fr] lg:gap-16">
-        {[0, 1].map((col) => (
-          <div key={col}>
-            <Skeleton className="mb-4 h-9 w-40" />
-            <HairlineRows count={3} />
-          </div>
-        ))}
+      <div className="pt-6">
+        <Skeleton className="mb-4 h-9 w-40" />
+        <HairlineRows count={3} />
       </div>
     </div>
   );
