@@ -165,6 +165,8 @@ Direct browser-to-R2 presigned `PUT` uploads and `GET` image fetches require an 
 
 All limits are centrally defined in [`lib/images/config.ts`](./lib/images/config.ts) and enforced on both client and server:
 
+The previous 20 MB default in existing environment variables is automatically migrated to 250 MB. Other explicit quota overrides remain configurable.
+
 | Scope | Default Limit | Notes |
 | :--- | :--- | :--- |
 | **Per-user storage quota** | **250 MB** (`262144000` B) | Configurable via `USER_IMAGE_QUOTA_BYTES` & `NEXT_PUBLIC_USER_IMAGE_QUOTA_BYTES` |

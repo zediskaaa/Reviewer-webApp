@@ -34,6 +34,9 @@ export function getUserImageQuotaBytes(): number {
     process.env.NEXT_PUBLIC_USER_IMAGE_QUOTA_BYTES ??
     process.env.USER_IMAGE_QUOTA_BYTES;
   const parsed = raw ? Number(raw) : NaN;
+  // Migrate the previous default even when an older deployment still has its
+  // 20 MB env value. All other explicit quota overrides remain configurable.
+  if (parsed === 20 * 1024 * 1024) return DEFAULT_USER_IMAGE_QUOTA_BYTES;
   if (Number.isFinite(parsed) && parsed >= 1024 * 1024) {
     return Math.floor(parsed);
   }

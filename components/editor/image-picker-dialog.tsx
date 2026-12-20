@@ -46,6 +46,7 @@ import {
   formatLimitBytes,
   getUserImageQuotaBytes,
 } from "@/lib/images/config";
+import { ImageFileReadError, materializeImageFile } from "@/lib/images/read-file";
 import { useBackNavigationLayer } from "@/hooks/use-back-navigation-layer";
 import { getFriendlyErrorMessage } from "@/lib/ui/errors";
 import { notifyInfo, notifySuccess } from "@/lib/ui/toast";
@@ -74,7 +75,8 @@ interface UploadQueueItem {
   localId: string;
   file: File;
   previewUrl: string;
-  status: "queued" | "uploading" | "done" | "error" | "cancelled";
+  status: "preparing" | "queued" | "uploading" | "done" | "error" | "cancelled";
+  needsReselect?: boolean;
   progress: number;
   error: string | null;
   result: UploadedStudyImage | null;
@@ -166,7 +168,7 @@ export function ImagePickerDialog({
   const effectiveMax = allowMultiple ? Math.max(1, maxSelectable) : 1;
 
   const [tab, setTab] = React.useState<"upload" | "library">("upload");
-  const [queue, setQueue] = React.useState<UploadQueueItem[]>([]);
+  const [queue, setQueueState] = React.useState<UploadQueueItem[]>([]);
   const [altText, setAltText] = React.useState("");
   const [highDetail, setHighDetail] = React.useState(false);
   const [batchUploading, setBatchUploading] = React.useState(false);
@@ -182,13 +184,17 @@ export function ImagePickerDialog({
     React.useState<LibraryMediaAsset | null>(null);
 
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+  const reselectInputRef = React.useRef<HTMLInputElement | null>(null);
+  const reselectItemRef = React.useRef<string | null>(null);
   const previewUrlsRef = React.useRef<Set<string>>(new Set());
   const controllersRef = React.useRef<Map<string, AbortController>>(new Map());
   const queueRef = React.useRef<UploadQueueItem[]>([]);
 
-  React.useEffect(() => {
-    queueRef.current = queue;
-  }, [queue]);
+  const setQueue = React.useCallback((update: React.SetStateAction<UploadQueueItem[]>) => {
+    const next = typeof update === "function" ? update(queueRef.current) : update;
+    queueRef.current = next;
+    setQueueState(next);
+  }, []);
 
   const abortAllActiveUploads = React.useCallback(() => {
     for (const controller of controllersRef.current.values()) {
@@ -208,6 +214,7 @@ export function ImagePickerDialog({
     return () => {
       abortAllActiveUploads();
       revokeAllPreviews();
+      queueRef.current = [];
     };
   }, [abortAllActiveUploads, revokeAllPreviews]);
 
@@ -220,7 +227,7 @@ export function ImagePickerDialog({
     setNotice(null);
     setDragging(false);
     setBatchUploading(false);
-  }, [abortAllActiveUploads, revokeAllPreviews]);
+  }, [abortAllActiveUploads, revokeAllPreviews, setQueue]);
 
   const refreshLibrary = React.useCallback(async () => {
     const res = await listMyStudyImagesAction();
@@ -289,17 +296,45 @@ export function ImagePickerDialog({
     [onOpenChange, onSelectImage, onSelectImages, resetUploadForm]
   );
 
-  const enqueueFiles = (fileList: FileList | File[] | null | undefined) => {
+  const prepareQueueItem = async (item: UploadQueueItem) => {
+    if (!queueRef.current.some((q) => q.localId === item.localId && q.status === "preparing")) return;
+    const controller = new AbortController();
+    controllersRef.current.set(item.localId, controller);
+    try {
+      const file = await materializeImageFile(item.file, controller.signal);
+      if (controller.signal.aborted || !queueRef.current.some((q) => q.localId === item.localId)) return;
+      const previewUrl = URL.createObjectURL(file);
+      previewUrlsRef.current.add(previewUrl);
+      setQueue((prev) => prev.map((q) => q.localId === item.localId
+        ? { ...q, file, previewUrl, status: "queued", error: null, needsReselect: false }
+        : q));
+      URL.revokeObjectURL(item.previewUrl);
+      previewUrlsRef.current.delete(item.previewUrl);
+    } catch (error) {
+      const cancelled = isUploadAbortError(error);
+      setQueue((prev) => prev.map((q) => q.localId === item.localId
+        ? { ...q, status: cancelled ? "cancelled" : "error", needsReselect: true,
+          error: cancelled ? "Reading cancelled. Select the image again."
+            : getFriendlyErrorMessage(error, "Could not read this image. Select it again from your device.") }
+        : q));
+    } finally {
+      if (controllersRef.current.get(item.localId) === controller) controllersRef.current.delete(item.localId);
+    }
+  };
+
+  const enqueueFiles = async (fileList: FileList | File[] | null | undefined) => {
     if (!fileList || fileList.length === 0) return;
     setNotice(null);
 
     const incoming = Array.from(fileList);
+    let created: UploadQueueItem[] = [];
 
     setQueue((prev) => {
       let base = prev;
       if (!allowMultiple) {
         // Single-file mode replaces previous preview cleanly
         for (const item of prev) {
+          controllersRef.current.get(item.localId)?.abort();
           if (previewUrlsRef.current.has(item.previewUrl)) {
             URL.revokeObjectURL(item.previewUrl);
             previewUrlsRef.current.delete(item.previewUrl);
@@ -323,14 +358,14 @@ export function ImagePickerDialog({
         );
       }
 
-      const created: UploadQueueItem[] = accepted.map((file) => {
+      created = accepted.map((file) => {
         const previewUrl = URL.createObjectURL(file);
         previewUrlsRef.current.add(previewUrl);
         return {
           localId: crypto.randomUUID(),
           file,
           previewUrl,
-          status: "queued",
+          status: "preparing",
           progress: 0,
           error: null,
           result: null,
@@ -339,6 +374,9 @@ export function ImagePickerDialog({
 
       return [...base, ...created];
     });
+    // Copy one provider-backed file at a time while the input still holds its
+    // selection grant. Uploads and retries then use independent browser-owned files.
+    for (const item of created) await prepareQueueItem(item);
   };
 
   const removeQueueItem = (localId: string) => {
@@ -363,6 +401,9 @@ export function ImagePickerDialog({
     if (controller) {
       controller.abort();
       controllersRef.current.delete(localId);
+    } else {
+      setQueue((prev) => prev.map((q) => q.localId === localId && q.status === "preparing"
+        ? { ...q, status: "cancelled", needsReselect: true, error: "Reading cancelled. Select the image again." } : q));
     }
   };
 
@@ -437,6 +478,7 @@ export function ImagePickerDialog({
             ? {
                 ...q,
                 status: "error",
+                needsReselect: err instanceof ImageFileReadError,
                 progress: 0,
                 error: message,
               }
@@ -452,7 +494,7 @@ export function ImagePickerDialog({
   const handleRetrySingleItem = async (localId: string) => {
     if (batchUploading) return;
     const item = queueRef.current.find((q) => q.localId === localId);
-    if (!item || item.status === "uploading" || item.status === "done") return;
+    if (!item || item.status === "preparing" || item.needsReselect || item.status === "uploading" || item.status === "done") return;
 
     setBatchUploading(true);
     try {
@@ -501,6 +543,11 @@ export function ImagePickerDialog({
     if (batchUploading) return;
     const snapshot = queueRef.current;
     if (snapshot.length === 0) return;
+    if (snapshot.some((q) => q.status === "preparing")) return;
+    if (snapshot.some((q) => q.needsReselect)) {
+      setNotice("Select the unavailable files again before uploading.");
+      return;
+    }
 
     const pendingItems = snapshot.filter((q) => q.status !== "done");
     if (pendingItems.length === 0) {
@@ -638,6 +685,8 @@ export function ImagePickerDialog({
     : DEFAULT_MAX_STORED_IMAGE_BYTES;
 
   const doneCount = queue.filter((q) => q.status === "done").length;
+  const preparing = queue.some((q) => q.status === "preparing");
+  const needsReselect = queue.some((q) => q.needsReselect);
   const pendingOrRetryCount = queue.filter((q) => q.status !== "done").length;
   const hasFailures = queue.some(
     (q) => q.status === "error" || q.status === "cancelled"
@@ -698,26 +747,52 @@ export function ImagePickerDialog({
             </TabsList>
 
             <TabsContent value="upload" className="mt-4 space-y-4">
+              <input
+                ref={reselectInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                aria-label="Select the unavailable image again"
+                onChange={async (event) => {
+                  const input = event.currentTarget;
+                  const file = input.files?.[0];
+                  const item = queueRef.current.find((q) => q.localId === reselectItemRef.current);
+                  try {
+                    if (!file || !item) return;
+                    const previewUrl = URL.createObjectURL(file);
+                    previewUrlsRef.current.add(previewUrl);
+                    URL.revokeObjectURL(item.previewUrl);
+                    previewUrlsRef.current.delete(item.previewUrl);
+                    const replacement: UploadQueueItem = { ...item, file, previewUrl, status: "preparing", needsReselect: false, error: null, result: null, progress: 0 };
+                    setQueue((prev) => prev.map((q) => q.localId === item.localId ? replacement : q));
+                    await prepareQueueItem(replacement);
+                  } finally {
+                    input.value = "";
+                    reselectItemRef.current = null;
+                  }
+                }}
+              />
               {/* Drop zone */}
               <div
                 onDragOver={(e) => {
                   e.preventDefault();
-                  if (!batchUploading) setDragging(true);
+                  if (!batchUploading && !preparing) setDragging(true);
                 }}
                 onDragLeave={() => setDragging(false)}
                 onDrop={(e) => {
                   e.preventDefault();
                   setDragging(false);
-                  if (batchUploading) return;
-                  enqueueFiles(e.dataTransfer.files);
+                  if (batchUploading || preparing) return;
+                  void enqueueFiles(Array.from(e.dataTransfer.files));
                 }}
-                onClick={() => !batchUploading && fileInputRef.current?.click()}
+                onClick={() => !batchUploading && !preparing && fileInputRef.current?.click()}
                 role="button"
+                aria-disabled={batchUploading || preparing}
                 tabIndex={0}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    if (!batchUploading) fileInputRef.current?.click();
+                    if (!batchUploading && !preparing) fileInputRef.current?.click();
                   }
                 }}
                 className={cn(
@@ -725,7 +800,7 @@ export function ImagePickerDialog({
                   dragging
                     ? "border-brand"
                     : "border-border-strong bg-surface-subtle hover:border-brand/60",
-                  batchUploading && "pointer-events-none opacity-60"
+                  (batchUploading || preparing) && "pointer-events-none opacity-60"
                 )}
               >
                 <input
@@ -734,9 +809,11 @@ export function ImagePickerDialog({
                   multiple={allowMultiple}
                   accept="image/jpeg,image/png,image/webp"
                   className="hidden"
-                  onChange={(e) => {
-                    enqueueFiles(e.target.files);
-                    e.target.value = "";
+                  onChange={async (event) => {
+                    const input = event.currentTarget;
+                    const files = Array.from(input.files ?? []);
+                    try { await enqueueFiles(files); }
+                    finally { input.value = ""; }
                   }}
                 />
 
@@ -803,7 +880,12 @@ export function ImagePickerDialog({
                           </span>
                         </div>
 
-                        {item.status === "uploading" ? (
+                        {item.status === "preparing" ? (
+                          <p role="status" className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground">
+                            <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                            Reading image...
+                          </p>
+                        ) : item.status === "uploading" ? (
                           <div className="mt-1.5 space-y-1">
                             <div className="flex items-center justify-between text-xs text-muted-foreground">
                               <span className="inline-flex items-center gap-1">
@@ -848,7 +930,7 @@ export function ImagePickerDialog({
                               className="mt-0.5 h-3.5 w-3.5 shrink-0"
                               aria-hidden="true"
                             />
-                            <span className="line-clamp-2">{item.error}</span>
+                            <span className="break-words">{item.error}</span>
                           </p>
                         ) : (
                           <p className="mt-1 text-xs text-muted-foreground">
@@ -860,7 +942,7 @@ export function ImagePickerDialog({
 
                       {/* Per-item action button: Cancel / Retry / Remove */}
                       <div className="flex shrink-0 items-center gap-1">
-                        {item.status === "uploading" ? (
+                        {item.status === "preparing" || item.status === "uploading" ? (
                           <Button
                             type="button"
                             variant="cancel"
@@ -879,15 +961,20 @@ export function ImagePickerDialog({
                               size="sm"
                               className="h-8 gap-1 px-2.5 text-xs"
                               disabled={batchUploading}
-                              onClick={() =>
-                                void handleRetrySingleItem(item.localId)
-                              }
+                              onClick={() => {
+                                if (item.needsReselect) {
+                                  reselectItemRef.current = item.localId;
+                                  reselectInputRef.current?.click();
+                                } else {
+                                  void handleRetrySingleItem(item.localId);
+                                }
+                              }}
                             >
                               <RotateCw
                                 className="h-3 w-3"
                                 aria-hidden="true"
                               />
-                              Retry
+                              {item.needsReselect ? "Select again" : "Retry"}
                             </Button>
                             <button
                               type="button"
@@ -987,12 +1074,12 @@ export function ImagePickerDialog({
                 <Button
                   type="button"
                   onClick={() => void handleUploadAll()}
-                  disabled={queue.length === 0 || batchUploading}
+                  disabled={queue.length === 0 || batchUploading || preparing || needsReselect}
                   loading={batchUploading}
                   loadingText="Uploading..."
                 >
                   <Check className="h-4 w-4" aria-hidden="true" />
-                  {hasFailures && pendingOrRetryCount > 0
+                  {preparing ? "Reading images..." : needsReselect ? "Select files again" : hasFailures && pendingOrRetryCount > 0
                     ? `Retry failed (${pendingOrRetryCount})`
                     : queue.length > 1
                       ? `Upload & insert ${queue.length} images`

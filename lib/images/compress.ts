@@ -6,6 +6,7 @@ import {
   formatLimitBytes,
   type AllowedImageMimeType,
 } from "@/lib/images/config";
+import { readImageFileBytes } from "@/lib/images/read-file";
 
 export interface CompressedImageResult {
   blob: Blob;
@@ -137,8 +138,10 @@ export async function compressStudyImage(
     );
   }
 
-  const headerBuf = await file.slice(0, 16).arrayBuffer();
-  const detectedMime = detectImageMimeFromMagicBytes(new Uint8Array(headerBuf));
+  // Some mobile file providers fail reads of file.slice(). Read the complete
+  // source once, then validate and decode an owned Blob without provider access.
+  const sourceBytes = await readImageFileBytes(file);
+  const detectedMime = detectImageMimeFromMagicBytes(new Uint8Array(sourceBytes, 0, Math.min(16, sourceBytes.byteLength)));
   if (!detectedMime) {
     throw new Error(
       "Unsupported file format. Only JPEG, PNG, and WebP images are allowed."
@@ -149,7 +152,7 @@ export async function compressStudyImage(
     ? COMPRESSION_PROFILES.diagram
     : COMPRESSION_PROFILES.standard;
 
-  const decoded = await decodeImage(file);
+  const decoded = await decodeImage(new Blob([sourceBytes], { type: detectedMime }));
 
   try {
     if (decoded.width <= 0 || decoded.height <= 0) {

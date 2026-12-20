@@ -135,6 +135,12 @@ describe("R2 storage quotas and per-context image limits", () => {
       vi.stubEnv("NEXT_PUBLIC_USER_IMAGE_QUOTA_BYTES", undefined);
       vi.stubEnv("USER_IMAGE_QUOTA_BYTES", undefined);
       expect(getUserImageQuotaBytes()).toBe(250 * 1024 * 1024);
+      vi.stubEnv("NEXT_PUBLIC_USER_IMAGE_QUOTA_BYTES", String(20 * 1024 * 1024));
+      expect(getUserImageQuotaBytes()).toBe(250 * 1024 * 1024);
+      vi.stubEnv("NEXT_PUBLIC_USER_IMAGE_QUOTA_BYTES", undefined);
+      vi.stubEnv("USER_IMAGE_QUOTA_BYTES", String(20 * 1024 * 1024));
+      expect(getUserImageQuotaBytes()).toBe(250 * 1024 * 1024);
+      vi.stubEnv("USER_IMAGE_QUOTA_BYTES", undefined);
       vi.stubEnv("USER_IMAGE_QUOTA_BYTES", String(500 * 1024 * 1024));
       expect(getUserImageQuotaBytes()).toBe(500 * 1024 * 1024);
       vi.stubEnv("NEXT_PUBLIC_USER_IMAGE_QUOTA_BYTES", String(250 * 1024 * 1024));
