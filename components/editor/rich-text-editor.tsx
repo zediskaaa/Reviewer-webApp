@@ -75,7 +75,6 @@ export interface RichTextEditorProps {
   /** Optional callback fired when this editor receives focus (used to snapshot nested field sessions) */
   onFocusEditor?: () => void;
   /** Optional contextual Memorize callback fired from the floating selection toolbar */
-  onMemorizeSelection?: (selectedText: string) => void;
   /**
    * When true (mobile/tablet full-screen field editor), prevents accidental blur from
    * silently closing the nested editor so explicit Done / Back / Cancel controls govern exit.
@@ -101,7 +100,6 @@ export function RichTextEditor({
   fillHeight = false,
   activeStatusLabel,
   onFocusEditor,
-  onMemorizeSelection,
   stayActiveOnBlur = false,
   ariaLabel = "Rich text editor",
   className,
@@ -1101,7 +1099,6 @@ export function RichTextEditor({
           enableCloze={enableCloze}
           onOpenLinkBar={openLinkPrompt}
           onOpenClozeBar={openClozePrompt}
-          onMemorizeSelection={onMemorizeSelection}
           onBeforeInteract={handleBeforeChromeInteract}
           onEnsureCursorVisible={() => ensureCursorVisible(false)}
         />

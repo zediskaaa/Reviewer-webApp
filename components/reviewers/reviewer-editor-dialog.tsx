@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import {
   Check,
   Eye,
@@ -28,10 +27,8 @@ import {
 } from "@/lib/rich-text/schema";
 import { useBeforeUnloadWarning } from "@/hooks/use-unsaved-changes";
 import {
-  detachBackNavigationSentinels,
   useBackNavigationLayer,
 } from "@/hooks/use-back-navigation-layer";
-import { setPendingMemorizeLaunch } from "@/lib/storage/local-store";
 import {
   computeAdaptiveEditorDialogStyle,
   useMobileViewport,
@@ -153,7 +150,6 @@ function ReviewerEditorDialogInner({
   editingReviewer = null,
   onSaved,
 }: ReviewerEditorDialogProps) {
-  const router = useRouter();
   const activeEditorCtx = useOptionalActiveEditor();
   const viewport = useMobileViewport();
   const { isMobile, isCompactViewport } = viewport;
@@ -445,52 +441,6 @@ function ReviewerEditorDialogInner({
       setSaving(false);
     }
   };
-
-  const handleMemorizeSelection = React.useCallback(
-    (selectedText: string) => {
-      const cleaned = selectedText.trim();
-      if (!cleaned) return;
-      if (isDirty) {
-        writeLocalDraft(draftKey, {
-          topicId,
-          title,
-          doc,
-          tags,
-          savedAt: Date.now(),
-        });
-      }
-      const matchedTopic = topics.find((t) => t.id === topicId);
-      setPendingMemorizeLaunch({
-        sourceKind: "selection",
-        selectedText: cleaned,
-        reviewerId: editingReviewer?.id,
-        topicId: topicId || undefined,
-        subjectId: matchedTopic?.subject_id,
-        title: title.trim() || editingReviewer?.title || undefined,
-        autoOpenConfig: true,
-        createdAt: Date.now(),
-      });
-      fieldSessionRef.current = null;
-      deactivateEditor?.(undefined, true);
-      detachBackNavigationSentinels();
-      onOpenChange(false);
-      router.push("/memorize");
-    },
-    [
-      isDirty,
-      draftKey,
-      topicId,
-      title,
-      doc,
-      tags,
-      topics,
-      editingReviewer?.id,
-      editingReviewer?.title,
-      deactivateEditor,
-      onOpenChange,
-      router,
-    ]
-  );
 
   const isCompactWriting = Boolean(
     isCompactViewport &&
@@ -846,7 +796,6 @@ function ReviewerEditorDialogInner({
                     fillHeight={isCompactWriting}
                     stayActiveOnBlur={isCompactViewport}
                     onFocusEditor={beginNotesSession}
-                    onMemorizeSelection={handleMemorizeSelection}
                     activeStatusLabel={
                       isCompactWriting ? "Editing reviewer notes" : undefined
                     }
