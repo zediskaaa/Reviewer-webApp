@@ -1574,9 +1574,6 @@ export function FlashcardStudio() {
     reverseDirection ? "Reverse" : null,
   ].filter(Boolean) as string[];
 
-  const hasActiveDeckSettings =
-    activeFilterCount > 0 || activeStudyOptionLabels.length > 0;
-
   const resetAllFilters = () => {
     setSubjectOverride(selectAllItems());
     setTopicOverride(selectAllItems());
@@ -1600,6 +1597,29 @@ export function FlashcardStudio() {
               title="Flashcards"
               headerAction={
                 <div className="flex items-center gap-0.5 shrink-0">
+                  {/* Always in the header on phones; larger screens have it in
+                      the deck toolbar. */}
+                  <button
+                    type="button"
+                    onClick={() => setStudyOptionsSheetOpen(true)}
+                    aria-label={
+                      activeStudyOptionLabels.length > 0
+                        ? `Study options and stats, ${activeStudyOptionLabels.join(" and ")} on`
+                        : "Study options and stats"
+                    }
+                    className={cn(
+                      "relative mr-1 inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-border px-3 text-xs font-medium transition-colors after:absolute after:-inset-y-1 after:inset-x-0 hover:border-brand/70 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden",
+                      activeStudyOptionLabels.length > 0
+                        ? "text-brand-text"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <SettingsIcon className="h-3.5 w-3.5 max-[359px]:hidden" aria-hidden="true" />
+                    {activeStudyOptionLabels[0] ?? "Options"}
+                    {activeStudyOptionLabels.length > 1
+                      ? ` +${activeStudyOptionLabels.length - 1}`
+                      : null}
+                  </button>
                   <SoundMuteToggle
                     variant="ghost"
                     size="iconSm"
@@ -1611,15 +1631,15 @@ export function FlashcardStudio() {
                         variant="ghost"
                         size="iconSm"
                         aria-label={
-                          hasActiveDeckSettings
-                            ? "More flashcard actions (filters or study options active)"
+                          activeFilterCount > 0
+                            ? "More flashcard actions (filters active)"
                             : "More flashcard actions"
                         }
                         // Tablet/desktop show these actions as a toolbar instead.
                         className="relative h-10 w-10 rounded-full text-muted-foreground hover:text-foreground sm:hidden"
                       >
                         <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-                        {hasActiveDeckSettings ? (
+                        {activeFilterCount > 0 ? (
                           <span
                             className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-brand ring-2 ring-background"
                             aria-hidden="true"
@@ -1663,15 +1683,6 @@ export function FlashcardStudio() {
                           </span>
                         ) : null}
                       </DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => setStudyOptionsSheetOpen(true)}>
-                        <SettingsIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                        Study options &amp; stats
-                        {activeStudyOptionLabels.length > 0 ? (
-                          <span className="ml-auto max-w-[84px] truncate text-xs font-medium text-brand-text">
-                            {activeStudyOptionLabels.join(" · ")}
-                          </span>
-                        ) : null}
-                      </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </div>
@@ -1690,41 +1701,26 @@ export function FlashcardStudio() {
               }
             />
 
-            {/* Queue controls. Filters & study options live in the ⋯ menu; when any
-                are active, a compact chip row keeps them visible and one tap away. */}
+            {/* Queue controls. On phones, filters live in the ⋯ menu; when any are
+                active, a compact chip row keeps them visible and one tap away. */}
             <div className="space-y-2.5">
-              {hasActiveDeckSettings ? (
+              {activeFilterCount > 0 ? (
                 <div className="flex flex-wrap items-center gap-1.5 sm:hidden">
-                  {activeFilterCount > 0 ? (
-                    <button
-                      type="button"
-                      onClick={() => setFiltersSheetOpen(true)}
-                      className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-border px-3 text-xs font-medium text-brand-text transition-colors hover:border-brand/70 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                      {activeFilterCount} {activeFilterCount === 1 ? "filter" : "filters"}
-                    </button>
-                  ) : null}
-                  {activeStudyOptionLabels.map((label) => (
-                    <button
-                      key={label}
-                      type="button"
-                      onClick={() => setStudyOptionsSheetOpen(true)}
-                      className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-border px-3 text-xs font-medium text-brand-text transition-colors hover:border-brand/70 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <SettingsIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                      {label}
-                    </button>
-                  ))}
-                  {activeFilterCount > 0 ? (
-                    <button
-                      type="button"
-                      onClick={resetAllFilters}
-                      className="inline-flex min-h-[32px] items-center px-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-full"
-                    >
-                      Clear filters
-                    </button>
-                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => setFiltersSheetOpen(true)}
+                    className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-border px-3 text-xs font-medium text-brand-text transition-colors hover:border-brand/70 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                    {activeFilterCount} {activeFilterCount === 1 ? "filter" : "filters"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={resetAllFilters}
+                    className="inline-flex min-h-[32px] items-center px-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-full"
+                  >
+                    Clear filters
+                  </button>
                 </div>
               ) : null}
 

@@ -1202,6 +1202,9 @@ html[data-offline] [data-requires-online] {
   grid-area: 1 / 1;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
+  /* Some devices ignore backface-visibility and show both sides at once, so the
+     side facing away is also hidden, switching when the card is edge-on. */
+  transition: visibility 0s linear calc(var(--motion-flip) / 2);
 }
 
 .folio-flip-face-front {
@@ -1210,6 +1213,15 @@ html[data-offline] [data-requires-online] {
 
 .folio-flip-face-back {
   transform: rotateY(180deg) translateZ(1px);
+  visibility: hidden;
+}
+
+.folio-flip-inner[data-flipped="true"] > .folio-flip-face-front {
+  visibility: hidden;
+}
+
+.folio-flip-inner[data-flipped="true"] > .folio-flip-face-back {
+  visibility: visible;
 }
 
 @keyframes folio-slide-in-right {
