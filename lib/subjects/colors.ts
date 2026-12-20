@@ -236,29 +236,46 @@ export function getSubjectColorLabel(hex: string | null | undefined): string {
   return findSubjectColorPreset(normalized)?.name ?? normalized;
 }
 
-/**
- * Returns refined light/dark-compatible inline CSS styles for a colored subject
- * card or hero surface as a hairline tint only: surfaces stay flat and
- * the subject colour never competes with the type or a cover photo.
- */
-export function getSubjectCardSurfaceStyle(
-  hex: string | null | undefined,
-  hasCover: boolean
-): React.CSSProperties | undefined {
-  const normalized = normalizeSubjectHexColor(hex);
-  if (!normalized || hasCover) return undefined;
+/** Strongest chroma a tinted card may use; brighter picks are calmed to this. */
+const MAX_TINT_CHROMA = 0.13;
+
+/** Hue (degrees) and chroma of a hex color in OKLCH, where hues look evenly strong. */
+function hexToOklchHue(hex: string): { hue: number; chroma: number } {
+  const [r, g, b] = [1, 3, 5].map((start) => {
+    const channel = parseInt(hex.slice(start, start + 2), 16) / 255;
+    return channel <= 0.04045
+      ? channel / 12.92
+      : ((channel + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+
+  const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const bb = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+
   return {
-    borderColor: `color-mix(in srgb, ${normalized} 45%, var(--border))`,
+    hue: ((Math.atan2(bb, a) * 180) / Math.PI + 360) % 360,
+    chroma: Math.hypot(a, bb),
   };
 }
 
-export function getSubjectBadgeTintStyle(
+/**
+ * Inputs for the `.subject-tint` card surface in globals.css. Only the hue and a
+ * capped chroma are passed on: each theme sets its own lightness, so any color,
+ * however bright or dark, stays soft and keeps the text readable.
+ * Returns undefined when there is no color, or when a cover photo is shown instead.
+ */
+export function getSubjectTintStyle(
   hex: string | null | undefined,
   hasCover: boolean
 ): React.CSSProperties | undefined {
   const normalized = normalizeSubjectHexColor(hex);
   if (!normalized || hasCover) return undefined;
+  const { hue, chroma } = hexToOklchHue(normalized);
   return {
-    borderColor: `color-mix(in srgb, ${normalized} 60%, var(--border))`,
-  };
+    "--subject-hue": hue.toFixed(1),
+    "--subject-chroma": Math.min(chroma, MAX_TINT_CHROMA).toFixed(4),
+  } as React.CSSProperties;
 }

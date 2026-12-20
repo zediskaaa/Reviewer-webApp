@@ -6,7 +6,7 @@ import { MoreHorizontal } from "lucide-react";
 import { DeleteIcon, EditIcon } from "@/components/icons/folion-icons";
 import { useResolvedStudyImage } from "@/hooks/use-resolved-study-image";
 import { SUBJECT_COVER_GRADIENT } from "@/components/subjects/subject-cover-field";
-import { normalizeSubjectHexColor } from "@/lib/subjects/colors";
+import { getSubjectTintStyle } from "@/lib/subjects/colors";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -53,15 +53,18 @@ export function SubjectCard({
   const coverUrl = resolvedCover?.url ?? null;
   const hasCover = Boolean(subject.cover_image_id && coverUrl);
   const isImageReady = Boolean(coverUrl && loadedUrl === coverUrl);
-  const subjectColor = normalizeSubjectHexColor(subject.color);
+  const tintStyle = getSubjectTintStyle(subject.color, hasCover);
 
   return (
     <Card
+      style={tintStyle}
       className={cn(
         "group relative isolate flex min-h-[260px] flex-col justify-between overflow-hidden cursor-pointer transition-[border-color,background-color,box-shadow] duration-200 has-[a.card-stretch-link:focus-visible]:ring-2 has-[a.card-stretch-link:focus-visible]:ring-ring",
         hasCover
           ? "dark border-border bg-card text-foreground hover:border-border-strong"
-          : "hover:bg-surface-subtle"
+          : tintStyle
+            ? "subject-tint"
+            : "hover:bg-surface-subtle"
       )}
     >
       {/* Full-card clickable overlay link — direct child of Card so filter/overflow never clips it */}
@@ -103,17 +106,10 @@ export function SubjectCard({
         <div className="mb-3 flex items-center justify-between gap-2">
           <span
             className={cn(
-              "folio-label flex min-w-0 items-center gap-2.5 tabular-nums",
+              "folio-label min-w-0 tabular-nums",
               hasCover && "text-foreground"
             )}
           >
-            {subjectColor ? (
-              <span
-                aria-hidden="true"
-                style={{ backgroundColor: subjectColor }}
-                className="h-2 w-2 shrink-0 rounded-full"
-              />
-            ) : null}
             {topicCount} {topicCount === 1 ? "topic" : "topics"}
           </span>
 

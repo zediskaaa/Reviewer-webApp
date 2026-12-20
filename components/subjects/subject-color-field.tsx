@@ -6,7 +6,7 @@ import { SubjectsIcon } from "@/components/icons/folion-icons";
 import {
   SUBJECT_QUICK_SWATCHES,
   findSubjectColorPreset,
-  getSubjectCardSurfaceStyle,
+  getSubjectTintStyle,
   getSubjectColorLabel,
   hexToHsv,
   hsvToHex,
@@ -233,7 +233,7 @@ export function SubjectColorField({
   const activeCanvasColor = draftColor ?? hsvToHex(hsv);
   const draftLabel = getSubjectColorLabel(draftColor);
   const draftPreset = findSubjectColorPreset(draftColor);
-  const draftSurfaceStyle = getSubjectCardSurfaceStyle(draftColor, false);
+  const draftTintStyle = getSubjectTintStyle(draftColor, false);
   const hexInvalid =
     hexInput.trim().length > 0 && !normalizeSubjectHexColor(hexInput);
 
@@ -322,15 +322,17 @@ export function SubjectColorField({
           <div className="min-w-0 w-full space-y-3.5">
             {/* Compact Live Card Preview */}
             <div
-              style={draftSurfaceStyle}
-              className="relative min-w-0 w-full overflow-hidden rounded-[12px] border border-border bg-card px-3.5 py-3 transition-colors duration-150"
+              style={draftTintStyle}
+              className={cn(
+                "relative min-w-0 w-full overflow-hidden rounded-[12px] border border-border bg-card px-3.5 py-3 transition-colors duration-150",
+                draftTintStyle && "subject-tint"
+              )}
             >
               <div className="flex min-w-0 items-center gap-2.5">
                 <SubjectsIcon
-                  style={draftColor ? { color: draftColor } : undefined}
                   className={cn(
                     "h-6 w-6 shrink-0 transition-colors",
-                    !draftColor && "text-brand-text"
+                    draftColor ? "text-muted-foreground" : "text-brand-text"
                   )}
                   aria-hidden="true"
                 />
