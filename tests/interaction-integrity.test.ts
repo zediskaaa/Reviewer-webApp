@@ -77,10 +77,12 @@ describe("informational vs interactive UI integrity regressions", () => {
     expect(guardedMatches?.length).toBe(3);
   });
 
-  it("keeps static queue preview pills non-interactive in Landing feature showcase", () => {
+  it("keeps the static Landing feature showcase cards free of interactive cues", () => {
     const source = readWorkspaceFile("components/landing/feature-showcases.tsx");
-    expect(source).not.toContain("setQueueFilter");
-    expect(source).toContain('aria-label="Sample flashcard queue counts"');
+    expect(source).toContain("<article");
+    expect(source).not.toMatch(
+      /<button|<Button|onClick|role="button"|tabIndex|cursor-pointer|hover:/
+    );
   });
 
   it("avoids button semantics on non-interactive StudyImageFigure and ImageOcclusionViewer instances", () => {
