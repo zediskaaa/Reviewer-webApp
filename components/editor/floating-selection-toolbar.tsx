@@ -1239,7 +1239,7 @@ export function FloatingSelectionToolbar({
                 className={cn(
                   "inline-flex items-center gap-1 rounded-full px-2.5 text-xs font-medium transition-all duration-150 active:scale-95 cursor-pointer",
                   isTouchMode ? "h-10" : "h-8",
-                  "folio-tool-active hover:bg-surface-subtle"
+                  "text-brand-text hover:bg-surface-subtle"
                 )}
               >
                 <ClozeEyeOffIcon className="h-4 w-4" />

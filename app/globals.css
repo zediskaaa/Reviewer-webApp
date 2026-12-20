@@ -2749,10 +2749,10 @@ textarea {
   }
 }
 
-/* Pressed state for editor tools: accent ink and a hairline, never a filled box */
+/* Pressed state for editor tools: filled with the accent, like the H1/H2/H3 choices */
 .folio-tool-active {
-  color: var(--brand-text);
-  box-shadow: inset 0 -1px 0 currentColor;
+  color: var(--accent-brand-foreground);
+  background-color: var(--accent-brand);
 }
 
 /* Thin line icons everywhere, regardless of the library default */

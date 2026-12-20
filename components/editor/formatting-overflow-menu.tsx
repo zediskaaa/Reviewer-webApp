@@ -33,7 +33,12 @@ import {
 } from "lucide-react";
 import type { SavedEditorSelection } from "@/components/editor/active-editor-context";
 import { EditorColorPicker } from "@/components/editor/editor-color-picker";
-import { CALLOUT_TONES, FONT_SIZE_PRESETS } from "@/lib/rich-text/schema";
+import { TableSizePicker } from "@/components/editor/table-size-picker";
+import {
+  CALLOUT_TONES,
+  DEFAULT_FONT_SIZE,
+  FONT_SIZE_PRESETS,
+} from "@/lib/rich-text/schema";
 import { cn } from "@/lib/utils";
 import type { CalloutTone } from "@/types/database";
 
@@ -45,6 +50,15 @@ type SubPanel =
   | "fontSize"
   | "callout"
   | "table";
+
+/** Shown instead of the size grid while the cursor is inside a table. */
+const TABLE_ACTIONS = [
+  { label: "+ Row", command: "addRowAfter" },
+  { label: "+ Column", command: "addColumnAfter" },
+  { label: "− Row", command: "deleteRow" },
+  { label: "− Column", command: "deleteColumn" },
+  { label: "Delete table", command: "deleteTable" },
+] as const;
 
 export interface FormattingOverflowMenuProps {
   editor: Editor;
@@ -170,9 +184,10 @@ export function FormattingOverflowMenu({
     onAfterCommand?.();
   };
 
-  const activeFontSize = String(
-    editor.getAttributes("textStyle")?.fontSize ?? "1rem"
-  );
+  // Headings have their own sizes, so without a chosen size none is marked.
+  const defaultFontSize = editor.isActive("heading") ? null : DEFAULT_FONT_SIZE;
+  const activeFontSize: string | null =
+    editor.getAttributes("textStyle")?.fontSize ?? defaultFontSize;
 
   return (
     <div
@@ -317,12 +332,16 @@ export function FormattingOverflowMenu({
       ) : null}
 
       {subPanel === "fontSize" ? (
-        <div className="mb-2 flex flex-wrap gap-1 rounded-[12px] border border-border bg-surface-subtle p-1">
+        <div
+          role="group"
+          aria-label="Text size in pixels"
+          className="mb-2 grid grid-cols-8 gap-0.5 rounded-[12px] border border-border bg-surface-subtle p-1"
+        >
           {FONT_SIZE_PRESETS.map((preset) => {
             const active = activeFontSize === preset.value;
             return (
               <button
-                key={preset.id}
+                key={preset.value}
                 type="button"
                 onPointerDown={() => onBeforeInteract?.()}
                 onMouseDown={(e) => {
@@ -332,12 +351,16 @@ export function FormattingOverflowMenu({
                 onClick={() => {
                   onBeforeInteract?.();
                   runCommand((c) => {
-                    if (preset.value === "1rem") c.unsetFontSize().run();
+                    // Tapping the chosen size again returns to the default.
+                    if (active || preset.value === defaultFontSize) c.unsetFontSize().run();
                     else c.setFontSize(preset.value).run();
                   });
                 }}
+                aria-label={`${preset.label} pixels`}
+                aria-pressed={active}
                 className={cn(
-                  "flex-1 min-w-[50px] h-8 rounded-lg px-2 text-xs font-medium transition-colors cursor-pointer",
+                  "min-w-0 rounded-lg text-xs font-medium tabular-nums transition-colors cursor-pointer",
+                  isSheet ? "h-11" : "h-8",
                   active
                     ? "bg-brand text-brand-foreground"
                     : "text-foreground hover:bg-muted"
@@ -393,105 +416,47 @@ export function FormattingOverflowMenu({
         </div>
       ) : null}
 
-      {subPanel === "table" && enableTables ? (
-        <div className="mb-2 grid grid-cols-3 gap-1 rounded-[12px] border border-border bg-surface-subtle p-1">
-          <button
-            type="button"
-            onPointerDown={() => onBeforeInteract?.()}
-            onMouseDown={(e) => {
-              e.preventDefault();
-              onBeforeInteract?.();
-            }}
-            onClick={() => {
-              onBeforeInteract?.();
-              runCommand((c) =>
-                c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
-              );
-            }}
-            className="rounded-lg px-2 py-1.5 text-xs font-medium text-foreground hover:bg-muted cursor-pointer"
-          >
-            Insert 3×3
-          </button>
-          <button
-            type="button"
-            disabled={!editor.isActive("table")}
-            onPointerDown={() => onBeforeInteract?.()}
-            onMouseDown={(e) => {
-              e.preventDefault();
-              onBeforeInteract?.();
-            }}
-            onClick={() => {
-              onBeforeInteract?.();
-              runCommand((c) => c.addRowAfter().run());
-            }}
-            className="rounded-lg px-2 py-1.5 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-40 cursor-pointer"
-          >
-            + Row
-          </button>
-          <button
-            type="button"
-            disabled={!editor.isActive("table")}
-            onPointerDown={() => onBeforeInteract?.()}
-            onMouseDown={(e) => {
-              e.preventDefault();
-              onBeforeInteract?.();
-            }}
-            onClick={() => {
-              onBeforeInteract?.();
-              runCommand((c) => c.addColumnAfter().run());
-            }}
-            className="rounded-lg px-2 py-1.5 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-40 cursor-pointer"
-          >
-            + Column
-          </button>
-          <button
-            type="button"
-            disabled={!editor.isActive("table")}
-            onPointerDown={() => onBeforeInteract?.()}
-            onMouseDown={(e) => {
-              e.preventDefault();
-              onBeforeInteract?.();
-            }}
-            onClick={() => {
-              onBeforeInteract?.();
-              runCommand((c) => c.deleteRow().run());
-            }}
-            className="rounded-lg px-2 py-1.5 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-40 cursor-pointer"
-          >
-            − Row
-          </button>
-          <button
-            type="button"
-            disabled={!editor.isActive("table")}
-            onPointerDown={() => onBeforeInteract?.()}
-            onMouseDown={(e) => {
-              e.preventDefault();
-              onBeforeInteract?.();
-            }}
-            onClick={() => {
-              onBeforeInteract?.();
-              runCommand((c) => c.deleteColumn().run());
-            }}
-            className="rounded-lg px-2 py-1.5 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-40 cursor-pointer"
-          >
-            − Column
-          </button>
-          <button
-            type="button"
-            disabled={!editor.isActive("table")}
-            onPointerDown={() => onBeforeInteract?.()}
-            onMouseDown={(e) => {
-              e.preventDefault();
-              onBeforeInteract?.();
-            }}
-            onClick={() => {
-              onBeforeInteract?.();
-              runCommand((c) => c.deleteTable().run());
-            }}
-            className="rounded-lg px-2 py-1.5 text-xs font-medium text-destructive-text hover:bg-surface-subtle disabled:opacity-40 cursor-pointer"
-          >
-            Delete
-          </button>
+      {subPanel === "table" && enableTables && !editor.isActive("table") ? (
+        <TableSizePicker
+          onBeforeInteract={onBeforeInteract}
+          onPick={({ cols, rows }) =>
+            runCommand((c) =>
+              c
+                // Goes after selected text: inserting would otherwise replace it.
+                .command(({ tr, commands }) => commands.setTextSelection(tr.selection.to))
+                .insertTable({ rows, cols, withHeaderRow: rows > 1 })
+                .run()
+            )
+          }
+        />
+      ) : null}
+
+      {subPanel === "table" && enableTables && editor.isActive("table") ? (
+        <div className="mb-2 grid grid-cols-2 gap-1 rounded-[12px] border border-border bg-surface-subtle p-1">
+          {TABLE_ACTIONS.map((action) => (
+            <button
+              key={action.label}
+              type="button"
+              onPointerDown={() => onBeforeInteract?.()}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                onBeforeInteract?.();
+              }}
+              onClick={() => {
+                onBeforeInteract?.();
+                runCommand((c) => c[action.command]().run());
+              }}
+              className={cn(
+                "rounded-lg px-2 text-xs font-medium hover:bg-muted cursor-pointer",
+                isSheet ? "h-11" : "h-8",
+                action.command === "deleteTable"
+                  ? "col-span-2 text-destructive-text"
+                  : "text-foreground"
+              )}
+            >
+              {action.label}
+            </button>
+          ))}
         </div>
       ) : null}
 

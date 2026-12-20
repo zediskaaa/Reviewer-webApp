@@ -7,6 +7,7 @@ import {
   extractPlainTextFromDoc,
   isSafeUrl,
   markdownToRichTextDoc,
+  FONT_SIZE_PRESETS,
   sanitizeRichTextDoc,
 } from "@/lib/rich-text/schema";
 
@@ -22,6 +23,22 @@ describe("rich-text schema sanitization & safety", () => {
     expect(isSafeUrl("data:text/html,<script>alert(1)</script>")).toBe(false);
     expect(isSafeUrl("vbscript:msgbox(1)")).toBe(false);
     expect(isSafeUrl("")).toBe(false);
+  });
+
+  it("keeps every text size the editor offers, including ones from older notes", () => {
+    const sizes = FONT_SIZE_PRESETS.map((preset) => preset.value as string);
+    for (const older of ["0.875rem", "1rem", "1.125rem", "1.25rem", "1.5rem"]) {
+      expect(sizes).toContain(older);
+    }
+    for (const { label, value } of FONT_SIZE_PRESETS) {
+      expect(parseFloat(value) * 16).toBe(Number(label));
+      const marks = [{ type: "textStyle", attrs: { fontSize: value } }];
+      const clean = sanitizeRichTextDoc({
+        type: "doc",
+        content: [{ type: "paragraph", content: [{ type: "text", text: "Size", marks }] }],
+      });
+      expect(clean!.content[0]?.content?.[0]?.marks).toEqual(marks);
+    }
   });
 
   it("strips disallowed nodes, unsafe links, non-allowlisted styles, and non-UUID images", () => {

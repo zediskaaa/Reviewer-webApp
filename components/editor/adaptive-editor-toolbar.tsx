@@ -902,7 +902,7 @@ export function DesktopInlineToolbar({
                 "inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium transition-colors cursor-pointer",
                 editor.isActive("cloze")
                   ? "bg-brand text-brand-foreground"
-                  : "folio-tool-active hover:bg-surface-subtle"
+                  : "text-brand-text hover:bg-surface-subtle"
               )}
             >
               <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />

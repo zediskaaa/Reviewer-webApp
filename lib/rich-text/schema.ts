@@ -75,13 +75,23 @@ export const ALLOWED_TEXT_COLORS = new Set<string>(
   )
 );
 
+/**
+ * Labels are the size in pixels. Values stay in rem, so text still follows the
+ * browser's own text size and sizes saved in older notes keep working.
+ */
 export const FONT_SIZE_PRESETS = [
-  { id: "sm", label: "Small", value: "0.875rem" },
-  { id: "base", label: "Normal", value: "1rem" },
-  { id: "lg", label: "Medium", value: "1.125rem" },
-  { id: "xl", label: "Large", value: "1.25rem" },
-  { id: "2xl", label: "Extra Large", value: "1.5rem" },
+  { label: "12", value: "0.75rem" },
+  { label: "14", value: "0.875rem" },
+  { label: "16", value: "1rem" },
+  { label: "18", value: "1.125rem" },
+  { label: "20", value: "1.25rem" },
+  { label: "24", value: "1.5rem" },
+  { label: "28", value: "1.75rem" },
+  { label: "32", value: "2rem" },
 ] as const;
+
+/** Size of body text that has no size of its own. */
+export const DEFAULT_FONT_SIZE = "1rem";
 
 export const ALLOWED_FONT_SIZES = new Set<string>(
   FONT_SIZE_PRESETS.map((p) => p.value)

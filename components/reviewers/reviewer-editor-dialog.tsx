@@ -6,6 +6,8 @@ import {
   Eye,
   Maximize2,
   Minimize2,
+  Redo2,
+  Undo2,
   X,
 } from "lucide-react";
 import { DiscardIcon } from "@/components/icons/folion-icons";
@@ -342,6 +344,7 @@ function ReviewerEditorDialogInner({
     activeTiptapRef.current = activeEditorCtx?.activeEditor?.editor ?? null;
   }, [activeEditorCtx?.activeEditor?.editor]);
 
+  const writingEditor = activeEditorCtx?.activeEditor?.editor ?? null;
   const setChromeModalOpen = activeEditorCtx?.setChromeModalOpen;
   const setOverflowSheetOpen = activeEditorCtx?.setOverflowSheetOpen;
   const deactivateEditor = activeEditorCtx?.deactivateEditor;
@@ -556,6 +559,35 @@ function ReviewerEditorDialogInner({
               </DialogTitle>
               {isCompactWriting ? (
                 <div className="flex shrink-0 items-center gap-1.5">
+                  <div className="-my-1 flex items-center">
+                    {(["undo", "redo"] as const).map((command) => {
+                      const Icon = command === "undo" ? Undo2 : Redo2;
+                      return (
+                        <button
+                          key={command}
+                          type="button"
+                          disabled={!writingEditor?.can()[command]()}
+                          onPointerDown={() => activeEditorCtx?.markChromeInteraction(450)}
+                          onMouseDown={(e) => {
+                            // Keeps the cursor in the notes and the keyboard open.
+                            e.preventDefault();
+                            activeEditorCtx?.markChromeInteraction(450);
+                          }}
+                          onClick={() => {
+                            if (!writingEditor) return;
+                            const chain = writingEditor.chain();
+                            // With the More panel open, focusing would bring the keyboard up over it.
+                            if (!activeEditorCtx?.overflowSheetOpen) chain.focus();
+                            chain[command]().run();
+                          }}
+                          aria-label={command === "undo" ? "Undo" : "Redo"}
+                          className="inline-flex h-11 w-10 items-center justify-center rounded-full text-foreground/90 transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-35 cursor-pointer disabled:cursor-default"
+                        >
+                          <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                        </button>
+                      );
+                    })}
+                  </div>
                   <Button
                     type="button"
                     variant="soft"
