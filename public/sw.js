@@ -1,6 +1,6 @@
 /* eslint-disable no-restricted-globals */
 /**
- * Folionz Service Worker (v4): offline study
+ * Folionz Service Worker (v5): offline study
  *
  * What it caches:
  * - Hashed Next.js bundles (/_next/static/*), brand icons, the manifest and the
@@ -9,6 +9,9 @@
  *   Memorize, Quiz, Mistakes, Bookmarks, Settings and the reviewer, subject and
  *   topic detail pages), so the app opens without a connection. Study data
  *   itself lives in IndexedDB (lib/cache); these pages hold only the app shell.
+ *
+ * In-app navigations (RSC requests) are never cached, but are given up on early
+ * when the network is gone, so the router opens the saved page instead.
  *
  * What it never caches: /api/*, /auth/*, Supabase or R2 requests, RSC and
  * Server Action payloads, redirects (for example a signed-out visit that is
@@ -26,11 +29,23 @@ const OFFLINE_URL = "/offline";
 
 // Online navigations wait this long for the network before the saved copy is
 // shown instead (slow or captive connections).
-const NAVIGATION_TIMEOUT_MS = 8000;
+const NAVIGATION_TIMEOUT_MS = 4000;
+// The same for moving between pages inside the app.
+const CLIENT_NAVIGATION_TIMEOUT_MS = 6000;
+// With no saved copy to show, wait this long before the offline page.
+const UNSAVED_NAVIGATION_TIMEOUT_MS = 25000;
+// After a failed attempt, saved copies open at once for this long.
+const SKIP_NETWORK_AFTER_FAILURE_MS = 60000;
+// One download may not hold up the rest of the offline download.
+const WARM_REQUEST_TIMEOUT_MS = 30000;
 // Bundles no saved page refers to are dropped after this long.
 const STATIC_MAX_UNREFERENCED_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const CACHED_AT_HEADER = "x-folionz-cached-at";
 const SUBSTITUTE_META = "folionz-offline-substitute";
+
+let skipNetworkUntil = 0;
+// Goes up when the caches are cleared, so a running download stops saving.
+let cacheGeneration = 0;
 
 const PRECACHE_URLS = [
   OFFLINE_URL,
@@ -101,6 +116,7 @@ self.addEventListener("message", (event) => {
   }
 
   if (data.type === "CLEAR_RUNTIME_CACHES") {
+    cacheGeneration += 1;
     event.waitUntil(
       caches
         .keys()
@@ -284,6 +300,22 @@ async function handleNavigationSafely(event) {
   }
 }
 
+function isNetworkDown() {
+  return Boolean(self.navigator && self.navigator.onLine === false) || Date.now() < skipNetworkUntil;
+}
+
+/** Waits for the network, and remembers for a moment when it does not answer. */
+async function fromNetwork(network, timeoutMs) {
+  try {
+    const response = await withTimeout(network, timeoutMs);
+    skipNetworkUntil = 0;
+    return response;
+  } catch (error) {
+    skipNetworkUntil = Date.now() + SKIP_NETWORK_AFTER_FAILURE_MS;
+    throw error;
+  }
+}
+
 async function handleNavigation(event) {
   const request = event.request;
   const url = new URL(request.url);
@@ -292,9 +324,11 @@ async function handleNavigation(event) {
     return fetch(request).catch(() => offlineFallback());
   }
 
+  const generation = cacheGeneration;
   const network = fetch(request).then((response) => {
+    skipNetworkUntil = 0;
     if (isSavablePage(response, url)) {
-      extendLifetime(event, savePage(url, response.clone()).catch(() => {}));
+      extendLifetime(event, savePageWithAssets(url, response.clone(), generation).catch(() => {}));
     }
     return response;
   });
@@ -303,25 +337,64 @@ async function handleNavigation(event) {
   network.catch(() => {});
 
   const saved = await matchSavedPage(url);
-  if (!saved) {
-    return network.catch(async () => (await substitutePage(url).catch(() => null)) || offlineFallback());
+  if (!saved && !(await hasSubstitute(url))) {
+    return withTimeout(network, UNSAVED_NAVIGATION_TIMEOUT_MS).catch(() => offlineFallback());
   }
-
-  // Known offline: open the saved copy at once and let the network settle quietly.
-  if (self.navigator && self.navigator.onLine === false) {
+  const openSaved = async () => {
     extendLifetime(event, network.catch(() => {}));
-    return saved;
-  }
+    return saved || (await substitutePage(url).catch(() => null)) || offlineFallback();
+  };
+
+  // Known to be unreachable: open the saved copy at once and let the network
+  // settle quietly.
+  if (isNetworkDown()) return openSaved();
 
   try {
-    const response = await withTimeout(network, NAVIGATION_TIMEOUT_MS);
+    const response = await fromNetwork(network, NAVIGATION_TIMEOUT_MS);
     // A server error (for example a failed deploy) opens the saved copy too.
-    if (response.status >= 500) return saved;
+    if (response.status >= 500) return openSaved();
     return response;
   } catch {
-    extendLifetime(event, network.catch(() => {}));
-    return saved;
+    return openSaved();
   }
+}
+
+/** Moving to a workspace page inside the app, not a background prefetch. */
+function isClientNavigation(pathname, request) {
+  return (
+    request.headers.get("RSC") === "1" &&
+    !request.headers.get("Next-Router-Prefetch") &&
+    !request.headers.get("Next-Router-Segment-Prefetch") &&
+    isOfflinePagePath(pathname)
+  );
+}
+
+/**
+ * Passes the request through untouched. Only when the network is gone and the
+ * page is saved does it fail early: the Next.js router then opens the page
+ * with a normal navigation, which handleNavigation answers from the device.
+ */
+async function handleClientNavigation(request, url) {
+  const network = fetch(request).then((response) => {
+    skipNetworkUntil = 0;
+    return response;
+  });
+  network.catch(() => {});
+  if (!(await matchSavedPage(url)) && !(await hasSubstitute(url))) return network;
+  if (isNetworkDown()) return Response.error();
+  try {
+    return await fromNetwork(network, CLIENT_NAVIGATION_TIMEOUT_MS);
+  } catch {
+    return Response.error();
+  }
+}
+
+/** True when a saved page of the same kind can stand in for this one. */
+async function hasSubstitute(url) {
+  const pattern = OFFLINE_PAGE_PATTERNS.find((p) => p.test(url.pathname));
+  if (!pattern) return false;
+  const cache = await caches.open(PAGE_CACHE);
+  return (await cache.keys()).some((request) => pattern.test(new URL(request.url).pathname));
 }
 
 /**
@@ -360,46 +433,98 @@ function extractStaticAssetUrls(html) {
   return found;
 }
 
-async function cacheStaticAssets(paths) {
-  const cache = await caches.open(STATIC_CACHE);
-  for (const path of paths) {
-    const existing = await cache.match(path, { ignoreVary: true });
-    if (existing) continue;
-    try {
-      const response = await fetch(path);
-      if (response.ok && response.type === "basic") {
-        await cache.put(path, stampResponse(response));
-      }
-    } catch {
-      // Offline or a removed build; the page still opens online.
+/** Fonts and images a stylesheet loads, as paths on this site. */
+function extractStylesheetAssetUrls(css, stylesheetPath) {
+  const found = new Set();
+  const pattern = /url\(\s*["']?([^"')]+)["']?\s*\)/g;
+  let match;
+  while ((match = pattern.exec(css)) !== null) {
+    if (match[1].startsWith("data:")) continue;
+    const url = new URL(match[1], new URL(stylesheetPath, self.location.origin));
+    if (url.origin === self.location.origin && isImmutableNextStatic(url.pathname)) {
+      found.add(url.pathname + url.search);
     }
   }
+  return found;
 }
 
-async function warmOnePage(path, refresh, referencedAssets) {
+/**
+ * Saves the bundles a page needs. Resolves to false when one could not be
+ * downloaded, because the page would then open offline but not work.
+ * `done` collects what is already handled in this run.
+ */
+async function cacheStaticAssets(paths, done = new Set()) {
+  const cache = await caches.open(STATIC_CACHE);
+  const queue = [...paths].filter((path) => !done.has(path));
+  let complete = true;
+
+  const worker = async () => {
+    while (queue.length > 0) {
+      const path = queue.shift();
+      if (done.has(path)) continue;
+      done.add(path);
+      try {
+        let response = await cache.match(path, { ignoreVary: true });
+        if (!response) {
+          const fetched = await withTimeout(fetch(path), WARM_REQUEST_TIMEOUT_MS);
+          if (!fetched.ok || fetched.type !== "basic") {
+            // A missing file (404) is a removed build or a false match; anything
+            // else may work on the next try.
+            if (fetched.status !== 404) {
+              complete = false;
+              done.delete(path);
+            }
+            continue;
+          }
+          response = stampResponse(fetched);
+          await cache.put(path, response.clone());
+        }
+        if (/\.css(\?|$)/.test(path)) {
+          queue.push(...extractStylesheetAssetUrls(await response.text(), path));
+        }
+      } catch {
+        complete = false;
+        done.delete(path);
+      }
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  return complete;
+}
+
+/**
+ * Saves a page only after its bundles, so a connection that drops halfway
+ * leaves the previous working copy instead of a page that cannot start.
+ */
+async function savePageWithAssets(url, response, generation, done = new Set()) {
+  const html = await response.clone().text();
+  const assets = extractStaticAssetUrls(html);
+  if (!(await cacheStaticAssets(assets, done))) return null;
+  if (generation !== cacheGeneration) return null;
+  await savePage(url, response);
+  return assets;
+}
+
+async function warmOnePage(path, refresh, done, generation) {
   const url = new URL(path, self.location.origin);
   if (url.origin !== self.location.origin || !isOfflinePagePath(url.pathname)) {
     return false;
   }
 
-  let html = null;
   const saved = refresh ? null : await matchSavedPage(url);
   if (saved) {
-    html = await saved.clone().text();
-  } else {
-    const response = await fetch(url.toString(), {
-      credentials: "same-origin",
-      headers: { Accept: "text/html" },
-    });
-    if (!isSavablePage(response, url)) return false;
-    html = await response.clone().text();
-    await savePage(url, response);
+    return cacheStaticAssets(extractStaticAssetUrls(await saved.text()), done);
   }
 
-  const assets = extractStaticAssetUrls(html);
-  for (const asset of assets) referencedAssets.add(asset);
-  await cacheStaticAssets(assets);
-  return true;
+  const response = await withTimeout(
+    fetch(url.toString(), {
+      credentials: "same-origin",
+      headers: { Accept: "text/html" },
+    }),
+    WARM_REQUEST_TIMEOUT_MS
+  );
+  if (!isSavablePage(response, url)) return false;
+  return (await savePageWithAssets(url, response, generation, done)) !== null;
 }
 
 async function pruneCaches(keepPaths, referencedAssets) {
@@ -438,7 +563,8 @@ async function pruneCaches(keepPaths, referencedAssets) {
 }
 
 async function warmPages(paths, options) {
-  const referencedAssets = new Set();
+  const done = new Set();
+  const generation = cacheGeneration;
   const queue = [...new Set(paths)];
   let saved = 0;
   let failed = 0;
@@ -447,8 +573,12 @@ async function warmPages(paths, options) {
   const worker = async () => {
     while (queue.length > 0) {
       const path = queue.shift();
+      if (generation !== cacheGeneration) {
+        failed += 1;
+        continue;
+      }
       try {
-        if (await warmOnePage(path, options.refresh, referencedAssets)) saved += 1;
+        if (await warmOnePage(path, options.refresh, done, generation)) saved += 1;
         else failed += 1;
       } catch {
         failed += 1;
@@ -458,10 +588,11 @@ async function warmPages(paths, options) {
   await Promise.all([worker(), worker()]);
 
   // Bundles the app loads on demand are kept like page bundles.
-  for (const asset of options.assets || []) referencedAssets.add(asset);
-  await cacheStaticAssets(options.assets || []);
-
-  await pruneCaches(options.keep, referencedAssets).catch(() => {});
+  if (generation === cacheGeneration) {
+    await cacheStaticAssets(options.assets || [], done);
+    // `done` now holds every file the saved pages use, including fonts.
+    await pruneCaches(options.keep, done).catch(() => {});
+  }
   return { saved, failed };
 }
 
@@ -473,6 +604,10 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (isClientNavigation(url.pathname, request)) {
+    event.respondWith(handleClientNavigation(request, url));
+    return;
+  }
   if (isPrivateOrDynamicPath(url.pathname, request)) return;
 
   // 1. Page navigations: network first; the saved copy when offline or too slow.

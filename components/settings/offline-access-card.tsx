@@ -48,11 +48,18 @@ export function OfflineAccessCard({ onDownloaded }: { onDownloaded?: () => void 
     }
     setDownloading(true);
     try {
-      await prepareOfflineAccess(userId, catalog, { force: true });
+      const result = await prepareOfflineAccess(userId, catalog, { force: true });
       await refresh();
       onDownloaded?.();
+      if (!result || result.failed) {
+        notifyError(
+          "Download not finished",
+          "Some items weren't saved. Check your connection, then tap Download again."
+        );
+        return;
+      }
       notifySuccess("Ready for offline", {
-        description: "Your reviewers and pages are saved on this device.",
+        description: "Your reviewers, quizzes, flashcards and images are saved on this device.",
       });
     } catch {
       notifyError("Download stopped", "Check your connection and try again.");
@@ -62,9 +69,13 @@ export function OfflineAccessCard({ onDownloaded }: { onDownloaded?: () => void 
   };
 
   const pages = savedPages ?? 0;
-  const ready = pages > 0 && Boolean(state?.dataAt);
-  const status = ready
-    ? `${state!.reviewers} reviewers · ${pages} pages · updated ${formatRelativeDate(
+  const started = pages > 0 && Boolean(state?.dataAt);
+  // Never claim to be ready while something is still missing.
+  const ready = started && !state?.failed;
+  const status = started && state?.failed
+    ? "Some items aren't saved yet. Connect to the internet and tap Download again."
+    : ready
+    ? `${state!.reviewers} ${state!.reviewers === 1 ? "reviewer" : "reviewers"} and ${state!.topics} ${state!.topics === 1 ? "topic" : "topics"} saved · updated ${formatRelativeDate(
         new Date(Math.max(state!.dataAt, state!.pagesAt)).toISOString()
       )}`
     : savedPages === null
@@ -89,7 +100,7 @@ export function OfflineAccessCard({ onDownloaded }: { onDownloaded?: () => void 
         className="h-11 shrink-0 sm:h-9"
       >
         <CloudDownload className="h-4 w-4" aria-hidden="true" />
-        {ready ? "Update now" : "Download now"}
+        {ready ? "Update now" : started ? "Download again" : "Download now"}
       </Button>
     </div>
   );

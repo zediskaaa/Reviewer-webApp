@@ -95,30 +95,26 @@ export function ReviewerDetailSkeleton() {
       aria-label="Loading reviewer notes"
     >
       <Skeleton className="h-5 w-48" />
-      <Card>
-        <CardContent className="space-y-4 p-5 sm:p-6">
-          <div className="flex gap-2">
-            <Skeleton className="h-5 w-24 rounded-full" />
-            <Skeleton className="h-5 w-28 rounded-full" />
-          </div>
-          <Skeleton className="h-9 w-2/3" />
-          <Skeleton className="h-4 w-48" />
-          <div className="border-t border-border pt-4">
-            <Skeleton className="h-9 w-72 max-w-full rounded-full" />
-          </div>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardContent className="mx-auto max-w-[68ch] space-y-4 px-5 py-8 sm:px-10">
-          <Skeleton className="h-7 w-1/2" />
-          <Skeleton className="h-4 w-full" />
-          <Skeleton className="h-4 w-11/12" />
-          <Skeleton className="h-4 w-4/5" />
-          <Skeleton className="h-28 w-full rounded-[12px]" />
-          <Skeleton className="h-4 w-full" />
-          <Skeleton className="h-4 w-5/6" />
-        </CardContent>
-      </Card>
+      <div className="space-y-4">
+        <div className="flex gap-2">
+          <Skeleton className="h-5 w-24 rounded-full" />
+          <Skeleton className="h-5 w-28 rounded-full" />
+        </div>
+        <Skeleton className="h-9 w-2/3" />
+        <Skeleton className="h-4 w-48" />
+        <div className="border-t border-border pt-4">
+          <Skeleton className="h-9 w-72 max-w-full rounded-full" />
+        </div>
+      </div>
+      <div className="max-w-[68ch] space-y-4 py-4 sm:py-8">
+        <Skeleton className="h-7 w-1/2" />
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-11/12" />
+        <Skeleton className="h-4 w-4/5" />
+        <Skeleton className="h-28 w-full rounded-[12px]" />
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-5/6" />
+      </div>
     </div>
   );
 }

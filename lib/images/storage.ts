@@ -10,6 +10,7 @@ import {
   getCachedImageBlob,
   setCachedImageBlob,
 } from "@/lib/cache/image-cache";
+import { isNetworkUnreachable } from "@/lib/offline/connection";
 import { createClient } from "@/lib/supabase/client";
 
 export interface UploadedStudyImage {
@@ -407,6 +408,9 @@ export async function uploadStudyImage(
   }
 }
 
+/** Images the server says no longer exist, so there is nothing to download. */
+const missingImages = new Set<string>();
+
 async function getSessionSignedDownloadUrl(
   userId: string,
   imageId: string,
@@ -442,6 +446,7 @@ async function getSessionSignedDownloadUrl(
   );
 
   if (!response.ok) {
+    if (response.status === 404) missingImages.add(key);
     return null;
   }
 
@@ -504,6 +509,8 @@ export async function resolveStudyImageUrl(
       return resolved;
     }
 
+    if (isNetworkUnreachable()) return null;
+
     let signed = await getSessionSignedDownloadUrl(userId, imageId, false);
     if (!signed) return null;
 
@@ -552,4 +559,17 @@ export async function evictLocalStudyImage(
 ): Promise<void> {
   revokeStudyImageObjectUrl(userId, imageId);
   await deleteCachedImageBlob(userId, imageId);
+}
+
+/**
+ * Saves an image on this device for offline use. False when it could not be
+ * saved but may be later; an image that no longer exists counts as done.
+ */
+export async function downloadStudyImage(
+  userId: string,
+  imageId: string
+): Promise<boolean> {
+  if (await getCachedImageBlob(userId, imageId)) return true;
+  if ((await resolveStudyImageUrl(userId, imageId)) !== null) return true;
+  return missingImages.has(makeUrlKey(userId, imageId));
 }

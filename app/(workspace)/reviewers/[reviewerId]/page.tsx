@@ -291,6 +291,27 @@ export default function ReviewerDetailPage() {
     };
   }, [source, fetchContent]);
 
+  // The saved copy also opens when the connection is only slow, with no
+  // "online" event to follow, so look again until the latest one arrives.
+  React.useEffect(() => {
+    if (source !== "offline-cache") return;
+    let cancelled = false;
+    const interval = window.setInterval(() => {
+      if (!navigator.onLine || document.visibilityState !== "visible") return;
+      void loadReviewerContent(userId, params.reviewerId, expectedUpdatedAt, false)
+        .then((res) => {
+          if (cancelled || res.source === "offline-cache") return;
+          setReviewer(res.reviewer);
+          setSource(res.source);
+        })
+        .catch(() => {});
+    }, 30_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [source, userId, params.reviewerId, expectedUpdatedAt]);
+
   const handleConfirmRepair = React.useCallback(
     async (repaired: {
       content: string;
@@ -746,7 +767,7 @@ export default function ReviewerDetailPage() {
       ref={articleRef}
       onPointerDown={() => clearSelectionDismissed(snippetDismissGuardRef.current)}
       onMouseUp={handleReaderSelection}
-      className="relative mx-auto max-w-[68ch]"
+      className="relative max-w-[68ch]"
     >
       {/* Floating Contextual Study Selection Pill (Memorize, Flashcard, Cloze) */}
       {snippetPresence.mounted && renderedSnippet ? (

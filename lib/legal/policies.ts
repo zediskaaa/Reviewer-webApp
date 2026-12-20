@@ -577,7 +577,7 @@ export const PRIVACY_DOCUMENT: LegalDocument = {
             },
             {
               lead: "IndexedDB offline cache:",
-              text: "Temporarily caches your workspace catalog (default 15-minute refresh TTL), up to 50 reviewers, up to 50 topic question banks, and up to 60 image blobs (16 MB cap, 7-day TTL) locally in your browser or installed app. Signing out automatically clears the IndexedDB content and image caches, and you can also clear cached data or reset local study progress anytime from Settings.",
+              text: "Temporarily caches your workspace catalog (default 15-minute refresh TTL), up to 200 reviewers, up to 300 topic question banks, and up to 200 image blobs (24 MB cap, 7-day TTL while online) locally in your browser or installed app. Signing out automatically clears the IndexedDB content and image caches, and you can also clear cached data or reset local study progress anytime from Settings.",
             },
             {
               lead: "Static-asset Service Worker cache (PWA):",

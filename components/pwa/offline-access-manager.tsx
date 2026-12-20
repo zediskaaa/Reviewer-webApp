@@ -25,24 +25,21 @@ export function OfflineAccessManager() {
   React.useEffect(() => {
     if (!catalog || source === "offline-cache") return;
 
-    let cancelled = false;
     let timer: number | null = null;
 
     const schedule = () => {
       if (timer !== null) window.clearTimeout(timer);
       timer = window.setTimeout(() => {
         timer = null;
-        if (cancelled || !navigator.onLine) return;
-        void prepareOfflineAccess(userId, catalog, {
-          isCancelled: () => cancelled,
-        }).catch(() => {});
+        if (!navigator.onLine) return;
+        // Keeps going when the user moves to another page; only signing out stops it.
+        void prepareOfflineAccess(userId, catalog).catch(() => {});
       }, START_DELAY_MS);
     };
 
     schedule();
     window.addEventListener("online", schedule);
     return () => {
-      cancelled = true;
       if (timer !== null) window.clearTimeout(timer);
       window.removeEventListener("online", schedule);
     };

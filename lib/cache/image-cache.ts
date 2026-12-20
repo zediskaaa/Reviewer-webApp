@@ -1,3 +1,5 @@
+import { isOffline } from "@/lib/offline/connection";
+
 const IMAGE_CACHE_DB_NAME = "reviewer_webapp_images_v1";
 const IMAGE_CACHE_DB_VERSION = 1;
 
@@ -6,8 +8,9 @@ const STORES = {
   blobs: "blobs",
 } as const;
 
-export const MAX_CACHED_IMAGES = 60;
-export const MAX_CACHED_IMAGE_BYTES = 16 * 1024 * 1024; // 16 MB local LRU cap
+// Room for a full account (20 MB of images), so downloads are never evicted.
+export const MAX_CACHED_IMAGES = 200;
+export const MAX_CACHED_IMAGE_BYTES = 24 * 1024 * 1024; // 24 MB local LRU cap
 export const IMAGE_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
 export interface CachedImageRecord {
@@ -38,7 +41,8 @@ function makeKey(userId: string, imageId: string): string {
 }
 
 function isRecordExpired(record: CachedImageRecord, now = Date.now()): boolean {
-  return now - record.cachedAt > IMAGE_CACHE_TTL_MS;
+  // Offline there is nothing to replace it with, so an old copy still counts.
+  return !isOffline() && now - record.cachedAt > IMAGE_CACHE_TTL_MS;
 }
 
 function openImageDb(): Promise<IDBDatabase> {

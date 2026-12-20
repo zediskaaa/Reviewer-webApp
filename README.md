@@ -41,7 +41,7 @@
   - Admin authorization is strictly derived from server-managed `auth.users.raw_app_meta_data->>'role' = 'admin'`.
   - Admin accounts operate exclusively in `/admin` (no personal study workspace). Administrators can inspect aggregate account counts, search accounts by email, suspend/reactivate accounts, and delete accounts (automatically deleting all user R2 objects under `users/{userId}/` plus cascading PostgreSQL rows). Administrators **cannot browse, view, or download** users' private study materials or files.
 - **Free-Plan-Optimized Client Storage**:
-  - **User-scoped IndexedDB** caches catalog snapshots, reviewer documents, topic question banks (`reviewer_webapp_cache_v2`), and compressed image blobs keyed by stable `assetId` with a 7-day TTL and 16 MB bounded LRU cap (`reviewer_webapp_images_v1`), automatically wiped on logout or account switch.
+  - **User-scoped IndexedDB** caches catalog snapshots, reviewer documents, topic question banks (`reviewer_webapp_cache_v2`), and compressed image blobs keyed by stable `assetId` with a 7-day TTL (kept longer while offline) and 24 MB bounded LRU cap (`reviewer_webapp_images_v1`), automatically wiped on logout or account switch.
   - **User-namespaced LocalStorage** (`reviewer_app:v2:u:<userId>:*`) stores bookmarks, deduplicated mistakes, SM-2 flashcard progress, Memorize progress & custom items, sound/scroll/quiz preferences, recent items, active session recovery, and bounded quiz history — with validated JSON backup export/import.
 
 ---

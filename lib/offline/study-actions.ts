@@ -1,5 +1,6 @@
 import * as server from "@/features/study/actions";
 import type { ActionResult } from "@/features/study/actions";
+import { isOffline } from "@/lib/offline/connection";
 import { OFFLINE_EDIT_MESSAGE } from "@/lib/ui/errors";
 
 /**
@@ -8,10 +9,6 @@ import { OFFLINE_EDIT_MESSAGE } from "@/lib/ui/errors";
  * These wrappers refuse such actions while offline with a clear message,
  * instead of letting the request fail midway.
  */
-
-export function isOffline(): boolean {
-  return typeof navigator !== "undefined" && navigator.onLine === false;
-}
 
 function onlineOnly<A extends unknown[], R>(
   action: (...args: A) => Promise<ActionResult<R>>

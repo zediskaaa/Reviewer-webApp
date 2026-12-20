@@ -17,21 +17,29 @@ interface ServiceWorkerInternals {
   pageCacheKey: (url: URL) => string;
   stampResponse: (response: Response) => Response;
   handleNavigationSafely: (event: unknown) => Promise<Response>;
+  savePageWithAssets: (
+    url: URL,
+    response: Response,
+    generation: number
+  ) => Promise<Set<string> | null>;
 }
 
 /** Loads public/sw.js in a sandbox so its helpers can be checked directly. */
-function loadServiceWorker(): ServiceWorkerInternals {
+function loadServiceWorker(
+  caches: Record<string, unknown> = {
+    open: () => Promise.reject(new Error("storage unavailable")),
+    match: () => Promise.resolve(undefined),
+  },
+  fetch: () => Promise<unknown> = () => Promise.reject(new Error("no network in tests"))
+): ServiceWorkerInternals {
   const source = readFileSync(join(process.cwd(), "public/sw.js"), "utf8");
   const context = vm.createContext({
     self: {
       addEventListener: () => {},
       location: { origin: "https://folionz.test" },
     },
-    caches: {
-      open: () => Promise.reject(new Error("storage unavailable")),
-      match: () => Promise.resolve(undefined),
-    },
-    fetch: () => Promise.reject(new Error("no network in tests")),
+    caches,
+    fetch,
     Headers,
     Response,
     URL,
@@ -181,5 +189,31 @@ describe("Offline access", () => {
     const response = await sw.handleNavigationSafely(event);
     expect(response.status).toBe(200);
     expect(await response.text()).toContain("You are offline");
+  });
+
+  it("saves a page only when its bundles were saved too", async () => {
+    const stored: string[] = [];
+    const cache = {
+      match: async () => undefined,
+      keys: async () => [],
+      put: async (key: string) => void stored.push(key),
+    };
+    const page = () =>
+      new Response('<script src="/_next/static/chunks/a.js"></script>', {
+        headers: { "Content-Type": "text/html" },
+      });
+    const url = new URL("https://folionz.test/quiz");
+
+    const broken = loadServiceWorker({ open: async () => cache });
+    expect(await broken.savePageWithAssets(url, page(), 0)).toBeNull();
+    expect(stored).toEqual([]);
+
+    const working = loadServiceWorker({ open: async () => cache }, async () => {
+      const response = new Response("code");
+      Object.defineProperty(response, "type", { value: "basic" });
+      return response;
+    });
+    expect(await working.savePageWithAssets(url, page(), 0)).not.toBeNull();
+    expect(stored).toEqual(["/_next/static/chunks/a.js", "https://folionz.test/quiz"]);
   });
 });

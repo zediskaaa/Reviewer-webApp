@@ -22,8 +22,8 @@ export const DEFAULT_CACHE_TTL_MS = Number(
   process.env.NEXT_PUBLIC_CACHE_TTL_MS ?? 900_000
 );
 
-export const MAX_CACHED_REVIEWERS = 50;
-// Offline study keeps every topic's questions on the device.
+// Offline study keeps the reviewers and every topic's questions on the device.
+export const MAX_CACHED_REVIEWERS = 200;
 export const MAX_CACHED_TOPIC_BANKS = 300;
 
 export interface CachedReviewerRecord {
@@ -245,8 +245,12 @@ export async function setCachedReviewer(
   await withStore(STORES.reviewers, "readwrite", (store) => store.put(record));
 
   // Enforce bounded reviewer cache size per user (evict oldest)
-  const userReviewers = await getUserCachedReviewers(userId);
-  if (userReviewers.length > MAX_CACHED_REVIEWERS) {
+  // Counting first avoids reading every saved reviewer on each save.
+  const count = await withStore<number>(STORES.reviewers, "readonly", (store) =>
+    store.index("by_user").count(userId)
+  );
+  if ((count ?? 0) > MAX_CACHED_REVIEWERS) {
+    const userReviewers = await getUserCachedReviewers(userId);
     const toEvict = [...userReviewers]
       .sort((a, b) => a.cachedAt - b.cachedAt)
       .slice(0, userReviewers.length - MAX_CACHED_REVIEWERS);
@@ -322,8 +326,11 @@ export async function setCachedTopicQuestions(
     store.put(record)
   );
 
-  const userBanks = await getAllCachedQuestionBanks(userId);
-  if (userBanks.length > MAX_CACHED_TOPIC_BANKS) {
+  const count = await withStore<number>(STORES.questionBanks, "readonly", (store) =>
+    store.index("by_user").count(userId)
+  );
+  if ((count ?? 0) > MAX_CACHED_TOPIC_BANKS) {
+    const userBanks = await getAllCachedQuestionBanks(userId);
     const toEvict = [...userBanks]
       .sort((a, b) => a.cachedAt - b.cachedAt)
       .slice(0, userBanks.length - MAX_CACHED_TOPIC_BANKS);

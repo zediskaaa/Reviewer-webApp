@@ -4,6 +4,7 @@ import * as React from "react";
 import { loadCatalog, type CatalogLoadResult } from "@/lib/cache/repository";
 import { clearAllContentCache } from "@/lib/cache/indexed-db";
 import { revokeAllStudyImageObjectUrls } from "@/lib/images/storage";
+import { stopOfflinePreparation } from "@/lib/offline/prepare-offline";
 import { clearServiceWorkerCaches } from "@/components/pwa/pwa-runtime";
 import { useAuthSessionPersistence } from "@/hooks/use-auth-session-persistence";
 import { getSoundPreferences, STUDY_STORE_EVENT } from "@/lib/storage/local-store";
@@ -14,6 +15,8 @@ import type { CatalogSnapshot } from "@/types/database";
 
 /** Wait after "online" before refreshing, so the connection can settle. */
 const ONLINE_REFRESH_DELAY_MS = 1500;
+/** How often to look for a working connection while showing a saved copy. */
+const RECONNECT_CHECK_MS = 30_000;
 
 export interface HeaderActionConfig {
   label: string;
@@ -168,6 +171,7 @@ export function WorkspaceProvider({
 
   const signOutClientCleanup = React.useCallback(async () => {
     soundEngine.stopAll();
+    stopOfflinePreparation();
     revokeAllStudyImageObjectUrls();
     await Promise.allSettled([
       clearAllContentCache(),
@@ -307,6 +311,28 @@ export function WorkspaceProvider({
       window.removeEventListener("online", handleOnline);
     };
   }, [refreshCatalog]);
+
+  // Wi-Fi without internet gives no "online" event when it starts working, so a
+  // saved copy shown while supposedly online is checked again now and then.
+  React.useEffect(() => {
+    if (source !== "offline-cache") return;
+    let cancelled = false;
+    const timer = window.setInterval(() => {
+      if (!navigator.onLine || document.visibilityState !== "visible") return;
+      void loadCatalog(userId)
+        .then((result) => {
+          // Still unreachable: keep the current copy so open pages don't reload.
+          if (cancelled || result.source === "offline-cache") return;
+          setCatalog(result.snapshot);
+          setSource(result.source);
+        })
+        .catch(() => {});
+    }, RECONNECT_CHECK_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [source, userId]);
 
   const catalogValue = React.useMemo<CatalogContextValue>(
     () => ({

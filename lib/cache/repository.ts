@@ -13,6 +13,7 @@ import {
   touchCachedCatalogTimestamp,
   type CachedReviewerRecord,
 } from "@/lib/cache/indexed-db";
+import { fromNetwork, isNetworkUnreachable } from "@/lib/offline/connection";
 import { parseQuestionRow, parseStudyItemRow } from "@/lib/validation/schemas";
 import { sanitizeRichTextDoc } from "@/lib/rich-text/schema";
 import { getSubjectColors } from "@/lib/storage/local-store";
@@ -62,8 +63,22 @@ const inFlightSelectionIndexes = new Map<
   Promise<{ entries: QuestionSelectionIndexEntry[]; offlineFallback: boolean }>
 >();
 
-async function fetchCatalogVersionFromNetwork(): Promise<CatalogVersionInfo | null> {
+/**
+ * The Supabase client, once the session is confirmed. Without a session it
+ * would silently read as a signed-out visitor and get empty lists, which would
+ * then replace the copy saved for offline use.
+ */
+async function signedInClient(): Promise<ReturnType<typeof createClient>> {
   const supabase = createClient();
+  const { data, error } = await supabase.auth.getSession();
+  if (!data.session) {
+    throw new Error(error?.message || "Your session has expired.");
+  }
+  return supabase;
+}
+
+async function fetchCatalogVersionFromNetwork(): Promise<CatalogVersionInfo | null> {
+  const supabase = await signedInClient();
   const { data, error } = await supabase.rpc("get_my_catalog_version");
   if (error || !Array.isArray(data) || data.length === 0) return null;
   return data[0] as CatalogVersionInfo;
@@ -188,7 +203,7 @@ async function fetchFullCatalogFromNetwork(
   userId: string,
   knownVersion?: CatalogVersionInfo | null
 ): Promise<CatalogSnapshot> {
-  const supabase = createClient();
+  const supabase = await signedInClient();
 
   // Select compact user-owned metadata only — NEVER reviewer `content` or question payloads
   const [subjects, topicsRes, reviewersRes, statsRes, versionInfo] =
@@ -212,6 +227,11 @@ async function fetchFullCatalogFromNetwork(
 
   if (topicsRes.error) throw new Error(topicsRes.error.message);
   if (reviewersRes.error) throw new Error(reviewersRes.error.message);
+  // Saving a catalog without its counts would show 0 questions everywhere, so a
+  // dropped connection must fail the load and keep the previous copy instead.
+  if (statsRes.error && statsRes.error.code !== "PGRST202") {
+    throw new Error(statsRes.error.message);
+  }
 
   const topics = topicsRes.data ?? [];
   const rawReviewers = (reviewersRes.data ?? []) as Array<{
@@ -301,7 +321,7 @@ export async function loadCatalog(
       return { snapshot: cached, source: "cache" };
     }
 
-    try {
+    const fetchLatest = async (): Promise<CatalogLoadResult> => {
       if (cached && hasCoverFields) {
         const versionInfo = await fetchCatalogVersionFromNetwork();
         if (versionInfo && versionInfo.catalog_version === cached.version) {
@@ -317,6 +337,13 @@ export async function loadCatalog(
 
       const fresh = await fetchFullCatalogFromNetwork(userId);
       return { snapshot: fresh, source: "network" };
+    };
+
+    try {
+      return await fromNetwork(fetchLatest, {
+        saved: cached ? "all" : "none",
+        force: options?.forceRefresh,
+      });
     } catch (err) {
       if (cached) {
         return { snapshot: cached, source: "offline-cache" };
@@ -358,15 +385,20 @@ export async function loadReviewerContent(
     }
 
     try {
-      const supabase = createClient();
-      const { data, error } = await supabase
-        .from("reviewers")
-        .select(
-          "id, topic_id, title, content, content_json, tags, created_at, updated_at"
-        )
-        .eq("id", reviewerId)
-        .eq("user_id", userId)
-        .maybeSingle();
+      const { data, error } = await fromNetwork(
+        async () => {
+          const supabase = await signedInClient();
+          return supabase
+            .from("reviewers")
+            .select(
+              "id, topic_id, title, content, content_json, tags, created_at, updated_at"
+            )
+            .eq("id", reviewerId)
+            .eq("user_id", userId)
+            .maybeSingle();
+        },
+        { saved: cached ? "all" : "none", force: forceRefresh }
+      );
 
       if (error) throw new Error(error.message);
       if (!data) return { reviewer: null, source: "network" };
@@ -404,6 +436,18 @@ export async function loadReviewerContent(
 
   inFlightReviewers.set(key, promise);
   return promise;
+}
+
+/** Supabase returns at most this many rows per request. */
+const QUESTION_PAGE_SIZE = 1000;
+
+function savedShare(
+  topicIds: string[],
+  banks: Array<{ topicId: string; cached: unknown }>
+): "all" | "some" | "none" {
+  const wanted = new Set(topicIds);
+  const saved = banks.filter((b) => b.cached && wanted.has(b.topicId)).length;
+  return saved === wanted.size ? "all" : saved > 0 ? "some" : "none";
 }
 
 /**
@@ -470,20 +514,28 @@ export async function loadStudyItemsForTopics(
 
     if (!batchPromise) {
       batchPromise = (async () => {
-        const supabase = createClient();
-        const { data, error } = await supabase
-          .from("questions")
-          .select(QUESTION_SELECT_COLUMNS)
-          .eq("user_id", userId)
-          .in("topic_id", missingOrStale)
-          .order("created_at", { ascending: true });
-
-        if (error) throw new Error(error.message);
-
+        const supabase = await signedInClient();
         const parsed: StudyItemRecord[] = [];
-        for (const row of (data ?? []) as RawQuestionRow[]) {
-          const valid = parseStudyItemRow(row);
-          if (valid) parsed.push(valid);
+        // Page by page: a single request silently stops at the row limit and
+        // would save a topic with some of its questions missing.
+        for (let offset = 0; ; offset += QUESTION_PAGE_SIZE) {
+          const { data, error } = await supabase
+            .from("questions")
+            .select(QUESTION_SELECT_COLUMNS)
+            .eq("user_id", userId)
+            .in("topic_id", missingOrStale)
+            .order("created_at", { ascending: true })
+            .order("id", { ascending: true })
+            .range(offset, offset + QUESTION_PAGE_SIZE - 1);
+
+          if (error) throw new Error(error.message);
+
+          const rows = (data ?? []) as RawQuestionRow[];
+          for (const row of rows) {
+            const valid = parseStudyItemRow(row);
+            if (valid) parsed.push(valid);
+          }
+          if (rows.length < QUESTION_PAGE_SIZE) break;
         }
         return parsed;
       })().finally(() => {
@@ -494,7 +546,13 @@ export async function loadStudyItemsForTopics(
     }
 
     try {
-      const fetched = await batchPromise;
+      const pending = batchPromise;
+      // It may fail after we stopped waiting, when nobody is listening any more.
+      pending.catch(() => {});
+      const fetched = await fromNetwork(() => pending, {
+        saved: savedShare(missingOrStale, cachedBanks),
+        force: forceRefresh,
+      });
       const byTopic = new Map<string, StudyItemRecord[]>();
       for (const topicId of missingOrStale) {
         byTopic.set(topicId, []);
@@ -605,7 +663,7 @@ export async function loadQuestionSelectionIndex(
 
     if (!batchPromise) {
       batchPromise = (async () => {
-        const supabase = createClient();
+        const supabase = await signedInClient();
         const quizTypes = [...QUESTION_TYPES];
         const PAGE_SIZE = 1000;
         const rows: QuestionSelectionIndexEntry[] = [];
@@ -619,6 +677,7 @@ export async function loadQuestionSelectionIndex(
             .in("topic_id", missingTopicIds)
             .in("type", quizTypes)
             .order("created_at", { ascending: true })
+            .order("id", { ascending: true })
             .range(offset, offset + PAGE_SIZE - 1);
 
           if (error) throw new Error(error.message);
@@ -653,7 +712,12 @@ export async function loadQuestionSelectionIndex(
     }
 
     try {
-      const { entries: fetched } = await batchPromise;
+      const pending = batchPromise;
+      // It may fail after we stopped waiting, when nobody is listening any more.
+      pending.catch(() => {});
+      const { entries: fetched } = await fromNetwork(() => pending, {
+        saved: savedShare(missingTopicIds, cachedBanks),
+      });
       const byTopic = new Map<string, QuestionSelectionIndexEntry[]>();
       for (const tid of missingTopicIds) {
         byTopic.set(tid, []);
@@ -770,12 +834,17 @@ export async function loadQuestionsByIds(
 
   if (missingIds.length > 0) {
     try {
-      const supabase = createClient();
-      const { data, error } = await supabase
-        .from("questions")
-        .select(QUESTION_SELECT_COLUMNS)
-        .eq("user_id", userId)
-        .in("id", missingIds);
+      const { data, error } = await fromNetwork(
+        async () => {
+          const supabase = await signedInClient();
+          return supabase
+            .from("questions")
+            .select(QUESTION_SELECT_COLUMNS)
+            .eq("user_id", userId)
+            .in("id", missingIds);
+        },
+        { saved: cachedMap.size > 0 ? "some" : "none" }
+      );
 
       if (error) throw new Error(error.message);
 
@@ -906,12 +975,19 @@ export async function searchStudyContent(
     }
   }
 
+  if (isNetworkUnreachable()) return results.slice(0, 16);
+
   try {
-    const supabase = createClient();
-    const { data } = await supabase.rpc("search_my_catalog", {
-      search_query: normalized,
-      result_limit: 16,
-    });
+    const { data } = await fromNetwork(
+      async () => {
+        const supabase = await signedInClient();
+        return supabase.rpc("search_my_catalog", {
+          search_query: normalized,
+          result_limit: 16,
+        });
+      },
+      { saved: "some" }
+    );
     if (Array.isArray(data)) {
       for (const row of data as CatalogSearchResult[]) {
         pushUnique(row);
