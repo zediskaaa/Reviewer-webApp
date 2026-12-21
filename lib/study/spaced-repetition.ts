@@ -190,7 +190,12 @@ export type ReviewCardUnit =
       tags: string[];
       kind: "quiz";
       /** Set when this card covers one pair of a matching question. */
-      matchingPair?: { prompt: string; answer: string };
+      matchingPair?: {
+        promptId: string;
+        optionId: string;
+        prompt: string;
+        answer: string;
+      };
       item: QuestionRecord;
     }
   | {
@@ -316,7 +321,12 @@ export function expandStudyItemsToReviewCards(
               topicId: item.topic_id,
               tags,
               kind: "quiz",
-              matchingPair: { prompt: prompt.text, answer: option.text },
+              matchingPair: {
+                promptId: prompt.id,
+                optionId: option.id,
+                prompt: prompt.text,
+                answer: option.text,
+              },
               item,
             },
           ];
@@ -340,4 +350,154 @@ export function expandStudyItemsToReviewCards(
   }
 
   return units;
+}
+
+export interface ReviewCardChoices {
+  choices: ReadonlyArray<{ id: string; text: string }>;
+  correctChoiceId: string;
+}
+
+/** Wrong choices offered next to the right one, at most. */
+const MAX_DISTRACTORS = 3;
+
+function normalizeChoiceText(text: string): string {
+  return text.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+/** FNV-1a, so a card shows the same choices in the same order every time. */
+function stableHash(text: string): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
+/**
+ * What the learner recalls on this card, shown as the correct choice; null when
+ * the card has no short answer. Reverse swaps sides where a card has two.
+ */
+function getRecallText(unit: ReviewCardUnit, reverse: boolean): string | null {
+  switch (unit.kind) {
+    case "basic":
+      return unit.reversedVariant !== reverse
+        ? unit.item.question
+        : unit.item.answer.backText;
+    case "cloze": {
+      const group = unit.item.answer.groups.find(
+        (g) => g.group === unit.clozeGroup
+      );
+      return group ? group.answers.join(", ") : null;
+    }
+    case "occlusion": {
+      if (!unit.targetMaskId) return null;
+      const mask = unit.item.answer.masks.find((m) => m.id === unit.targetMaskId);
+      return mask?.answer || mask?.label || null;
+    }
+    case "quiz": {
+      if (unit.matchingPair) {
+        return reverse ? unit.matchingPair.prompt : unit.matchingPair.answer;
+      }
+      if (reverse) return unit.item.question;
+      if (unit.item.type === "identification") {
+        return unit.item.answer.acceptedAnswers[0] ?? null;
+      }
+      if (unit.item.type === "enumeration") {
+        const { items, ordered } = unit.item.answer;
+        return items
+          .map((item, idx) =>
+            ordered ? `${idx + 1}. ${item.accepted[0] ?? ""}` : item.accepted[0] ?? ""
+          )
+          .join(ordered ? "; " : ", ");
+      }
+      return null;
+    }
+  }
+}
+
+/** Cards whose answers can stand in as wrong choices for one another. */
+function getChoiceFamily(unit: ReviewCardUnit, reverse: boolean): string {
+  if (unit.kind === "basic") {
+    // Fronts compete with fronts and backs with backs
+    return unit.reversedVariant !== reverse ? "basic:front" : "basic:back";
+  }
+  if (unit.kind === "quiz" && unit.matchingPair) return "quiz:matching-pair";
+  return `${unit.kind}:${unit.item.type}`;
+}
+
+/**
+ * The choices a card offers in Multiple choice mode, or null when it has none.
+ * - Multiple choice questions use their own choices; True/False questions offer True and False.
+ * - A matching pair picks from its question's options, or prompts when reversed.
+ * - Every other card mixes its answer with answers of other cards of the same
+ *   kind in `deck`, so it needs at least one other card to compare against.
+ */
+export function getReviewCardChoices(
+  unit: ReviewCardUnit,
+  reverse: boolean,
+  deck: readonly ReviewCardUnit[] = []
+): ReviewCardChoices | null {
+  if (unit.kind === "quiz" && !reverse) {
+    const item = unit.item;
+    const pair = unit.matchingPair;
+    if (pair && item.type === "matching") {
+      if (item.choices.options.length < 2) return null;
+      return { choices: item.choices.options, correctChoiceId: pair.optionId };
+    }
+    if (item.type === "multiple_choice") {
+      return { choices: item.choices, correctChoiceId: item.answer.correctChoiceId };
+    }
+    if (item.type === "true_or_false" || item.type === "modified_true_or_false") {
+      const isTrue =
+        item.type === "true_or_false" ? item.answer.correct : item.answer.isTrue;
+      return {
+        choices: [
+          { id: "true", text: "True" },
+          { id: "false", text: "False" },
+        ],
+        correctChoiceId: isTrue ? "true" : "false",
+      };
+    }
+  }
+  if (unit.kind === "quiz" && reverse && unit.matchingPair && unit.item.type === "matching") {
+    if (unit.item.choices.prompts.length < 2) return null;
+    return {
+      choices: unit.item.choices.prompts,
+      correctChoiceId: unit.matchingPair.promptId,
+    };
+  }
+
+  const correct = getRecallText(unit, reverse)?.trim();
+  if (!correct) return null;
+  const correctKey = normalizeChoiceText(correct);
+  const family = getChoiceFamily(unit, reverse);
+  const seed = `${unit.cardKey}:${reverse ? "r" : "f"}`;
+
+  const candidates = new Map<string, string>();
+  for (const other of deck) {
+    // Other masks of one image and other clozes of one note make good wrong
+    // choices; a basic card's other side does not.
+    if (other.cardKey === unit.cardKey) continue;
+    if (unit.kind === "basic" && other.sourceId === unit.sourceId) continue;
+    if (getChoiceFamily(other, reverse) !== family) continue;
+    const text = getRecallText(other, reverse)?.trim();
+    if (!text) continue;
+    const key = normalizeChoiceText(text);
+    if (key !== correctKey && !candidates.has(key)) candidates.set(key, text);
+  }
+  if (candidates.size === 0) return null;
+
+  const rank = (key: string) => stableHash(`${seed}:${key}`);
+  const distractors = [...candidates.keys()]
+    .sort((x, y) => rank(x) - rank(y))
+    .slice(0, MAX_DISTRACTORS);
+  const keys = [correctKey, ...distractors].sort((x, y) => rank(x) - rank(y));
+  return {
+    choices: keys.map((key) => ({
+      id: key,
+      text: key === correctKey ? correct : candidates.get(key)!,
+    })),
+    correctChoiceId: correctKey,
+  };
 }

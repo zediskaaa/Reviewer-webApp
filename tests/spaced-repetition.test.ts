@@ -4,6 +4,7 @@ import {
   MIN_EASE_FACTOR,
   expandStudyItemsToReviewCards,
   formatIntervalLabel,
+  getReviewCardChoices,
   isSrsCardDifficult,
   isSrsCardDue,
   isSrsCardNew,
@@ -193,13 +194,124 @@ describe("flashcard expansion and quiz-mode isolation", () => {
     expect(
       units.map((u) => [u.cardKey, u.sourceId, u.kind === "quiz" && u.matchingPair])
     ).toEqual([
-      ["match:p:p1", "match", { prompt: "Prevent", answer: "Reduce the chance of an attack." }],
-      ["match:p:p2", "match", { prompt: "Detect", answer: "Identify suspicious activity." }],
+      ["match:p:p1", "match", { promptId: "p1", optionId: "o2", prompt: "Prevent", answer: "Reduce the chance of an attack." }],
+      ["match:p:p2", "match", { promptId: "p2", optionId: "o1", prompt: "Detect", answer: "Identify suspicious activity." }],
     ]);
 
     const unpaired = expandStudyItemsToReviewCards([
       { ...matching, answer: { pairs: {} } },
     ]);
     expect(unpaired.map((u) => u.cardKey)).toEqual(["match"]);
+
+    // Multiple choice mode offers the question's options, or its prompts when reversed
+    const prevent = units[0]!;
+    expect(getReviewCardChoices(prevent, false)).toEqual({
+      choices: [
+        { id: "o1", text: "Identify suspicious activity." },
+        { id: "o2", text: "Reduce the chance of an attack." },
+      ],
+      correctChoiceId: "o2",
+    });
+    expect(getReviewCardChoices(prevent, true)).toEqual({
+      choices: [
+        { id: "p1", text: "Prevent" },
+        { id: "p2", text: "Detect" },
+      ],
+      correctChoiceId: "p1",
+    });
+    expect(getReviewCardChoices(unpaired[0]!, false)).toBeNull();
+  });
+});
+
+describe("Multiple choice for every card", () => {
+  const TOPIC_ID = "11111111-1111-4111-8111-111111111111";
+  const USER_ID = "22222222-2222-4222-8222-222222222222";
+  const IMG_ID = "33333333-3333-4333-8333-333333333333";
+  const base = {
+    user_id: USER_ID,
+    topic_id: TOPIC_ID,
+    explanation: null,
+    created_at: "2026-01-01T00:00:00Z",
+    updated_at: "2026-01-01T00:00:00Z",
+  };
+  const basic = (id: string, front: string, back: string): StudyItemRecord => ({
+    ...base,
+    id,
+    type: "flashcard_basic",
+    question: front,
+    choices: { reversible: false },
+    answer: { backText: back, backJson: null },
+  });
+  const deck = expandStudyItemsToReviewCards([
+    basic("b1", "Port of HTTPS", "443"),
+    basic("b2", "Port of SSH", "22"),
+    basic("b3", "Port of DNS", "53"),
+    basic("b4", "Port of SMTP", "25"),
+    basic("b5", "Port of HTTP", "80"),
+    basic("b6", "Port of Telnet", "22"),
+    {
+      ...base,
+      id: "tf",
+      type: "true_or_false",
+      question: "TLS encrypts traffic.",
+      choices: null,
+      answer: { correct: true },
+    },
+    {
+      ...base,
+      id: "id1",
+      type: "identification",
+      question: "Protocol that resolves names",
+      choices: null,
+      answer: { acceptedAnswers: ["DNS"] },
+    },
+    {
+      ...base,
+      id: "occ",
+      type: "flashcard_occlusion",
+      question: "Heart chambers",
+      choices: null,
+      answer: {
+        imageId: IMG_ID,
+        mode: "hide_all_guess_one",
+        masks: [
+          { id: "m1", x: 0.1, y: 0.1, width: 0.2, height: 0.2, answer: "LA" },
+          { id: "m2", x: 0.5, y: 0.5, width: 0.2, height: 0.2, answer: "RV" },
+        ],
+      },
+    },
+  ]);
+  const unit = (cardKey: string) => deck.find((u) => u.cardKey === cardKey)!;
+  const texts = (choices: ReturnType<typeof getReviewCardChoices>) =>
+    choices?.choices.map((c) => c.text) ?? [];
+
+  it("mixes a card's answer with distinct answers of cards of the same kind", () => {
+    const choices = getReviewCardChoices(unit("b1"), false, deck)!;
+    expect(choices.choices).toHaveLength(4);
+    expect(new Set(texts(choices)).size).toBe(4);
+    expect(texts(choices)).toContain("443");
+    expect(choices.choices.find((c) => c.id === choices.correctChoiceId)?.text).toBe("443");
+    expect(texts(choices).every((t) => /^\d+$/.test(t))).toBe(true);
+    // Same card, same choices in the same order
+    expect(getReviewCardChoices(unit("b1"), false, deck)).toEqual(choices);
+  });
+
+  it("uses the other side of basic cards when reversed", () => {
+    const choices = getReviewCardChoices(unit("b1"), true, deck)!;
+    expect(texts(choices)).toContain("Port of HTTPS");
+    expect(texts(choices).every((t) => t.startsWith("Port of"))).toBe(true);
+  });
+
+  it("offers True and False, other masks of an image, and nothing without other cards", () => {
+    expect(getReviewCardChoices(unit("tf"), false, deck)).toEqual({
+      choices: [
+        { id: "true", text: "True" },
+        { id: "false", text: "False" },
+      ],
+      correctChoiceId: "true",
+    });
+    expect(texts(getReviewCardChoices(unit("occ:m:m1"), false, deck)).sort()).toEqual(["LA", "RV"]);
+    // The only identification question has no other answers to compare with
+    expect(getReviewCardChoices(unit("id1"), false, deck)).toBeNull();
   });
 });
