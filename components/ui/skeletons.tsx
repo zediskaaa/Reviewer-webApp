@@ -179,14 +179,14 @@ export function FlashcardStageSkeleton() {
   return (
     <Card role="status" aria-label="Loading flashcards">
       <CardContent className="p-0 sm:p-0">
-        <div className="flex items-center justify-between border-b border-border px-5 py-3.5 sm:px-6">
-          <div className="flex gap-2">
+        <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2 sm:px-6 sm:py-3">
+          <div className="flex flex-wrap items-center gap-1.5">
             <Skeleton className="h-5 w-28 rounded-full" />
-            <Skeleton className="h-5 w-24 rounded-full" />
+            <Skeleton className="h-5 w-12 rounded-full" />
           </div>
-          <Skeleton className="h-9 w-9 rounded-full" />
+          <Skeleton className="h-11 w-11 rounded-full" />
         </div>
-        <div className="flex min-h-[340px] sm:min-h-[380px] flex-col items-center justify-center gap-4 px-6 py-10">
+        <div className="folio-flashcard-body flex flex-col items-center justify-center gap-4 px-6 py-10">
           <Skeleton className="h-7 w-3/4 max-w-lg" />
           <Skeleton className="h-5 w-1/2 max-w-md" />
           <Skeleton className="mt-6 h-8 w-52 rounded-full" />

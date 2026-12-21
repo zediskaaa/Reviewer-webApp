@@ -35,6 +35,10 @@ interface RichTextViewerProps {
   activeClozeGroup?: number;
   onRevealCloze?: () => void;
   interactiveImages?: boolean;
+  /** A consistent, large image frame for flashcard faces and their previews. */
+  imagePresentation?: "note" | "flashcard";
+  /** Center answer faces without changing their saved editor formatting. */
+  contentAlignment?: "center";
   className?: string;
 }
 
@@ -65,6 +69,8 @@ export function RichTextViewer({
   activeClozeGroup,
   onRevealCloze,
   interactiveImages = true,
+  imagePresentation = "note",
+  contentAlignment,
   className,
 }: RichTextViewerProps) {
   const auth = useOptionalWorkspaceAuth();
@@ -279,10 +285,12 @@ export function RichTextViewer({
 
       case "paragraph": {
         const style: React.CSSProperties = {};
-        if (typeof node.attrs?.textAlign === "string") {
+        if (contentAlignment) {
+          style.textAlign = contentAlignment;
+        } else if (typeof node.attrs?.textAlign === "string") {
           style.textAlign = node.attrs.textAlign as React.CSSProperties["textAlign"];
         }
-        if (typeof node.attrs?.indent === "number" && node.attrs.indent > 0) {
+        if (!contentAlignment && typeof node.attrs?.indent === "number" && node.attrs.indent > 0) {
           style.marginLeft = `${node.attrs.indent * 1.75}rem`;
         }
         const children = node.content?.map((c, idx) =>
@@ -310,10 +318,12 @@ export function RichTextViewer({
         const id = seen === 0 ? base : `${base}-${seen + 1}`;
 
         const style: React.CSSProperties = {};
-        if (typeof node.attrs?.textAlign === "string") {
+        if (contentAlignment) {
+          style.textAlign = contentAlignment;
+        } else if (typeof node.attrs?.textAlign === "string") {
           style.textAlign = node.attrs.textAlign as React.CSSProperties["textAlign"];
         }
-        if (typeof node.attrs?.indent === "number" && node.attrs.indent > 0) {
+        if (!contentAlignment && typeof node.attrs?.indent === "number" && node.attrs.indent > 0) {
           style.marginLeft = `${node.attrs.indent * 1.75}rem`;
         }
 
@@ -505,6 +515,7 @@ export function RichTextViewer({
         );
 
       case "studyImage": {
+        const isFlashcardImage = imagePresentation === "flashcard";
         const imageId =
           typeof node.attrs?.imageId === "string" ? node.attrs.imageId : "";
         if (!imageId) return null;
@@ -513,15 +524,16 @@ export function RichTextViewer({
             key={key}
             userId={userId}
             imageId={imageId}
-            widthPercent={Number(node.attrs?.widthPercent ?? 100)}
-            align={(node.attrs?.align as ImageAlignment) || "center"}
-            wrap={node.attrs?.wrap === true}
-            breakBefore={node.attrs?.breakBefore === true}
-            offsetX={Number(node.attrs?.offsetX ?? 0)}
-            offsetY={Number(node.attrs?.offsetY ?? 0)}
+            widthPercent={isFlashcardImage ? 100 : Number(node.attrs?.widthPercent ?? 100)}
+            align={isFlashcardImage ? "center" : (node.attrs?.align as ImageAlignment) || "center"}
+            wrap={!isFlashcardImage && node.attrs?.wrap === true}
+            breakBefore={!isFlashcardImage && node.attrs?.breakBefore === true}
+            offsetX={isFlashcardImage ? 0 : Number(node.attrs?.offsetX ?? 0)}
+            offsetY={isFlashcardImage ? 0 : Number(node.attrs?.offsetY ?? 0)}
             caption={typeof node.attrs?.caption === "string" ? node.attrs.caption : ""}
             alt={typeof node.attrs?.alt === "string" ? node.attrs.alt : ""}
             interactive={interactiveImages}
+            presentation={imagePresentation}
           />
         );
       }
@@ -532,7 +544,7 @@ export function RichTextViewer({
   };
 
   return (
-    <div data-readonly="true" className={cn("reviewer-prose break-words", className)}>
+    <div data-readonly="true" className={cn("reviewer-prose break-words", imagePresentation === "flashcard" && "folio-flashcard-content", contentAlignment === "center" && "text-center", className)}>
       {safeDoc.content.map((node, idx) => renderNode(node, `n-${idx}`, renderCtx))}
     </div>
   );

@@ -23,6 +23,7 @@ interface StudyImageFigureProps {
   caption?: string;
   alt?: string;
   interactive?: boolean;
+  presentation?: "note" | "flashcard";
   className?: string;
 }
 
@@ -38,6 +39,7 @@ export function StudyImageFigure({
   caption,
   alt,
   interactive = true,
+  presentation = "note",
   className,
 }: StudyImageFigureProps) {
   const containerRef = React.useRef<HTMLElement | null>(null);
@@ -105,6 +107,11 @@ export function StudyImageFigure({
   const resolved = fetchState.key === requestKey ? fetchState.resolved : null;
   const error = fetchState.key === requestKey ? fetchState.error : false;
   const loading = inView && fetchState.key !== requestKey;
+  const isFlashcardImage = presentation === "flashcard";
+  const imageClassName = cn(
+    "w-full object-contain mx-auto block",
+    isFlashcardImage ? "folio-flashcard-image" : "h-auto max-h-[540px]"
+  );
 
   useImageExtent(containerRef, `${offsetX}/${offsetY}/${widthPercent}/${wrap}/${caption}`);
   const wrapped = wrap && align !== "center";
@@ -124,15 +131,18 @@ export function StudyImageFigure({
         data-image-align={align}
         data-image-break={wrapped && breakBefore ? "" : undefined}
         className={cn("max-w-full", alignClass, className)}
-        style={{ width: imageFrameWidth(widthPercent, resolved, wrapped), position: "relative", left: `${offsetX * 100}%`, top: offsetY }}
+        style={{ width: isFlashcardImage ? "100%" : imageFrameWidth(widthPercent, resolved, wrapped), position: "relative", left: `${offsetX * 100}%`, top: offsetY, ...(isFlashcardImage ? { marginBlock: 0 } : {}) }}
       >
         {resolved ? (
-          <div className="group relative overflow-hidden rounded-[12px] border border-border bg-surface-subtle">
+          <div className={cn("group relative overflow-hidden rounded-[12px]", !isFlashcardImage && "border border-border bg-surface-subtle")}>
             {interactive ? (
               <>
                 <button
                   type="button"
-                  onClick={() => setLightboxOpen(true)}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setLightboxOpen(true);
+                  }}
                   aria-label={`Zoom image${caption ? `: ${caption}` : alt ? `: ${alt}` : ""}`}
                   className="block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-[12px] cursor-zoom-in"
                 >
@@ -143,7 +153,7 @@ export function StudyImageFigure({
                     width={resolved.width}
                     height={resolved.height}
                     loading="lazy"
-                    className="w-full h-auto max-h-[540px] object-contain mx-auto block"
+                    className={imageClassName}
                   />
                 </button>
                 <span
@@ -162,12 +172,12 @@ export function StudyImageFigure({
                 width={resolved.width}
                 height={resolved.height}
                 loading="lazy"
-                className="w-full h-auto max-h-[540px] object-contain mx-auto block"
+                className={imageClassName}
               />
             )}
           </div>
         ) : error ? (
-          <div className="flex flex-col items-center justify-center gap-2 rounded-[12px] border border-border bg-surface-subtle px-4 py-8 text-center">
+          <div className={cn("flex flex-col items-center justify-center gap-2 rounded-[12px] border border-border bg-surface-subtle px-4 py-8 text-center", isFlashcardImage && "folio-flashcard-image")}>
             <ImageOff
               className="h-5 w-5 text-muted-foreground"
               aria-hidden="true"
@@ -180,7 +190,10 @@ export function StudyImageFigure({
               variant="outline"
               size="sm"
               className="h-8 text-xs"
-              onClick={() => setAttempt((a) => a + 1)}
+              onClick={(event) => {
+                event.stopPropagation();
+                setAttempt((a) => a + 1);
+              }}
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               Retry
@@ -189,7 +202,7 @@ export function StudyImageFigure({
         ) : (
           <div
             aria-label={loading ? "Loading image" : "Preparing image"}
-            className="folio-skeleton h-48 w-full rounded-[12px] border border-border"
+            className={cn("folio-skeleton w-full rounded-[12px] border border-border", isFlashcardImage ? "folio-flashcard-image" : "h-48")}
           />
         )}
 

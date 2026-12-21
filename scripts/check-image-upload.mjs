@@ -1,6 +1,8 @@
 // Mobile-provider upload regression using native Chromium file inputs.
 // Run: node scripts/check-image-upload.mjs [path-to-Chromium]
 import { build } from "vite";
+import postcss from "postcss";
+import tailwind from "@tailwindcss/postcss";
 import sharp from "sharp";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -22,11 +24,11 @@ try {
   build: { write: false, minify: false, lib: { entry: path.resolve("tests/browser/image-upload.tsx"), name: "UploadTest", formats: ["iife"] } } });
   const output = (Array.isArray(result) ? result[0] : result).output;
   writeFileSync(path.join(scratch, "fixture.js"), output.find((item) => item.type === "chunk").code);
-  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8").replace(/@import[^;]+;/g, "");
+  const css = (await postcss([tailwind()]).process(readFileSync(new URL("../app/globals.css", import.meta.url), "utf8"), { from: path.resolve("app/globals.css") })).css;
   const fixture = path.join(scratch, "fixture.html");
-  writeFileSync(fixture, `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style><style>*{box-sizing:border-box}body{font:16px/1.5 Arial;margin:0}[role=dialog]{position:fixed;inset:16px;max-height:calc(100vh - 32px);overflow:auto;background:white;padding:16px;border:1px solid gray;border-radius:16px}input[type=file]{display:none}button{min-height:36px;margin:4px}img{width:48px;height:48px;object-fit:cover}</style><div id="root"></div><script src="fixture.js"></script>`);
+  writeFileSync(fixture, `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style><div id="root"></div><script src="fixture.js"></script>`);
   const png = await sharp({ create: { width: 80, height: 60, channels: 4, background: "#7054e8" } }).png().toBuffer();
-  const files = [path.join(scratch, "25433.png"), path.join(scratch, "25434.png")];
+  const files = [path.join(scratch, "photo_611413196050854831_front_prompt_diagram_with_a_very_long_filename.png"), path.join(scratch, "25434.png")];
   for (const file of files) writeFileSync(file, png);
   child = spawn(browser, ["--headless", "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check", `--user-data-dir=${path.join(scratch, "profile")}`, pathToFileURL(fixture).href], { windowsHide: true, stdio: ["ignore", "ignore", "pipe"] });
   const debuggerUrl = await new Promise((resolve, reject) => {
@@ -54,6 +56,19 @@ try {
   await select('input[type=file][multiple]', files);
   await until("window.imageUploadHarness.clearedFiles===2 && !document.body.textContent.includes('Reading image...')");
   assert.equal(await evaluate("window.imageUploadHarness.fallbackReads"), 2);
+  const checkFit = async (state) => {
+    for (const width of [320, 375, 768, 1280]) {
+      await send('Emulation.setDeviceMetricsOverride', { width, height: 812, deviceScaleFactor: 1, mobile: false });
+      await pause(80);
+      const layout = await evaluate(`(()=>{const d=document.querySelector('[role="dialog"]'),r=d.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,viewport:innerWidth,overflow:d.scrollWidth>d.clientWidth+1,clipped:Array.from(d.querySelectorAll('button,input,[role="tab"],[role="tabpanel"],h2,label')).filter(el=>{const b=el.getBoundingClientRect();return b.width>0&&(b.left<r.left-1||b.right>r.right+1)}).map(el=>el.textContent?.trim()||el.getAttribute('aria-label'))}})()`);
+      assert(layout.left >= 10 && layout.right <= layout.viewport - 10, JSON.stringify({state,width,...layout}));
+      assert.equal(layout.overflow, false, JSON.stringify({state,width,...layout}));
+      assert.deepEqual(layout.clipped, [], JSON.stringify({state,width,...layout}));
+    }
+  };
+  await checkFit('queued');
+  await send('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: false });
+
   await click("Upload & insert 2 images");
   await until("window.imageUploadHarness.selected.length===2");
   assert.equal(await evaluate("window.imageUploadHarness.requests.length"), 2);
@@ -65,6 +80,7 @@ try {
   await until("document.body.textContent.includes('Select again')");
   assert.equal(await evaluate("document.body.textContent.includes('This file is no longer available')"), true);
   assert.equal(await evaluate("document.body.textContent.includes('The requested file could not be read')"), false);
+  await checkFit("reselect");
   await evaluate("window.imageUploadHarness.denySelection=false");
   await click("Select again");
   await select('input[aria-label="Select the unavailable image again"]', [files[0]]);
@@ -80,7 +96,7 @@ try {
   await until("Array.from(document.querySelectorAll('button')).some(b=>b.textContent.trim()==='Retry')");
   await click("Retry");
   await until("window.imageUploadHarness.selected.length===1");
-  console.log(JSON.stringify({ mobileFileReaderFallback: "passed", uploadAfterPickerReset: "passed", actualCanvasCompression: "passed", inaccessibleFileReselection: "passed", retryOwnedFile: "passed", legacyQuotaMigration: "passed" }, null, 2));
+  console.log(JSON.stringify({ responsiveDialog: "passed at 320, 375, 768, 1280px with queued and failed files", mobileFileReaderFallback: "passed", uploadAfterPickerReset: "passed", actualCanvasCompression: "passed", inaccessibleFileReselection: "passed", retryOwnedFile: "passed", legacyQuotaMigration: "passed" }, null, 2));
 } finally {
   socket?.close();
   if (child && child.exitCode === null) { child.kill(); await Promise.race([new Promise((resolve) => child.once("exit", resolve)), pause(2000)]); }

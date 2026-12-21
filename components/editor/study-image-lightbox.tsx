@@ -56,6 +56,7 @@ export function StudyImageLightbox({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
+        onClick={(event) => event.stopPropagation()}
         className="max-w-[94vw] sm:max-w-[90vw] w-fit max-h-[92vh] p-0 overflow-hidden bg-card border-border-strong gap-0"
       >
         <DialogTitle className="sr-only">

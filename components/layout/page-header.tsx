@@ -25,6 +25,8 @@ interface PageHeaderProps {
   /** Compact borderless utility control aligned to the top-right of the heading row on mobile and inline with actions on desktop */
   headerAction?: React.ReactNode;
   actions?: React.ReactNode;
+  /** Visibility/layout of the secondary action row, including its flex gap. */
+  actionsClassName?: string;
   className?: string;
 }
 
@@ -35,6 +37,7 @@ export function PageHeader({
   meta,
   headerAction,
   actions,
+  actionsClassName,
   className,
 }: PageHeaderProps) {
   return (
@@ -98,7 +101,8 @@ export function PageHeader({
         <div
           className={cn(
             "flex flex-col items-stretch gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:shrink-0",
-            !actions && "hidden sm:flex"
+            !actions && "hidden sm:flex",
+            actionsClassName
           )}
         >
           {headerAction ? (

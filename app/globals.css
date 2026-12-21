@@ -2756,6 +2756,41 @@ textarea {
 }
 
 /* Images with text beside them */
+.folio-flashcard-body {
+  --flashcard-body-height: 21.25rem;
+  --flashcard-image-height: 16rem;
+  height: var(--flashcard-body-height);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.folio-flashcard-image {
+  height: auto;
+  max-height: var(--flashcard-image-height, 16rem);
+}
+.folio-flashcard-image:not(img) {
+  height: var(--flashcard-image-height, 16rem);
+}
+.folio-flashcard-stage:has(> .folio-flip-scene),
+.folio-flashcard-body .folio-flip-scene,
+.folio-flashcard-body .folio-flip-inner {
+  height: 100%;
+  min-height: 0;
+}
+.folio-flashcard-body .folio-flip-face {
+  min-height: 0;
+  overflow-y: auto;
+  justify-content: safe center;
+}
+.folio-flashcard-content > p:has(> br:only-child) {
+  display: none;
+}
+@media (min-width: 640px) {
+  .folio-flashcard-body {
+    --flashcard-body-height: 23.75rem;
+    --flashcard-image-height: 18.5rem;
+  }
+}
+
 .reviewer-prose .node-studyImage {
   display: contents;
 }

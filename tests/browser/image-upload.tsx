@@ -64,7 +64,7 @@ function Harness() {
   React.useEffect(() => {
     harness.open = () => { harness.selected = []; setOpen(true); };
   }, []);
-  return <ImagePickerDialog open={open} onOpenChange={setOpen}
+  return <ImagePickerDialog open={open} onOpenChange={setOpen} title="Add image to Front (Prompt)"
     userId="11111111-2222-4333-8444-555555555555" maxSelectable={100}
     onSelectImage={(image) => { harness.selected.push(image); }}
     onSelectImages={(images) => { harness.selected.push(...images); }} />;

@@ -695,14 +695,14 @@ export function ImagePickerDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={handleDialogOpenChange}>
-        <DialogContent className="max-w-xl">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
+        <DialogContent className="w-[calc(100%-1.5rem)] min-w-0 max-w-xl grid-cols-[minmax(0,1fr)] p-4 sm:p-6 [&>button]:right-2 [&>button]:top-2 [&>button]:h-11 [&>button]:w-11">
+          <DialogHeader className="min-w-0 pr-10">
+            <DialogTitle className="flex min-w-0 items-start gap-2 text-[24px] leading-tight sm:text-[32px]">
               <UploadIcon
-                className="h-5 w-5 text-brand-text"
+                className="mt-1 h-5 w-5 shrink-0 text-brand-text"
                 aria-hidden="true"
               />
-              {title}
+              <span className="min-w-0 break-words">{title}</span>
             </DialogTitle>
             <DialogDescription className="sr-only">
               Upload or select an image from your library.
@@ -711,11 +711,11 @@ export function ImagePickerDialog({
 
           {/* Private R2 Storage Quota Meter */}
           <div className="rounded-[12px] border border-border bg-surface-subtle px-3.5 py-2.5">
-            <div className="flex items-center justify-between gap-2 text-xs">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
               <span className="text-muted-foreground">
-                Private R2 storage quota
+                Private image storage
               </span>
-              <span className="font-medium tabular-nums text-foreground">
+              <span className="min-w-0 font-medium tabular-nums text-foreground">
                 {formatBytes(usedBytes)} / {formatBytes(quotaBytes)} ({usedPct}%)
               </span>
             </div>
@@ -733,20 +733,20 @@ export function ImagePickerDialog({
           <Tabs
             value={tab}
             onValueChange={(v) => setTab(v as "upload" | "library")}
-            className="mt-1"
+            className="mt-1 min-w-0"
           >
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="upload" className="gap-1.5">
+            <TabsList className="grid w-full min-w-0 grid-cols-2 gap-2">
+              <TabsTrigger value="upload" className="gap-1.5 text-xs sm:text-sm">
                 <UploadIcon className="h-3.5 w-3.5" aria-hidden="true" />
                 Upload new
               </TabsTrigger>
-              <TabsTrigger value="library" className="gap-1.5">
+              <TabsTrigger value="library" className="gap-1.5 text-xs sm:text-sm">
                 <Library className="h-3.5 w-3.5" aria-hidden="true" />
                 My library ({libraryImages.length})
               </TabsTrigger>
             </TabsList>
 
-            <TabsContent value="upload" className="mt-4 space-y-4">
+            <TabsContent value="upload" className="mt-4 min-w-0 space-y-4">
               <input
                 ref={reselectInputRef}
                 type="file"
@@ -852,7 +852,8 @@ export function ImagePickerDialog({
                     <div
                       key={item.localId}
                       className={cn(
-                        "flex items-center gap-3 rounded-[12px] border p-2.5 transition-colors",
+                        "flex min-w-0 items-center gap-3 rounded-[12px] border p-2.5 transition-colors",
+                        (item.status === "error" || item.status === "cancelled") && "flex-wrap",
                         item.status === "error" || item.status === "cancelled"
                           ? "border-destructive/40"
                           : item.status === "done"
@@ -869,8 +870,8 @@ export function ImagePickerDialog({
                       />
 
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="truncate text-xs font-medium text-foreground">
+                        <div className="flex min-w-0 flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
+                          <p className="w-full min-w-0 truncate text-xs font-medium text-foreground sm:w-auto sm:flex-1" title={item.file.name}>
                             {item.file.name}
                           </p>
                           <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
@@ -941,13 +942,13 @@ export function ImagePickerDialog({
                       </div>
 
                       {/* Per-item action button: Cancel / Retry / Remove */}
-                      <div className="flex shrink-0 items-center gap-1">
+                      <div className={cn("flex shrink-0 items-center gap-1", (item.status === "error" || item.status === "cancelled") && "w-full flex-wrap justify-end")}>
                         {item.status === "preparing" || item.status === "uploading" ? (
                           <Button
                             type="button"
                             variant="cancel"
                             size="sm"
-                            className="h-8 px-2.5 text-xs"
+                            className="h-11 px-2.5 text-xs"
                             onClick={() => cancelQueueItem(item.localId)}
                           >
                             Cancel
@@ -959,7 +960,7 @@ export function ImagePickerDialog({
                               type="button"
                               variant="outline"
                               size="sm"
-                              className="h-8 gap-1 px-2.5 text-xs"
+                              className="h-11 gap-1 px-2.5 text-xs"
                               disabled={batchUploading}
                               onClick={() => {
                                 if (item.needsReselect) {
@@ -981,7 +982,7 @@ export function ImagePickerDialog({
                               onClick={() => removeQueueItem(item.localId)}
                               disabled={batchUploading}
                               aria-label={`Remove ${item.file.name}`}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-destructive-text hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-destructive-text hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             >
                               <X className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
@@ -992,7 +993,7 @@ export function ImagePickerDialog({
                             onClick={() => removeQueueItem(item.localId)}
                             disabled={batchUploading}
                             aria-label={`Remove ${item.file.name}`}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-destructive-text hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-destructive-text hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             <X className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
@@ -1019,8 +1020,8 @@ export function ImagePickerDialog({
                 </div>
               ) : null}
 
-              <div className="flex items-center justify-between gap-3 rounded-[12px] border border-border bg-surface-subtle px-3.5 py-2.5">
-                <div>
+              <div className="flex min-w-0 items-center justify-between gap-3 rounded-[12px] border border-border bg-surface-subtle px-3.5 py-2.5">
+                <div className="min-w-0 flex-1">
                   <p className="text-xs font-medium text-foreground">
                     High-detail scientific diagram mode
                   </p>
@@ -1041,7 +1042,7 @@ export function ImagePickerDialog({
 
               <ModalActionFooter
                 layout={!batchUploading && doneCount > 0 && hasFailures ? "auto" : "pair"}
-                className="pt-1"
+                className="pt-1 max-[359px]:grid-cols-1 [&>*]:min-w-0 [&>*]:whitespace-normal [&>*]:h-auto [&>*]:min-h-11 [&>*]:py-2"
               >
                 {batchUploading ? (
                   <Button
@@ -1088,7 +1089,7 @@ export function ImagePickerDialog({
               </ModalActionFooter>
             </TabsContent>
 
-            <TabsContent value="library" className="mt-4">
+            <TabsContent value="library" className="mt-4 min-w-0">
               {libraryLoading ? (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   {Array.from({ length: 6 }).map((_, i) => (

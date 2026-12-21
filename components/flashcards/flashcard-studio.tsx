@@ -83,7 +83,6 @@ import {
   PRIMARY_ACTION_BUTTON_CLASS,
 } from "@/components/layout/page-header";
 import {
-  STUDY_ITEM_TYPE_LABELS,
   type FlashcardRecord,
   type QuestionRecord,
   type StudyItemRecord,
@@ -312,7 +311,7 @@ function MatchingPairFace({
         </p>
       ) : question.question_json ? (
         <div className="text-left text-sm text-muted-foreground sm:text-center">
-          <RichTextViewer doc={question.question_json} />
+          <RichTextViewer doc={question.question_json} imagePresentation="flashcard" />
         </div>
       ) : (
         <p className="text-sm leading-relaxed text-muted-foreground">
@@ -425,7 +424,7 @@ function QuizQuestionFront({
     <div className="space-y-5">
       {question.question_json ? (
         <div className="text-left sm:text-center">
-          <RichTextViewer doc={question.question_json} />
+          <RichTextViewer doc={question.question_json} imagePresentation="flashcard" />
         </div>
       ) : (
         <p className="text-foreground font-sans text-lg sm:text-xl font-medium leading-[1.5] tracking-[-0.005em]">
@@ -1396,7 +1395,7 @@ export function FlashcardStudio() {
       const flippedByDirection = unit.reversedVariant !== reverseDirection;
 
       const frontContent = unit.item.question_json ? (
-        <RichTextViewer doc={unit.item.question_json} />
+        <RichTextViewer doc={unit.item.question_json} imagePresentation="flashcard" />
       ) : (
         <p className="text-foreground font-sans text-lg sm:text-xl font-medium leading-[1.5] tracking-[-0.005em]">
           {unit.item.question}
@@ -1404,9 +1403,9 @@ export function FlashcardStudio() {
       );
 
       const backContent = unit.item.answer.backJson ? (
-        <RichTextViewer doc={unit.item.answer.backJson} />
+        <RichTextViewer doc={unit.item.answer.backJson} imagePresentation="flashcard" contentAlignment="center" />
       ) : (
-        <p className="text-foreground font-sans text-lg sm:text-xl font-medium leading-[1.5] tracking-[-0.005em]">
+        <p className="text-center text-foreground font-sans text-lg sm:text-xl font-medium leading-[1.5] tracking-[-0.005em]">
           {unit.item.answer.backText}
         </p>
       );
@@ -1464,11 +1463,12 @@ export function FlashcardStudio() {
       return (
         <div className="space-y-4">
           <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
-            Cloze Deletion · Group c{unit.clozeGroup}
+            Group c{unit.clozeGroup}
           </p>
           <div className="text-left sm:text-center text-lg sm:text-xl leading-relaxed">
             <RichTextViewer
               doc={unit.item.question_json}
+              imagePresentation="flashcard"
               clozeMode={revealed ? "revealed" : "hidden"}
               activeClozeGroup={unit.clozeGroup}
               onRevealCloze={() => {
@@ -1489,10 +1489,11 @@ export function FlashcardStudio() {
       return (
         <div className="space-y-4">
           <div className="space-y-1">
-            <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
-              Image Occlusion
-              {unit.maskIndex !== null ? ` · Target #${unit.maskIndex + 1}` : ""}
-            </p>
+            {unit.maskIndex !== null ? (
+              <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
+                Target #{unit.maskIndex + 1}
+              </p>
+            ) : null}
             <p className="text-base sm:text-lg font-medium text-foreground">
               {unit.item.question}
             </p>
@@ -1622,11 +1623,12 @@ export function FlashcardStudio() {
           : "mx-auto w-full max-w-[920px]"
       )}
     >
-      <div className={cn(PAGE_STACK_CLASS, focusMode && "mx-auto max-w-[820px]")}>
+      <div className={cn(PAGE_STACK_CLASS, !focusMode && "gap-3 sm:gap-6 lg:gap-8", focusMode && "mx-auto max-w-[820px]")}>
         {!focusMode ? (
           <>
             <PageHeader
               title="Flashcards"
+              actionsClassName="hidden sm:flex"
               headerAction={
                 <div className="flex items-center gap-0.5 shrink-0">
                   {/* Always in the header on phones; larger screens have it in
@@ -2057,49 +2059,28 @@ export function FlashcardStudio() {
                 )}
               >
               <CardContent className="p-0 sm:p-0">
-                <div className="flex items-start justify-between gap-2 border-b border-border px-4 py-3.5 sm:px-6">
-                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-                    {(currentUnit.item.type !== "multiple_choice" ||
-                      showChoices) &&
-                    !(currentUnit.kind === "quiz" && currentUnit.matchingPair) ? (
-                      <Badge variant="brand">
-                        {STUDY_ITEM_TYPE_LABELS[currentUnit.item.type]}
-                      </Badge>
-                    ) : null}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2 sm:px-6 sm:py-3">
+                  <div className="flex min-w-0 flex-1 basis-48 items-center gap-1.5">
                     {currentSubject ? (
-                      <Badge
-                        variant="outline"
-                        title={currentSubject.name}
-                        className="max-w-full min-w-0"
-                      >
+                      <Badge variant="outline" title={currentSubject.name} className="max-w-full min-w-0">
                         <span className="truncate">{currentSubject.name}</span>
                       </Badge>
                     ) : null}
-                    {currentSrs ? (
-                      <Badge
-                        variant={
-                          currentSrs.mastery === "mastered"
-                            ? "success"
-                            : currentSrs.mastery === "learning"
-                              ? "highlight"
-                              : "default"
-                        }
-                        className="capitalize"
-                      >
-                        {currentSrs.mastery}
-                      </Badge>
-                    ) : (
-                      <Badge variant="default">New</Badge>
-                    )}
+                    <Badge
+                      variant={currentSrs?.mastery === "mastered" ? "success" : currentSrs?.mastery === "learning" ? "highlight" : "default"}
+                      className="shrink-0 capitalize"
+                    >
+                      {currentSrs?.mastery ?? "New"}
+                    </Badge>
                   </div>
-
-                  <div className="flex shrink-0 items-center gap-1">
+                  <div className="ml-auto flex shrink-0 items-center gap-1">
                     {isManualFlashcard ? (
                       <>
                         <IconTooltip label="Edit flashcard">
                           <Button data-requires-online
                             variant="ghost"
                             size="iconSm"
+                            className="h-11 w-11 shrink-0"
                             aria-label="Edit flashcard"
                             onClick={() => {
                               setEditingCard(currentUnit.item as FlashcardRecord);
@@ -2113,7 +2094,7 @@ export function FlashcardStudio() {
                           <Button
                             variant="ghost"
                             size="iconSm"
-                            className="text-destructive-text hover:bg-surface-subtle hover:text-destructive-text"
+                            className="h-11 w-11 shrink-0 text-destructive-text hover:bg-surface-subtle hover:text-destructive-text"
                             aria-label="Delete flashcard"
                             data-requires-online
                             onClick={() =>
@@ -2135,6 +2116,7 @@ export function FlashcardStudio() {
                       <Button
                         variant={isBookmarked ? "soft" : "ghost"}
                         size="iconSm"
+                        className="h-11 w-11 shrink-0"
                         aria-label={
                           isBookmarked ? "Remove bookmark" : "Bookmark card"
                         }
@@ -2186,12 +2168,12 @@ export function FlashcardStudio() {
                     currentUnit.kind !== "occlusion" ? revealed : undefined
                   }
                   className={cn(
-                    "relative flex min-h-[340px] w-full flex-col items-center justify-center px-6 py-8 text-center sm:min-h-[380px] sm:px-12",
+                    "folio-flashcard-body relative flex w-full flex-col items-center px-6 py-8 text-center sm:px-12 has-[.folio-flashcard-image]:px-3 has-[.folio-flashcard-image]:py-4 sm:has-[.folio-flashcard-image]:px-6",
                     currentUnit.kind !== "occlusion" &&
                       "transition-colors duration-150 hover:bg-surface-subtle/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring cursor-pointer"
                   )}
                 >
-                  <div className="w-full max-w-2xl">
+                  <div className="folio-flashcard-stage my-auto w-full max-w-2xl shrink-0">
                     {renderCardStage(currentUnit)}
                   </div>
 

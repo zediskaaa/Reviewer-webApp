@@ -4,7 +4,6 @@ import * as React from "react";
 import {
   ArrowLeftRight,
   Check,
-  CheckCircle2,
   Eye,
   EyeOff,
   Image as ImageIcon,
@@ -64,6 +63,7 @@ import { CollapsibleEditorOptions } from "@/components/editor/collapsible-editor
 import { DraftStatusIndicator } from "@/components/editor/editor-action-bar";
 import { LazyRichTextEditor } from "@/components/editor/lazy-rich-text-editor";
 import { RichTextViewer } from "@/components/editor/rich-text-viewer";
+import { ImagePickerDialog } from "@/components/editor/image-picker-dialog";
 import { ImageOcclusionEditor } from "@/components/flashcards/image-occlusion-editor";
 import { ImageOcclusionViewer } from "@/components/flashcards/image-occlusion-viewer";
 import { TagInput } from "@/components/ui/tag-input";
@@ -297,6 +297,7 @@ function FlashcardEditorDialogInner({
   );
 
   const [activeTab, setActiveTab] = React.useState<"edit" | "preview">("edit");
+  const [frontImagePickerOpen, setFrontImagePickerOpen] = React.useState(false);
   const [previewFlipped, setPreviewFlipped] = React.useState(false);
   const [previewClozeGroup, setPreviewClozeGroup] = React.useState<number>(1);
   const [previewOcclusionRevealed, setPreviewOcclusionRevealed] = React.useState<
@@ -474,8 +475,6 @@ function FlashcardEditorDialogInner({
     [frontDoc]
   );
 
-  const hasFrontContent = !isRichTextDocEmpty(frontDoc);
-  const hasBackContent = !isRichTextDocEmpty(backDoc);
   const hasNotesContent = !isRichTextDocEmpty(notesDoc);
   const optionalIndicator = React.useMemo(() => {
     const parts: string[] = [];
@@ -574,7 +573,7 @@ function FlashcardEditorDialogInner({
     return "close";
   }, [saving, isDirty, deactivateEditor, onOpenChange]);
 
-  const insertSuggestedImage = (target: "front" | "back", imageId: string) => {
+  const insertSuggestedImage = (target: "front" | "back", imageId: string, alt = "") => {
     const appendToDoc = (prev: RichTextDoc): RichTextDoc => ({
       type: "doc",
       content: [
@@ -586,7 +585,7 @@ function FlashcardEditorDialogInner({
             widthPercent: 100,
             align: "center",
             caption: "",
-            alt: "",
+            alt,
           },
         },
       ],
@@ -714,9 +713,12 @@ function FlashcardEditorDialogInner({
   };
 
   const activeEditorLabel = activeEditorCtx?.activeEditor?.label ?? null;
+  // Both basic-card fields stay inline while typing.
   const isCompactWriting = Boolean(
     isCompactViewport &&
       activeEditorCtx?.activeEditor &&
+      activeEditorLabel !== "Front" &&
+      activeEditorLabel !== "Back" &&
       activeTab === "edit" &&
       (cardType !== "flashcard_occlusion" ||
         activeEditorLabel === "Extra study notes")
@@ -731,7 +733,7 @@ function FlashcardEditorDialogInner({
     return requestClose();
   });
 
-  // Layer 2: Device/browser Back while inside an individual compact field editor (Front/Back/Cloze/Notes)
+  // Layer 2: Device/browser Back inside expanded Cloze/Notes editors.
   useBackNavigationLayer(Boolean(open && isCompactWriting), () => {
     if (fieldDiscardSession) {
       setFieldDiscardSession(null);
@@ -746,8 +748,6 @@ function FlashcardEditorDialogInner({
     return requestCancelFieldSession();
   });
 
-  const isEditingFront = isCompactWriting && activeEditorLabel === "Front";
-  const isEditingBack = isCompactWriting && activeEditorLabel === "Back";
   const isEditingCloze = isCompactWriting && activeEditorLabel === "Cloze text";
   const isEditingExtraNotes =
     isCompactWriting && activeEditorLabel === "Extra study notes";
@@ -778,7 +778,7 @@ function FlashcardEditorDialogInner({
           className={cn(
             isCompactWriting
               ? "left-0 sm:left-1/2 top-0 flex flex-col w-full sm:w-[calc(100%-2rem)] max-w-none sm:max-w-3xl translate-x-0 sm:-translate-x-1/2 translate-y-0 gap-0 rounded-none sm:rounded-[24px] border-0 sm:border p-0 overflow-hidden"
-              : "max-w-5xl max-h-[92dvh] overflow-y-auto overflow-x-hidden"
+              : "min-w-0 max-w-5xl max-h-[92dvh] grid-cols-[minmax(0,1fr)] gap-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6"
           )}
           onEscapeKeyDown={(event) => {
             if (saving) {
@@ -925,7 +925,7 @@ function FlashcardEditorDialogInner({
                       Preview
                     </TabsTrigger>
                   </TabsList>
-                  <DraftStatusIndicator status={draftStatus} />
+                  {draftStatus === "error" ? <DraftStatusIndicator status={draftStatus} /> : null}
                 </div>
               ) : null}
 
@@ -1052,13 +1052,7 @@ function FlashcardEditorDialogInner({
                       )}
                     >
                       <div
-                        className={cn(
-                          isCompactWriting
-                            ? isEditingFront
-                              ? "flex min-h-0 flex-1 flex-col"
-                              : "hidden"
-                            : "space-y-1.5"
-                        )}
+                        className={cn("min-w-0 space-y-1.5", isCompactWriting && "hidden")}
                       >
                         <div
                           className={cn(
@@ -1066,35 +1060,43 @@ function FlashcardEditorDialogInner({
                             isCompactWriting && "hidden"
                           )}
                         >
-                          <div className="flex items-center gap-2">
+                          <div className="min-w-0">
                             <Label>Front (Prompt)</Label>
-                            {isDirty && hasFrontContent ? (
-                              <span className="inline-flex items-center gap-1 text-xs font-medium text-success-text">
-                                <CheckCircle2
-                                  className="h-3 w-3"
-                                  aria-hidden="true"
-                                />
-                                Retained in draft
-                              </span>
-                            ) : null}
                           </div>
-                          {initialDraft?.suggestedImageIds?.length ? (
+                          <div className="ml-auto flex shrink-0 items-center gap-2">
                             <Button
                               type="button"
-                              variant="ghost"
+                              variant="outline"
                               size="sm"
-                              className="h-7 text-xs text-brand-text"
-                              onClick={() =>
-                                insertSuggestedImage(
-                                  "front",
-                                  initialDraft.suggestedImageIds![0]!
-                                )
-                              }
+                              className="min-h-11 gap-1.5"
+                              aria-label="Add image to flashcard front"
+                              disabled={countImagesInDoc(frontDoc) >= IMAGE_CONTEXT_LIMITS.flashcard_front}
+                              onClick={() => {
+                                setChromeModalOpen?.(true);
+                                setFrontImagePickerOpen(true);
+                              }}
                             >
-                              + Reuse reviewer image
+                              <ImageIcon className="h-4 w-4" aria-hidden="true" />
+                              Add image
                             </Button>
-                          ) : null}
+                          </div>
                         </div>
+                        {!isCompactWriting && initialDraft?.suggestedImageIds?.length ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 text-xs text-brand-text"
+                            onClick={() =>
+                              insertSuggestedImage(
+                                "front",
+                                initialDraft.suggestedImageIds![0]!
+                              )
+                            }
+                          >
+                            + Reuse reviewer image
+                          </Button>
+                        ) : null}
                         <LazyRichTextEditor
                           value={frontDoc}
                           onChange={setFrontDoc}
@@ -1104,7 +1106,6 @@ function FlashcardEditorDialogInner({
                           toolbarMode="contextual"
                           enableTables={false}
                           enableFindReplace={false}
-                          fillHeight={isEditingFront}
                           stayActiveOnBlur={isCompactViewport}
                           onFocusEditor={() =>
                             beginFieldSession(
@@ -1114,27 +1115,14 @@ function FlashcardEditorDialogInner({
                               "Your Back content and other flashcard details will be kept."
                             )
                           }
-                          activeStatusLabel={
-                            isEditingFront ? "Editing Front (Prompt)" : undefined
-                          }
                           placeholder="Term, question, or diagram..."
-                          minHeightClassName={
-                            isEditingFront
-                              ? "min-h-full"
-                              : "min-h-[116px] sm:min-h-[150px]"
-                          }
+                          minHeightClassName="min-h-[116px] sm:min-h-[150px]"
                           ariaLabel="Flashcard front editor"
                         />
                       </div>
 
                       <div
-                        className={cn(
-                          isCompactWriting
-                            ? isEditingBack
-                              ? "flex min-h-0 flex-1 flex-col"
-                              : "hidden"
-                            : "space-y-1.5"
-                        )}
+                        className={cn("min-w-0 space-y-1.5", isCompactWriting && "hidden")}
                       >
                         <div
                           className={cn(
@@ -1142,17 +1130,8 @@ function FlashcardEditorDialogInner({
                             isCompactWriting && "hidden"
                           )}
                         >
-                          <div className="flex items-center gap-2">
+                          <div className="flex min-w-0 flex-wrap items-center gap-2">
                             <Label>Back (Answer)</Label>
-                            {isDirty && hasBackContent ? (
-                              <span className="inline-flex items-center gap-1 text-xs font-medium text-success-text">
-                                <CheckCircle2
-                                  className="h-3 w-3"
-                                  aria-hidden="true"
-                                />
-                                Retained in draft
-                              </span>
-                            ) : null}
                           </div>
                           {initialDraft?.suggestedImageIds?.length ? (
                             <Button
@@ -1180,7 +1159,6 @@ function FlashcardEditorDialogInner({
                           toolbarMode="contextual"
                           enableTables={false}
                           enableFindReplace={false}
-                          fillHeight={isEditingBack}
                           stayActiveOnBlur={isCompactViewport}
                           onFocusEditor={() =>
                             beginFieldSession(
@@ -1190,15 +1168,8 @@ function FlashcardEditorDialogInner({
                               "Your Front content and other flashcard details will be kept."
                             )
                           }
-                          activeStatusLabel={
-                            isEditingBack ? "Editing Back (Answer)" : undefined
-                          }
                           placeholder="Definition or explanation..."
-                          minHeightClassName={
-                            isEditingBack
-                              ? "min-h-full"
-                              : "min-h-[116px] sm:min-h-[150px]"
-                          }
+                          minHeightClassName="min-h-[116px] sm:min-h-[150px]"
                           ariaLabel="Flashcard back editor"
                         />
                       </div>
@@ -1368,7 +1339,7 @@ function FlashcardEditorDialogInner({
                       className={cn(
                         isEditingExtraNotes
                           ? "flex min-h-0 flex-1 flex-col"
-                          : "space-y-1.5"
+                          : "min-w-0 space-y-1.5"
                       )}
                     >
                       <Label
@@ -1437,10 +1408,10 @@ function FlashcardEditorDialogInner({
 
               {/* Full-Width Responsive Live Preview */}
               <TabsContent value="preview" className="mt-2">
-                <div className="rounded-[24px] border border-border bg-surface-subtle/60 p-4 sm:p-6 min-h-[260px] flex flex-col justify-between gap-5">
+                <div className="overflow-hidden rounded-[24px] border border-border bg-card">
                   {cardType === "flashcard_basic" ? (
                     <>
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2 sm:px-6 sm:py-3">
                         <Badge variant={previewFlipped ? "success" : "brand"}>
                           {previewFlipped ? "Back (Answer)" : "Front (Prompt)"}
                         </Badge>
@@ -1448,48 +1419,54 @@ function FlashcardEditorDialogInner({
                           type="button"
                           variant="outline"
                           size="sm"
+                          className="h-11"
                           onClick={() => setPreviewFlipped((f) => !f)}
                         >
                           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                           Flip card
                         </Button>
                       </div>
-                      <div className="folio-flip-scene my-auto py-4">
-                        <div
-                          className="folio-flip-inner"
-                          data-flipped={previewFlipped ? "true" : "false"}
-                        >
+                      <div className="folio-flashcard-body flex flex-col px-6 py-8 has-[.folio-flashcard-image]:px-3 has-[.folio-flashcard-image]:py-4 sm:px-12 sm:has-[.folio-flashcard-image]:px-6">
+                        <div className="folio-flip-scene my-auto w-full max-w-2xl shrink-0 self-center">
                           <div
-                            aria-hidden={previewFlipped}
-                            className={cn(
-                              "folio-flip-face folio-flip-face-front flex flex-col justify-center",
-                              previewFlipped && "pointer-events-none"
-                            )}
+                            className="folio-flip-inner"
+                            data-flipped={previewFlipped ? "true" : "false"}
                           >
-                            <RichTextViewer
-                              doc={frontDoc}
-                              interactiveImages={true}
-                            />
-                          </div>
-                          <div
-                            aria-hidden={!previewFlipped}
-                            className={cn(
-                              "folio-flip-face folio-flip-face-back flex flex-col justify-center space-y-4",
-                              !previewFlipped && "pointer-events-none"
-                            )}
-                          >
-                            <RichTextViewer
-                              doc={backDoc}
-                              interactiveImages={true}
-                            />
-                            {previewFlipped && hasNotesContent ? (
-                              <div className="folio-panel-reveal rounded-[12px] border border-border bg-card p-3.5 text-sm">
-                                <p className="mb-1 text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
-                                  Extra study notes
-                                </p>
-                                <RichTextViewer doc={notesDoc} />
-                              </div>
-                            ) : null}
+                            <div
+                              aria-hidden={previewFlipped}
+                              className={cn(
+                                "folio-flip-face folio-flip-face-front flex flex-col justify-center",
+                                previewFlipped && "pointer-events-none"
+                              )}
+                            >
+                              <RichTextViewer
+                                doc={frontDoc}
+                                imagePresentation="flashcard"
+                                interactiveImages={true}
+                              />
+                            </div>
+                            <div
+                              aria-hidden={!previewFlipped}
+                              className={cn(
+                                "folio-flip-face folio-flip-face-back flex flex-col justify-center space-y-4",
+                                !previewFlipped && "pointer-events-none"
+                              )}
+                            >
+                              <RichTextViewer
+                                doc={backDoc}
+                                imagePresentation="flashcard"
+                                contentAlignment="center"
+                                interactiveImages={true}
+                              />
+                              {previewFlipped && hasNotesContent ? (
+                                <div className="folio-panel-reveal rounded-[12px] border border-border bg-card p-3.5 text-sm">
+                                  <p className="mb-1 text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
+                                    Extra study notes
+                                  </p>
+                                  <RichTextViewer doc={notesDoc} />
+                                </div>
+                              ) : null}
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -1498,7 +1475,7 @@ function FlashcardEditorDialogInner({
 
                   {cardType === "flashcard_cloze" ? (
                     <>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2 sm:px-6 sm:py-3">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="text-xs text-muted-foreground">
                             Test group:
@@ -1532,20 +1509,23 @@ function FlashcardEditorDialogInner({
                           {previewFlipped ? "Hide answer" : "Reveal blank"}
                         </Button>
                       </div>
-                      <div className="my-auto py-4">
-                        <RichTextViewer
-                          doc={frontDoc}
-                          clozeMode={previewFlipped ? "revealed" : "hidden"}
-                          activeClozeGroup={previewClozeGroup}
-                          onRevealCloze={() => setPreviewFlipped(true)}
-                          interactiveImages={true}
-                        />
+                      <div className="folio-flashcard-body flex flex-col px-4 py-4">
+                        <div className="my-auto w-full shrink-0">
+                          <RichTextViewer
+                            doc={frontDoc}
+                            imagePresentation="flashcard"
+                            clozeMode={previewFlipped ? "revealed" : "hidden"}
+                            activeClozeGroup={previewClozeGroup}
+                            onRevealCloze={() => setPreviewFlipped(true)}
+                            interactiveImages={true}
+                          />
+                        </div>
                       </div>
                     </>
                   ) : null}
 
                   {cardType === "flashcard_occlusion" ? (
-                    <div className="space-y-3">
+                    <div className="space-y-3 p-4 sm:p-6">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-sm font-medium text-foreground">
                           {occlusionPrompt || "Image occlusion preview"}
@@ -1629,6 +1609,17 @@ function FlashcardEditorDialogInner({
           ) : null}
         </DialogContent>
       </Dialog>
+
+      <ImagePickerDialog
+        open={frontImagePickerOpen && open}
+        onOpenChange={(nextOpen) => {
+          setFrontImagePickerOpen(nextOpen);
+          setChromeModalOpen?.(nextOpen);
+        }}
+        userId={userId}
+        title="Add image to Front (Prompt)"
+        onSelectImage={({ imageId, alt }) => insertSuggestedImage("front", imageId, alt)}
+      />
 
       {/* Nested Field Discard Confirmation (strictly scoped to active field — preserves parent draft!) */}
       <ConfirmDialog
