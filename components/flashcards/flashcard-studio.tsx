@@ -2066,12 +2066,14 @@ export function FlashcardStudio() {
                         <span className="truncate">{currentSubject.name}</span>
                       </Badge>
                     ) : null}
-                    <Badge
-                      variant={currentSrs?.mastery === "mastered" ? "success" : currentSrs?.mastery === "learning" ? "highlight" : "default"}
-                      className="shrink-0 capitalize"
-                    >
-                      {currentSrs?.mastery ?? "New"}
-                    </Badge>
+                    {currentSrs && currentSrs.mastery !== "new" ? (
+                      <Badge
+                        variant={currentSrs.mastery === "mastered" ? "success" : currentSrs.mastery === "learning" ? "highlight" : "default"}
+                        className="shrink-0 capitalize"
+                      >
+                        {currentSrs.mastery}
+                      </Badge>
+                    ) : null}
                   </div>
                   <div className="ml-auto flex shrink-0 items-center gap-1">
                     {isManualFlashcard ? (
