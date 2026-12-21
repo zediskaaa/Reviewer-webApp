@@ -7,6 +7,51 @@ import { findNewerBuild } from "@/lib/pwa/app-version";
 
 const SW_UPDATE_CHECK_COOLDOWN_MS = 10 * 60 * 1000;
 const BUILD_CHECK_COOLDOWN_MS = 60 * 1000;
+/** How long Refresh waits for a new service worker to take over. */
+const WORKER_ACTIVATION_TIMEOUT_MS = 3000;
+/** How long Refresh waits for the service worker to confirm a message. */
+const WORKER_REPLY_TIMEOUT_MS = 1000;
+/** Re-enables Refresh when the reload was cancelled, for example by a leave warning. */
+const RELOAD_RETRY_MS = 4000;
+
+/** Activates a waiting service worker and waits, briefly, until it controls the page. */
+function activateWaitingWorker(worker: ServiceWorker): Promise<void> {
+  return new Promise((resolve) => {
+    const done = () => {
+      window.clearTimeout(timer);
+      navigator.serviceWorker.removeEventListener("controllerchange", done);
+      resolve();
+    };
+    const timer = window.setTimeout(done, WORKER_ACTIVATION_TIMEOUT_MS);
+    navigator.serviceWorker.addEventListener("controllerchange", done);
+    worker.postMessage({ type: "SKIP_WAITING" });
+  });
+}
+
+/**
+ * Asks the service worker to load the next page from the network, so a refresh
+ * opens the new deployment rather than a saved copy of the old one. Workers
+ * that predate this message ignore it; the reload goes ahead either way.
+ */
+function preferNetworkOnReload(): Promise<void> {
+  const controller =
+    "serviceWorker" in navigator ? navigator.serviceWorker.controller : null;
+  if (!controller) return Promise.resolve();
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    const timer = window.setTimeout(resolve, WORKER_REPLY_TIMEOUT_MS);
+    channel.port1.onmessage = () => {
+      window.clearTimeout(timer);
+      resolve();
+    };
+    try {
+      controller.postMessage({ type: "PREFER_NETWORK" }, [channel.port2]);
+    } catch {
+      window.clearTimeout(timer);
+      resolve();
+    }
+  });
+}
 
 /**
  * Checks whether the user is currently in an interactive editing modal, unsaved
@@ -76,6 +121,8 @@ export function PwaRuntime() {
   const [dismissed, setDismissed] = React.useState(false);
   const [applying, setApplying] = React.useState(false);
   const lastUpdateCheckRef = React.useRef<number>(0);
+  // Set while Refresh is reloading the page itself.
+  const manualReloadRef = React.useRef(false);
 
   React.useEffect(() => {
     if (typeof window === "undefined") return;
@@ -96,7 +143,9 @@ export function PwaRuntime() {
     let reloadTriggered = false;
 
     const handleControllerChange = () => {
-      if (reloadTriggered || hasActiveProtectedWork()) return;
+      if (manualReloadRef.current || reloadTriggered || hasActiveProtectedWork()) {
+        return;
+      }
       reloadTriggered = true;
       window.location.reload();
     };
@@ -191,15 +240,22 @@ export function PwaRuntime() {
   const workerReady = waitingWorker !== null && !dismissed;
   const buildReady = newBuildId !== null && newBuildId !== dismissedBuildId;
 
-  const handleApplyUpdate = () => {
+  // The person asked for the update, so this reloads even with a sheet open.
+  // Forms and quizzes with unsaved work still show their own leave warning.
+  const handleApplyUpdate = async () => {
     if (applying) return;
-    if (waitingWorker) {
-      setApplying(true);
-      waitingWorker.postMessage({ type: "SKIP_WAITING" });
-      return;
+    setApplying(true);
+    manualReloadRef.current = true;
+    try {
+      if (waitingWorker) await activateWaitingWorker(waitingWorker);
+      await preferNetworkOnReload();
+    } finally {
+      window.location.reload();
+      window.setTimeout(() => {
+        manualReloadRef.current = false;
+        setApplying(false);
+      }, RELOAD_RETRY_MS);
     }
-    // Forms and quizzes with unsaved work still show their own leave warning
-    window.location.reload();
   };
 
   const handleDismiss = () => {
@@ -231,7 +287,7 @@ export function PwaRuntime() {
           <Button
             type="button"
             size="sm"
-            onClick={handleApplyUpdate}
+            onClick={() => void handleApplyUpdate()}
             disabled={applying}
             className="h-8 rounded-full px-3 text-xs"
           >

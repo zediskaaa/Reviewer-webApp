@@ -44,6 +44,10 @@ const CACHED_AT_HEADER = "x-folionz-cached-at";
 const SUBSTITUTE_META = "folionz-offline-substitute";
 
 let skipNetworkUntil = 0;
+// Set when the person taps Refresh on the update notice: their next page load
+// waits for the new deployment instead of reopening the saved, older copy.
+let preferNetworkUntil = 0;
+const PREFER_NETWORK_MS = 30000;
 // Goes up when the caches are cleared, so a running download stops saving.
 let cacheGeneration = 0;
 
@@ -112,6 +116,12 @@ self.addEventListener("message", (event) => {
 
   if (data.type === "SKIP_WAITING") {
     self.skipWaiting();
+    return;
+  }
+
+  if (data.type === "PREFER_NETWORK") {
+    preferNetworkForNextNavigation();
+    if (replyPort) replyPort.postMessage({ ok: true });
     return;
   }
 
@@ -300,6 +310,11 @@ async function handleNavigationSafely(event) {
   }
 }
 
+function preferNetworkForNextNavigation() {
+  skipNetworkUntil = 0;
+  preferNetworkUntil = Date.now() + PREFER_NETWORK_MS;
+}
+
 function isNetworkDown() {
   return Boolean(self.navigator && self.navigator.onLine === false) || Date.now() < skipNetworkUntil;
 }
@@ -344,6 +359,19 @@ async function handleNavigation(event) {
     extendLifetime(event, network.catch(() => {}));
     return saved || (await substitutePage(url).catch(() => null)) || offlineFallback();
   };
+
+  // A refresh for an update: wait for the new deployment, and fall back to the
+  // saved copy only when the network does not answer at all.
+  if (Date.now() < preferNetworkUntil) {
+    preferNetworkUntil = 0;
+    try {
+      const response = await withTimeout(network, UNSAVED_NAVIGATION_TIMEOUT_MS);
+      if (response.status < 500) return response;
+    } catch {
+      // Opens the saved copy below.
+    }
+    return openSaved();
+  }
 
   // Known to be unreachable: open the saved copy at once and let the network
   // settle quietly.

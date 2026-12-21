@@ -22,6 +22,7 @@ interface ServiceWorkerInternals {
     response: Response,
     generation: number
   ) => Promise<Set<string> | null>;
+  preferNetworkForNextNavigation: () => void;
 }
 
 /** Loads public/sw.js in a sandbox so its helpers can be checked directly. */
@@ -30,13 +31,15 @@ function loadServiceWorker(
     open: () => Promise.reject(new Error("storage unavailable")),
     match: () => Promise.resolve(undefined),
   },
-  fetch: () => Promise<unknown> = () => Promise.reject(new Error("no network in tests"))
+  fetch: () => Promise<unknown> = () => Promise.reject(new Error("no network in tests")),
+  online = true
 ): ServiceWorkerInternals {
   const source = readFileSync(join(process.cwd(), "public/sw.js"), "utf8");
   const context = vm.createContext({
     self: {
       addEventListener: () => {},
       location: { origin: "https://folionz.test" },
+      navigator: { onLine: online },
     },
     caches,
     fetch,
@@ -215,5 +218,30 @@ describe("Offline access", () => {
     });
     expect(await working.savePageWithAssets(url, page(), 0)).not.toBeNull();
     expect(stored).toEqual(["/_next/static/chunks/a.js", "https://folionz.test/quiz"]);
+  });
+
+  it("opens the new deployment after Refresh, even where it would open the saved copy", async () => {
+    const pageCache = {
+      match: async () => new Response("saved older page"),
+      keys: async () => [],
+      put: async () => {},
+    };
+    // A phone that reports itself offline while the network still answers
+    const sw = loadServiceWorker(
+      { open: async () => pageCache, match: async () => undefined },
+      async () => new Response("new deployment", { headers: { "Content-Type": "text/html" } }),
+      false
+    );
+    const visit = () =>
+      sw.handleNavigationSafely({
+        request: new Request("https://folionz.test/flashcards"),
+        waitUntil: () => {},
+      });
+
+    expect(await (await visit()).text()).toBe("saved older page");
+    sw.preferNetworkForNextNavigation();
+    expect(await (await visit()).text()).toBe("new deployment");
+    // Only the one refresh skips the saved copy
+    expect(await (await visit()).text()).toBe("saved older page");
   });
 });
