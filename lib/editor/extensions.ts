@@ -394,6 +394,8 @@ export const StudyImageExtension = Node.create<{
       breakBefore: {
         default: false,
       },
+      offsetX: { default: 0 },
+      offsetY: { default: 0 },
     };
   },
 
@@ -413,6 +415,8 @@ export const StudyImageExtension = Node.create<{
             alt: el.getAttribute("data-alt") ?? "",
             wrap: el.getAttribute("data-wrap") === "true",
             breakBefore: el.getAttribute("data-break-before") === "true",
+            offsetX: Number(el.getAttribute("data-offset-x") ?? 0),
+            offsetY: Number(el.getAttribute("data-offset-y") ?? 0),
           };
         },
       },
@@ -430,6 +434,8 @@ export const StudyImageExtension = Node.create<{
         "data-alt": String(HTMLAttributes.alt ?? ""),
         "data-wrap": String(Boolean(HTMLAttributes.wrap)),
         "data-break-before": String(Boolean(HTMLAttributes.breakBefore)),
+        "data-offset-x": String(HTMLAttributes.offsetX ?? 0),
+        "data-offset-y": String(HTMLAttributes.offsetY ?? 0),
         class: "folio-study-image-node",
       },
     ];

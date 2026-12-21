@@ -357,6 +357,10 @@ function sanitizeNodeAttrs(
       alt,
       ...(wrap ? { wrap } : {}),
       ...(wrap && rawAttrs.breakBefore === true ? { breakBefore: true } : {}),
+      ...(Number.isFinite(rawAttrs.offsetX) && rawAttrs.offsetX !== 0
+        ? { offsetX: Math.max(-1, Math.min(1, Number(rawAttrs.offsetX))) } : {}),
+      ...(Number.isFinite(rawAttrs.offsetY) && rawAttrs.offsetY !== 0
+        ? { offsetY: Math.max(-100000, Math.min(100000, Number(rawAttrs.offsetY))) } : {}),
     };
   }
 

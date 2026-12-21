@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useImageExtent } from "@/hooks/use-image-extent";
 import { Expand, ImageOff, RefreshCw } from "lucide-react";
 import { resolveStudyImageUrl, type ResolvedStudyImage } from "@/lib/images/storage";
 import { StudyImageLightbox } from "@/components/editor/study-image-lightbox";
@@ -17,6 +18,8 @@ interface StudyImageFigureProps {
   /** Text flows beside the image. */
   wrap?: boolean;
   breakBefore?: boolean;
+  offsetX?: number;
+  offsetY?: number;
   caption?: string;
   alt?: string;
   interactive?: boolean;
@@ -30,6 +33,8 @@ export function StudyImageFigure({
   align = "center",
   wrap = false,
   breakBefore = false,
+  offsetX = 0,
+  offsetY = 0,
   caption,
   alt,
   interactive = true,
@@ -101,6 +106,7 @@ export function StudyImageFigure({
   const error = fetchState.key === requestKey ? fetchState.error : false;
   const loading = inView && fetchState.key !== requestKey;
 
+  useImageExtent(containerRef, `${offsetX}/${offsetY}/${widthPercent}/${wrap}/${caption}`);
   const wrapped = wrap && align !== "center";
   const alignClass = wrapped
     ? undefined
@@ -118,7 +124,7 @@ export function StudyImageFigure({
         data-image-align={align}
         data-image-break={wrapped && breakBefore ? "" : undefined}
         className={cn("max-w-full", alignClass, className)}
-        style={{ width: imageFrameWidth(widthPercent, resolved, wrapped) }}
+        style={{ width: imageFrameWidth(widthPercent, resolved, wrapped), position: "relative", left: `${offsetX * 100}%`, top: offsetY }}
       >
         {resolved ? (
           <div className="group relative overflow-hidden rounded-[12px] border border-border bg-surface-subtle">

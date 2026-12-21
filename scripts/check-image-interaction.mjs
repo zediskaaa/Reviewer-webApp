@@ -113,7 +113,7 @@ try {
   await mouse("mouseReleased", x + 132, y + 120);
   await pause(60);
   const dropped = await state();
-  assert.equal(dropped.saves, 1, "Drop should save once");
+  assert.equal(dropped.saves, 0, "Dropping over text must preserve the note");
   assert.equal(dropped.transform, "", "Drop must clean up the transform");
 
   await evaluate("document.querySelector('input').scrollIntoView({block:'center'})");
@@ -198,7 +198,7 @@ try {
   let outline = await rect('.folio-image-drop-indicator');
   assert(outline.height > 40 && outline.width > 40, "Show an image-sized drop outline");
   assert.equal(await evaluate("getComputedStyle(document.querySelector('.folio-image-drop-indicator')).borderTopStyle"), 'dashed');
-  await mouse("mouseReleased", sx + 8, smallY + 6);
+  await mouse("mouseReleased", sx, smallY);
   await pause(60);
   const unchanged = await state();
   assert.deepEqual(unchanged.doc, beforePair.doc, "Drop at origin must preserve the entire document");
@@ -220,9 +220,9 @@ try {
   const placed = await rect(smallSelector);
   const afterPair = await state();
   for (const key of ['x', 'y', 'width', 'height']) assert(Math.abs(placed[key] - outline[key]) < 1.1, `Drop must match its outline: ${key}`);
-  assert.equal(afterPair.attrs.align, 'left');
-  assert.equal(afterPair.attrs.wrap, true);
-  assert.equal(afterPair.attrs.breakBefore, true, "Dropping below an image should start a new row on that side");
+  assert.equal(afterPair.attrs.align, 'center');
+  assert.equal(afterPair.attrs.wrap, false);
+  assert(afterPair.attrs.offsetX < 0, 'Drop should retain the exact horizontal offset');
   assert.deepEqual(afterPair.paragraphs, beforePair.paragraphs, "Text should remain beside the large image");
   assert.equal(afterPair.saves, 1);
 
@@ -394,7 +394,59 @@ try {
   assert.equal(packedSaved.attrs.breakBefore, false, 'Save must preserve the new automatic row placement');
   assert.equal(packedSaved.saves, 1);
   assert(Math.abs((await rect(smallSelector)).y - packed.y) < 1.1);
-  console.log(JSON.stringify({ drag: "passed", resize: "passed", keyboardResize: "passed", resizeCancel: "passed", touchCancel: "passed",
+  // Phone-sized free placement: exact coordinates, fixed neighbor, touch and reload.
+  await send('Emulation.setDeviceMetricsOverride', { width: 375, height: 900, deviceScaleFactor: 1, mobile: false });
+  await evaluate("window.imageHarness.closeTools(); window.imageHarness.loadRightPair(); document.body.style.margin='0'; document.head.append(Object.assign(document.createElement('style'),{textContent:'.reviewer-prose{min-height:760px}'})); document.querySelector('#root > div').style.width='375px'; document.querySelector('#root > div').scrollTop=0");
+  await pause(80);
+  const phoneNeighborSelector = '[data-photo="11111111-2222-4333-8444-555555555555"]';
+  const fixedNeighbor = await rect(phoneNeighborSelector);
+  for (const destination of [{ x: 31, y: 250 }, { x: 137, y: 281 }, { x: 249, y: 230 }]) {
+    small = await rect(smallSelector);
+    await reset();
+    const gripX = small.x + small.width / 2, gripY = small.y + 12;
+    await mouse('mousePressed', gripX, gripY, true);
+    await mouse('mouseMoved', destination.x + small.width / 2, destination.y + 12, true);
+    await pause(40);
+    assert.equal(await evaluate("document.querySelector('.folio-image-drop-indicator').hidden"), false, 'Every empty destination should be available');
+    await mouse('mouseReleased', destination.x + small.width / 2, destination.y + 12);
+    await pause(60);
+    const landed = await rect(smallSelector);
+    assert(Math.abs(landed.x - destination.x) < 1 && Math.abs(landed.y - destination.y) < 1, 'Use exact free coordinates without alignment snapping');
+    assert.deepEqual(await rect(phoneNeighborSelector), fixedNeighbor, 'A distant neighbor must not move');
+    assert.equal((await state()).saves, 1);
+    await evaluate('window.imageHarness.reload()');
+    await pause(60);
+    assert.deepEqual(await rect(smallSelector), landed, 'Saved placement must survive reload');
+  }
+  const beforeOverlap = await state();
+  small = await rect(smallSelector);
+  await reset();
+  await mouse('mousePressed', small.x + 15, small.y + 15, true);
+  await mouse('mouseMoved', fixedNeighbor.x + 15, fixedNeighbor.y + 15, true);
+  await pause(40);
+  assert.equal(await evaluate("document.querySelector('.folio-image-drop-indicator').hidden"), true, 'Reject an overlapping image');
+  await mouse('mouseReleased', fixedNeighbor.x + 15, fixedNeighbor.y + 15);
+  await pause(60);
+  assert.deepEqual((await state()).doc, beforeOverlap.doc);
+  assert.equal((await state()).saves, 0);
+  await send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  small = await rect(smallSelector);
+  await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: small.x + 15, y: small.y + 15 }] });
+  await pause(350);
+  await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 100, y: 330 }] });
+  await pause(40);
+  await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await pause(60);
+  const touchLanding = await rect(smallSelector);
+  assert(Math.abs(touchLanding.x - 85) < 1 && Math.abs(touchLanding.y - 315) < 1, 'Touch drop must follow the grip precisely');
+  assert.deepEqual(await rect(phoneNeighborSelector), fixedNeighbor);
+  assert.equal((await state()).saves, 1);
+  await evaluate("Array.from(document.querySelectorAll('style')).find(el=>el.textContent==='.reviewer-prose{min-height:760px}')?.remove(); window.imageHarness.reload()");
+  await pause(80);
+  const savedNote = await rect('.reviewer-prose');
+  const savedPhoto = await rect(smallSelector);
+  assert(savedNote.y + savedNote.height >= savedPhoto.y + savedPhoto.height, 'Saved note height must contain displaced images');
+  console.log(JSON.stringify({ freePhoneDrop: "passed", freeTouchDrop: "passed", overlapRejected: "passed", placementReload: "passed", savedNoteExtent: "passed", drag: "passed", resize: "passed", keyboardResize: "passed", resizeCancel: "passed", touchCancel: "passed",
     unchangedDrop: 'passed', accurateDropOutline: 'passed', textColumnPreserved: 'passed', cornerResize: 'passed',
     leftCornerResize: 'passed', invalidDrop: 'passed',
     pinnedPopover: 'passed', liveResizeReflow: 'passed', compactImageGap: 'passed', automaticRowPacking: 'passed', resizeAfterLostCapture: 'passed', touchPopoverResize: 'passed',

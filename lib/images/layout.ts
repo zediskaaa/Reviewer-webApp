@@ -19,6 +19,9 @@ export interface ImagePlacement {
   widthPercent: number;
   /** Start a new image row on this side while allowing text to keep flowing. */
   breakBefore?: boolean;
+  /** Visual offset from flow; horizontal value is a container fraction. */
+  offsetX?: number;
+  offsetY?: number;
 }
 
 /** React node-view wrappers use display:contents; percentages resolve against the notes. */

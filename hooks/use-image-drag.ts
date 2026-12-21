@@ -2,9 +2,9 @@
 
 import * as React from "react";
 import type { Editor } from "@tiptap/react";
-import { canWrapAt, measureBlockDropPositions, nearestBlockDropPosition, moveBlock } from "@/lib/editor/block-move";
-import { placeOnOwnLine, placementFromDrag, type ImagePlacement } from "@/lib/images/layout";
-import { createImageDropLayout } from "@/lib/editor/image-drop-layout";
+import { moveBlock } from "@/lib/editor/block-move";
+import { imageLayoutContainer, type ImagePlacement } from "@/lib/images/layout";
+import { canDropImage, measureImageObstacles, type DropRect } from "@/lib/editor/image-free-drop";
 import { createFrameTask } from "@/lib/ui/frame-task";
 import { getVisibleRange } from "@/lib/ui/visible-range";
 
@@ -57,17 +57,18 @@ export function useImageDrag({ editor, getPos, placement, size, onMoved }: {
     const isMouse = event.pointerType === "mouse";
     const { view } = editor;
     const doc = editor.state.doc;
-    const start = source.getBoundingClientRect();
     const startX = event.clientX;
     const startY = event.clientY;
-    const gripY = (startY - start.top) / start.height;
+    const figure = box.closest<HTMLElement>("figure")!;
+    const content = box.getBoundingClientRect();
+    const frameRect = source.closest<HTMLElement>("[data-image-frame]")!.getBoundingClientRect();
     let x = startX, y = startY;
     let timer = 0;
     let stopped = false;
-    let targets: ReturnType<typeof measureBlockDropPositions> = [];
+    let obstacles: DropRect[] = [];
     let origin: DOMRect;
+    let layoutWidth = 0;
     let range = { top: 0, bottom: 0 };
-    let layout: ReturnType<typeof createImageDropLayout> = null;
     let viewportDirty = false;
     let previousTick = 0;
     let target: { pos: number; placement: ImagePlacement } | null = null;
@@ -99,22 +100,24 @@ export function useImageDrag({ editor, getPos, placement, size, onMoved }: {
       const top = notes.top - scrolled;
       const dx = x - startX - (notes.left - origin.left);
       const dy = y - startY - (top - origin.top);
-      const atOrigin = Math.abs(dx) < Math.max(12, start.width * .2) && Math.abs(dy) < Math.max(12, start.height * .2);
-      const center = (start.left - origin.left + start.width / 2 + dx) / notes.width;
-      let next = atOrigin ? placement : placementFromDrag(placement, center, dx);
-      const candidate = nearestBlockDropPosition(targets,
-        y - top - gripY * start.height + (next.wrap ? 0 : start.height / 2), next.wrap, next.align);
-      const pos = atOrigin ? from : candidate?.pos ?? from;
-      if (next.wrap && !canWrapAt(doc, pos)) next = placeOnOwnLine(next);
-      next = atOrigin ? placement : { ...next, breakBefore: next.wrap && candidate?.breakBefore === true };
-      const valid = x >= notes.left && x <= notes.right && y >= range.top && y <= range.bottom;
-      const landing = valid ? layout?.measure(pos, next) : null;
-      target = landing ? { pos, placement: next } : null;
+      const landing = {
+        left: frameRect.left - origin.left + dx,
+        top: content.top - origin.top + dy,
+        width: frameRect.width,
+        height: content.height,
+      };
+      const valid = x >= notes.left && x <= notes.right && y >= range.top && y <= range.bottom &&
+        canDropImage(landing, { left: 0, top: 0, width: notes.width, height: notes.height }, obstacles);
+      const next = { ...placement,
+        offsetX: (placement.offsetX ?? 0) + dx / layoutWidth,
+        offsetY: (placement.offsetY ?? 0) + dy,
+      };
+      target = valid ? { pos: from, placement: next } : null;
       // No editor transactions or live paragraph reflow during motion.
       box.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
       const parent = indicator.offsetParent as HTMLElement | null;
-      indicator.hidden = !landing;
-      if (parent && landing) {
+      indicator.hidden = !valid;
+      if (parent && valid) {
         const parentRect = parent.getBoundingClientRect();
         indicator.style.width = `${landing.width}px`;
         indicator.style.height = `${landing.height}px`;
@@ -132,7 +135,6 @@ export function useImageDrag({ editor, getPos, placement, size, onMoved }: {
       window.clearTimeout(timer);
       task.cancel();
       indicator.remove();
-      layout?.destroy();
       box.style.removeProperty("transform");
       box.style.removeProperty("will-change");
       window.removeEventListener("pointermove", move);
@@ -156,8 +158,10 @@ export function useImageDrag({ editor, getPos, placement, size, onMoved }: {
     };
     const lift = () => {
       origin = view.dom.getBoundingClientRect();
-      targets = measureBlockDropPositions(view, from);
-      layout = createImageDropLayout(view, from, targets, size);
+      const container = imageLayoutContainer(figure) ?? view.dom;
+      const style = getComputedStyle(container);
+      layoutWidth = Math.max(1, container.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
+      obstacles = measureImageObstacles(view.dom, figure);
       range = getVisibleRange(view.dom);
       scroller = findScroller(source);
       if (scroller) {

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useImageExtent } from "@/hooks/use-image-extent";
 import { createRoot } from "react-dom/client";
 import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, type NodeViewProps } from "@tiptap/react";
 import { createFolioExtensions } from "@/lib/editor/extensions";
@@ -20,6 +21,7 @@ function TestImage({ editor, getPos, node, updateAttributes }: NodeViewProps) {
   const frameRef = React.useRef<HTMLDivElement | null>(null);
   const indicatorRef = React.useRef<HTMLSpanElement | null>(null);
   const placement = node.attrs as ImagePlacement;
+  useImageExtent(figureRef, `${placement.offsetX}/${placement.offsetY}/${placement.widthPercent}`);
   const { dragging, setSurface, onPointerDown } = useImageDrag({ editor, getPos, placement, size });
   const resize = useImageResize({
     width: placement.widthPercent, wrap: placement.wrap, align: placement.align, size,
@@ -33,7 +35,7 @@ function TestImage({ editor, getPos, node, updateAttributes }: NodeViewProps) {
       data-image-align={placement.align} data-image-dragging={dragging ? "" : undefined}
       data-image-break={placement.wrap && placement.breakBefore ? "" : undefined}
       className={placement.wrap ? "my-0" : "my-4 clear-both"}
-      style={{ position: "relative", width: placement.wrap ? imageFrameWidth(placement.widthPercent, size, true) : "100%", clear: placement.wrap ? undefined : "both", marginBlock: placement.wrap ? undefined : "8px" }}
+      style={{ position: "relative", left: `${(placement.offsetX ?? 0) * 100}%`, top: placement.offsetY ?? 0, width: placement.wrap ? imageFrameWidth(placement.widthPercent, size, true) : "100%", clear: placement.wrap ? undefined : "both", marginBlock: placement.wrap ? undefined : "8px" }}
     >
       <div data-image-box="" style={{ position: "relative" }}>
         <div ref={frameRef} data-image-frame="" style={{ position: "relative", width: placement.wrap ? undefined : imageFrameWidth(placement.widthPercent, size), marginLeft: !placement.wrap && placement.align !== "left" ? "auto" : 0, marginRight: !placement.wrap && placement.align !== "right" ? "auto" : 0 }}>
@@ -103,6 +105,8 @@ function Harness() {
         { type: "studyImage", attrs: { imageId: "22222222-2222-4333-8444-555555555555", widthPercent: 25, align: "right", wrap: true } },
         { type: "paragraph", content: [{ type: "text", text: "Text flows beside two images." }] },
       ] }, { emitUpdate: false }),
+      closeTools: () => setPopoverMode(false),
+      reload: () => editor.commands.setContent(editor.getJSON(), { emitUpdate: false }),
       reset: () => { metrics.transactions = 0; metrics.saves = 0; metrics.blockReads = 0; },
       state: () => {
         let attrs;

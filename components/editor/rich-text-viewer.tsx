@@ -517,6 +517,8 @@ export function RichTextViewer({
             align={(node.attrs?.align as ImageAlignment) || "center"}
             wrap={node.attrs?.wrap === true}
             breakBefore={node.attrs?.breakBefore === true}
+            offsetX={Number(node.attrs?.offsetX ?? 0)}
+            offsetY={Number(node.attrs?.offsetY ?? 0)}
             caption={typeof node.attrs?.caption === "string" ? node.attrs.caption : ""}
             alt={typeof node.attrs?.alt === "string" ? node.attrs.alt : ""}
             interactive={interactiveImages}

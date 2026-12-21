@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useImageExtent } from "@/hooks/use-image-extent";
 import { NodeViewWrapper, type Editor, type NodeViewProps } from "@tiptap/react";
 import { Selection } from "@tiptap/pm/state";
 import {
@@ -99,7 +100,8 @@ export function StudyImageNodeView({
 
   const width = clampImageWidth(Number(node.attrs.widthPercent ?? 100));
   const wrap = node.attrs.wrap === true && align !== "center";
-  const placement: ImagePlacement = { align, wrap, widthPercent: width, breakBefore: node.attrs.breakBefore === true };
+  const placement: ImagePlacement = { align, wrap, widthPercent: width, breakBefore: node.attrs.breakBefore === true, offsetX: Number(node.attrs.offsetX ?? 0), offsetY: Number(node.attrs.offsetY ?? 0) };
+  useImageExtent(figureRef, `${placement.offsetX}/${placement.offsetY}/${width}/${wrap}/${caption}`);
   const showTools = selected && (editor.isFocused || editorsWithImageTools.has(editor));
 
   const selectImage = () => {
@@ -191,7 +193,7 @@ export function StudyImageNodeView({
     const pos = getPos();
     const target = findMoveTarget(direction);
     if (pos === undefined || target === null) return;
-    const tr = moveBlock(editor.state, pos, target);
+    const tr = moveBlock(editor.state, pos, target, { offsetX: 0, offsetY: 0 });
     if (!tr) return;
     editorsWithImageTools.add(editor);
     editor.view.dispatch(tr.scrollIntoView());
@@ -206,7 +208,7 @@ export function StudyImageNodeView({
       data-image-wrap={wrap ? "" : undefined}
       data-image-align={align}
       data-image-break={wrap && placement.breakBefore ? "" : undefined}
-      style={wrap ? { width: imageFrameWidth(width, resolved, true) } : undefined}
+      style={{ ...(wrap ? { width: imageFrameWidth(width, resolved, true) } : {}), left: `${(placement.offsetX ?? 0) * 100}%`, top: placement.offsetY ?? 0 }}
       className={cn(
         "relative w-full select-none",
         // Float the whole node: nested floats in full-width, zero-height
@@ -359,7 +361,7 @@ export function StudyImageNodeView({
                     label={label}
                     active={align === value}
                     onClick={() =>
-                      updateAttributes({ align: value, wrap: wrap && value !== "center" })
+                      updateAttributes({ align: value, wrap: wrap && value !== "center", offsetX: 0 })
                     }
                   >
                     <Icon className="h-4 w-4" aria-hidden="true" />
