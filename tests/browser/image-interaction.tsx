@@ -22,7 +22,7 @@ function TestImage({ editor, getPos, node, updateAttributes }: NodeViewProps) {
   const indicatorRef = React.useRef<HTMLSpanElement | null>(null);
   const placement = node.attrs as ImagePlacement;
   useImageExtent(figureRef, `${placement.offsetX}/${placement.offsetY}/${placement.widthPercent}`);
-  const { dragging, setSurface, onPointerDown } = useImageDrag({ editor, getPos, placement, size });
+  const { dragging, setSurface, onPointerDown, consumeDragClick } = useImageDrag({ editor, getPos, placement, size });
   const resize = useImageResize({
     width: placement.widthPercent, wrap: placement.wrap, align: placement.align, size,
     figureRef, frameRef, indicatorRef,
@@ -39,7 +39,10 @@ function TestImage({ editor, getPos, node, updateAttributes }: NodeViewProps) {
     >
       <div data-image-box="" style={{ position: "relative" }}>
         <div ref={frameRef} data-image-frame="" style={{ position: "relative", width: placement.wrap ? undefined : imageFrameWidth(placement.widthPercent, size), marginLeft: !placement.wrap && placement.align !== "left" ? "auto" : 0, marginRight: !placement.wrap && placement.align !== "right" ? "auto" : 0 }}>
-          <button data-photo={String(node.attrs.imageId)} ref={setSurface} onPointerDown={onPointerDown} onMouseDown={(event) => event.preventDefault()} style={{ padding: 0, border: 0, display: "block", width: "100%" }}>
+          <button data-photo={String(node.attrs.imageId)} ref={setSurface} onPointerDown={onPointerDown} onMouseDown={(event) => event.preventDefault()} onClick={() => {
+            const pos = getPos();
+            if (!consumeDragClick() && pos !== undefined) editor.commands.setNodeSelection(pos);
+          }} style={{ padding: 0, border: 0, display: "block", width: "100%" }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img draggable={false} alt="Test image" width={400} height={300} style={{ display: "block", width: "100%", height: "auto", pointerEvents: "none" }} src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='300'%3E%3Crect width='400' height='300' fill='steelblue'/%3E%3C/svg%3E" />
           </button>
@@ -79,6 +82,15 @@ function Harness() {
     const original = editor.view.nodeDOM.bind(editor.view);
     editor.view.nodeDOM = (pos) => { metrics.blockReads++; return original(pos); };
     browserWindow.imageHarness = {
+      loadOwnLinePair: () => {
+        setPopoverMode(false);
+        editor.commands.setContent({ type: "doc", content: [
+          { type: "studyImage", attrs: { imageId: "11111111-2222-4333-8444-555555555555", widthPercent: 35, align: "left" } },
+          { type: "studyImage", attrs: { imageId: "22222222-2222-4333-8444-555555555555", widthPercent: 25, align: "right" } },
+          { type: "paragraph", content: [{ type: "text", text: "Text beneath the pictures remains selectable." }] },
+        ] }, { emitUpdate: false });
+      },
+      selectedImage: () => editor.state.doc.nodeAt(editor.state.selection.from)?.attrs.imageId,
       loadPopoverPair: () => {
         setPopoverMode(true);
         editor.commands.setContent({ type: "doc", content: [

@@ -446,7 +446,55 @@ try {
   const savedNote = await rect('.reviewer-prose');
   const savedPhoto = await rect(smallSelector);
   assert(savedNote.y + savedNote.height >= savedPhoto.y + savedPhoto.height, 'Saved note height must contain displaced images');
-  console.log(JSON.stringify({ freePhoneDrop: "passed", freeTouchDrop: "passed", overlapRejected: "passed", placementReload: "passed", savedNoteExtent: "passed", drag: "passed", resize: "passed", keyboardResize: "passed", resizeCancel: "passed", touchCancel: "passed",
+  // A moved own-line figure has empty full-width gutters over the other image.
+  await send('Emulation.setTouchEmulationEnabled', { enabled: false });
+  await evaluate('window.imageHarness.loadOwnLinePair(); document.querySelector("#root > div").scrollTop=0');
+  await pause(80);
+  const firstBefore = await rect(phoneNeighborSelector);
+  small = await rect(smallSelector);
+  const secondX = small.x + small.width / 2, secondY = small.y + 15;
+  const secondDropY = firstBefore.y + 25;
+  await mouse('mousePressed', secondX, secondY, true);
+  await mouse('mouseMoved', secondX, secondDropY, true);
+  await pause(40);
+  await mouse('mouseReleased', secondX, secondDropY);
+  await pause(60);
+  assert.deepEqual(await rect(phoneNeighborSelector), firstBefore);
+  assert(Math.abs((await rect(smallSelector)).y - (firstBefore.y + 10)) < 1, 'Move the second picture into the same visual row');
+  const firstX = firstBefore.x + firstBefore.width / 2, firstY = firstBefore.y + 35;
+  assert.equal(await evaluate(`document.elementFromPoint(${firstX},${firstY})?.closest('[data-photo]')?.dataset.photo`), '11111111-2222-4333-8444-555555555555', 'Transparent gutters of the moved picture must not intercept the other picture');
+  await mouse('mousePressed', firstX, firstY, true);
+  await mouse('mouseReleased', firstX, firstY);
+  await pause(40);
+  assert.equal(await evaluate('window.imageHarness.selectedImage()'), '11111111-2222-4333-8444-555555555555', 'Click should select the other image immediately after a drop');
+  const secondBefore = await rect(smallSelector);
+  await reset();
+  await mouse('mousePressed', firstX, firstY, true);
+  await mouse('mouseMoved', firstX + 10, firstY + 20, true);
+  await pause(40);
+  assert.match((await state()).transform, /translate3d/, 'The other image must start dragging');
+  await mouse('mouseReleased', firstX + 10, firstY + 20);
+  await pause(60);
+  assert.equal((await state()).saves, 1);
+  assert.deepEqual(await rect(smallSelector), secondBefore);
+  await send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  const firstAfter = await rect(phoneNeighborSelector);
+  const tapX = firstAfter.x + firstAfter.width / 2, tapY = firstAfter.y + 25;
+  await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: tapX, y: tapY }] });
+  await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await pause(40);
+  assert.equal(await evaluate('window.imageHarness.selectedImage()'), '11111111-2222-4333-8444-555555555555', 'Touch tap must still select the image behind an empty gutter');
+  await reset();
+  await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: tapX, y: tapY }] });
+  await pause(350);
+  await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: tapX, y: tapY + 15 }] });
+  await pause(40);
+  assert.match((await state()).transform, /translate3d/, 'Touch hold must lift the other image');
+  await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await pause(60);
+  assert.equal((await state()).saves, 1);
+  assert.deepEqual(await rect(smallSelector), secondBefore);
+  console.log(JSON.stringify({ selectAfterDrop: "passed", dragOtherImageAfterDrop: "passed", touchSelectAfterDrop: "passed", touchDragAfterDrop: "passed", freePhoneDrop: "passed", freeTouchDrop: "passed", overlapRejected: "passed", placementReload: "passed", savedNoteExtent: "passed", drag: "passed", resize: "passed", keyboardResize: "passed", resizeCancel: "passed", touchCancel: "passed",
     unchangedDrop: 'passed', accurateDropOutline: 'passed', textColumnPreserved: 'passed', cornerResize: 'passed',
     leftCornerResize: 'passed', invalidDrop: 'passed',
     pinnedPopover: 'passed', liveResizeReflow: 'passed', compactImageGap: 'passed', automaticRowPacking: 'passed', resizeAfterLostCapture: 'passed', touchPopoverResize: 'passed',

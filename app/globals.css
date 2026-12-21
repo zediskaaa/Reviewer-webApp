@@ -2795,6 +2795,16 @@ textarea {
   overflow-wrap: anywhere;
 }
 
+/* Own-line images keep a full-width flow wrapper after a free drop. Its empty
+   gutters must let clicks reach pictures and text underneath. Restore hit
+   testing only on the image button, caption controls, and editor tools. */
+.reviewer-prose figure[data-image-align]:has([data-image-box]) {
+  pointer-events: none;
+}
+.reviewer-prose figure[data-image-align]:has([data-image-box]) :is(button, input, textarea, select, a, [data-editor-chrome]) {
+  pointer-events: auto;
+}
+
 /* Move the original image above the notes, without reflowing its siblings. */
 .reviewer-prose [data-image-dragging] {
   z-index: 40;
