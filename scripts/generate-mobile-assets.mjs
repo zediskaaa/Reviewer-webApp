@@ -8,6 +8,7 @@
  * - Android legacy mipmap PNGs (`mdpi`..`xxxhdpi`), adaptive vector layers
  *   (background, foreground, monochrome Material You icon), and Android 12+
  *   SplashScreen logo drawable in `android/app/src/main/res/` when `android/` exists.
+ * - iOS app icon and splash logo in `ios/App/App/Assets.xcassets/` when `ios/` exists.
  */
 
 import fs from "node:fs";
@@ -241,6 +242,33 @@ async function renderPng(svgMarkup, size, destPath) {
     .toFile(destPath);
 }
 
+async function generateIosAssets(iconSvg) {
+  const assetsDir = path.join(ROOT, "ios", "App", "App", "Assets.xcassets");
+  if (!fs.existsSync(assetsDir)) {
+    console.log("ios/ not scaffolded yet; skipped iOS asset generation.");
+    return;
+  }
+
+  // Apple rejects app icons that have an alpha channel.
+  await sharp(Buffer.from(iconSvg), { density: 384 })
+    .resize(1024, 1024, { fit: "contain" })
+    .flatten({ background: "#7651E6" })
+    .removeAlpha()
+    .png({ compressionLevel: 9, adaptiveFiltering: true })
+    .toFile(path.join(assetsDir, "AppIcon.appiconset", "AppIcon-512@2x.png"));
+
+  // 120 pt, the size used by LaunchScreen.storyboard and LaunchSplashView.swift
+  const splashSrc = path.join(ROOT, "public", "icons", "folionz-splash-logo.png");
+  const splashDir = path.join(assetsDir, "SplashLogo.imageset");
+  for (const [suffix, size] of [["", 120], ["@2x", 240], ["@3x", 360]]) {
+    await sharp(splashSrc)
+      .resize(size, size)
+      .png({ compressionLevel: 9 })
+      .toFile(path.join(splashDir, `splash-logo${suffix}.png`));
+  }
+  console.log("Generated iOS app icon and splash logo.");
+}
+
 async function main() {
   const standardSvg = buildFullIconSvg({ scale: 0.9, rounded: false, maskable: false });
   const maskableSvg = buildFullIconSvg({ maskable: true, rounded: false });
@@ -261,7 +289,10 @@ async function main() {
   }
   console.log(`Generated ${pwaTargets.length} PWA & mobile-shell icons.`);
 
-  // 2. Android launcher, adaptive, monochrome & splash resources (when android/ exists)
+  // 2. iOS app icon & splash logo
+  await generateIosAssets(standardSvg);
+
+  // 3. Android launcher, adaptive, monochrome & splash resources (when android/ exists)
   const androidResDir = path.join(ROOT, "android", "app", "src", "main", "res");
   if (!fs.existsSync(androidResDir)) {
     console.log("android/ not scaffolded yet; skipped Android res asset generation.");

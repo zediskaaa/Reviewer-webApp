@@ -2399,6 +2399,7 @@ html[data-folion-pwa-splash="exiting"] .folio-app-launch-wordmark {
 }
 
 html[data-folion-shell="pwa"] .folio-app-header,
+html[data-folion-shell="ios"] .folio-app-header,
 html[data-folion-shell="android"] .folio-app-header {
   padding-top: calc(
     max(

@@ -54,3 +54,10 @@ android/keystore.properties
 *.aab
 *.idsig
 public/downloads/*.aab
+
+# iOS build outputs & signing files (NEVER commit certificates or profiles)
+ios/build/
+*.ipa
+*.xcarchive
+*.mobileprovision
+*.p12

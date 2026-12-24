@@ -1,0 +1,185 @@
+name: iOS App (IPA)
+
+# The app loads the live site, so only changes to the native shell need a build.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "ios/**"
+      - "mobile-shell/**"
+      - "capacitor.config.ts"
+      - ".github/workflows/ios-release.yml"
+  pull_request:
+    paths:
+      - "ios/**"
+      - "mobile-shell/**"
+      - "capacitor.config.ts"
+      - ".github/workflows/ios-release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  APP_VERSION: 1.0.${{ github.run_number }}
+  APP_BUILD: ${{ github.run_number }}
+
+jobs:
+  build-ipa:
+    name: Build unsigned IPA
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Sync Capacitor iOS shell
+        run: npx cap sync ios
+
+      - name: Build for iPhone and iPad
+        run: |
+          xcodebuild build \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath ios/build \
+            MARKETING_VERSION="$APP_VERSION" \
+            CURRENT_PROJECT_VERSION="$APP_BUILD" \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package and check the IPA
+        run: |
+          APP="ios/build/Build/Products/Release-iphoneos/App.app"
+          PLIST="$APP/Info.plist"
+
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$PLIST")" = "app.folionz.ios"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PLIST")" = "$APP_VERSION"
+          test -f "$APP/public/offline.html"
+          test -d "$APP/Frameworks/Capacitor.framework"
+          lipo -archs "$APP/App" | grep -qw arm64
+
+          mkdir -p dist/Payload
+          cp -R "$APP" dist/Payload/
+          (cd dist && zip -qry Folionz-iOS.ipa Payload && rm -rf Payload)
+
+          SHA256=$(shasum -a 256 dist/Folionz-iOS.ipa | awk '{print $1}')
+          SIZE_BYTES=$(stat -f%z dist/Folionz-iOS.ipa)
+          cat > dist/ios-release.json <<JSON
+          {
+            "versionName": "$APP_VERSION",
+            "buildNumber": $APP_BUILD,
+            "sizeBytes": $SIZE_BYTES,
+            "sha256": "$SHA256",
+            "commitSha": "$GITHUB_SHA"
+          }
+          JSON
+          cat dist/ios-release.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: folionz-ios-ipa
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  simulator-check:
+    name: Launch in the iOS Simulator
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Sync Capacitor iOS shell
+        run: npx cap sync ios
+
+      - name: Start an iPhone simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j \
+            | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          test -n "$UDID" && test "$UDID" != "null"
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+
+      - name: Build for the simulator
+        run: |
+          xcodebuild build \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Debug \
+            -destination "id=$UDID" \
+            -derivedDataPath ios/build \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Launch the app and take screenshots
+        run: |
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" ios/build/Build/Products/Debug-iphonesimulator/App.app
+          mkdir -p screenshots
+          xcrun simctl launch "$UDID" app.folionz.ios
+          sleep 2
+          xcrun simctl io "$UDID" screenshot screenshots/1-launch.png
+          sleep 25
+          xcrun simctl io "$UDID" screenshot screenshots/2-loaded.png
+          xcrun simctl spawn "$UDID" launchctl list | grep "app.folionz.ios"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: folionz-ios-screenshots
+          path: screenshots/
+          retention-days: 30
+
+  publish:
+    name: Publish rolling ios-latest release
+    needs: [build-ipa, simulator-check]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: folionz-ios-ipa
+          path: dist
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          TITLE="Folionz iOS v$APP_VERSION"
+          cat > notes.md <<EOF
+          Unsigned Folionz app for iPhone and iPad (iOS 15 or later), version $APP_VERSION.
+
+          iOS does not open an IPA directly. Install it from a computer with Sideloadly or AltStore, which sign it with your own Apple ID. With a free Apple ID the app has to be refreshed every 7 days.
+
+          Without a computer, open https://folionz.vercel.app in Safari, tap Share, then Add to Home Screen.
+          EOF
+
+          if gh release view ios-latest >/dev/null 2>&1; then
+            gh release edit ios-latest --title "$TITLE" --notes-file notes.md
+          else
+            gh release create ios-latest --target "$GITHUB_SHA" --title "$TITLE" --notes-file notes.md --latest=false
+          fi
+          gh release upload ios-latest dist/Folionz-iOS.ipa dist/ios-release.json --clobber
