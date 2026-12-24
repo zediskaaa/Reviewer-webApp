@@ -63,6 +63,7 @@ import {
 import { notifyError, notifySuccess } from "@/lib/ui/toast";
 import { extractElementOrigin } from "@/lib/ui/motion";
 import { playSound } from "@/lib/audio/sound-engine";
+import { exportTextFileWithFallback } from "@/lib/import/clipboard";
 import { SoundSettingsCard } from "@/components/settings/sound-settings-card";
 import { OfflineAccessCard } from "@/components/settings/offline-access-card";
 import { SupportEmailSheet } from "@/components/settings/support-email-sheet";
@@ -210,22 +211,25 @@ export default function SettingsPage() {
     notifySuccess("Preferences saved");
   };
 
-  const handleExport = () => {
+  const handleExport = async () => {
     const payload = exportLocalStudyData(userId);
-    const blob = new Blob([JSON.stringify(payload, null, 2)], {
-      type: "application/json",
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `folionz-study-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    notifySuccess("Study backup exported", {
-      description: "Saved as a validated JSON file on your device.",
-    });
+    // The native apps ignore blob downloads, so they use the share sheet.
+    const result = await exportTextFileWithFallback(
+      `folionz-study-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      JSON.stringify(payload, null, 2),
+      "application/json"
+    );
+    if (result.ok) {
+      notifySuccess("Study backup exported", {
+        description:
+          result.method === "copy-fallback"
+            ? "Copied as JSON. Paste it into a file to keep it."
+            : "Saved as a validated JSON file on your device.",
+      });
+    } else if (result.method !== "share") {
+      playSound("error");
+      notifyError("Export failed", "Your backup couldn't be saved. Try again.");
+    }
   };
 
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {

@@ -12,7 +12,7 @@ import {
 
 const PRODUCTION_HOSTNAMES = new Set(["folionz.vercel.app"]);
 
-function persistAppShellCookie(value: "android" | "pwa"): void {
+function persistAppShellCookie(value: "android" | "ios" | "pwa"): void {
   if (typeof document === "undefined") return;
   try {
     const secure = window.location.protocol === "https:" ? "; Secure" : "";
@@ -23,10 +23,10 @@ function persistAppShellCookie(value: "android" | "pwa"): void {
 }
 
 /**
- * Coordinates native Android Capacitor capabilities (hardware/gesture Back,
- * StatusBar theming, Keyboard viewport metrics, Chrome Custom Tabs for external
- * links, deep-link routing, and SplashScreen dismissal) as well as standalone
- * iOS/iPadOS PWA shell cookie persistence.
+ * Coordinates native Capacitor capabilities on Android and iOS (Android
+ * hardware/gesture Back, status bar theming, Keyboard viewport metrics, in-app
+ * browser for external links, deep-link routing, and splash dismissal) as well
+ * as standalone iOS/iPadOS PWA shell cookie persistence.
  *
  * Zero-cost no-op on ordinary desktop and mobile web browsers.
  */
@@ -40,10 +40,11 @@ export function NativeAppBridge() {
     if (typeof window === "undefined") return;
 
     if (Capacitor.isNativePlatform()) {
+      const shell = Capacitor.getPlatform() === "ios" ? "ios" : "android";
       (window as Window & { __FOLION_APP_SHELL__?: string }).__FOLION_APP_SHELL__ =
-        "android";
-      document.documentElement.dataset.folionShell = "android";
-      persistAppShellCookie("android");
+        shell;
+      document.documentElement.dataset.folionShell = shell;
+      persistAppShellCookie(shell);
       return;
     }
 
@@ -53,7 +54,7 @@ export function NativeAppBridge() {
     }
   }, []);
 
-  // 2. Sync Android native StatusBar, WebView background & persisted theme preference
+  // 2. Sync native status bar, WebView background & persisted theme preference
   React.useEffect(() => {
     if (typeof window === "undefined" || !Capacitor.isNativePlatform()) return;
     let cancelled = false;
@@ -74,6 +75,10 @@ export function NativeAppBridge() {
     } else {
       nativeBridge?.syncTheme?.(dark);
     }
+
+    // iOS draws the page edge to edge with env(safe-area-inset-*), and the
+    // call above already styled the status bar.
+    if (Capacitor.getPlatform() === "ios") return;
 
     const syncStatusBarAndSafeArea = async () => {
       try {
@@ -137,7 +142,7 @@ export function NativeAppBridge() {
     };
   }, [theme, resolvedTheme]);
 
-  // 2b. Coordinate native Android 3-stage intro dismissal once destination UI is fully painted
+  // 2b. Coordinate native 3-stage intro dismissal once destination UI is fully painted
   React.useEffect(() => {
     if (typeof window === "undefined" || !Capacitor.isNativePlatform()) return;
     if (nativeSplashDismissedRef.current) return;
@@ -418,7 +423,7 @@ export function NativeAppBridge() {
       })
       .catch(() => {});
 
-    // Open external https:// links outside folionz in Android Chrome Custom Tabs
+    // Open external https:// links in Chrome Custom Tabs (Android) or Safari View (iOS)
     const handleExternalLinkClick = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0) return;
       const target = event.target as HTMLElement | null;

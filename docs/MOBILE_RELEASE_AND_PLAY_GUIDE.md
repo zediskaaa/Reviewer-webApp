@@ -6,13 +6,14 @@ This guide documents the production architecture, signing, build pipeline, autom
 
 ## 1. Architecture Summary
 
-Folion preserves a **single shared Next.js 16 + Supabase + Cloudflare R2 codebase** across all three client platforms:
+Folion preserves a **single shared Next.js 16 + Supabase + Cloudflare R2 codebase** across all client platforms:
 
 | Platform | Distribution | Technology | Unauthenticated `/` Entry |
 | :--- | :--- | :--- | :--- |
 | **Desktop, Tablet & Mobile Web Browsers** | `https://folionz.vercel.app/` | Next.js 16 (App Router) | Responsive landing page (`EditorialLandingPage`) with direct Android APK download & iOS PWA guide |
 | **Android App** | Signed APK (direct download) + Signed AAB (Google Play Store) | Capacitor 8.6.3 + Gradle (AGP 8.13, JDK 21, API 24–36) | Direct Sign In (`/login`) or Workspace (`/`) |
-| **iPhone & iPad** | Installable Standalone PWA (Safari → Add to Home Screen) | Web App Manifest (`app/manifest.ts`) + Static-Only Service Worker (`public/sw.js`) | Direct Sign In (`/login`) or Workspace (`/`) |
+| **iPhone & iPad App** | Unsigned IPA (sideloading with Sideloadly or AltStore) | Capacitor 8.6.3 + Swift/SwiftUI shell (iOS 15+) | Direct Sign In (`/login`) or Workspace (`/`) |
+| **iPhone & iPad PWA** | Installable Standalone PWA (Safari → Add to Home Screen) | Web App Manifest (`app/manifest.ts`) + Static-Only Service Worker (`public/sw.js`) | Direct Sign In (`/login`) or Workspace (`/`) |
 
 ### Why Capacitor 8 instead of a React Native rewrite or Next.js static export?
 
@@ -107,8 +108,23 @@ Apple Safari natively supports installing Folion directly to the Home Screen wit
 3. Tap **Add to Home Screen**, then **Add**.
 4. Open **Folion** from the Home Screen — it launches in standalone full-screen mode (`/?source=pwa`), bypassing the desktop landing page straight to Sign In or Workspace.
 
+### iPhone & iPad App (IPA)
+
+`.github/workflows/ios-release.yml` builds `Folionz-iOS.ipa` whenever the native shell changes and publishes it to the `ios-latest` GitHub Release from `main`. Web changes reach the app without a new IPA.
+
+The IPA is unsigned because signing needs an Apple account. iOS cannot install it by tapping the file; it has to be signed first:
+
+1. On a computer, install **Sideloadly** or **AltStore**.
+2. Connect the iPhone or iPad and open `Folionz-iOS.ipa` in that tool. Sign in with your own Apple ID.
+3. On the device, open **Settings → General → VPN & Device Management** and trust the developer profile.
+4. On iOS 16 or later, turn on **Settings → Privacy & Security → Developer Mode**.
+
+With a free Apple ID the app stops opening after 7 days until it is refreshed. An Apple Developer Program membership is needed for TestFlight or the App Store; add signing to the workflow at that point.
+
+Study progress is stored per device, so the app starts empty even for someone who already uses the PWA. Move it with **Export local progress** and **Import local progress** in Settings.
+
 ### Offline Study & Service Worker (`public/sw.js`)
-- Registered in browsers, the installed PWA, **and the Android app**, so the workspace opens without a connection.
+- Registered in browsers, the installed PWA, **and the Android and iOS apps**, so the workspace opens without a connection.
 - Caches immutable static bundles (`/_next/static/*`), brand icons, `/manifest.webmanifest`, `/offline`, and the signed-in workspace pages (Home, Subjects, Reviewers, Flashcards, Memorize, Quiz, Mistakes, Bookmarks, Settings, plus reviewer, subject and topic pages). Pages are network-first; the saved copy is shown offline or after 8 seconds without a response.
 - While online, `components/pwa/offline-access-manager.tsx` downloads the 50 most recently updated reviewers, every topic's questions and flashcards (IndexedDB), and the pages above. Settings → Cache & device storage shows the status and has **Download now**.
 - **Never** caches `/api/*`, `/auth/*`, RSC requests, Server Actions, signed Cloudflare R2 image URLs, or redirects (a signed-out visit bounced to `/login` is never saved).

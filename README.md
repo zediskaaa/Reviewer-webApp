@@ -239,6 +239,15 @@ where email = 'admin@yourdomain.com';
 
 ---
 
+## iOS App (Capacitor 8 + Swift) Workflow
+
+The iPhone and iPad app lives in [`ios/`](./ios) (`app.folionz.ios`, iOS 15+). It loads the same production site as the Android app; the launch splash, status bar, theme sync and navigation handling are Swift/SwiftUI.
+
+- **Without a Mac**: `.github/workflows/ios-release.yml` builds an unsigned `Folionz-iOS.ipa`, launches the app in the iOS Simulator, and publishes the IPA to the `ios-latest` GitHub Release on `main`.
+- **With a Mac**: run `npm ci`, `npx cap sync ios`, then open `ios/App/App.xcodeproj` in Xcode 26 or later.
+
+Installing the IPA and its limits are covered in [`docs/MOBILE_RELEASE_AND_PLAY_GUIDE.md`](./docs/MOBILE_RELEASE_AND_PLAY_GUIDE.md).
+
 ## Android App (Capacitor 8) Workflow
 
 Folionz's Android client lives in [`android/`](./android) and points at the HTTPS production deployment (`capacitor.config.ts`, `appId: app.folionz.android`) with an offline fallback shell in `mobile-shell/`.

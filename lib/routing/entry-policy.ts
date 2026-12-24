@@ -8,6 +8,7 @@ import type { NextRequest } from "next/server";
 export const APP_SHELL_HEADER = "x-folion-app-shell";
 export const APP_SHELL_COOKIE = "folion_app_shell";
 export const FOLION_ANDROID_UA_TOKEN = "FolionAndroidApp";
+export const FOLION_IOS_UA_TOKEN = "FolionIosApp";
 export const PWA_START_SOURCE_PARAM = "pwa";
 
 export type RootEntrySurface = "landing" | "login";
@@ -22,13 +23,13 @@ export type RootEntryReason =
 export interface RootEntrySignals {
   /** Explicit signal injected by a native or installed mobile app shell. */
   appShellHeader?: string | null;
-  /** Persistent cookie set by the installed Android app or standalone PWA. */
+  /** Persistent cookie set by the installed Android/iOS app or standalone PWA. */
   appShellCookie?: string | null;
   /** Launch query parameter (`?source=pwa`) from the installed PWA manifest start_url. */
   sourceParam?: string | null;
   /** Structured Chromium Client Hint (`?1` for mobile handheld, `?0` for desktop/tablet). */
   secChUaMobile?: string | null;
-  /** Request User-Agent string (used solely to detect Folion's Android app shell token). */
+  /** Request User-Agent string (used solely to detect Folion's native app shell tokens). */
   userAgent?: string | null;
 }
 
@@ -51,8 +52,8 @@ function isTruthyAppShellSignal(value: string | null | undefined): boolean {
  *
  * Only installed app shells bypass the landing page:
  * 1. Explicit native app-shell header (`x-folion-app-shell`)
- * 2. Explicit installed app-shell cookie (`folion_app_shell=android|pwa`)
- * 3. Installed Android Capacitor app User-Agent (`FolionAndroidApp`)
+ * 2. Explicit installed app-shell cookie (`folion_app_shell=android|ios|pwa`)
+ * 3. Installed Capacitor app User-Agent (`FolionAndroidApp` or `FolionIosApp`)
  * 4. Installed iPhone/iPad PWA launch URL (`/?source=pwa`)
  * 5. All ordinary web browsers (mobile phones, tablets, iPads, desktops, crawlers)
  *    receive the responsive public landing page so visitors without the app can
@@ -70,7 +71,10 @@ export function resolveUnauthenticatedRootSurface(
   }
 
   const ua = signals.userAgent ?? "";
-  if (ua && ua.includes(FOLION_ANDROID_UA_TOKEN)) {
+  if (
+    ua.includes(FOLION_ANDROID_UA_TOKEN) ||
+    ua.includes(FOLION_IOS_UA_TOKEN)
+  ) {
     return { surface: "login", reason: "native-app-shell-ua" };
   }
 
