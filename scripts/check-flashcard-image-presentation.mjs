@@ -103,15 +103,16 @@ try {
       assert(image.alt);
     }
     assert.equal(await evaluate("document.documentElement.scrollWidth > innerWidth"), false);
-    const frames = await evaluate(`Array.from(document.querySelectorAll('[data-card-frame],[data-text-frame],[data-long-frame]')).map(el=>({height:el.getBoundingClientRect().height,overflow:el.scrollHeight>el.clientHeight+1}))`);
-    assert.equal(frames.length, 8);
+    const frames = await evaluate(`Array.from(document.querySelectorAll('[data-card-frame],[data-text-frame]')).map(el=>({height:el.getBoundingClientRect().height,overflow:el.scrollHeight>el.clientHeight+1}))`);
+    assert.equal(frames.length, 7);
     for (const frame of frames) {
       assert.equal(frame.height, width < 640 ? 340 : 380, 'Images, text, preview and review share one card height');
       assert.equal(frame.overflow, false, 'Single images must fit without adding a vertical scroll gap');
     }
-    const longFace = await evaluate(`(()=>{const face=document.querySelector('[data-long-face]'),short=document.querySelector('[data-short-face]'),answer=short.querySelector('p').getBoundingClientRect(),r=short.getBoundingClientRect();return {scrolls:face.scrollHeight>face.clientHeight,firstVisible:face.firstElementChild.getBoundingClientRect().top>=face.getBoundingClientRect().top,centered:Math.abs(answer.top+answer.height/2-r.top-r.height/2)<1}})()`);
-    assert.equal(longFace.scrolls, true, 'Long prompts scroll within their face');
-    assert.equal(longFace.firstVisible, true, 'Long prompts remain readable from the first line');
+    const longFace = await evaluate(`(()=>{const frame=document.querySelector('[data-long-frame]').getBoundingClientRect(),face=document.querySelector('[data-long-face]'),short=document.querySelector('[data-short-face]'),answer=short.querySelector('p').getBoundingClientRect(),r=short.getBoundingClientRect();return {scrolls:[face,face.closest('[data-long-frame]')].some(el=>el.scrollHeight>el.clientHeight+1),contained:face.firstElementChild.getBoundingClientRect().top>=frame.top&&face.lastElementChild.getBoundingClientRect().bottom<=frame.bottom,sameHeight:Math.abs(face.offsetHeight-short.offsetHeight)<1,centered:Math.abs(answer.top+answer.height/2-r.top-r.height/2)<1}})()`);
+    assert.equal(longFace.scrolls, false, 'Long cards grow instead of scrolling inside');
+    assert.equal(longFace.contained, true, 'The card is tall enough to show every line');
+    assert.equal(longFace.sameHeight, true, 'Both sides keep one height when the card flips');
     assert.equal(longFace.centered, true, 'Short answers stay centered even opposite a long front');
 
     const answers = await evaluate(`Array.from(document.querySelectorAll('[data-answer-alignment] :is(p,h2)')).map(el=>({align:getComputedStyle(el).textAlign,indent:getComputedStyle(el).marginLeft}))`);

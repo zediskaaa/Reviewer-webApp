@@ -2756,13 +2756,12 @@ textarea {
   background-color: var(--accent-brand);
 }
 
-/* Images with text beside them */
+/* Flashcards start at one shared height and grow with choices, explanations
+   and long text, so nothing is cut off or scrolls inside the card. */
 .folio-flashcard-body {
-  --flashcard-body-height: 21.25rem;
+  --flashcard-body-min-height: 21.25rem;
   --flashcard-image-height: 16rem;
-  height: var(--flashcard-body-height);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  min-height: var(--flashcard-body-min-height);
 }
 .folio-flashcard-image {
   height: auto;
@@ -2771,27 +2770,17 @@ textarea {
 .folio-flashcard-image:not(img) {
   height: var(--flashcard-image-height, 16rem);
 }
-.folio-flashcard-stage:has(> .folio-flip-scene),
-.folio-flashcard-body .folio-flip-scene,
-.folio-flashcard-body .folio-flip-inner {
-  height: 100%;
-  min-height: 0;
-}
-.folio-flashcard-body .folio-flip-face {
-  min-height: 0;
-  overflow-y: auto;
-  justify-content: safe center;
-}
 .folio-flashcard-content > p:has(> br:only-child) {
   display: none;
 }
 @media (min-width: 640px) {
   .folio-flashcard-body {
-    --flashcard-body-height: 23.75rem;
+    --flashcard-body-min-height: 23.75rem;
     --flashcard-image-height: 18.5rem;
   }
 }
 
+/* Images with text beside them */
 .reviewer-prose .node-studyImage {
   display: contents;
 }
